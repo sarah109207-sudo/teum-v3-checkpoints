@@ -113,7 +113,7 @@ function room(future, mood, interactive = false) {
     sticker: '<g transform="translate(302 407) rotate(10)"><rect width="21" height="24" rx="3" fill="#d9ce9e"/><path d="M10 4q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8z" fill="#577b71"/></g>',
     receipt: '<path d="m172 316 21-6 8 28-5-2-2 4-5-2-3 4-5-2z" fill="#f4e2b6" stroke="#795e6c"/><path d="m179 322 12-3m-10 8 11-3" stroke="#896776"/>',
   };
-  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}김하나의 자취방" role="${interactive ? 'group' : 'img'}">
+  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${previewName}의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
       <linearGradient id="room-window" x2="0" y2="1"><stop class="room-sky-high" stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop class="room-sky-low" offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
       <radialGradient id="room-light"><stop stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>

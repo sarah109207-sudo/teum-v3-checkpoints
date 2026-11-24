@@ -1,6 +1,6 @@
-import { practiceCount, roomFor } from './engine.mjs';
+import { practiceCount, roomFor, storyFacts } from './engine.mjs';
 import { calendarMonth, clamp, roll } from './rules.mjs';
-import { forecastDeck } from './samples.mjs';
+import { forecastDeck, matches, route } from './content.mjs';
 
 function runMonth(previous, state, number, practice) {
   const spread = 1 + (number - 1) / 18;
@@ -24,25 +24,29 @@ export function predict(state) {
   const alerts = [];
   const seen = new Set();
   const practice = practiceCount(state);
+  const facts = storyFacts(state);
   let current = { balance: state.money.balance, relations: state.relations, mind: state.mind, dream: state.dream };
   for (let number = 1; number <= state.config.forecastMonths; number += 1) {
     current = runMonth(current, state, number, practice);
     months.push(current);
     for (const event of forecastDeck) {
-      if (seen.has(event.id) || !event.when(current, state, practice)) continue;
+      if (seen.has(event.id) || !matches({ month: current, state, practice, facts }, event.when)) continue;
       seen.add(event.id);
-      alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line });
+      alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line,
+        app: event.app, appearance: event.appearance, fictional: event.fictional || false });
     }
   }
   const lastNote = alerts.at(-1);
-  const firstLost = alerts.find(alert => alert.id === 'lost_contact' || alert.id === 'burnout');
-  const room = roomFor({ ...current, flags: state.flags, cards: state.cards, moved: current.balance < 0 });
+  const emptyMonths = new Set(alerts.filter(alert => alert.id === 'empty_album' || alert.id === 'lost_contact' || alert.id === 'burnout').map(alert => alert.month));
+  const room = roomFor(state, current, alerts);
   return {
     months, alerts, room, keptLearning: practice >= 2,
     ledger: months.map(({ month, balance }) => ({ month, balance })),
-    messages: alerts.filter(alert => alert.from !== 'me').map(({ id, month, from, line }) => ({ id, month, from, line })),
-    note: lastNote ? { id: lastNote.id, line: lastNote.line } : { id: 'quiet', line: '별일 없는 날도 이렇게 하나씩 남는다.' },
-    photos: months.map(({ month, number }) => ({ month, empty: Boolean(firstLost && month >= firstLost.month && number % 3 !== 0) })),
+    messages: alerts.filter(alert => alert.app === 'messages').map(({ id, month, from, line }) => ({ id, month, from, line })),
+    news: alerts.filter(alert => alert.app === 'news'),
+    search: alerts.filter(alert => alert.app === 'search'),
+    note: lastNote ? { id: lastNote.id, line: lastNote.line } : { id: 'quiet', line: route.story.quietNote },
+    photos: months.map(({ month }) => ({ month, empty: emptyMonths.has(month) })),
     horizons: state.config.forecastYears.map(year => ({ year, month: months[year * 12 - 1]?.month ?? null })),
   };
 }
@@ -59,7 +63,7 @@ function appendDifferences(changes, section, before, after, key) {
 
 export function forecastDiff(before, after) {
   const changes = [];
-  for (const section of ['alerts', 'ledger', 'messages', 'photos']) {
+  for (const section of ['alerts', 'ledger', 'messages', 'photos', 'news', 'search']) {
     appendDifferences(changes, section, before[section], after[section], ['ledger', 'photos'].includes(section) ? 'month' : 'id');
   }
   for (const section of ['room', 'note']) {

@@ -1,0 +1,1486 @@
+[
+  {
+    "id": "shift_cut",
+    "category": "money",
+    "tone": "mystery",
+    "who": "boss",
+    "place": "shop",
+    "title": "지워진 마감표",
+    "gist": "사장님이 다음 주 근무를 줄이거나 바꾸자고 한다.",
+    "fallback": [
+      "마감표에서 {name} 씨 줄만 비었어요. 잠깐 봐요.",
+      "다음 주 마감표가 바뀌었어요. 가능한 날 알려줘요.",
+      "시험이랑 겹쳐요? 마감표 같이 다시 써요."
+    ],
+    "weight": {
+      "base": 3,
+      "bonuses": [
+        {
+          "if": {
+            "field": "money.balance",
+            "op": "lt",
+            "value": 300000
+          },
+          "add": 2
+        }
+      ]
+    },
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "flex",
+        "label": "수업 없는 날로 근무 조정",
+        "effects": {
+          "money.income": [
+            -65000,
+            -35000
+          ],
+          "mind": [
+            3,
+            8
+          ]
+        }
+      },
+      {
+        "id": "late",
+        "label": "마감 근무를 더 맡기",
+        "effects": {
+          "money.income": [
+            75000,
+            119000
+          ],
+          "mind": [
+            -13,
+            -7
+          ]
+        }
+      }
+    ],
+    "when": [
+      {
+        "field": "profile.job",
+        "op": "eq",
+        "value": "알바"
+      }
+    ]
+  },
+  {
+    "id": "rent_notice",
+    "category": "money",
+    "tone": "mystery",
+    "who": "self",
+    "place": "room",
+    "title": "월세보다 먼저 빠진 돈",
+    "gist": "이체 알림에서 월세 날마다 반복된 작은 결제를 발견한다.",
+    "fallback": [
+      "월세 빠지기 전에 낯선 결제부터 찍혔다.",
+      "집세 이체일마다 다른 결제가 먼저 나갔다.",
+      "이번 달도 월세 줄 위에 같은 결제가 있다."
+    ],
+    "weight": {
+      "base": 3,
+      "bonuses": [
+        {
+          "if": {
+            "field": "flags",
+            "op": "includes",
+            "value": "rent-risk"
+          },
+          "add": 1
+        }
+      ]
+    },
+    "cooldown": 1,
+    "choices": [
+      {
+        "id": "budget",
+        "label": "이체일과 고정비를 정리하기",
+        "effects": {
+          "money.fixed": [
+            -63000,
+            -33000
+          ],
+          "mind": [
+            1,
+            4
+          ]
+        },
+        "add": [
+          "rent-reminder"
+        ],
+        "remove": [
+          "rent-risk"
+        ]
+      },
+      {
+        "id": "putOff",
+        "label": "나중에 이체 내역 보기",
+        "effects": {
+          "money.balance": [
+            -38000,
+            -14000
+          ],
+          "mind": [
+            -8,
+            -2
+          ]
+        },
+        "add": [
+          "rent-risk"
+        ]
+      }
+    ],
+    "when": [
+      {
+        "field": "profile.housing",
+        "op": "eq",
+        "value": "월세"
+      },
+      {
+        "field": "flags",
+        "op": "excludes",
+        "value": "rent-reminder"
+      }
+    ]
+  },
+  {
+    "id": "double_sub",
+    "category": "money",
+    "tone": "funny",
+    "who": "self",
+    "place": "room",
+    "title": "구독의 분신술",
+    "gist": "같은 편집 앱 구독이 두 번 결제된 걸 본다.",
+    "fallback": [
+      "편집 앱 한 번 켰는데 결제만 두 번 켜졌다.",
+      "편집 앱이 영수증을 복제해 놨다.",
+      "그 앱에서 제일 잘 돌아가는 기능은 이중결제다."
+    ],
+    "weight": 3,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "cancel",
+        "label": "중복 구독 해지하기",
+        "effects": {
+          "money.fixed": [
+            -40000,
+            -19000
+          ]
+        },
+        "add": [
+          "subscription-closed"
+        ]
+      },
+      {
+        "id": "later",
+        "label": "이번 작업까지만 두 계정 쓰기",
+        "effects": {
+          "mind": [
+            -3,
+            1
+          ]
+        },
+        "add": [
+          "subscription-unchecked"
+        ]
+      }
+    ],
+    "when": [
+      {
+        "field": "flags",
+        "op": "excludes",
+        "value": "subscription-closed"
+      }
+    ]
+  },
+  {
+    "id": "pay_stub",
+    "category": "money",
+    "tone": "warm",
+    "who": "boss",
+    "place": "shop",
+    "title": "빠진 퇴근 기록",
+    "gist": "사장님이 근무 기록이 빠진 날을 함께 확인하자고 한다.",
+    "fallback": [
+      "퇴근 기록 빈 날이 있어요. 기억나는 날 말해줘요.",
+      "정산 전에 누락된 시간만 같이 볼까요?",
+      "기록 하나가 비었어요. 일한 날이면 채워요."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "check",
+        "label": "수업 시간표와 근무 기록 대조",
+        "effects": {
+          "money.balance": [
+            26000,
+            53000
+          ],
+          "mind": [
+            0,
+            4
+          ]
+        }
+      },
+      {
+        "id": "leave",
+        "label": "다음 정산 때 확인",
+        "effects": {
+          "mind": [
+            1,
+            3
+          ]
+        },
+        "add": [
+          "pay-unchecked"
+        ]
+      }
+    ],
+    "when": [
+      {
+        "field": "profile.job",
+        "op": "eq",
+        "value": "알바"
+      }
+    ]
+  },
+  {
+    "id": "convenience_receipt",
+    "category": "money",
+    "tone": "funny",
+    "who": "self",
+    "place": "room",
+    "title": "점심값에 뜬 성적표",
+    "gist": "편의점 영수증에 연달아 찍힌 같은 메뉴를 보고 내일 끼니를 바꿀지 고른다.",
+    "fallback": [
+      "영수증 펼쳤더니 같은 삼각김밥이 과목마다 있다.",
+      "편의점 도장은 다 채웠는데 내 냉장고는 빈칸이다.",
+      "삼각김밥에 재수강 있으면 나 이번 주 세 번째다."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "cook",
+        "label": "집 재료로 내일 도시락 챙기기",
+        "effects": {
+          "money.balance": [
+            9000,
+            18000
+          ],
+          "mind": [
+            -3,
+            3
+          ]
+        }
+      },
+      {
+        "id": "buy",
+        "label": "오늘은 사 먹고 집에 가기",
+        "effects": {
+          "money.balance": [
+            -11500,
+            -7500
+          ],
+          "mind": [
+            5,
+            8
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "last_bus",
+    "category": "money",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "stop",
+    "title": "막차의 도망",
+    "gist": "유리가 버스를 놓쳐 함께 걷거나 차를 나눠 타자고 한다.",
+    "fallback": [
+      "버스가 나 버리고 갔어. 너도 없네?",
+      "막차가 제 시간에 지각하지 않는 게 야속해.",
+      "나 방금 막차 뒷모습이랑 눈 마주쳤어."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "walk",
+        "label": "유리와 걸어서 돌아가기",
+        "effects": {
+          "relations.yuri": [
+            5,
+            9
+          ],
+          "mind": [
+            -5,
+            -1
+          ]
+        }
+      },
+      {
+        "id": "share",
+        "label": "차를 나눠 타고 빨리 귀가",
+        "effects": {
+          "money.balance": [
+            -13500,
+            -8500
+          ],
+          "mind": [
+            4,
+            7
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "team_print",
+    "category": "money",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "campus",
+    "title": "표지 한 장에 팀 회의",
+    "gist": "조별 과제에서 표지 한 장 때문에 전부 컬러로 걸린 출력비를 나눠 생각한다.",
+    "fallback": [
+      "표지 딱 한 장 때문에 과제가 다 컬러로 잡혔어.",
+      "표지만 색인데 프린터는 본문까지 꾸미겠대.",
+      "표지에만 색 넣은 사람 누구야. 잠깐 모여 봐."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "file",
+        "label": "표지만 컬러로 따로 뽑기",
+        "effects": {
+          "money.balance": [
+            -6000,
+            -3000
+          ],
+          "mind": [
+            -1,
+            2
+          ]
+        }
+      },
+      {
+        "id": "front",
+        "label": "먼저 전부 결제하고 나중에 정산",
+        "effects": {
+          "money.balance": [
+            -18000,
+            -10000
+          ],
+          "relations.yuri": [
+            4,
+            8
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "old_camera",
+    "category": "money",
+    "tone": "warm",
+    "who": "moon",
+    "place": "studio",
+    "title": "빈 카메라 가방",
+    "gist": "중고 장비를 살지 작업실 장비를 빌릴지 망설인다.",
+    "fallback": [
+      "장비는 빌려도 돼요. 찍은 건 남으니까.",
+      "카메라 사기 전에 남는 걸 한번 써 봐요.",
+      "가방부터 채우진 마요. 필요한 렌즈부터 봐요."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "borrow",
+        "label": "장비 빌려 시험 촬영",
+        "effects": {
+          "relations.moon": [
+            6,
+            10
+          ],
+          "mind": [
+            0,
+            3
+          ]
+        },
+        "add": [
+          "camera-borrowed"
+        ]
+      },
+      {
+        "id": "save",
+        "label": "구매 보류하고 생활비 지키기",
+        "effects": {
+          "mind": [
+            2,
+            5
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mom_call",
+    "category": "people",
+    "tone": "funny",
+    "who": "mom",
+    "place": "room",
+    "title": "반찬 통 실종 사건",
+    "gist": "엄마가 반찬 통을 핑계로 통화 시간을 묻는다.",
+    "fallback": [
+      "통들 다 거기 있니?? 넌 잘 있고?",
+      "우리 집 반찬 통이 세종으로 갔대. 통화해?",
+      "반찬 통 소환합니다 ♡ 너도 시간 되면 전화해."
+    ],
+    "weight": 3,
+    "cooldown": 1,
+    "choices": [
+      {
+        "id": "call",
+        "label": "시간 맞춰 통화하기",
+        "effects": {
+          "mind": [
+            6,
+            12
+          ],
+          "relations.mom": [
+            10,
+            16
+          ]
+        }
+      },
+      {
+        "id": "replyLater",
+        "label": "기말 뒤로 통화 미루기",
+        "effects": {
+          "mind": [
+            -2,
+            4
+          ],
+          "relations.mom": [
+            -3,
+            1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "yuri_borrow",
+    "category": "people",
+    "tone": "mystery",
+    "who": "yuri",
+    "place": "campus",
+    "title": "유리의 예비 열쇠",
+    "gist": "유리가 이름 없는 열쇠를 잠깐 맡아 달라고 한다.",
+    "fallback": [
+      "열쇠 하나만 맡아 줘. 어디 건지는 이따 얘기해.",
+      "가방에 이 열쇠 좀 넣어 줄래? 잃으면 곤란해.",
+      "내 키링 없는 열쇠 하나, 너한테 맡겨도 돼?"
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "keep",
+        "label": "이유는 묻지 않고 맡아 두기",
+        "effects": {
+          "relations.yuri": [
+            6,
+            10
+          ]
+        },
+        "add": [
+          "yuri-key"
+        ]
+      },
+      {
+        "id": "ask",
+        "label": "지금 어떤 열쇠인지 물어보기",
+        "effects": {
+          "relations.yuri": [
+            -3,
+            2
+          ]
+        },
+        "add": [
+          "apron-clue"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "yuri_second_apron",
+    "category": "people",
+    "tone": "mystery",
+    "who": "yuri",
+    "place": "stop",
+    "title": "앞치마 두 벌",
+    "gist": "유리 가방에서 다른 가게 앞치마가 보인다.",
+    "fallback": [
+      "가방 앞주머니 열지 마. 앞치마가 자꾸 흘러.",
+      "앞치마 봤어? 그거 오늘 우리 가게 거 아냐.",
+      "가게 로고 다른 거 봤지. 집 가는 길에 얘기할게."
+    ],
+    "weight": {
+      "base": 3,
+      "bonuses": [
+        {
+          "if": {
+            "field": "flags",
+            "op": "includes",
+            "value": "apron-clue"
+          },
+          "add": 4
+        }
+      ]
+    },
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "막차까지 같이 걷기",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "유리 호감 ↑",
+        "마음 ↑"
+      ],
+      "effects": {
+        "relations.yuri": [
+          12,
+          17
+        ],
+        "mind": [
+          0,
+          5
+        ]
+      },
+      "reward": {
+        "cardId": "sejong_transit",
+        "label": "정책금"
+      },
+      "add": [
+        "yuri-secret",
+        "kept-in-touch"
+      ],
+      "completedLine": "가족 빚 때문에 다른 가게에서도 일해."
+    }
+  },
+  {
+    "id": "yuri_late_reply",
+    "category": "people",
+    "tone": "warm",
+    "who": "yuri",
+    "place": "room",
+    "title": "보내다 만 음성",
+    "gist": "유리가 실수로 말이 끊긴 음성메시지를 보낸다.",
+    "fallback": [
+      "방금 거 잘렸지? 듣는 사람 있어서 그냥 끊었어.",
+      "음성 반만 갔어? 뒤에 한 말은 내일 할게.",
+      "아까 음성 중간에 끊긴 거, 그냥 잠깐 놀라서 그래."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "listen",
+        "label": "필요하면 언제든 듣겠다고 답장",
+        "effects": {
+          "relations.yuri": [
+            7,
+            12
+          ],
+          "mind": [
+            1,
+            4
+          ]
+        },
+        "add": [
+          "kept-in-touch"
+        ]
+      },
+      {
+        "id": "space",
+        "label": "내일 먼저 연락하겠다고 답장",
+        "effects": {
+          "relations.yuri": [
+            2,
+            5
+          ],
+          "mind": [
+            4,
+            7
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "editing_seat",
+    "category": "people",
+    "tone": "warm",
+    "who": "moon",
+    "place": "studio",
+    "title": "지우지 않은 첫 컷",
+    "gist": "문 실장이 오래된 프로젝트 옆 빈자리를 내준다.",
+    "fallback": [
+      "제 첫 컷도 흔들렸어요. 옆자리 와서 볼래요?",
+      "폴더 열어 둘게요. 처음 거라 같이 웃어요.",
+      "자리 있어요. 제가 지우려다 둔 첫 컷도 봐요."
+    ],
+    "weight": 3,
+    "cooldown": 1,
+    "choices": [
+      {
+        "id": "practice",
+        "label": "빈 편집실에서 영상 연습",
+        "effects": {
+          "dream": [
+            13,
+            20
+          ],
+          "mind": [
+            -4,
+            3
+          ]
+        },
+        "add": [
+          "editing"
+        ],
+        "practice": true
+      },
+      {
+        "id": "coffee",
+        "label": "오늘은 인사만 하고 오기",
+        "effects": {
+          "relations.moon": [
+            12,
+            17
+          ],
+          "mind": [
+            2,
+            7
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "boss_photo",
+    "category": "people",
+    "tone": "funny",
+    "who": "boss",
+    "place": "shop",
+    "title": "김 나는 대표 메뉴",
+    "gist": "사장님이 김이 식기 전 가게 영상 한 컷을 부탁한다.",
+    "fallback": [
+      "대표 메뉴 찍어 줄래요? 김이 먼저 퇴근해요.",
+      "셔터 올리기 전에 메뉴 영상 한 컷 부탁해요.",
+      "김 있을 때 찍어요. 맛은 제가 보증 못 하지만."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "김 날 때 한 컷",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "잔액 ↑",
+        "꿈 ↑"
+      ],
+      "effects": {
+        "money.balance": [
+          21000,
+          38000
+        ],
+        "dream": [
+          5,
+          8
+        ]
+      },
+      "reward": {
+        "cardId": "sejong_supporters",
+        "label": "프로그램"
+      },
+      "add": [
+        "shot-practice"
+      ],
+      "completedLine": "됐어요. 김까지 나왔으면 영상값은 챙겨야죠."
+    },
+    "when": [
+      {
+        "field": "profile.job",
+        "op": "eq",
+        "value": "알바"
+      }
+    ]
+  },
+  {
+    "id": "mom_lunch",
+    "category": "people",
+    "tone": "warm",
+    "who": "mom",
+    "place": "room",
+    "title": "작은 반찬 통",
+    "gist": "엄마가 작은 통만 먼저 먹으라는 메모를 넣었다.",
+    "fallback": [
+      "작은 통 오늘 먹어 ♡ 네가 좋아하는 거야.",
+      "반찬 중에 뚜껑에 점 찍힌 걸 먼저 열어 봐.",
+      "작은 통 보냈어. 큰 통은 누가 오면 같이 먹고."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "share",
+        "label": "유리와 반찬 나누기",
+        "effects": {
+          "relations.yuri": [
+            5,
+            9
+          ],
+          "relations.mom": [
+            3,
+            6
+          ],
+          "mind": [
+            2,
+            4
+          ]
+        }
+      },
+      {
+        "id": "home",
+        "label": "혼자 먹고 엄마에게 사진 보내기",
+        "effects": {
+          "relations.mom": [
+            6,
+            10
+          ],
+          "mind": [
+            4,
+            7
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "campus_shoe",
+    "category": "people",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "campus",
+    "title": "슬리퍼 출석",
+    "gist": "유리가 급한 마음에 짝짝이 슬리퍼로 학교에 왔다.",
+    "fallback": [
+      "오늘 왼발만 1교시 출석했어.",
+      "내 슬리퍼 다른 짝 찾으면 출석 인정해 줘.",
+      "나 양쪽 발 전공 달라. 하나는 기숙사에 있어."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "laugh",
+        "label": "같이 웃고 다시 강의실로",
+        "effects": {
+          "relations.yuri": [
+            3,
+            7
+          ],
+          "mind": [
+            3,
+            5
+          ]
+        }
+      },
+      {
+        "id": "fetch",
+        "label": "여벌 신발 가져다주기",
+        "effects": {
+          "relations.yuri": [
+            8,
+            13
+          ],
+          "mind": [
+            -4,
+            -1
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "rain_rest",
+    "category": "mind",
+    "tone": "warm",
+    "who": "self",
+    "place": "room",
+    "title": "앞치마 한 벌만",
+    "gist": "기운이 빠진 밤, 젖은 앞치마만 널고 쉴지 남은 빨래도 할지 고른다.",
+    "fallback": [
+      "젖은 앞치마 하나 널 자리도 없다. 오늘은 여기까지만.",
+      "앞치마 널 자리만 만들고 나머진 내일 하자.",
+      "건조대 비울 힘까진 없다. 앞치마만 널자."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "rest",
+        "label": "앞치마만 널고 자러 가기",
+        "effects": {
+          "mind": [
+            9,
+            14
+          ]
+        },
+        "milestone": "rest"
+      },
+      {
+        "id": "finish",
+        "label": "지금 빨래까지 해치우기",
+        "effects": {
+          "mind": [
+            -5,
+            -1
+          ]
+        },
+        "add": [
+          "quiet-home"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "deadline_loop",
+    "category": "mind",
+    "tone": "mystery",
+    "who": "self",
+    "place": "room",
+    "title": "지워도 돌아오는 마감",
+    "gist": "새벽마다 예약하지 않은 과제 알림이 되풀이된다.",
+    "fallback": [
+      "꺼 둔 과제 알림이 또 울렸다. 무슨 마감이지?",
+      "지운 알림이 같은 제목으로 되돌아왔다.",
+      "과제 올렸는데 마감 문자가 또 왔다."
+    ],
+    "weight": 3,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "check",
+        "label": "시간표와 제출함 다시 보기",
+        "effects": {
+          "mind": [
+            1,
+            6
+          ]
+        },
+        "remove": [
+          "deadline-pressure"
+        ]
+      },
+      {
+        "id": "ignore",
+        "label": "지금은 화면 끄기",
+        "effects": {
+          "mind": [
+            4,
+            8
+          ]
+        },
+        "add": [
+          "deadline-pressure"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "age_anxiety",
+    "category": "mind",
+    "tone": "warm",
+    "who": "moon",
+    "place": "studio",
+    "title": "숨겨 둔 첫 파일",
+    "gist": "문 실장이 돈 때문에 묻어 둔 첫 파일을 열어 한 컷만 같이 고르자고 한다.",
+    "fallback": [
+      "돈 때문에 묻어 둔 제 첫 파일이에요. 한 컷만 봐요.",
+      "이 파일 월세 밀렸을 때 접었어요. 지금 같이 잘라요.",
+      "이 영상 제가 포기한 거예요. 오늘 한 컷만 꺼내요."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "practice",
+        "label": "먼저 흔들린 한 컷부터 편집",
+        "effects": {
+          "dream": [
+            11,
+            18
+          ],
+          "mind": [
+            0,
+            4
+          ]
+        },
+        "practice": true,
+        "add": [
+          "editing"
+        ]
+      },
+      {
+        "id": "keep",
+        "label": "오래된 작업을 백업해 두기",
+        "effects": {
+          "mind": [
+            3,
+            7
+          ]
+        },
+        "add": [
+          "portfolio-saved"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "edit_draft",
+    "category": "mind",
+    "tone": "funny",
+    "who": "moon",
+    "place": "studio",
+    "title": "최종의 최종",
+    "gist": "문 실장이 끝없이 늘어나는 편집 파일 중 하나를 골라 오라고 한다.",
+    "fallback": [
+      "최종이 넷이면 하나만 들고 와요. 걔도 숨 좀 쉬게.",
+      "파일명 말고 영상 하나만 주세요. 최종은 제가 안 믿어요.",
+      "‘진짜최종’ 웃기네요. 딱 한 컷만 같이 덜어요."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "최종 아닌 파일 딱 하나",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "꿈 ↑",
+        "마음 ↑"
+      ],
+      "effects": {
+        "dream": [
+          13,
+          20
+        ],
+        "mind": [
+          1,
+          5
+        ]
+      },
+      "reward": {
+        "cardId": "sejong_supporters",
+        "label": "프로그램"
+      },
+      "practice": true,
+      "add": [
+        "editing",
+        "portfolio-saved"
+      ],
+      "completedLine": "이제 파일명에 최종 안 붙여도 되겠어요."
+    }
+  },
+  {
+    "id": "silent_phone",
+    "category": "mind",
+    "tone": "mystery",
+    "who": "self",
+    "place": "room",
+    "title": "안 울린 알림",
+    "gist": "한밤중 휴대폰이 울린 것 같아 확인한다.",
+    "fallback": [
+      "진동이 왔는데 놓친 알림이 없다.",
+      "주머니에서 울렸는데 화면은 멀쩡하다.",
+      "유리 답장인 줄 알았는데 진동만 남았다."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "off",
+        "label": "오늘은 폰 내려놓고 쉬기",
+        "effects": {
+          "mind": [
+            8,
+            12
+          ]
+        },
+        "milestone": "rest"
+      },
+      {
+        "id": "check",
+        "label": "유리에게 잘 도착했는지 묻기",
+        "effects": {
+          "relations.yuri": [
+            4,
+            8
+          ],
+          "mind": [
+            -4,
+            2
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "campus_photo",
+    "category": "opportunity",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "campus",
+    "title": "캠퍼스 게시판 한 컷",
+    "gist": "유리가 놓치기 쉬운 교내 게시판 사진을 부탁한다.",
+    "fallback": [
+      "계단 옆 게시판 좀 찍어 줘. 내 다리 오늘 파업함.",
+      "과방 계단까지 가면 게시판 얼굴도 한 컷 부탁.",
+      "게시판만 찍어 줘. 오늘 내 셀카는 안 급해."
+    ],
+    "weight": 4,
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "캠퍼스 게시판 한 컷",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "유리 호감 ↑",
+        "꿈 ↑"
+      ],
+      "effects": {
+        "dream": [
+          4,
+          8
+        ],
+        "relations.yuri": [
+          6,
+          11
+        ]
+      },
+      "reward": {
+        "cardId": "campus_scholarship",
+        "label": "장학금"
+      },
+      "completedLine": "이번엔 확대된다. 지워지기 전에 같이 보자."
+    },
+    "reveal": [
+      "campus_scholarship"
+    ],
+    "when": [
+      {
+        "field": "profile.status",
+        "op": "eq",
+        "value": "대학생"
+      }
+    ]
+  },
+  {
+    "id": "rent_envelope",
+    "category": "opportunity",
+    "tone": "mystery",
+    "who": "self",
+    "place": "room",
+    "title": "이름 없는 편지",
+    "gist": "우편함에서 월세와 관련 있어 보이는 구겨진 안내를 본다.",
+    "fallback": [
+      "내 호수만 적힌 월세 안내가 우편함에 있다.",
+      "발신인 접힌 편지. 첫 줄에 월세라고 적혔다.",
+      "광고인 줄 알았는데 봉투에 내 호수가 있다."
+    ],
+    "weight": {
+      "base": 3,
+      "bonuses": [
+        {
+          "if": {
+            "field": "money.balance",
+            "op": "lt",
+            "value": 260000
+          },
+          "add": 2
+        }
+      ]
+    },
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "우편함 편지 펼치기",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "마음 ↑"
+      ],
+      "effects": {
+        "mind": [
+          2,
+          6
+        ]
+      },
+      "reward": {
+        "cardId": "national_rent",
+        "label": "지원금"
+      },
+      "add": [
+        "rent-calendar-clue"
+      ],
+      "completedLine": "신청 날짜는 비워 두고, 다음 공고만 확인해 두자."
+    },
+    "reveal": [
+      "national_rent"
+    ],
+    "when": [
+      {
+        "field": "profile.housing",
+        "op": "eq",
+        "value": "월세"
+      }
+    ]
+  },
+  {
+    "id": "sejong_archive",
+    "category": "opportunity",
+    "tone": "mystery",
+    "who": "yuri",
+    "place": "center",
+    "title": "새 공지 밑에 남은 종이",
+    "gist": "겹쳐 붙인 공지에서 오래된 마감 표시를 본 유리가 원본을 찾는다.",
+    "fallback": [
+      "윗장을 들었더니 뒤에 ‘마감’ 도장이 찍혀 있어.",
+      "테이프 사이로 마감 글자가 보여. 뒤쪽 좀 볼래?",
+      "새 공지 밑에 닫힌 공고 있어. 떼기 전에 보자."
+    ],
+    "weight": 3,
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "게시판 뒤쪽의 공고 읽기",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "유리 호감 ↑",
+        "마음 ↑"
+      ],
+      "effects": {
+        "relations.yuri": [
+          4,
+          8
+        ],
+        "mind": [
+          2,
+          6
+        ]
+      },
+      "reward": {
+        "cardId": "sejong_edo",
+        "label": "장학금"
+      },
+      "add": [
+        "archive-open"
+      ],
+      "completedLine": "지난 종이도 있었네. 내가 놓친 게 그거였어."
+    },
+    "reveal": [
+      "sejong_edo",
+      "sejong_jobs",
+      "sejong_savings",
+      "sejong_transit"
+    ]
+  },
+  {
+    "id": "editing_supporters",
+    "category": "opportunity",
+    "tone": "warm",
+    "who": "moon",
+    "place": "studio",
+    "title": "자막 속 내 이름",
+    "gist": "문 실장이 동네 홍보영상의 역할과 모집 공지 흔적을 보여준다.",
+    "fallback": [
+      "지난 홍보영상 끝에 찍은 사람 이름이 나와요.",
+      "촬영도 자막도 누가 했나 적혀 있어요. 같이 볼래요?",
+      "마지막 자막 보니 학생이 찍었네요. 그 줄부터 봐요."
+    ],
+    "weight": 3,
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "홍보영상 자막 살펴보기",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "꿈 ↑",
+        "문 실장 호감 ↑"
+      ],
+      "effects": {
+        "dream": [
+          11,
+          17
+        ],
+        "relations.moon": [
+          4,
+          9
+        ]
+      },
+      "reward": {
+        "cardId": "sejong_supporters",
+        "label": "프로그램"
+      },
+      "practice": true,
+      "add": [
+        "editing"
+      ],
+      "completedLine": "이름이 남는 작업이에요. 다음엔 짧게 한번 해 봐요."
+    },
+    "reveal": [
+      "sejong_supporters"
+    ]
+  },
+  {
+    "id": "seoul_tab",
+    "category": "opportunity",
+    "tone": "mystery",
+    "who": "yuri",
+    "place": "campus",
+    "title": "열려 있던 서울 탭",
+    "gist": "서울 대학원과 서울 취업을 동시에 검색하며 어디부터 조사할지 정한다.",
+    "fallback": [
+      "서울 대학원이랑 취업 탭 둘 다 너 거야?",
+      "서울로 갈까? 대학원도 회사도 열어 뒀지?",
+      "서울 대학원 옆에 채용 탭도 켜 있네. 고민 중?"
+    ],
+    "weight": {
+      "base": 4,
+      "bonuses": [
+        {
+          "if": {
+            "field": "day",
+            "op": "gte",
+            "value": 2
+          },
+          "add": 2
+        }
+      ]
+    },
+    "cooldown": 2,
+    "type": "quest",
+    "quest": {
+      "title": "서울에 간다면 자취부터",
+      "dueInDays": 1,
+      "actionCost": 1,
+      "gameRewards": [
+        "마음 ↑"
+      ],
+      "effects": {
+        "mind": [
+          4,
+          8
+        ]
+      },
+      "reward": {
+        "cardId": "seoul_rent",
+        "label": "지원금"
+      },
+      "add": [
+        "seoul-planning"
+      ],
+      "completedLine": "대학원이든 회사든, 집은 계약부터 알아봐야겠네."
+    },
+    "reveal": [
+      "seoul_rent",
+      "move_seoul",
+      "scan"
+    ]
+  },
+  {
+    "id": "cat_card",
+    "category": "daily",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "campus",
+    "title": "고양이의 출석",
+    "gist": "강의실 앞 고양이가 자리를 차지해 잠깐 멈춘다.",
+    "fallback": [
+      "앞자리 원래 고양이 거였어? 나 눈치 봄.",
+      "교수님 오기 전에 고양이가 출석 찍었다.",
+      "자리 맡아 준다더니 고양이가 앉아 있어."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "sketch",
+        "label": "고양이 한 컷 남기기",
+        "effects": {
+          "mind": [
+            4,
+            8
+          ]
+        }
+      },
+      {
+        "id": "go",
+        "label": "먼저 들어가 창가 자리 잡기",
+        "effects": {
+          "mind": [
+            2,
+            4
+          ],
+          "relations.yuri": [
+            1,
+            3
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "broken_umbrella",
+    "category": "daily",
+    "tone": "funny",
+    "who": "yuri",
+    "place": "stop",
+    "title": "우산의 이직",
+    "gist": "유리의 우산이 바람에 뒤집힌다.",
+    "fallback": [
+      "우산이 비 피하라고 주인이랑 헤어졌어.",
+      "뒤집힌 우산은 하늘 보고 비 받는 거냐.",
+      "내 우산 방금 나한테 배신의 각도를 보여 줌."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "share",
+        "label": "한 우산으로 같이 걷기",
+        "effects": {
+          "mind": [
+            3,
+            6
+          ],
+          "relations.yuri": [
+            5,
+            8
+          ]
+        }
+      },
+      {
+        "id": "replace",
+        "label": "여벌 우산 빌리러 가기",
+        "effects": {
+          "money.balance": [
+            -7000,
+            -3000
+          ],
+          "mind": [
+            2,
+            4
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "laundry",
+    "category": "daily",
+    "tone": "funny",
+    "who": "self",
+    "place": "room",
+    "title": "양말의 실종",
+    "gist": "건조대에 한 짝만 남은 양말을 본다.",
+    "fallback": [
+      "양말 한 짝 또 탈주. 남은 애는 조용하다.",
+      "세탁기는 양말 한 짝씩만 먹나 봐.",
+      "짝 없는 양말끼리 서로 모른 척하고 있다."
+    ],
+    "weight": 1,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "wear",
+        "label": "짝짝이로 그냥 신기",
+        "effects": {
+          "mind": [
+            4,
+            7
+          ]
+        }
+      },
+      {
+        "id": "find",
+        "label": "이불 속까지 뒤져 보기",
+        "effects": {
+          "mind": [
+            -2,
+            2
+          ]
+        },
+        "add": [
+          "quiet-home"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "spare_bus_seat",
+    "category": "daily",
+    "tone": "warm",
+    "who": "mom",
+    "place": "stop",
+    "title": "버스 창가 자리",
+    "gist": "엄마가 창가면 동네 사진을 한 장 보내 달라고 한다.",
+    "fallback": [
+      "창가면 밖 사진 한 장만 보내 줘 ♡",
+      "버스 타면 네 동네 하늘 좀 보여 줘.",
+      "창문에 비친 얼굴 말고 밖도 한번 찍어 줘."
+    ],
+    "weight": 2,
+    "cooldown": 2,
+    "choices": [
+      {
+        "id": "send",
+        "label": "창밖 풍경 보내기",
+        "effects": {
+          "relations.mom": [
+            6,
+            10
+          ],
+          "mind": [
+            1,
+            3
+          ]
+        }
+      },
+      {
+        "id": "quiet",
+        "label": "사진 대신 잠깐 밖 보기",
+        "effects": {
+          "mind": [
+            5,
+            9
+          ]
+        }
+      }
+    ]
+  }
+]

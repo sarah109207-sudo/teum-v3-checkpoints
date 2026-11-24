@@ -1,0 +1,25 @@
+{
+  "present": {
+    "app": "messages",
+    "sender": "future-self",
+    "title": "내일의 나로부터 도착한 메시지 1",
+    "line": "{name}, 내 사진첩에 비어 있는 달부터 봐."
+  },
+  "futureClues": [
+    {
+      "app": "photos",
+      "title": "앨범에 빈 달",
+      "line": "그 달 사진은 있는데, 한 장도 내가 안 찍었어."
+    },
+    {
+      "app": "messages",
+      "title": "유리의 읽지 않은 문자",
+      "line": "앞치마 두 벌 봤지? 다른 뜻 아니야."
+    },
+    {
+      "app": "ledger",
+      "title": "월세날 겹친 결제",
+      "line": "한 번도 안 켠 앱이 월세날마다 먼저 왔다."
+    }
+  ]
+}

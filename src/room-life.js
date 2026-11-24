@@ -7,7 +7,7 @@ const roomPlaces = {
 const timePlaces = { night: 'desk', dawn: 'bed', morning: 'window' };
 
 function roomActor(future, tired) {
-  return `<g class="room-actor" role="button" tabindex="0" data-do="room-actor" aria-label="김하나에게 인사하기" data-pace="${tired && future ? 'slow' : 'easy'}" data-pose="idle" data-expression="rest" style="--actor-x:145px;--actor-y:322px">
+  return `<g class="room-actor" role="button" tabindex="0" data-do="room-actor" aria-label="${previewName}에게 인사하기" data-pace="${tired && future ? 'slow' : 'easy'}" data-pose="idle" data-expression="rest" style="--actor-x:145px;--actor-y:322px">
     <rect x="5" y="0" width="84" height="105" fill="transparent" rx="13"/>
     <g class="actor-body"><g class="actor-pose">
       ${character({ future, tired })}
@@ -114,7 +114,7 @@ function activateRoom(shell, { time, future, tired, reduce }) {
     notify() {
       const type = nextNotice;
       nextNotice = type === 'good' ? 'worry' : 'good';
-      speechLine('유리 · 새 문자', type === 'good' ? '하나야, 내일 같이 보러 가자!' : '게시판 사진이 흐려서 못 읽겠어.');
+      speechLine(`${people.yuri.name} · 새 문자`, previewLine(preview.roomNotices[type]));
       if (reduce) return;
       stop();
       pose('phone');

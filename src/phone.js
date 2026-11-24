@@ -1,4 +1,6 @@
 const phone = document.querySelector('#phone');
+document.title = `틈 · ${previewName}의 두 폰`;
+phone.setAttribute('aria-label', document.title);
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ui = {
   time: 'now', view: 'lock', rooms: { now: 'normal', future: 'tired' },

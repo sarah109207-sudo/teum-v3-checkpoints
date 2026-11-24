@@ -3,16 +3,16 @@ import test from 'node:test';
 import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, practiceCount, progressOf, serialize, takeAction } from './engine.mjs';
 import { endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
 import { samplePopulation, trial } from './run-sample.mjs';
-import { eventDeck, forecastDeck } from './samples.mjs';
+import { eventDeck, forecastDeck } from './content.mjs';
 
-const game = (overrides = {}) => newGame({ seed: 391, date: '2026-11-24', ...overrides });
+const game = (overrides = {}) => newGame({ seed: 1914, date: '2026-11-24', ...overrides });
 const rootQuest = state => state.quests[0].id;
 
 test('same seed and choices reproduce the full record and forecast', () => {
   assert.deepEqual(trial(391), trial(391));
   assert.notDeepEqual(trial(391).future, trial(392).future);
-  assert.equal(eventDeck.length, 5);
-  assert.equal(forecastDeck.length, 5);
+  assert.equal(eventDeck.length, 30);
+  assert.equal(forecastDeck.length, 12);
 });
 
 test('taking a different choice changes the forecast with the same monthly shocks', () => {
@@ -45,8 +45,11 @@ test('event filters, weighted deterministic selection, slot guards and cooldown'
   state = advanceDay(second);
   for (const slot of ['morning', 'evening']) state = drawEvent(state, slot);
   assert(state.events.filter(x => x.day === 2).every(x => !['campus_photo', 'rent_notice'].includes(x.cardId)));
-  const filtered = drawEvent(game({ profile: { status: '재직', job: '회사', housing: '본가' } }), 'morning');
-  assert(['editing_seat', 'mom_call'].includes(filtered.events[0].cardId));
+  const gated = new Set(['campus_photo', 'shift_cut', 'pay_stub', 'boss_photo', 'rent_notice', 'rent_envelope']);
+  for (let seed = 0; seed < 40; seed += 1) {
+    const filtered = drawEvent(game({ seed, profile: { status: '재직', job: '회사', housing: '본가' } }), 'morning');
+    assert(!gated.has(filtered.events[0].cardId));
+  }
   assert.throws(() => drawEvent(state, 'noon'), RangeError);
 });
 
@@ -65,7 +68,8 @@ test('an event choice has one outcome and a second try after loading is harmless
 test('defer without cost, complete on the deadline and award a quest once', () => {
   const initial = drawEvent(game(), 'morning');
   const id = rootQuest(initial);
-  assert.strictEqual(discoverCard(initial, 'mock-campus-card'), initial);
+  const before = game();
+  assert.strictEqual(discoverCard(before, 'campus_scholarship'), before);
   const delayed = chooseQuest(initial, id, 'deferred');
   assert.equal(delayed.actions, initial.actions);
   const lastDay = chooseQuest(advanceDay(delayed), id, 'accepted');
@@ -74,10 +78,10 @@ test('defer without cost, complete on the deadline and award a quest once', () =
   assert.equal(complete.actions, 2);
   assert.equal(complete.xp, 3);
   assert(progressOf(complete).unlocks.includes('옆 동네'));
-  assert.deepEqual(complete.cards, ['mock-campus-card']);
+  assert.deepEqual(complete.cards, ['campus_scholarship']);
   const restored = deserialize(serialize(complete));
   assert.strictEqual(completeQuest(restored, id), restored);
-  assert.strictEqual(discoverCard(restored, 'mock-campus-card'), restored);
+  assert.strictEqual(discoverCard(restored, 'campus_scholarship'), restored);
   assert.strictEqual(chooseQuest(restored, id, 'accepted'), restored);
 });
 
@@ -104,9 +108,9 @@ test('daily actions have a floor and rest and opinion milestones cannot be farme
   assert.equal(state.actions, 0);
   assert.strictEqual(takeAction(state, 'study'), state);
   assert.equal(takeAction(advanceDay(state), 'opinion').xp, 2);
-  assert.equal(progressOf({ ...state, xp: 4 }).level, 2);
-  assert.equal(progressOf({ ...state, xp: 5 }).level, 3);
-  assert.deepEqual(progressOf({ ...state, xp: 8 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
+  assert.equal(progressOf({ ...state, xp: 5 }).level, 2);
+  assert.equal(progressOf({ ...state, xp: 6 }).level, 3);
+  assert.deepEqual(progressOf({ ...state, xp: 11 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
 });
 
 test('calendar dates, configurable horizons and bounded future room data', () => {

@@ -1,0 +1,70 @@
+{
+  "study": {
+    "label": "빈 편집실에서 영상 연습",
+    "effects": {
+      "dream": [
+        13,
+        20
+      ],
+      "mind": [
+        -4,
+        3
+      ]
+    },
+    "add": [
+      "editing"
+    ],
+    "practice": true
+  },
+  "extraShift": {
+    "label": "알바 마감 근무 늘리기",
+    "effects": {
+      "money.balance": [
+        42000,
+        67000
+      ],
+      "money.income": [
+        29000,
+        77000
+      ],
+      "mind": [
+        -12,
+        -6
+      ]
+    }
+  },
+  "catchUp": {
+    "label": "유리랑 밥 먹으면서 얘기하기",
+    "effects": {
+      "relations.yuri": [
+        13,
+        21
+      ],
+      "money.balance": [
+        -14000,
+        -8000
+      ],
+      "mind": [
+        2,
+        7
+      ]
+    },
+    "add": [
+      "kept-in-touch"
+    ]
+  },
+  "rest": {
+    "label": "집에서 잘 쉬기",
+    "effects": {
+      "mind": [
+        10,
+        16
+      ]
+    },
+    "milestone": "rest"
+  },
+  "opinion": {
+    "label": "캠퍼스 소식에 의견 남기기",
+    "milestone": "opinion"
+  }
+}

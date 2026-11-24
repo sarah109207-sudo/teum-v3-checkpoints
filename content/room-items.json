@@ -1,0 +1,246 @@
+{
+  "present": [
+    {
+      "id": "notice",
+      "title": "월세 고지서",
+      "memory": "월세 날엔 결제 내역을 한 번 더 본다.",
+      "when": [
+        {
+          "field": "facts.seenEvents",
+          "op": "includes",
+          "value": "rent_notice"
+        }
+      ]
+    },
+    {
+      "id": "prints",
+      "title": "시험 촬영 사진",
+      "memory": "첫 컷에서 내 손이 프레임 끝에 나왔다.",
+      "when": [
+        {
+          "field": "facts.practiced",
+          "op": "eq",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "frame",
+      "title": "유리와 찍은 사진",
+      "memory": "같이 웃어서 둘 다 눈이 사라진 사진.",
+      "when": [
+        {
+          "field": "facts.resolvedEvents",
+          "op": "includes",
+          "value": "yuri_late_reply"
+        }
+      ]
+    },
+    {
+      "id": "lunch",
+      "title": "엄마의 반찬 통",
+      "memory": "작은 통을 열면 엄마 목소리가 먼저 난다.",
+      "when": [
+        {
+          "field": "facts.seenEvents",
+          "op": "includes",
+          "value": "mom_lunch"
+        }
+      ]
+    },
+    {
+      "id": "sticker",
+      "title": "작업실 스티커",
+      "memory": "문 실장은 흔들린 부분도 좋다고 했다.",
+      "when": [
+        {
+          "field": "facts.completedQuests",
+          "op": "includes",
+          "value": "editing_supporters"
+        }
+      ]
+    },
+    {
+      "id": "receipt",
+      "title": "첫 영상 영수증",
+      "memory": "가게 메뉴보다 김을 먼저 찍은 날.",
+      "when": [
+        {
+          "field": "facts.completedQuests",
+          "op": "includes",
+          "value": "boss_photo"
+        }
+      ]
+    },
+    {
+      "id": "campus-postcard",
+      "title": "게시판 사진",
+      "memory": "종이가 떨어지기 전에 한 컷 남겼다.",
+      "when": [
+        {
+          "field": "facts.completedQuests",
+          "op": "includes",
+          "value": "campus_photo"
+        }
+      ]
+    },
+    {
+      "id": "two-aprons",
+      "title": "접어 둔 앞치마",
+      "memory": "유리가 먼저 얘기할 때까지 기다렸다.",
+      "when": [
+        {
+          "field": "facts.completedQuests",
+          "op": "includes",
+          "value": "yuri_second_apron"
+        }
+      ]
+    },
+    {
+      "id": "cat-sketch",
+      "title": "고양이 낙서",
+      "memory": "출석을 제일 먼저 한 건 고양이였다.",
+      "when": [
+        {
+          "field": "facts.choices",
+          "op": "includes",
+          "value": "cat_card:sketch"
+        }
+      ]
+    },
+    {
+      "id": "refund-email",
+      "title": "중복 결제 메모",
+      "memory": "삭제도 편집이라고 생각하기로 했다.",
+      "when": [
+        {
+          "field": "facts.choices",
+          "op": "includes",
+          "value": "double_sub:cancel"
+        }
+      ]
+    },
+    {
+      "id": "umbrellas",
+      "title": "비 맞은 우산",
+      "memory": "집에 와 보니 둘 다 한쪽 어깨가 젖었다.",
+      "when": [
+        {
+          "field": "facts.choices",
+          "op": "includes",
+          "value": "broken_umbrella:share"
+        }
+      ]
+    },
+    {
+      "id": "call-stub",
+      "title": "접어 둔 통화 메모",
+      "memory": "반찬 통을 찾아 달라는 말로 통화를 열었다.",
+      "when": [
+        {
+          "field": "facts.choices",
+          "op": "includes",
+          "value": "mom_call:call"
+        }
+      ]
+    }
+  ],
+  "future": [
+    {
+      "id": "packed-box",
+      "title": "짐 싼 박스",
+      "memory": "아직 안 뜯었다. 옮겨 둘 곳부터 찾는다.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "overdraft"
+        }
+      ]
+    },
+    {
+      "id": "work-desk",
+      "title": "편집 책상",
+      "memory": "가게 알바 끝나고도 켜 보고 싶던 책상.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "first_edit"
+        }
+      ]
+    },
+    {
+      "id": "second-slippers",
+      "title": "여분 슬리퍼",
+      "memory": "유리 건 오른쪽에 두는 게 편하다.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "kept_contact"
+        }
+      ]
+    },
+    {
+      "id": "unopened-envelope",
+      "title": "봉투에 넣은 지난 안내",
+      "memory": "그때 확대했으면 날짜가 보였을까.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "missed_quest"
+        }
+      ]
+    },
+    {
+      "id": "paid-clip",
+      "title": "비어 있는 고지서 클립",
+      "memory": "이번엔 납부한 날에 종이를 빼냈다.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "steady_rent"
+        }
+      ]
+    },
+    {
+      "id": "empty-frame",
+      "title": "사진 없는 액자",
+      "memory": "금은 안 갔는데 내용물이 비었다.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "lost_contact"
+        }
+      ]
+    },
+    {
+      "id": "project-drive",
+      "title": "작업이 담긴 저장장치",
+      "memory": "백업 말고 제출이라고 붙인 첫 파일.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "portfolio_sent"
+        }
+      ]
+    },
+    {
+      "id": "blank-album",
+      "title": "비어 있는 작은 앨범",
+      "memory": "사진이 없던 날도 그 방에 살고 있었다.",
+      "when": [
+        {
+          "field": "alertIds",
+          "op": "includes",
+          "value": "empty_album"
+        }
+      ]
+    }
+  ]
+}

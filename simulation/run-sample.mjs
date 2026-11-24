@@ -1,10 +1,11 @@
 import { pathToFileURL } from 'node:url';
+import { randomInt } from 'node:crypto';
 import { advanceDay, chooseEvent, chooseQuest, completeQuest, drawEvent, newGame, progressOf, takeAction } from './engine.mjs';
 import { endingTitles, nameEnding, predict } from './forecast.mjs';
 import { chance } from './rules.mjs';
-import { eventDeck, freeActions, storySlots } from './samples.mjs';
+import { characters, eventsById, freeActions, route, storySlots } from './content.mjs';
+import { realityById } from './eligibility.mjs';
 
-const eventById = Object.fromEntries(eventDeck.map(card => [card.id, card]));
 const actionIds = Object.keys(freeActions);
 const krDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format();
 
@@ -19,7 +20,7 @@ export function trial(seed, date = '2026-11-24') {
       const event = state.events.find(item => item.id === `${day}:${slot}`);
       if (event.status === 'quest') state = chooseQuest(state, event.id, choose(event.id, ['accepted', 'deferred', 'declined']));
       if (event.status === 'pending' && state.actions > 0) {
-        const choice = choose(event.id, [...eventById[event.cardId].choices, null]);
+        const choice = choose(event.id, [...eventsById[event.cardId].choices, null]);
         if (choice) state = chooseEvent(state, event.id, choice.id);
       }
     }
@@ -45,22 +46,31 @@ export function samplePopulation(count = 1000) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const seed = Number(process.argv[2] ?? 390);
-  const { state, days, future, ending } = trial(seed, krDay());
+  const requested = process.argv.slice(2).map(Number);
+  const seeds = requested.length ? requested : Array.from({ length: 5 }, () => randomInt(1, 2 ** 32));
   const { endings, levels } = samplePopulation();
   const won = n => `${new Intl.NumberFormat('ko-KR').format(n)}원`;
-  console.log('엔딩 분포 · 1,000회');
-  for (const [title, count] of Object.entries(endings)) console.log(`${title}  ${count}회 (${(count / 10).toFixed(1)}%)`);
-  console.log('\n3일차 종료 생활 Lv');
-  levels.forEach((count, index) => console.log(`Lv ${index + 1}  ${count}회 (${(count / 10).toFixed(1)}%)`));
-  console.log(`\n고세종 페르소나 · ${state.profile.name}의 3일 · 씨앗 ${seed}`);
-  console.log(`만 ${state.profile.age}세 · ${state.profile.region} · ${state.profile.school} · ${state.profile.housing} 자취 · ${state.profile.job} 병행 · 소득 모름`);
-  for (const { day, date, balance, level, entries } of days) {
-    console.log(`\n${day}일차 ${date}`);
-    for (const entry of entries) console.log(`- ${entry.line ?? entry.label}`);
-    console.log(`  잔액 ${won(balance)} / 생활 Lv ${level}`);
+  console.log('## 엔딩 분포 · 1,000회\n\n| 엔딩 | 횟수 | 비율 |\n|---|---:|---:|');
+  for (const [title, count] of Object.entries(endings)) console.log(`| ${title} | ${count} | ${(count / 10).toFixed(1)}% |`);
+  console.log('\n3일차 종료 생활 Lv · ' + levels.map((count, index) => `Lv ${index + 1} ${count}회`).join(' · '));
+  const date = krDay();
+  const { profile } = route;
+  console.log(`\n${profile.name} · 만 ${profile.age}세 · ${profile.region} · ${profile.school} · ${profile.housing} 자취 · ${profile.job} 병행 · 소득 모름`);
+  for (const [index, seed] of seeds.entries()) {
+    const { state, days, future, ending } = trial(seed, date);
+    console.log(`\n## ${index + 1}. ${state.profile.name}의 3일 — 씨앗 ${seed}`);
+    for (const { day, date: dayDate, balance, level, entries } of days) {
+      console.log(`\n### ${day}일차 · ${dayDate}`);
+      for (const entry of entries) {
+        const speaker = characters[entry.who]?.name ?? state.profile.name;
+        const place = entry.place ? ` · ${route.places[entry.place]}` : '';
+        const card = entry.action === 'card' && realityById[entry.id];
+        console.log(entry.line ? `- ${speaker}${place} “${entry.line}”` : `- ${entry.label}${card ? ` · ${card.title}` : ''}`);
+      }
+      console.log(`- 게임 잔액 ${won(balance)} · 생활 Lv ${level}`);
+    }
+    console.log(`\n**1년 뒤 · ${ending} · 게임 잔액 ${won(future.ledger.at(-1).balance)}**`);
+    for (const alert of future.alerts) console.log(`- ${alert.month} ${alert.title}`);
+    console.log(`\n미래의 나 “${future.note.line}”`);
   }
-  console.log(`\n1년 뒤 · ${ending} · 잔액 ${won(future.ledger.at(-1).balance)}`);
-  for (const alert of future.alerts) console.log(`- ${alert.month} ${alert.title}`);
-  console.log(`“${future.note.line}”`);
 }

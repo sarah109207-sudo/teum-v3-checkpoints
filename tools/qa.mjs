@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import route from '../content/route.json' with { type: 'json' };
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.TEUM_PLAYWRIGHT || 'playwright');
 const tuning = process.argv.includes('--tuning');
-const output = new URL(tuning ? '../dist/qa-stage1/' : '../reviews/stage-1/', import.meta.url);
-const roomOutput = new URL(tuning ? '../dist/qa-room-life/' : '../reviews/stage-1-room-life/', import.meta.url);
+const scratch = tuning || process.argv.includes('--smoke');
+const output = new URL(scratch ? '../dist/qa-stage1/' : '../reviews/stage-1/', import.meta.url);
+const roomOutput = new URL(scratch ? '../dist/qa-room-life/' : '../reviews/stage-1-room-life/', import.meta.url);
 const tuningOutput = new URL('../reviews/stage-1-polish/', import.meta.url);
 const previewUrl = process.env.TEUM_PREVIEW_URL || new URL('../dist/index.html', import.meta.url).href;
 await mkdir(output, { recursive: true });
@@ -28,6 +30,7 @@ async function start(width, height, reducedMotion = 'no-preference') {
   await page.goto(previewUrl);
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator('#phone').getAttribute('data-view'), 'lock');
+  assert.match(await page.title(), new RegExp(route.profile.name));
   assert.match(await read(page, '.battery'), /82%/);
   return { context, page };
 }
@@ -111,7 +114,7 @@ try {
     await tap(phone, 'object', 'lunch');
     assert.match(await read(phone, '.room-speech'), /반찬 통/);
     assert.equal(await phone.locator('.room-actor').getAttribute('data-pose'), 'work');
-    await phone.getByRole('button', { name: '김하나에게 인사하기' }).tap();
+    await phone.getByRole('button', { name: `${route.profile.name}에게 인사하기` }).tap();
     assert.equal(await phone.locator('.room-actor').getAttribute('data-pose'), 'work');
     await tap(phone, 'view', 'home');
     for (const app of ['photos', 'map', 'search', 'news', 'notes']) {
@@ -192,7 +195,7 @@ try {
   assert.match(await propPoint.getAttribute('class'), /is-glowing/);
   assert.equal(await propPoint.evaluate(node => getComputedStyle(node).outlineStyle), 'none');
   assert(await roomPage.locator('[data-object-art="lunch"]').evaluate(node => node.getAnimations().length > 0));
-  assert.match(await read(roomPage, '.room-speech'), /제일 작은|작은 통/);
+  assert.match(await read(roomPage, '.room-speech'), /작은 통/);
   await snapRoom('05-interaction');
   await roomPage.locator('[data-do="time"][data-value="future"]').tap({ force: true });
   assert.equal(await actor.getAttribute('data-pace'), 'slow');

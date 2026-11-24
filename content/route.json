@@ -1,0 +1,31 @@
+{
+  "id": "sejong_campus",
+  "title": "고려대 세종캠퍼스 · 월세 자취와 알바",
+  "profile": {
+    "name": "고세종",
+    "age": 23,
+    "region": "세종",
+    "school": "고려대 세종캠퍼스",
+    "status": "대학생",
+    "housing": "월세",
+    "job": "알바",
+    "incomeBand": null,
+    "interest": "영상"
+  },
+  "starts": [
+    "room",
+    "campus"
+  ],
+  "places": {
+    "room": "조치원 자취방",
+    "campus": "고려대 세종캠퍼스",
+    "shop": "알바 가게",
+    "stop": "버스 정류장",
+    "studio": "동네 작업실",
+    "center": "세종 청년 소식 게시판"
+  },
+  "story": {
+    "cardDiscovered": "현실 카드 발견",
+    "quietNote": "알림이 없다. 점심에 뭐 먹을지만 남았다."
+  }
+}

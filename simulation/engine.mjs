@@ -1,7 +1,7 @@
 import { calendarDay, chance, clamp, dailyActions, levelFor, roll, settings, unlocksFor } from './rules.mjs';
-import { eventDeck, freeActions, sampleProfile, storySlots } from './samples.mjs';
+import { eventsById, eventDeck, fillLine, freeActions, matches, roomItems, route, storySlots } from './content.mjs';
+import { realityById } from './eligibility.mjs';
 
-const eventsById = Object.fromEntries(eventDeck.map(card => [card.id, card]));
 const activeQuest = new Set(['found', 'accepted', 'deferred']);
 const personKeys = ['yuri', 'mom', 'moon'];
 
@@ -9,7 +9,7 @@ export function newGame({ seed, date, profile = {}, config = {} }) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('Expected an unsigned 32-bit seed');
   return {
     version: 1, seed, date: calendarDay(date), day: 1, actions: dailyActions, finished: false,
-    profile: { ...sampleProfile, ...profile }, config: settings(config),
+    profile: { ...route.profile, ...profile, name: profile.name?.trim() || route.profile.name }, config: settings(config),
     money: { balance: 287400, income: 624000, fixed: 601000 },
     mind: 51, relations: { yuri: 45, mom: 56, moon: 30 }, dream: 26,
     flags: [], cards: [], xp: 0, events: [], quests: [], journal: [],
@@ -41,8 +41,10 @@ export function drawEvent(state, slot) {
   const id = `${state.day}:${slot}`;
   if (state.finished || state.events.some(event => event.id === id)) return state;
 
-  const eligible = eventDeck.filter(card => card.when(state) && !state.events.some(event => event.cardId === card.id && state.day - event.day <= card.cooldown));
-  const weights = eligible.map(card => Math.max(0, card.weight(state)));
+  const eligible = eventDeck.filter(card => matches(state, card.when) && !state.events.some(event => event.cardId === card.id && state.day - event.day <= card.cooldown));
+  const weights = eligible.map(({ weight }) => typeof weight === 'number' ? weight : weight.bonuses.reduce(
+    (weightSoFar, bonus) => weightSoFar + (matches(state, [bonus.if]) ? bonus.add : 0), weight.base,
+  ));
   let ticket = chance(state.seed, `draw/${id}`) * weights.reduce((sum, weight) => sum + weight, 0);
   const selected = eligible.find((_, index) => (ticket -= weights[index]) < 0);
   const event = { id, cardId: selected?.id ?? null, day: state.day, slot, status: selected?.quest ? 'quest' : selected ? 'pending' : 'empty' };
@@ -51,7 +53,9 @@ export function drawEvent(state, slot) {
   if (selected.quest) {
     next.quests = [...state.quests, { id, cardId: selected.id, dueDay: state.day + selected.quest.dueInDays, status: 'found' }];
   }
-  return record(next, 'draw', selected.gist, { id, line: selected.fallback[0], who: selected.who });
+  const variant = roll(state.seed, `fallback/${id}/${selected.id}`, [0, selected.fallback.length - 1]);
+  const line = fillLine(selected.fallback[variant], state.profile);
+  return record(next, 'draw', selected.title, { id, cardId: selected.id, line, who: selected.who, place: selected.place });
 }
 
 export function chooseEvent(state, id, choiceId) {
@@ -61,15 +65,21 @@ export function chooseEvent(state, id, choiceId) {
   if (!choice) return state;
   const next = applyEffects(state, choice, `choice/${id}/${choiceId}`, 1);
   next.events = state.events.map(item => item.id === id ? { ...item, status: 'resolved', choiceId } : item);
-  return record(next, 'choice', choice.label, { id, choiceId });
+  return recordMilestone(next, 'choice', choice.label, choice.milestone, { id, choiceId });
 }
 
 export function takeAction(state, actionId) {
   const option = Object.hasOwn(freeActions, actionId) ? freeActions[actionId] : null;
   if (state.finished || state.actions < 1 || !option) return state;
   const next = applyEffects(state, option, `action/${state.day}/${state.actions}/${actionId}`, 1);
-  if (option.milestone && !state.journal.some(entry => entry.action === 'activity' && entry.id === actionId && (actionId === 'opinion' || entry.day === state.day))) next.xp += 1;
-  return record(next, 'activity', option.label, { id: actionId });
+  return recordMilestone(next, 'activity', option.label, option.milestone, { id: actionId });
+}
+
+function recordMilestone(state, action, label, milestone, details) {
+  if (!milestone) return record(state, action, label, details);
+  const exists = state.journal.some(entry => (entry.milestone === milestone || (entry.action === 'activity' && entry.id === milestone)) &&
+    (milestone === 'opinion' || entry.day === state.day));
+  return record({ ...state, xp: state.xp + Number(!exists) }, action, label, { ...details, milestone });
 }
 
 export function chooseQuest(state, id, status) {
@@ -86,20 +96,32 @@ export function chooseQuest(state, id, status) {
 }
 
 export function discoverCard(state, cardId) {
-  const found = state.quests.some(quest => quest.status === 'completed' && eventsById[quest.cardId].quest.reward.cardId === cardId);
-  if (state.finished || !found || state.cards.includes(cardId)) return state;
-  return record({ ...state, cards: [...state.cards, cardId], xp: state.xp + 1 }, 'card', '샘플 현실 카드 발견', { id: cardId });
+  if (state.finished || state.cards.includes(cardId) || !availableCardIds(state).includes(cardId)) return state;
+  return record({ ...state, cards: [...state.cards, cardId], xp: state.xp + 1 }, 'card', route.story.cardDiscovered, { id: cardId });
+}
+
+export function availableCardIds(state) {
+  const seen = new Set(state.events.map(event => event.cardId));
+  const leads = state.events.flatMap(event => eventsById[event.cardId]?.reveal || []);
+  return [...new Set([...state.cards, ...leads])].filter(id => {
+    const card = realityById[id];
+    return card && (!card.gate || seen.has(card.gate));
+  });
 }
 
 export function completeQuest(state, id) {
   const quest = state.quests.find(item => item.id === id);
   if (state.finished || quest?.status !== 'accepted' || quest.dueDay < state.day) return state;
-  const definition = eventsById[quest.cardId].quest;
+  const event = eventsById[quest.cardId];
+  const definition = event.quest;
   if (state.actions < definition.actionCost) return state;
   const next = applyEffects(state, definition, `quest/${id}`, definition.actionCost);
   next.quests = state.quests.map(item => item.id === id ? { ...item, status: 'completed' } : item);
   next.xp += 2;
-  return discoverCard(record(next, 'quest-complete', `${definition.title} · 완료`, { id }), definition.reward.cardId);
+  const completed = record(next, 'quest-complete', `${definition.title} · 완료`, {
+    id, who: event.who, line: fillLine(definition.completedLine, state.profile),
+  });
+  return discoverCard(completed, definition.reward.cardId);
 }
 
 export function advanceDay(state) {
@@ -115,25 +137,36 @@ export function advanceDay(state) {
   return { ...settled, day: state.day + 1, date: calendarDay(state.date, 1), actions: dailyActions };
 }
 
-export function roomFor({ mind, relations, dream, balance, flags = [], cards = [], moved = false }) {
+export function storyFacts(state) {
+  const resolved = state.events.filter(event => event.status === 'resolved');
+  return {
+    seenEvents: state.events.map(event => event.cardId).filter(Boolean),
+    resolvedEvents: resolved.map(event => event.cardId),
+    choices: resolved.map(event => `${event.cardId}:${event.choiceId}`),
+    completedQuests: state.quests.filter(quest => quest.status === 'completed').map(quest => quest.cardId),
+    missedQuest: state.quests.some(quest => quest.status === 'missed'),
+    practiced: practiceCount(state) > 0,
+  };
+}
+
+export function roomFor(state, projected = null, alerts = []) {
+  const { mind } = projected || state;
   const mood = mind < 30 ? 'tired' : mind >= 60 ? 'good' : 'normal';
-  const objects = [
-    [balance < 150000, 'notice'], [dream >= 44, 'prints'], [relations.yuri >= 55, 'frame'],
-    [relations.mom >= 58, 'lunch'], [flags.includes('editing'), 'sticker'], [dream >= 70, 'receipt'],
-    [moved, 'packed-box'], [cards.length > 0, 'campus-postcard'],
-  ];
-  return { mood, objects: objects.filter(([visible]) => visible).map(([, id]) => id) };
+  const items = projected ? roomItems.future : roomItems.present;
+  const context = { facts: storyFacts(state), alertIds: alerts.map(alert => alert.id) };
+  return { mood, objects: items.filter(item => matches(context, item.when)).map(item => item.id) };
 }
 
 export function progressOf(state) {
-  return { level: levelFor(state.xp), unlocks: unlocksFor(state.xp), room: roomFor({ ...state, balance: state.money.balance }) };
+  return { level: levelFor(state.xp), unlocks: unlocksFor(state.xp), room: roomFor(state) };
 }
 
 export function practiceCount(state) {
   const activities = state.journal.filter(entry => entry.action === 'activity' && freeActions[entry.id]?.practice).length;
   const events = state.events.filter(event => event.status === 'resolved' &&
     eventsById[event.cardId].choices.some(choice => choice.id === event.choiceId && choice.practice)).length;
-  return activities + events;
+  const quests = state.quests.filter(quest => quest.status === 'completed' && eventsById[quest.cardId].quest.practice).length;
+  return activities + events + quests;
 }
 
 export const serialize = state => JSON.stringify(state);
@@ -168,5 +201,6 @@ export function deserialize(text) {
       !entriesAre(quests, quest => quest && questStatuses.has(quest.status) && Object.hasOwn(eventsById, quest.cardId) && eventsById[quest.cardId].quest &&
         events.some(event => event.id === quest.id && event.cardId === quest.cardId && event.status === 'quest' && quest.dueDay === event.day + eventsById[quest.cardId].quest.dueInDays)) ||
       !unique(quests.map(quest => quest.id))) throw new TypeError('Invalid event or quest save data');
-  return { ...state, config: normalized };
+  const mapped = cards.map(id => id === 'mock-campus-card' ? 'campus_scholarship' : id);
+  return { ...state, profile: { ...route.profile, ...state.profile }, cards: [...new Set(mapped)], config: normalized };
 }
