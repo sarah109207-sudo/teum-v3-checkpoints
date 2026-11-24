@@ -1,0 +1,34 @@
+:root { color-scheme: light; font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif; color: #2d3635; background: #48424a; }
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: grid; justify-items: center; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:active { transform: scale(.96); }
+button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline-offset: 3px; }
+[hidden] { display: none !important; }
+#preview { width: 100%; max-width: 620px; height: 100vh; height: 100dvh; min-height: 440px; position: relative; overflow: hidden; isolation: isolate; background: #b8afb1; }
+#world { position: absolute; inset: 0; touch-action: none; outline-offset: -3px; }
+#world canvas { display: block; width: 100%; height: 100%; }
+.location { position: absolute; top: max(19px, env(safe-area-inset-top)); left: 16px; display: flex; gap: 8px; align-items: center; padding: 7px 11px 7px 7px; border: 1px solid #fff5eaba; border-radius: 15px; background: #faf4e9eb; box-shadow: 0 6px 21px #50414c25; pointer-events: none; }
+.wordmark { display: grid; place-items: center; width: 33px; height: 33px; font-size: 17px; font-weight: 900; letter-spacing: -.08em; color: #f8f2e9; background: #59726e; border-radius: 10px; }
+.location p, .location h1 { margin: 0; white-space: nowrap; }
+.location p { font-size: 10px; font-weight: 700; color: #5e6e69; }
+.location h1 { font-size: 15px; font-weight: 800; letter-spacing: -.07em; }
+.mini { position: absolute; top: max(17px, env(safe-area-inset-top)); right: 15px; width: 108px; padding: 5px 5px 4px; background: #faf5eaed; border: 1px solid #fffcf4; border-radius: 17px; box-shadow: 0 6px 20px #50414c38; }
+.mini-title { display: flex; justify-content: space-between; padding: 3px 5px 5px; font-size: 10px; font-weight: 800; }
+.mini-title span:last-child { color: #617370; }
+#minimap { width: 100%; display: block; background: #d9d1c3; border-radius: 11px; }
+.quest-pin { position: absolute; pointer-events: none; display: grid; place-items: center; transform: translate(-50%, -100%); width: 32px; height: 37px; padding-bottom: 5px; background: #7b4735; color: #fff0c7; border: 2px solid #fff0d0; border-radius: 13px; box-shadow: 0 6px 14px #36291f48; font-size: 24px; line-height: 1; font-weight: 900; z-index: 2; }
+.quest-pin::after { content: ''; width: 7px; height: 7px; position: absolute; left: 50%; bottom: -5px; border: solid #fff0d0; border-width: 0 2px 2px 0; background: #7b4735; transform: translateX(-50%) rotate(45deg); }
+#look-actions { position: absolute; right: 15px; bottom: calc(86px + env(safe-area-inset-bottom)); z-index: 3; }
+.control { min-width: 69px; min-height: 59px; padding: 6px 6px; display: grid; justify-items: center; align-content: center; gap: 3px; font-size: 11px; font-weight: 800; background: #faf3e9f2; border: 1px solid #fff8e8; border-radius: 16px; box-shadow: 0 6px 16px #3b35413b; }
+.control svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.control[aria-pressed='true'] { color: #f8f6e9; background: #4d6863; border-color: #8ca49c; }
+.bottom { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); left: 15px; right: 15px; display: grid; place-items: center; gap: 5px; pointer-events: none; }
+.bottom p { margin: 0; }
+#mode { font-size: 10px; font-weight: 730; letter-spacing: .02em; color: #f9f5ee; background: #504950e6; border: 1px solid #ffffff33; padding: 4px 9px 5px; border-radius: 20px; }
+#hint { font-size: 11px; color: #302f31; border-radius: 16px; padding: 5px 10px; background: #f8f1e8e6; box-shadow: 0 4px 15px #4b374129; font-weight: 730; }
+.primary { pointer-events: auto; min-height: 46px; padding: 0 25px; color: #fcf5e8; background: #405e58; border: 1px solid #cdd6c2; border-radius: 15px; box-shadow: 0 5px 14px #45414347; font-weight: 790; }
+[data-view='inside'] .mini { display: none; }
+#unavailable { position: absolute; inset: 0; display: grid; place-content: center; background: #f4ece3; padding: 2rem; text-align: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+@media (max-width: 359px) { .mini { width: 92px; } .location { left: 10px; } #look-actions { right: 10px; } }

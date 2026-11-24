@@ -1,0 +1,301 @@
+import * as T from 'three';
+import { block, clay, group, object, oval, rounded, tube } from './model.mjs';
+
+const churchWhite = clay('#e0cbb8');
+const grayStone = clay('#b8a9a8');
+const ledge = clay('#c7b8b4');
+const lavenderRoof = clay('#a89fa7');
+const mortar = clay('#b0878e');
+const jade = clay('#727f69');
+const doorInset = clay('#607163');
+const glass = clay('#879b9d', { roughness: .34, metalness: .06 });
+const darkGlass = clay('#637577', { roughness: .40 });
+const rubber = clay('#5c5258');
+const hardware = clay('#dec5b7', { roughness: .50, metalness: .08 });
+const soil = clay('#aa8d79');
+const greens = ['#96a880', '#a9ab82', '#8e9c78', '#b1b592'].map(color => clay(color));
+const transform = new T.Object3D();
+export const roomEntry = new T.Vector3(-.18, 0, -.46);
+
+function texture(size, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  draw(canvas.getContext('2d'), size);
+  return new T.CanvasTexture(canvas);
+}
+
+const grain = texture(128, (ctx, size) => {
+  const data = ctx.createImageData(size, size);
+  let state = 77;
+  for (let i = 0; i < data.data.length; i += 4) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const value = 122 + (state >>> 28) * 2;
+    data.data.set([value, value, value, 255], i);
+  }
+  ctx.putImageData(data, 0, 0);
+});
+grain.wrapS = grain.wrapT = T.RepeatWrapping;
+grain.repeat.set(2, 2);
+
+const shadowTexture = texture(96, (ctx, size) => {
+  const center = size / 2;
+  const tint = ctx.createRadialGradient(center, center, 0, center, center, center);
+  tint.addColorStop(0, 'rgba(60,43,48,0.68)');
+  tint.addColorStop(.42, 'rgba(65,49,55,0.40)');
+  tint.addColorStop(1, 'rgba(65,49,55,0)');
+  ctx.fillStyle = tint;
+  ctx.fillRect(0, 0, size, size);
+});
+shadowTexture.colorSpace = T.SRGBColorSpace;
+
+export function contact(parent, width, depth, x, z, opacity = .8) {
+  const material = new T.MeshBasicMaterial({ map: shadowTexture, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const footprint = new T.Mesh(new T.PlaneGeometry(width, depth), material);
+  footprint.rotation.x = -Math.PI / 2;
+  footprint.position.set(x, .014, z);
+  footprint.renderOrder = 2;
+  parent.add(footprint);
+  return footprint;
+}
+
+function lights(scene, indoors) {
+  scene.add(new T.HemisphereLight('#f6edf2', indoors ? '#b8a194' : '#b7acb7', indoors ? 2.06 : 2.16));
+  const sun = new T.DirectionalLight(indoors ? '#fff3dd' : '#fff1df', indoors ? 1.35 : 2.0);
+  sun.position.set(-5, 10, 7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -12, right: 12, bottom: -12, top: 12, near: .5, far: 34 });
+  sun.shadow.normalBias = .027;
+  sun.shadow.bias = -.00012;
+  sun.shadow.radius = 3.6;
+  scene.add(sun);
+  const bounce = new T.DirectionalLight('#c6d4ec', indoors ? .31 : .40);
+  bounce.position.set(3, 4, -7);
+  scene.add(bounce);
+}
+
+function windowFrame(parent, x, y, z, width, height, rotation = 0) {
+  const frame = group(parent, x, y, z);
+  frame.rotation.y = rotation;
+  block(frame, churchWhite, [width + .14, height + .14, .133], [0, 0, 0], .067);
+  block(frame, darkGlass, [width - .014, height, .035], [0, 0, .072], .032);
+  block(frame, glass, [width - .08, height - .10, .025], [0, .005, .094], .020);
+  block(frame, churchWhite, [.046, height + .01, .06], [0, 0, .111], .012);
+  block(frame, ledge, [width + .22, .080, .200], [0, -height / 2 - .058, .043], .035);
+  const glimmer = clay('#aec2bd');
+  block(frame, glimmer, [width * .31, .022, .014], [-width * .23, height * .30, .114], .007).rotation.z = -.1;
+  return frame;
+}
+
+function brickwork(parent, width, depth) {
+  const base = clay('#ffffff', { bumpMap: grain, bumpScale: .021 });
+  const tints = ['#bc8d96', '#c1949c', '#bd8c94', '#c49ba0', '#bf9096', '#c2969d', '#bc929b'].map(value => new T.Color(value));
+  const surfaces = [[width, 0, depth / 2], [depth, Math.PI / 2, width / 2], [depth, -Math.PI / 2, width / 2]];
+  for (const [span, rotation, front] of surfaces) {
+    const wall = group(parent);
+    wall.rotation.y = rotation;
+    const perRow = Math.ceil(span / .55) + 1, rows = 14, cells = [];
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < perRow; col++) {
+        const x = -span / 2 + col * .55 - (row % 2 ? .275 : 0);
+        const left = Math.max(-span / 2 + .017, x + .007);
+        const right = Math.min(span / 2 - .017, x + .544);
+        if (right - left > .052) cells.push({ i: row, col, mid: (left + right) / 2, width: right - left });
+      }
+    }
+    const bricks = new T.InstancedMesh(rounded(.55, .256, .077, .019), base, cells.length);
+    bricks.castShadow = bricks.receiveShadow = true;
+    cells.forEach(({i, col, mid, width}, index) => {
+      transform.position.set(mid, .28 + i * .267, front);
+      transform.scale.set(width / .55, 1, 1);
+      transform.updateMatrix();
+      bricks.setMatrixAt(index, transform.matrix);
+      bricks.setColorAt(index, tints[(i * 53 + col * 17 + i * col) % tints.length]);
+    });
+    wall.add(bricks);
+  }
+}
+
+function rooftop(parent, w, d, top, pastel) {
+  block(parent, pastel || ledge, [w + .16, .18, d + .16], [0, top - .08, 0], .07);
+  block(parent, lavenderRoof, [w - .12, .061, d - .12], [0, top + .003, 0], .023);
+  for (const side of [-1, 1]) {
+    block(parent, pastel || ledge, [w + .23, .21, .15], [0, top + .080, side * (d / 2 + .028)], .06);
+    block(parent, pastel || ledge, [.15, .21, d - .050], [side * (w / 2 + .031), top + .080, 0], .06);
+  }
+}
+
+function frontDoor(parent, x, z) {
+  const front = group(parent, x, 0, z);
+  block(front, grayStone, [1.46,.13,.70], [0,.083,.33], .044);
+  block(front, churchWhite, [1.36,.125,.48], [0,.183,.229], .039);
+  block(front, churchWhite, [1.31,1.92,.147], [0,1.15,.026], .055);
+  block(front, jade, [.986,1.72,.122], [0,1.13,.110], .045);
+  block(front, doorInset, [.832,1.52,.051], [0,1.13,.183], .035);
+  block(front, glass, [.730,1.04,.052], [0,1.28,.201], .029);
+  block(front, jade, [.757,.400,.070], [0,.531,.203], .032);
+  block(front, jade, [.759,.048,.072], [0,1.722,.197], .016);
+  tube(front, hardware, [[.31,.918,.215],[.31,.955,.265],[.31,1.113,.265],[.31,1.151,.215]], .019);
+  block(front, ledge, [1.53,.19,.43], [0,2.16,.152], .073);
+  block(front, rubber, [.137,.230,.084], [.631,1.10,.130], .026);
+  block(front, glass, [.088,.048,.012], [.631,1.158,.175], .011);
+  for (let row = 0; row < 3; row++) for (let column = 0; column < 3; column++) {
+    block(front, hardware, [.014,.014,.008], [.604 + column * .025,1.112 - row * .026,.178], .003);
+  }
+}
+
+function building(parent, info) {
+  const { x, z, w, d, h, color, primary = false } = info;
+  const house = group(parent, x, 0, z);
+  block(house, primary ? mortar : clay(color, { bumpMap: grain, bumpScale: .013 }), [w, h, d], [0, h / 2 + .05, 0], .081);
+  if (primary) brickwork(house, w, d);
+  block(house, grayStone, [w + .11,.18,d + .11], [0,.10,0], .040);
+  rooftop(house, w, d, h + .10, !primary && churchWhite);
+  const front = d / 2 + .073;
+  const top = primary ? 3.08 : h * .74;
+  windowFrame(house, -w * .26, top, front, 1.06,.82);
+  windowFrame(house, w * .23, top, front, 1.02,.82);
+  windowFrame(house, -w * .26, 1.38, front, 1.06,.82);
+  windowFrame(house, w / 2 + .075, top,-d * .03, .89,.80, Math.PI / 2);
+  windowFrame(house, w / 2 + .075, 1.36,-d * .03, .89,.80, Math.PI / 2);
+  frontDoor(house, primary ? roomEntry.x - x : w * .19, front);
+  if (primary) {
+    const corner = w / 2 - .165;
+    tube(house, churchWhite, [[corner,h+.065,front],[corner,h-.13,front+.067],[corner,2.88,front+.073],[corner,1.15,front+.074],[corner,.39,front+.073],[corner-.12,.25,front+.085],[corner-.135,.06,front+.09]], .052, 12);
+    for (const level of [.50,1.49,2.52,3.48]) oval(house, ledge, [.073,.038,.061], [corner,level,front+.071]);
+    block(house, grayStone, [.235,.307,.14], [corner-.176,.91,front+.059], .034);
+    block(house, ledge, [.177,.158,.022], [corner-.176,.93,front+.14], .028);
+  }
+}
+
+function planter(parent, x, z, size = 1) {
+  const plant = group(parent, x, 0, z);
+  plant.scale.setScalar(size);
+  block(plant, ledge, [1.19,.14,.61], [0,.062,0], .065);
+  block(plant, soil, [1.07,.035,.49], [0,.143,0], .05);
+  for (const [cx, cz, height, width] of [[-.24, .02, .44, .17],[.22, .04, .27, .11]]) {
+    for (let i = 0; i < 9; i++) {
+      const angle = i * 2.399, distance = .11 + .035 * (i % 3);
+      const leaf = oval(plant, greens[i % greens.length], [width * (.75 + .10 * (i % 4)), height * .54, width * .80],
+        [cx + Math.cos(angle) * distance, .26 + height * (.13 + (i % 3) * .12), cz + Math.sin(angle) * distance]);
+      leaf.rotation.set(Math.sin(angle) * .62, angle, -Math.cos(angle) * .41);
+    }
+  }
+}
+
+export const parcels = [
+  { x: -1.30, z: -2.85, w: 3.77, d: 3.10, h: 3.92, color: '#c1949c', primary: true },
+  { x: -5.69, z: -3.78, w: 3.80, d: 3.42, h: 3.37, color: '#d5c4a6' },
+  { x: 3.86, z: -4.09, w: 3.75, d: 3.78, h: 3.89, color: '#bcc5ae' },
+  { x: 8.86, z: -5.00, w: 3.60, d: 3.60, h: 3.65, color: '#c1bdbe' },
+];
+
+export function streetScene() {
+  const scene = new T.Scene();
+  scene.background = new T.Color('#b9afb4');
+  scene.fog = new T.Fog('#c7bbbd', 15, 46);
+  lights(scene, false);
+  block(scene, clay('#9f949e', { bumpMap: grain, bumpScale: .023 }), [65,.25,44], [0,-.126,3], .035);
+  block(scene, grayStone, [35,.16,2.12], [1,.033,-.86], .04);
+  const tiles = new T.InstancedMesh(rounded(.56,.045,.44,.018), clay('#ffffff', { bumpMap: grain, bumpScale: .013 }), 224);
+  tiles.receiveShadow = true;
+  const tileColors = ['#bdadb0','#c3b4b5','#c2afb0','#b7a8ac','#c5b7b9'].map(value => new T.Color(value));
+  for (let i = 0; i < tiles.count; i++) {
+    const row = Math.floor(i / 56), col = i % 56;
+    transform.position.set(-14.9 + col * .565 + (row % 2) * .287, .127, -1.56 + row * .447);
+    transform.scale.setScalar(1);
+    transform.updateMatrix();
+    tiles.setMatrixAt(i, transform.matrix);
+    tiles.setColorAt(i, tileColors[(row * 53 + col * 7 + col * row) % tileColors.length]);
+  }
+  scene.add(tiles);
+  for (let i = -16; i < 18; i++) block(scene, ledge, [.87,.164,.16], [i * .882,.079,.194], .042);
+  const paint = clay('#bcaaa9');
+  block(scene, paint, [33,.008,.054], [0,.001,.42], .003).castShadow = false;
+  const hatch = object(scene, new T.CylinderGeometry(.22,.22,.015,32), clay('#857882'), 1.51,.009,.89);
+  hatch.castShadow = false;
+  const rim = object(scene, new T.TorusGeometry(.184,.011,7,28), grayStone, 1.51,.018,.89);
+  rim.rotation.x = -Math.PI / 2;
+  for (let i = -3; i <= 3; i++) block(scene, rubber, [.23,.008,.014], [1.51,.022,.89 + i * .037], .004).rotation.y = .16;
+  parcels.forEach(info => building(scene, info));
+  planter(scene, -1.95,-.43, .85);
+  planter(scene, 1.54,-.68, .86);
+  planter(scene, 3.75,-1.33, 1);
+  return scene;
+}
+
+function paperLabel(title, lines, paperColor = '#efe3cd') {
+  const painted = texture(384, (ctx, size) => {
+    ctx.fillStyle = paperColor;
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#48645b';
+    ctx.fillRect(36, 48, 312, 7);
+    ctx.font = 'bold 37px Malgun Gothic, sans-serif';
+    ctx.fillText(title, 37, 112);
+    ctx.fillStyle = '#5a5551';
+    ctx.font = '24px Malgun Gothic, sans-serif';
+    lines.forEach((line, index) => ctx.fillText(line, 37, 178 + index * 49));
+  });
+  painted.colorSpace = T.SRGBColorSpace;
+  return new T.MeshBasicMaterial({ map: painted });
+}
+
+export function insideScene() {
+  const scene = new T.Scene();
+  scene.background = new T.Color('#c7b9b2');
+  lights(scene, true);
+  const walls = clay('#d4c3b2', { bumpMap: grain, bumpScale: .013 });
+  const trim = clay('#b28e7d');
+  const cream = clay('#e6d6c2');
+  const green = clay('#81948a');
+  const greenDark = clay('#5c7470');
+  block(scene, walls, [4.54,2.95,.21], [0,1.48,-2.12], .046);
+  block(scene, walls, [.20,2.95,5.3], [-2.20,1.48,.34], .044);
+  block(scene, walls, [.20,2.95,5.3], [2.20,1.48,.34], .044);
+  block(scene, cream, [4.39,.17,5.34], [0,2.98,.34], .031).castShadow = false;
+  block(scene, churchWhite, [.77,.083,.30], [0,2.866,-.66], .03).castShadow = false;
+  block(scene, trim, [4.39,.15,.15], [0,.12,-1.99], .025);
+  block(scene, trim, [.13,.15,5.10], [-2.09,.12,.36], .025);
+  block(scene, clay('#b49888'), [4.28,.160,5.0], [0,-.047,.32], .030);
+  const tileMats = ['#c5ab9b','#cbb1a0','#c7ad9e','#c6aea0'].map(value => clay(value));
+  for (let row = 0; row < 10; row++) for (let i = 0; i < 9; i++) {
+    block(scene, tileMats[(i * 7 + row * 11) % tileMats.length], [.461,.047,.477], [-1.901 + i * .475,.052,-1.82 + row * .486], .014);
+  }
+  const board = group(scene, -.72, 1.62, -1.93);
+  block(board, trim, [1.79,1.10,.122], [0,0,0], .062);
+  block(board, greenDark, [1.63,.94,.070], [0,0,.079], .030);
+  block(board, green, [1.49,.81,.009], [0,0,.121], .022);
+  const title = object(board, new T.PlaneGeometry(.62,.33), paperLabel('공용 게시판', []), -.34,.23,.134);
+  title.rotation.z = -.018;
+  const left = object(board, new T.PlaneGeometry(.55,.5), paperLabel('분리배출', ['품목별로 모아 주세요.'], '#eee2c9'), -.36,-.145,.139);
+  left.rotation.z = .025;
+  const right = object(board, new T.PlaneGeometry(.59,.60), paperLabel('자전거', ['거치대에 두어요.'], '#e6d2bb'), .349,-.061,.139);
+  right.rotation.z = -.064;
+  for (const [x, y] of [[-.35,.35],[-.36,.082],[.339,.213]]) oval(board, churchWhite, [.021,.020,.013], [x,y,.154]);
+  block(scene, trim, [1.84,.156,.61], [-.83,.297,-1.63], .045);
+  for (const side of [-1, 1]) block(scene, trim, [.12,.307,.48], [-.83 + side * .72,.176,-1.60], .030);
+  for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) {
+    const at = [-1.76 + c * .28,.611 + r * .207,-1.916];
+    block(scene, green, [.267,.188,.18], at, .028);
+    block(scene, greenDark, [.128,.015,.012], [at[0],at[1]+.035,-1.813], .006);
+  }
+  const stair = [.87,1.84];
+  for (let step = 0; step < 5; step++) {
+    const height = .18 * (step + 1);
+    block(scene, cream, [1.33,height,.33], [1.33,height / 2 + .061,-.28 - step * .319], .035);
+  }
+  tube(scene, greenDark, [[stair[0],.212,-.16],[stair[0],.84,-.16],[stair[0],1.14,-.79],[stair[0],1.56,-1.52]], .032);
+  tube(scene, greenDark, [[stair[0],.67,-.92],[stair[0],1.245,-.92]], .029);
+  const metalDoor = group(scene, -2.08, 1.11, -.72);
+  metalDoor.rotation.y = Math.PI / 2;
+  block(metalDoor, green, [1.0,2.05,.102], [0,0,0], .048);
+  block(metalDoor, greenDark, [.78,1.83,.046], [0,0,.068], .039);
+  block(metalDoor, hardware, [.043,.143,.052], [.289,-.112,.116], .017);
+  block(scene, greenDark, [1.13,.020,.52], [0,.082,1.81], .010);
+  planter(scene, -1.72,-1.43,.54);
+  // A warm light near the open entrance softens the surfaces facing the camera.
+  const lamp = new T.PointLight('#ffe3bc', 11, 6, 2);
+  lamp.position.set(-.90,2.61,1.31);
+  scene.add(lamp);
+  return scene;
+}
