@@ -33,24 +33,32 @@ export function trial(seed, date = '2026-11-24') {
   return { state, days, future, ending: nameEnding(future) };
 }
 
-export function distribution(count = 1000) {
+export function samplePopulation(count = 1000) {
   const endings = Object.fromEntries(endingTitles.map(title => [title, 0]));
-  for (let seed = 1; seed <= count; seed += 1) endings[trial(seed).ending] += 1;
-  return endings;
+  const levels = [0, 0, 0, 0];
+  for (let seed = 1; seed <= count; seed += 1) {
+    const run = trial(seed);
+    endings[run.ending] += 1;
+    levels[run.days.at(-1).level - 1] += 1;
+  }
+  return { endings, levels };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const seed = Number(process.argv[2] ?? 390);
   const { state, days, future, ending } = trial(seed, krDay());
-  const outcomes = distribution();
+  const { endings, levels } = samplePopulation();
   const won = n => `${new Intl.NumberFormat('ko-KR').format(n)}원`;
   console.log('엔딩 분포 · 1,000회');
-  for (const [title, count] of Object.entries(outcomes)) console.log(`${title}  ${count}회 (${(count / 10).toFixed(1)}%)`);
-  console.log(`\n${state.profile.name}의 3일 · 씨앗 ${seed}`);
-  for (const { day, date, balance, mind, level, entries } of days) {
+  for (const [title, count] of Object.entries(endings)) console.log(`${title}  ${count}회 (${(count / 10).toFixed(1)}%)`);
+  console.log('\n3일차 종료 생활 Lv');
+  levels.forEach((count, index) => console.log(`Lv ${index + 1}  ${count}회 (${(count / 10).toFixed(1)}%)`));
+  console.log(`\n고세종 페르소나 · ${state.profile.name}의 3일 · 씨앗 ${seed}`);
+  console.log(`만 ${state.profile.age}세 · ${state.profile.region} · ${state.profile.school} · ${state.profile.housing} 자취 · ${state.profile.job} 병행 · 소득 모름`);
+  for (const { day, date, balance, level, entries } of days) {
     console.log(`\n${day}일차 ${date}`);
     for (const entry of entries) console.log(`- ${entry.line ?? entry.label}`);
-    console.log(`  잔액 ${won(balance)} / 마음 ${mind} / 생활 Lv ${level}`);
+    console.log(`  잔액 ${won(balance)} / 생활 Lv ${level}`);
   }
   console.log(`\n1년 뒤 · ${ending} · 잔액 ${won(future.ledger.at(-1).balance)}`);
   for (const alert of future.alerts) console.log(`- ${alert.month} ${alert.title}`);

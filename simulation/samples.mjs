@@ -4,11 +4,11 @@ export const sampleProfile = Object.freeze({
 });
 
 const options = {
-  study: { label: '빈 편집실에서 영상 연습', effects: { dream: [13, 20], mind: [-4, 3] }, add: ['editing'] },
+  study: { label: '빈 편집실에서 영상 연습', effects: { dream: [13, 20], mind: [-4, 3] }, add: ['editing'], practice: true },
   extraShift: { label: '알바 마감 근무 늘리기', effects: { 'money.balance': [42000, 67000], 'money.income': [29000, 77000], mind: [-12, -6] } },
   catchUp: { label: '유리랑 밥 먹으면서 얘기하기', effects: { 'relations.yuri': [13, 21], 'money.balance': [-14000, -8000], mind: [2, 7] }, add: ['kept-in-touch'] },
   rest: { label: '집에서 잘 쉬기', effects: { mind: [10, 16] }, milestone: 'rest' },
-  opinion: { label: '캠퍼스 소식에 의견 남기기', effects: { dream: [3, 6] }, milestone: 'opinion' },
+  opinion: { label: '캠퍼스 소식에 의견 남기기', milestone: 'opinion' },
 };
 
 export const freeActions = Object.freeze(options);
@@ -30,7 +30,7 @@ export const eventDeck = [
     when: state => state.profile.status === '대학생', weight: () => 3, cooldown: 2,
     quest: {
       title: '캠퍼스 게시판 한 컷', dueInDays: 1, actionCost: 1,
-      effects: { dream: [9, 13], 'relations.yuri': [6, 11] },
+      effects: { dream: [4, 8], 'relations.yuri': [6, 11] },
       reward: { cardId: 'mock-campus-card', label: '장학금' },
     },
   },
@@ -70,7 +70,7 @@ export const forecastDeck = [
   { id: 'overdraft', when: month => month.balance < 0, alert: '잔액 부족 알림', line: '월세날 전에 고정비부터 다시 봐야겠다.', from: 'me' },
   { id: 'lost_contact', when: month => month.relations.yuri < 20, alert: '유리와 마지막 대화', line: '그때 보내려던 답장을 아직도 기억한다.', from: 'yuri' },
   { id: 'burnout', when: month => month.mind < 10, alert: '쉬는 날 메모', line: '다음 주는 하루쯤 그냥 비워 둘래.', from: 'me' },
-  { id: 'first_edit', when: month => month.dream >= 70, alert: '첫 편집 작업 입금', line: '파일 이름에서 ‘최종’이 드디어 빠졌다.', from: 'moon' },
+  { id: 'first_edit', when: (month, state, practice) => practice >= 2 && month.dream >= 70, alert: '첫 편집 작업 입금', line: '파일 이름에서 ‘최종’이 드디어 빠졌다.', from: 'moon' },
   { id: 'missed_quest', when: (month, state) => month.number === 1 && state.quests.some(quest => quest.status === 'missed'),
     alert: '놓친 퀘스트 한 건', line: '계단 옆 게시판은 그날 지나치지 말걸.', from: 'yuri' },
 ];

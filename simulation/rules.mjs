@@ -41,5 +41,5 @@ export function roll(seed, key, [min, max]) {
   return min + Math.floor(chance(seed, key) * (max - min + 1));
 }
 
-export const levelFor = xp => 1 + [2, 4, 6].filter(threshold => xp >= threshold).length;
+export const levelFor = xp => 1 + [2, 5, 8].filter(threshold => xp >= threshold).length;
 export const unlocksFor = xp => Object.entries(exits).filter(([level]) => Number(level) <= levelFor(xp)).map(([, title]) => title);

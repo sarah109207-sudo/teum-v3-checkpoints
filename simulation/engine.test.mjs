@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, progressOf, serialize, takeAction } from './engine.mjs';
+import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, practiceCount, progressOf, serialize, takeAction } from './engine.mjs';
 import { endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
-import { distribution, trial } from './run-sample.mjs';
+import { samplePopulation, trial } from './run-sample.mjs';
 import { eventDeck, forecastDeck } from './samples.mjs';
 
 const game = (overrides = {}) => newGame({ seed: 391, date: '2026-11-24', ...overrides });
@@ -104,7 +104,9 @@ test('daily actions have a floor and rest and opinion milestones cannot be farme
   assert.equal(state.actions, 0);
   assert.strictEqual(takeAction(state, 'study'), state);
   assert.equal(takeAction(advanceDay(state), 'opinion').xp, 2);
-  assert.deepEqual(progressOf({ ...state, xp: 6 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
+  assert.equal(progressOf({ ...state, xp: 4 }).level, 2);
+  assert.equal(progressOf({ ...state, xp: 5 }).level, 3);
+  assert.deepEqual(progressOf({ ...state, xp: 8 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
 });
 
 test('calendar dates, configurable horizons and bounded future room data', () => {
@@ -132,10 +134,34 @@ test('malformed saves fail before gameplay', () => {
   assert.throws(() => deserialize(serialize(corrupt)), TypeError);
 });
 
-test('1,000 distinct seeded three-day runs reach every ending and none exceeds 60%', () => {
-  const counts = distribution(1000);
+test('more shifts alone cannot raise the aspiration or produce the creative ending', () => {
+  let state = game();
+  const dream = state.dream;
+  while (!state.finished) {
+    while (state.actions > 0) state = takeAction(state, 'extraShift');
+    state = advanceDay(state);
+  }
+  assert.equal(state.dream, dream);
+  const workOnly = predict(state);
+  assert.equal(workOnly.months.at(-1).dream, dream);
+  assert.equal(workOnly.keptLearning, false);
+  assert(!workOnly.alerts.some(alert => alert.id === 'first_edit'));
+  assert.notEqual(nameEnding(workOnly), '내 길');
+  assert.equal(takeAction(game(), 'opinion').dream, dream);
+  const one = takeAction(game(), 'study');
+  const two = takeAction(one, 'study');
+  assert.equal(practiceCount(one), 1);
+  assert.equal(predict(one).keptLearning, false);
+  assert.equal(practiceCount(deserialize(serialize(two))), 2);
+  assert.equal(predict(two).keptLearning, true);
+});
+
+test('1,000 seeded three-day runs meet the ending and level targets', () => {
+  const { endings: counts, levels } = samplePopulation(1000);
   assert.deepEqual(Object.keys(counts), endingTitles);
   assert.equal(Object.values(counts).reduce((sum, count) => sum + count), 1000);
-  for (const count of Object.values(counts)) assert(count > 0 && count <= 600);
+  for (const count of Object.values(counts)) assert(count > 0 && count <= 400);
+  assert(counts['평범한 화요일'] >= 50 && counts['평범한 화요일'] <= 100);
+  assert(levels[1] > 500 && levels[2] > 0 && levels[2] <= 200 && levels[3] === 0);
   assert(endingTitles.includes(nameEnding(trial(391).future)));
 });

@@ -1,8 +1,8 @@
-import { roomFor } from './engine.mjs';
+import { practiceCount, roomFor } from './engine.mjs';
 import { calendarMonth, clamp, roll } from './rules.mjs';
 import { forecastDeck } from './samples.mjs';
 
-function runMonth(previous, state, number) {
+function runMonth(previous, state, number, practice) {
   const spread = 1 + (number - 1) / 18;
   const draw = (key, range) => roll(state.seed, `forecast/${number}/${key}`, range);
   const shock = Math.round(draw('expense', [-66000, 34000]) * spread);
@@ -15,7 +15,7 @@ function runMonth(previous, state, number) {
     number, month: calendarMonth(state.date, number), relations,
     balance: previous.balance + state.money.income - state.money.fixed + shock,
     mind: clamp(previous.mind + draw('energy', [-4, 1]) - pressure),
-    dream: clamp(previous.dream + draw('dream', [-1, 2]) + (state.flags.includes('editing') ? 1 : 0)),
+    dream: clamp(previous.dream + (practice === 0 ? 0 : draw('dream', practice === 1 ? [0, 1] : [0, 3]))),
   };
 }
 
@@ -23,12 +23,13 @@ export function predict(state) {
   const months = [];
   const alerts = [];
   const seen = new Set();
+  const practice = practiceCount(state);
   let current = { balance: state.money.balance, relations: state.relations, mind: state.mind, dream: state.dream };
   for (let number = 1; number <= state.config.forecastMonths; number += 1) {
-    current = runMonth(current, state, number);
+    current = runMonth(current, state, number, practice);
     months.push(current);
     for (const event of forecastDeck) {
-      if (seen.has(event.id) || !event.when(current, state)) continue;
+      if (seen.has(event.id) || !event.when(current, state, practice)) continue;
       seen.add(event.id);
       alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line });
     }
@@ -37,7 +38,7 @@ export function predict(state) {
   const firstLost = alerts.find(alert => alert.id === 'lost_contact' || alert.id === 'burnout');
   const room = roomFor({ ...current, flags: state.flags, cards: state.cards, moved: current.balance < 0 });
   return {
-    months, alerts, room,
+    months, alerts, room, keptLearning: practice >= 2,
     ledger: months.map(({ month, balance }) => ({ month, balance })),
     messages: alerts.filter(alert => alert.from !== 'me').map(({ id, month, from, line }) => ({ id, month, from, line })),
     note: lastNote ? { id: lastNote.id, line: lastNote.line } : { id: 'quiet', line: '별일 없는 날도 이렇게 하나씩 남는다.' },
@@ -72,8 +73,8 @@ export const endingTitles = ['평범한 화요일', '지켜낸 돈', '곁에 있
 export function nameEnding(forecast) {
   const { balance, mind, dream, relations } = forecast.months.at(-1);
   if (balance < -260000 || mind < 13) return '다시, 틈';
-  if (dream >= 75) return '내 길';
-  if (relations.yuri >= 55 || relations.mom >= 70) return '곁에 있는 사람';
+  if (forecast.keptLearning && dream >= 75) return '내 길';
+  if (relations.yuri >= 60 || relations.mom >= 75) return '곁에 있는 사람';
   if (balance >= 1050000) return '지켜낸 돈';
   return '평범한 화요일';
 }

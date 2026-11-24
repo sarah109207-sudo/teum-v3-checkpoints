@@ -129,6 +129,13 @@ export function progressOf(state) {
   return { level: levelFor(state.xp), unlocks: unlocksFor(state.xp), room: roomFor({ ...state, balance: state.money.balance }) };
 }
 
+export function practiceCount(state) {
+  const activities = state.journal.filter(entry => entry.action === 'activity' && freeActions[entry.id]?.practice).length;
+  const events = state.events.filter(event => event.status === 'resolved' &&
+    eventsById[event.cardId].choices.some(choice => choice.id === event.choiceId && choice.practice)).length;
+  return activities + events;
+}
+
 export const serialize = state => JSON.stringify(state);
 const integerIn = (value, lower, upper) => Number.isSafeInteger(value) && value >= lower && value <= upper;
 const entriesAre = (values, predicate) => Array.isArray(values) && values.every(predicate);
