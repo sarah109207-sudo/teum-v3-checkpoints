@@ -60,12 +60,11 @@ test('characters, fallback lines and opening are short, unique and data driven',
 test('the default persona gets conditional decisions, with closure and verification separate', () => {
   const labels = Object.fromEntries(reality.cards.map(({ id }) => [id, checkRealityCard(id, route.profile).label]));
   assert.deepEqual(labels, {
-    national_rent: '확인 필요', sejong_edo: '확인 필요', campus_scholarship: '맞을 수 있음',
-    sejong_supporters: '확인 필요', sejong_jobs: '확인 필요', sejong_savings: '지금은 아님',
+    national_rent: '확인 필요', sejong_edo: '확인 필요', campus_scholarship: '확인 필요',
+    sejong_supporters: '확인 필요', sejong_jobs: '확인 필요', sejong_savings: '확인 필요',
     sejong_transit: '확인 필요', seoul_rent: '지금은 아님', move_seoul: '지금은 아님', scan: '확인 필요',
   });
   const local = checkRealityCard('sejong_savings', route.profile);
-  assert(local.storyExcluded);
   assert.equal(local.sourceReview, '확인 필요');
   assert.match(local.status, /모집 종료/);
   assert.equal(local.checks.find(check => check.field === 'incomeBand').result, null);
@@ -77,13 +76,13 @@ test('the default persona gets conditional decisions, with closure and verificat
 
 test('Seoul opens through the planning event without implying that the player already moved', () => {
   const initial = start(16);
-  assert.deepEqual(availableCardIds(initial), []);
+  assert.deepEqual(availableCardIds(initial), ['campus_scholarship']);
   assert.strictEqual(discoverCard(initial, 'seoul_rent'), initial);
   const offer = drawEvent(initial, 'morning');
   assert.equal(offer.events[0].cardId, 'seoul_tab');
-  assert.deepEqual(availableCardIds(offer), ['seoul_rent', 'move_seoul', 'scan']);
+  assert.deepEqual(availableCardIds(offer), ['seoul_rent', 'move_seoul', 'scan', 'campus_scholarship']);
   const declined = chooseQuest(offer, offer.quests[0].id, 'declined');
-  assert.deepEqual(availableCardIds(declined), ['seoul_rent', 'move_seoul', 'scan']);
+  assert.deepEqual(availableCardIds(declined), ['seoul_rent', 'move_seoul', 'scan', 'campus_scholarship']);
   const saved = discoverCard(declined, 'scan');
   assert.deepEqual(saved.cards, ['scan']);
   assert.strictEqual(discoverCard(saved, 'scan'), saved);

@@ -1,32 +1,41 @@
 import { pathToFileURL } from 'node:url';
 import { randomInt } from 'node:crypto';
-import { advanceDay, chooseEvent, chooseQuest, completeQuest, drawEvent, newGame, progressOf, takeAction } from './engine.mjs';
+import { actionUsed, activityOptions, advanceDay, availableCardIds, canComplete, canReply, chooseEvent, chooseQuest, completeQuest, drawForDay, newGame, progressOf, readCard, takeAction, visitPlace } from './engine.mjs';
 import { endingTitles, nameEnding, predict } from './forecast.mjs';
 import { chance } from './rules.mjs';
-import { characters, eventsById, freeActions, route, storySlots } from './content.mjs';
+import { characters, eventsById, forecastDeck, route } from './content.mjs';
 import { realityById } from './eligibility.mjs';
 
-const actionIds = Object.keys(freeActions);
 const krDay = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format();
 
-export function trial(seed, date = '2026-11-24') {
+export function trial(seed, date = '2026-11-25', { declineAll = false } = {}) {
   let state = newGame({ seed, date });
   const days = [];
   const choose = (key, possibilities) => possibilities[Math.floor(chance(seed, `trial/${key}`) * possibilities.length)];
   while (!state.finished) {
     const { day, date } = state;
-    for (const slot of storySlots) {
-      state = drawEvent(state, slot);
-      const event = state.events.find(item => item.id === `${day}:${slot}`);
-      if (event.status === 'quest') state = chooseQuest(state, event.id, choose(event.id, ['accepted', 'deferred', 'declined']));
-      if (event.status === 'pending' && state.actions > 0) {
-        const choice = choose(event.id, [...eventsById[event.cardId].choices, null]);
-        if (choice) state = chooseEvent(state, event.id, choice.id);
+    while (state.actions > 0) {
+      state = drawForDay(state);
+      for (const quest of state.quests.filter(item => item.status === 'found')) {
+        state = chooseQuest(state, quest.id, declineAll ? 'declined' : choose(quest.id, ['accepted', 'deferred', 'declined']));
       }
+      const current = state;
+      const options = Object.keys(activityOptions(current)).filter(id => !actionUsed(current, `action:${id}`))
+        .map(id => () => takeAction(current, id));
+      const fresh = availableCardIds(current).filter(id => !current.cards.includes(id));
+      const card = fresh.find(id => id === 'campus_scholarship') || fresh[0];
+      const key = `${day}/${current.actions}`;
+      if (card && !actionUsed(current, 'search')) options.push(() => readCard(current, card));
+      if (card && !actionUsed(current, 'visit:center')) options.push(() => readCard(visitPlace(current, 'center'), card, 'board'));
+      for (const event of current.events.filter(event => event.status === 'pending' && event.day === day)) {
+        for (const choice of eventsById[event.cardId].choices.filter(choice => canReply(current, event, choice))) {
+          options.push(() => chooseEvent(current, event.id, choice.id));
+        }
+      }
+      for (const quest of current.quests.filter(quest => canComplete(current, quest))) options.push(() => completeQuest(current, quest.id));
+      state = choose(key, options)();
+      if (state === current) throw new Error(`Trial failed to spend action at ${key}`);
     }
-    const accepted = state.quests.find(quest => quest.status === 'accepted');
-    if (accepted && chance(seed, `trial/${day}/complete`) > .23) state = completeQuest(state, accepted.id);
-    while (state.actions > 0) state = takeAction(state, choose(`${day}/${state.actions}`, actionIds));
     state = advanceDay(state);
     days.push({ day, date, balance: state.money.balance, mind: state.mind, level: progressOf(state).level, entries: state.journal.filter(entry => entry.day === day) });
   }
@@ -37,22 +46,32 @@ export function trial(seed, date = '2026-11-24') {
 export function samplePopulation(count = 1000) {
   const endings = Object.fromEntries(endingTitles.map(title => [title, 0]));
   const levels = [0, 0, 0, 0];
+  const futureEvents = Object.fromEntries(forecastDeck.map(card => [card.id, 0]));
+  let discoveries = 0;
+  let discoveriesWithoutQuests = 0;
   for (let seed = 1; seed <= count; seed += 1) {
     const run = trial(seed);
     endings[run.ending] += 1;
     levels[run.days.at(-1).level - 1] += 1;
+    discoveries += Number(run.state.cards.length > 0);
+    discoveriesWithoutQuests += Number(trial(seed, undefined, { declineAll: true }).state.cards.length > 0);
+    for (const alert of run.future.alerts) futureEvents[alert.id] += 1;
   }
-  return { endings, levels };
+  return { endings, levels, futureEvents, discoveries, discoveriesWithoutQuests };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const requested = process.argv.slice(2).map(Number);
-  const seeds = requested.length ? requested : Array.from({ length: 5 }, () => randomInt(1, 2 ** 32));
-  const { endings, levels } = samplePopulation();
+  const seeds = requested.length ? requested : Array.from({ length: 2 }, () => randomInt(1, 2 ** 32));
+  const { endings, levels, futureEvents, discoveries, discoveriesWithoutQuests } = samplePopulation();
   const won = n => `${new Intl.NumberFormat('ko-KR').format(n)}원`;
   console.log('## 엔딩 분포 · 1,000회\n\n| 엔딩 | 횟수 | 비율 |\n|---|---:|---:|');
   for (const [title, count] of Object.entries(endings)) console.log(`| ${title} | ${count} | ${(count / 10).toFixed(1)}% |`);
   console.log('\n3일차 종료 생활 Lv · ' + levels.map((count, index) => `Lv ${index + 1} ${count}회`).join(' · '));
+  console.log(`\n현실 카드 1장 이상 발견 · ${discoveries}회 (${(discoveries / 10).toFixed(1)}%)`);
+  console.log(`\n전 퀘스트 거절 표본 · ${discoveriesWithoutQuests}회 (${(discoveriesWithoutQuests / 10).toFixed(1)}%)`);
+  console.log('\n## 미래 사건 · 1,000회 중 등장 횟수\n\n| 미래 사건 | 횟수 |\n|---|---:|');
+  for (const event of forecastDeck) console.log(`| ${event.alert} | ${futureEvents[event.id]} |`);
   const date = krDay();
   const { profile } = route;
   console.log(`\n${profile.name} · 만 ${profile.age}세 · ${profile.region} · ${profile.school} · ${profile.housing} 자취 · ${profile.job} 병행 · 소득 모름`);
@@ -71,6 +90,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     }
     console.log(`\n**1년 뒤 · ${ending} · 게임 잔액 ${won(future.ledger.at(-1).balance)}**`);
     for (const alert of future.alerts) console.log(`- ${alert.month} ${alert.title}`);
+    for (const clue of future.opportunities) console.log(`- 미래 메모 · ${clue.title} · ${clue.status === 'declined' ? '거절' : '기한 지남'} → ${clue.cardIds.map(id => realityById[id].title).join(', ')}`);
     console.log(`\n미래의 나 “${future.note.line}”`);
   }
 }

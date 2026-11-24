@@ -19,13 +19,7 @@
           "url": "https://jeonju.go.kr/youth2/download/faq.pdf"
         }
       ],
-      "checks": [
-        {
-          "field": "housing",
-          "op": "eq",
-          "value": "월세"
-        }
-      ],
+      "checks": [],
       "partial": true
     },
     {
@@ -46,11 +40,6 @@
           "field": "region",
           "op": "eq",
           "value": "세종"
-        },
-        {
-          "field": "status",
-          "op": "eq",
-          "value": "대학생"
         }
       ],
       "partial": true
@@ -68,13 +57,8 @@
           "url": "https://dsphy.korea.ac.kr/sites/koreaSejong/download/(26.01.ver)장학금%20지급%20규정.pdf"
         }
       ],
-      "checks": [
-        {
-          "field": "school",
-          "op": "eq",
-          "value": "고려대 세종캠퍼스"
-        }
-      ]
+      "checks": [],
+      "partial": true
     },
     {
       "id": "sejong_supporters",
@@ -139,18 +123,6 @@
       ],
       "sourceNote": "원문 확인 필요",
       "verification": "확인 필요",
-      "storyStageExclusion": [
-        {
-          "field": "status",
-          "op": "eq",
-          "value": "대학생"
-        },
-        {
-          "field": "job",
-          "op": "eq",
-          "value": "알바"
-        }
-      ],
       "checks": [
         {
           "field": "region",
@@ -335,6 +307,11 @@
           "field": "rentalTransactionAmount",
           "op": "lte",
           "value": 200000000
+        },
+        {
+          "field": "ownsHome",
+          "op": "eq",
+          "value": false
         }
       ]
     },

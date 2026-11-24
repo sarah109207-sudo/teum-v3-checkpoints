@@ -49,6 +49,7 @@
   },
   {
     "id": "missed_quest",
+    "salience": 0.52,
     "outcome": "bad",
     "app": "notes",
     "from": "self",
@@ -217,6 +218,7 @@
   },
   {
     "id": "kept_contact",
+    "salience": 0.88,
     "outcome": "good",
     "app": "messages",
     "from": "yuri",

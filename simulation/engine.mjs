@@ -4,6 +4,17 @@ import { realityById } from './eligibility.mjs';
 
 const activeQuest = new Set(['found', 'accepted', 'deferred']);
 const personKeys = ['yuri', 'mom', 'moon'];
+const fixRent = eventsById.rent_notice.choices.find(choice => choice.id === 'budget');
+const cancelSubscription = eventsById.double_sub.choices.find(choice => choice.id === 'cancel');
+
+export const actionUsed = (state, key) => state.journal.some(entry => entry.day === state.day &&
+  (entry.key === key || (entry.action === 'activity' && `action:${entry.id}` === key)));
+
+const canAct = (state, key, cost = 1) => !state.finished && state.actions >= cost && !actionUsed(state, key);
+const actionKey = (option, fallback) => option.practice ? 'action:study' : option.milestone === 'rest' ? 'action:rest' : fallback;
+const choiceKey = (event, choice) => actionKey(choice, choice === fixRent ? 'action:rent-budget' : choice === cancelSubscription ? 'action:cancel-subscription' : `reply:${event.id}`);
+export const canReply = (state, event, choice) => !!event && event.status === 'pending' && event.day === state.day && canAct(state, choiceKey(event, choice));
+export const housingCrisis = state => state.flags.some(flag => flag === 'rent-risk' || flag === 'deposit-risk');
 
 export function newGame({ seed, date, profile = {}, config = {} }) {
   if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new RangeError('Expected an unsigned 32-bit seed');
@@ -12,7 +23,7 @@ export function newGame({ seed, date, profile = {}, config = {} }) {
     profile: { ...route.profile, ...profile, name: profile.name?.trim() || route.profile.name }, config: settings(config),
     money: { balance: 287400, income: 624000, fixed: 601000 },
     mind: 51, relations: { yuri: 45, mom: 56, moon: 30 }, dream: 26,
-    flags: [], cards: [], xp: 0, events: [], quests: [], journal: [],
+    flags: [], cards: [], xp: 0, events: [], quests: [], journal: [], location: 'room',
   };
 }
 
@@ -50,6 +61,7 @@ export function drawEvent(state, slot) {
   const event = { id, cardId: selected?.id ?? null, day: state.day, slot, status: selected?.quest ? 'quest' : selected ? 'pending' : 'empty' };
   const next = { ...state, events: [...state.events, event] };
   if (!selected) return next;
+  if (selected.id === 'rent_notice') next.flags = [...new Set([...state.flags, 'rent-risk'])];
   if (selected.quest) {
     next.quests = [...state.quests, { id, cardId: selected.id, dueDay: state.day + selected.quest.dueInDays, status: 'found' }];
   }
@@ -62,17 +74,27 @@ export function chooseEvent(state, id, choiceId) {
   const event = state.events.find(item => item.id === id);
   if (state.finished || state.actions < 1 || event?.status !== 'pending' || event.day !== state.day) return state;
   const choice = eventsById[event.cardId].choices.find(item => item.id === choiceId);
-  if (!choice) return state;
+  if (!choice || !canReply(state, event, choice)) return state;
   const next = applyEffects(state, choice, `choice/${id}/${choiceId}`, 1);
   next.events = state.events.map(item => item.id === id ? { ...item, status: 'resolved', choiceId } : item);
-  return recordMilestone(next, 'choice', choice.label, choice.milestone, { id, choiceId });
+  return recordMilestone(next, 'choice', choice.label, choice.milestone, { id, choiceId, key: choiceKey(event, choice) });
+}
+
+export function activityOptions(state) {
+  return {
+    ...freeActions,
+    ...(housingCrisis(state) && state.flags.includes('rent-risk') ? { 'rent-budget': fixRent } : {}),
+    ...(!state.flags.includes('subscription-closed') ? { 'cancel-subscription': cancelSubscription } : {}),
+  };
 }
 
 export function takeAction(state, actionId) {
-  const option = Object.hasOwn(freeActions, actionId) ? freeActions[actionId] : null;
-  if (state.finished || state.actions < 1 || !option) return state;
+  const options = activityOptions(state);
+  const option = Object.hasOwn(options, actionId) ? options[actionId] : null;
+  const key = `action:${actionId}`;
+  if (!option || !canAct(state, key)) return state;
   const next = applyEffects(state, option, `action/${state.day}/${state.actions}/${actionId}`, 1);
-  return recordMilestone(next, 'activity', option.label, option.milestone, { id: actionId });
+  return recordMilestone(next, 'activity', option.label, option.milestone, { id: actionId, key });
 }
 
 function recordMilestone(state, action, label, milestone, details) {
@@ -103,30 +125,53 @@ export function discoverCard(state, cardId) {
 export function availableCardIds(state) {
   const seen = new Set(state.events.map(event => event.cardId));
   const leads = state.events.flatMap(event => eventsById[event.cardId]?.reveal || []);
-  return [...new Set([...state.cards, ...leads])].filter(id => {
+  const campus = state.profile.school === route.profile.school ? ['campus_scholarship'] : [];
+  return [...new Set([...state.cards, ...leads, ...campus])].filter(id => {
     const card = realityById[id];
     return card && (!card.gate || seen.has(card.gate));
   });
 }
 
+export function visitPlace(state, place) {
+  const key = `visit:${place}`;
+  if (!Object.hasOwn(route.places, place) || !canAct(state, key)) return state;
+  return record({ ...state, actions: state.actions - 1, location: place }, 'visit', route.places[place], { id: place, key });
+}
+
+export function readCard(state, id, channel = 'search') {
+  if (!availableCardIds(state).includes(id) || state.cards.includes(id)) return state;
+  if (channel === 'board') return ['center', 'campus'].includes(state.location) ? discoverCard(state, id) : state;
+  if (channel !== 'search' || !canAct(state, 'search')) return state;
+  return discoverCard(record({ ...state, actions: state.actions - 1 }, 'search', realityById[id].title, { id, key: 'search' }), id);
+}
+
+export const drawForDay = state => state.actions === 1 ? drawEvent(state, 'evening') : drawEvent(state, 'morning');
+export const canComplete = (state, quest) => quest?.status === 'accepted' && quest.dueDay >= state.day &&
+  canAct(state, actionKey(eventsById[quest.cardId].quest, `quest:${quest.id}`), eventsById[quest.cardId].quest.actionCost);
+
+export function opportunityConsequences(state) {
+  return state.quests.filter(quest => ['declined', 'missed'].includes(quest.status) && eventsById[quest.cardId].reveal?.length)
+    .map(quest => ({ id: quest.id, title: eventsById[quest.cardId].quest.title, status: quest.status, cardIds: eventsById[quest.cardId].reveal }));
+}
+
 export function completeQuest(state, id) {
   const quest = state.quests.find(item => item.id === id);
-  if (state.finished || quest?.status !== 'accepted' || quest.dueDay < state.day) return state;
+  if (!canComplete(state, quest)) return state;
   const event = eventsById[quest.cardId];
   const definition = event.quest;
-  if (state.actions < definition.actionCost) return state;
+  const key = actionKey(definition, `quest:${id}`);
   const next = applyEffects(state, definition, `quest/${id}`, definition.actionCost);
   next.quests = state.quests.map(item => item.id === id ? { ...item, status: 'completed' } : item);
   next.xp += 2;
   const completed = record(next, 'quest-complete', `${definition.title} · 완료`, {
-    id, who: event.who, line: fillLine(definition.completedLine, state.profile),
+    id, key, who: event.who, line: fillLine(definition.completedLine, state.profile),
   });
   return discoverCard(completed, definition.reward.cardId);
 }
 
 export function advanceDay(state) {
   if (state.finished) return state;
-  const expired = state.quests.filter(quest => activeQuest.has(quest.status) && quest.dueDay <= state.day);
+  const expired = state.quests.filter(quest => activeQuest.has(quest.status) && (quest.dueDay <= state.day || state.day === state.config.playDays));
   const next = {
     ...state,
     events: state.events.map(event => event.status === 'pending' ? { ...event, status: 'skipped' } : event),
@@ -144,7 +189,7 @@ export function storyFacts(state) {
     resolvedEvents: resolved.map(event => event.cardId),
     choices: resolved.map(event => `${event.cardId}:${event.choiceId}`),
     completedQuests: state.quests.filter(quest => quest.status === 'completed').map(quest => quest.cardId),
-    missedQuest: state.quests.some(quest => quest.status === 'missed'),
+    missedQuest: opportunityConsequences(state).length > 0 || state.quests.some(quest => quest.status === 'missed'),
     practiced: practiceCount(state) > 0,
   };
 }
@@ -202,5 +247,6 @@ export function deserialize(text) {
         events.some(event => event.id === quest.id && event.cardId === quest.cardId && event.status === 'quest' && quest.dueDay === event.day + eventsById[quest.cardId].quest.dueInDays)) ||
       !unique(quests.map(quest => quest.id))) throw new TypeError('Invalid event or quest save data');
   const mapped = cards.map(id => id === 'mock-campus-card' ? 'campus_scholarship' : id);
-  return { ...state, profile: { ...route.profile, ...state.profile }, cards: [...new Set(mapped)], config: normalized };
+  return { ...state, profile: { ...route.profile, ...state.profile }, cards: [...new Set(mapped)], config: normalized,
+    location: Object.hasOwn(route.places, state.location) ? state.location : 'room' };
 }

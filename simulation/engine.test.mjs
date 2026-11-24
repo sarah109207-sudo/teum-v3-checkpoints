@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, practiceCount, progressOf, serialize, takeAction } from './engine.mjs';
+import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, practiceCount, progressOf, readCard, serialize, takeAction, visitPlace } from './engine.mjs';
 import { endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
 import { samplePopulation, trial } from './run-sample.mjs';
 import { eventDeck, forecastDeck } from './content.mjs';
@@ -69,7 +69,7 @@ test('defer without cost, complete on the deadline and award a quest once', () =
   const initial = drawEvent(game(), 'morning');
   const id = rootQuest(initial);
   const before = game();
-  assert.strictEqual(discoverCard(before, 'campus_scholarship'), before);
+  assert.strictEqual(discoverCard(before, 'seoul_rent'), before);
   const delayed = chooseQuest(initial, id, 'deferred');
   assert.equal(delayed.actions, initial.actions);
   const lastDay = chooseQuest(advanceDay(delayed), id, 'accepted');
@@ -93,18 +93,34 @@ test('expired and rejected quests are distinguished in the future', () => {
   assert.equal(waiting.quests[0].status, 'missed');
   assert.equal(declined.quests[0].status, 'declined');
   assert.strictEqual(chooseQuest(waiting, id, 'accepted'), waiting);
-  assert(predict(waiting).alerts.some(alert => alert.id === 'missed_quest'));
-  assert(!predict(declined).alerts.some(alert => alert.id === 'missed_quest'));
-  assert(forecastDiff(predict(declined), predict(waiting)).some(change => change.id === 'missed_quest'));
+  assert.equal(predict(waiting).opportunities[0].status, 'missed');
+  assert.equal(predict(declined).opportunities[0].status, 'declined');
+  assert.deepEqual(predict(declined).opportunities[0].cardIds, ['campus_scholarship']);
+  assert(forecastDiff(predict(declined), predict(waiting)).some(change => change.section === 'opportunities'));
+  assert.deepEqual(readCard(declined, 'campus_scholarship').cards, ['campus_scholarship']);
+});
+
+test('board can reveal a card with every quest declined, using only one travel action', () => {
+  const ready = drawEvent(game(), 'morning');
+  const declined = chooseQuest(ready, rootQuest(ready), 'declined');
+  assert.strictEqual(readCard(declined, 'campus_scholarship', 'board'), declined);
+  const board = visitPlace(declined, 'center');
+  assert.strictEqual(visitPlace(board, 'center'), board);
+  const read = readCard(board, 'campus_scholarship', 'board');
+  assert.equal(read.actions, 2);
+  assert.deepEqual(read.cards, ['campus_scholarship']);
+  assert.strictEqual(readCard(read, 'campus_scholarship', 'board'), read);
+  assert.equal(visitPlace(advanceDay(read), 'center').actions, 2);
 });
 
 test('daily actions have a floor and rest and opinion milestones cannot be farmed', () => {
   let state = takeAction(game(), 'rest');
   assert.equal(state.xp, 1);
-  state = takeAction(state, 'rest');
+  assert.strictEqual(takeAction(state, 'rest'), state);
   assert.equal(state.xp, 1);
   state = takeAction(state, 'opinion');
   assert.equal(state.xp, 2);
+  state = takeAction(state, 'catchUp');
   assert.equal(state.actions, 0);
   assert.strictEqual(takeAction(state, 'study'), state);
   assert.equal(takeAction(advanceDay(state), 'opinion').xp, 2);
@@ -142,7 +158,8 @@ test('more shifts alone cannot raise the aspiration or produce the creative endi
   let state = game();
   const dream = state.dream;
   while (!state.finished) {
-    while (state.actions > 0) state = takeAction(state, 'extraShift');
+    state = takeAction(state, 'extraShift');
+    assert.strictEqual(takeAction(state, 'extraShift'), state);
     state = advanceDay(state);
   }
   assert.equal(state.dream, dream);
@@ -153,19 +170,36 @@ test('more shifts alone cannot raise the aspiration or produce the creative endi
   assert.notEqual(nameEnding(workOnly), '내 길');
   assert.equal(takeAction(game(), 'opinion').dream, dream);
   const one = takeAction(game(), 'study');
-  const two = takeAction(one, 'study');
+  assert.strictEqual(takeAction(one, 'study'), one);
+  const two = takeAction(advanceDay(one), 'study');
   assert.equal(practiceCount(one), 1);
   assert.equal(predict(one).keptLearning, false);
   assert.equal(practiceCount(deserialize(serialize(two))), 2);
   assert.equal(predict(two).keptLearning, true);
 });
 
+test('cash below zero, rent crisis or deposit crisis overrides other endings', () => {
+  const ordinary = predict(game());
+  for (const next of [
+    { ...ordinary, currentBalance: -1 },
+    { ...ordinary, months: [{ ...ordinary.months.at(-1), balance: -1 }] },
+    predict({ ...game(), flags: ['rent-risk'] }),
+    predict({ ...game(), flags: ['deposit-risk'] }),
+  ]) assert.equal(nameEnding(next), '다시, 틈');
+  const overdue = drawEvent(drawEvent(game(), 'morning'), 'evening');
+  assert(predict(overdue).unresolvedHousing);
+  assert(!predict(takeAction(overdue, 'rent-budget')).unresolvedHousing);
+});
+
 test('1,000 seeded three-day runs meet the ending and level targets', () => {
-  const { endings: counts, levels } = samplePopulation(1000);
+  const { endings: counts, levels, discoveries, discoveriesWithoutQuests, futureEvents } = samplePopulation(1000);
   assert.deepEqual(Object.keys(counts), endingTitles);
   assert.equal(Object.values(counts).reduce((sum, count) => sum + count), 1000);
   for (const count of Object.values(counts)) assert(count > 0 && count <= 400);
   assert(counts['평범한 화요일'] >= 50 && counts['평범한 화요일'] <= 100);
   assert(levels[1] > 500 && levels[2] > 0 && levels[2] <= 200 && levels[3] === 0);
+  assert(discoveries >= 850 && discoveriesWithoutQuests >= 850);
+  assert.equal(Object.keys(futureEvents).length, 12);
+  assert(Object.values(futureEvents).every(count => count > 0 && count <= 500));
   assert(endingTitles.includes(nameEnding(trial(391).future)));
 });

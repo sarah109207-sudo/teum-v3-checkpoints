@@ -1,5 +1,5 @@
-import { practiceCount, roomFor, storyFacts } from './engine.mjs';
-import { calendarMonth, clamp, roll } from './rules.mjs';
+import { housingCrisis, opportunityConsequences, practiceCount, roomFor, storyFacts } from './engine.mjs';
+import { calendarMonth, chance, clamp, roll } from './rules.mjs';
 import { forecastDeck, matches, route } from './content.mjs';
 
 function runMonth(previous, state, number, practice) {
@@ -30,17 +30,20 @@ export function predict(state) {
     current = runMonth(current, state, number, practice);
     months.push(current);
     for (const event of forecastDeck) {
-      if (seen.has(event.id) || !matches({ month: current, state, practice, facts }, event.when)) continue;
+      if (seen.has(event.id) || (event.salience && chance(state.seed, `headline/${event.id}`) >= event.salience) ||
+          !matches({ month: current, state, practice, facts }, event.when)) continue;
       seen.add(event.id);
       alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line,
         app: event.app, appearance: event.appearance, fictional: event.fictional || false });
     }
   }
   const lastNote = alerts.at(-1);
+  const opportunities = opportunityConsequences(state);
   const emptyMonths = new Set(alerts.filter(alert => alert.id === 'empty_album' || alert.id === 'lost_contact' || alert.id === 'burnout').map(alert => alert.month));
   const room = roomFor(state, current, alerts);
   return {
-    months, alerts, room, keptLearning: practice >= 2,
+    months, alerts, room, opportunities, keptLearning: practice >= 2,
+    unresolvedHousing: housingCrisis(state), currentBalance: state.money.balance,
     ledger: months.map(({ month, balance }) => ({ month, balance })),
     messages: alerts.filter(alert => alert.app === 'messages').map(({ id, month, from, line }) => ({ id, month, from, line })),
     news: alerts.filter(alert => alert.app === 'news'),
@@ -63,7 +66,7 @@ function appendDifferences(changes, section, before, after, key) {
 
 export function forecastDiff(before, after) {
   const changes = [];
-  for (const section of ['alerts', 'ledger', 'messages', 'photos', 'news', 'search']) {
+  for (const section of ['alerts', 'ledger', 'messages', 'photos', 'news', 'search', 'opportunities']) {
     appendDifferences(changes, section, before[section], after[section], ['ledger', 'photos'].includes(section) ? 'month' : 'id');
   }
   for (const section of ['room', 'note']) {
@@ -76,7 +79,7 @@ export const endingTitles = ['평범한 화요일', '지켜낸 돈', '곁에 있
 
 export function nameEnding(forecast) {
   const { balance, mind, dream, relations } = forecast.months.at(-1);
-  if (balance < -260000 || mind < 13) return '다시, 틈';
+  if (balance < 0 || forecast.currentBalance < 0 || forecast.unresolvedHousing || mind < 13) return '다시, 틈';
   if (forecast.keptLearning && dream >= 75) return '내 길';
   if (relations.yuri >= 60 || relations.mom >= 75) return '곁에 있는 사람';
   if (balance >= 1050000) return '지켜낸 돈';
