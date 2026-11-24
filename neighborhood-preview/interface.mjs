@@ -1,0 +1,111 @@
+import { ageVerdict, alternateRoute, cards, defaultProfile, futureOf, level, npcName, quests, roomOf } from './chapter.mjs';
+import { byPlace, places } from './town.mjs';
+import { drawRoom } from 'teum-existing-room';
+
+export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
+const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
+const head = (label, title, close=true) => `<header class="panel-head"><div><p>${esc(label)}</p><h2 id="panel-title">${esc(title)}</h2></div>${close ? '<button class="close" aria-label="닫기" data-action="close" type="button">×</button>' : ''}</header>`;
+const footer = (...buttons) => `<div class="panel-buttons">${buttons.join('')}</div>`;
+const won = amount => `${new Intl.NumberFormat('ko-KR').format(amount)}원`;
+const outcomeClass = result => result === '맞음' ? 'eligible' : result === '지금은 아님' ? 'ineligible' : 'review';
+
+export function dialogueLines(source, personal) {
+  return source.flatMap(([id, value]) => {
+    const line = personal.name === '고세종' ? value : value.replace('세종아!', `${personal.name}!`).replace('세종 학생', `${personal.name} 학생`).replace('새로 온 학생이지?', `${personal.name} 학생이지?`);
+    const chars = Array.from(line);
+    const result = [];
+    while (chars.length) result.push([id,chars.splice(0,40).join('').trim()]);
+    return result;
+  });
+}
+
+function identity() {
+  const sample = defaultProfile();
+  const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
+  const list = (...values) => values.map(value => [value,value]);
+  return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity"><div class="fields">
+    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list('고려대 세종캠퍼스','다른 학교','모름'))}
+    ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
+    <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="23"></label><label>이름<input name="name" maxlength="12" value="고세종" placeholder="이름"></label>
+    ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${select('coat','옷',[['sage','청록'],['lilac','연보라'],['oat','크림'],['blue','회청색']])}</div>
+    <p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button><small>프로필과 진행은 이 기기에 저장돼요.</small></form>`;
+}
+
+function questPanel(q) {
+  return `${head(q.kind === '파티' ? '파티 퀘스트' : '퀘스트 발생',q.title)}<p class="short-copy">${esc(q.sys.sub)}</p>
+    <dl class="quest-grid"><div><dt>기한</dt><dd>${esc(q.sys.due)}</dd></div><div><dt>할 일</dt><dd>${esc(q.sys.need)}</dd></div></dl>
+    <div class="game-reward"><small>게임 보상</small><b>EXP +${q.exp}${q.titleGet ? ` · ‘${esc(q.titleGet)}’` : ''}</b></div>
+    <div class="real-reward"><small>현실 보상 · ${esc(cards[q.card].lb)}</small><b>${esc(q.card === 'culture' ? '조건 확인 후 공개' : cards[q.card].t)}</b></div>
+    ${footer(button('보류','defer',q.id),button('수락','accept',q.id,true))}`;
+}
+
+function cardPanel(state, panel) {
+  const card = cards[panel.id];
+  const personal = ageVerdict(state,panel.id);
+  return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
+    ${Array.from(card.p).length > 75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`}
+    <div class="verdict"><span>고세종 · 조건 확인</span><b class="${outcomeClass(card.v)}">${esc(card.v)}</b></div><p class="reason">${esc(card.vr)}</p>
+    ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
+    <p class="next"><strong>현실에서 다음 할 일</strong>${esc(card.next)}</p><small>기준일 ${esc(card.asof)}</small>
+    <details class="details"><summary>더보기 · 출처</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details></article>
+    ${footer(button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+}
+
+export function mapPoint(x,z){return [(x+9.9)*18.4+4,(z+9.6)*18.8+5];}
+
+function mapPanel(map) {
+  const [x,z] = mapPoint(map.position.x,map.position.z);
+  const points = [map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
+  return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 330 271" role="img" aria-label="동네의 길, 퀘스트와 내 위치"><rect width="330" height="271" rx="14" fill="#d9ccbf"/>
+    <path d="M1 187H329M86 94h204M165 94v93M70 111v76" stroke="#a69da5" stroke-width="21" fill="none"/><path d="M1 187H329" stroke="#ded2c6" stroke-width="1.4" stroke-dasharray="6 7"/>
+    ${places.map(place=>{const [px,pz]=mapPoint(place.x,place.z);return `<g><rect x="${px-23}" y="${pz-12}" width="46" height="24" rx="6" fill="${place.color || '#91a79c'}" stroke="#fcf5e8"/><text x="${px}" y="${pz+4}" text-anchor="middle">${esc(place.short)}</text></g>`}).join('')}
+    ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="3" stroke-dasharray="5 5"/>` : ''}
+    ${map.target ? (()=>{const [tx,tz]=mapPoint(map.target.x,map.target.z); return `<circle cx="${tx}" cy="${tz}" r="9" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" fill="#fff4df" class="map-alert">${map.target.mark}</text>`})() : ''}
+    <circle cx="${x}" cy="${z}" r="6" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
+    <div class="map-status">${map.selected ? `${map.guide==='objective' ? '퀘스트 목적지' : esc(byPlace[map.guide].title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
+    <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${places.map(place=>button(place.title,'guide',place.id,map.guide===place.id)).join('')}</div>${map.selected && map.walkEnabled ? footer(button('길 따라 걷기','walk-guidance','',true)) : ''}`;
+}
+
+const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['future','1년 뒤']];
+
+function phone(state, panel) {
+  const tab = panel.tab;
+  let content;
+  if (tab === 'messages') content = `<div class="phone-list">${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}</div>`;
+  else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>state.cards.includes(id) ? button(`${card.t} · ${card.v}`,'view-card',id) : '<article class="fog">아직 찾지 못한 현실 카드</article>').join('')}</div>`;
+  else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
+  else {
+    const next = futureOf(state);
+    content = next ? `<figure class="old-room future-room">${drawRoom(state.brain,next.room,true)}</figure><div class="phone-list"><article><b>1년 뒤 예상 잔액 · ${won(next.ledger.at(-1).balance)}</b><p>${esc(next.note.line)}</p></article>${next.alerts.map(alert=>`<article><b>${esc(alert.title)}</b><p>${esc(alert.line)}</p></article>`).join('')}</div>` : '<article class="waiting-future"><strong>1년 뒤 폰</strong><p>1장 클리어 보상</p></article>';
+  }
+  return `${head('내 폰',tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
+}
+
+export function overlayContent(state, panel, map) {
+  if (!panel) return '';
+  const { kind } = panel;
+  if (kind === 'identity') return identity();
+  if (kind === 'map') return mapPanel(map);
+  if (kind === 'quest') return questPanel(panel.q);
+  if (kind === 'card') return cardPanel(state,panel);
+  if (kind === 'dialogue') {
+    const [speaker,line] = panel.lines[panel.index];
+    const name = speaker === 'me' ? state.personal.name : npcName(speaker);
+    const picks = panel.index === panel.lines.length-1 && panel.choices;
+    return `${head('대화',name)}<p class="dialogue-line">${esc(line)}</p>${picks ? footer(...picks.map(([text],i)=>button(text,'choice',i,i===0))) : footer(button(panel.index === panel.lines.length-1?'계속':'다음','next-line','',true))}`;
+  }
+  if (kind === 'key') return `<div class="key-spark" aria-hidden="true">✧</div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
+  if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;
+  if (kind === 'party') return `${head('파티 결성','조치원 영상팟',false)}<div class="party-members">${[[state.personal.name,'영상'],['민지','디자인'],['태오','촬영']].map(([name,role])=>`<div><b>${esc(name)}</b><small>${role}</small></div>`).join('')}</div><p>학생회관 게시판으로 돌아가자.</p>${footer(button('확인','close','',true))}`;
+  if (kind === 'clear') return `${head('1장 클리어 · 자취 시작','조치원에 자리를 잡았다')}<div class="clear-stats"><b>${state.cards.length}/5</b><span>현실 열쇠</span><strong>${state.titles.map(esc).join(' · ')}</strong></div><div class="phone-list">${state.cards.map(id=>`<article><b>${esc(cards[id].t)}</b><small>${esc(cards[id].v)}</small></article>`).join('')}</div>${footer(button('1년 뒤 폰 엿보기','phone-tab','future',true))}`;
+  if (kind === 'phone') return phone(state,panel);
+  if (kind === 'room') return `${head('내 원룸','내 방')}<figure class="old-room">${drawRoom(state.brain,roomOf(state))}</figure><div class="keepsakes">${[...roomOf(state).objects].length ? roomOf(state).objects.map(id=>button(({notice:'월세 고지서',prints:'시험 촬영 사진',frame:'유리와 찍은 사진',sticker:'작업실 스티커'})[id]||'내 기록','memento',id)).join('') : '<p>하루의 흔적이 방에 하나씩 남아요.</p>'}</div>${panel.memory ? `<p>${esc(panel.memory)}</p>` : ''}`;
+  return '';
+}
+
+export function readProfile(form) {
+  const data = Object.fromEntries(new FormData(form));
+  return { ...data, age:data.age ? Number(data.age) : null };
+}
+
+export function refreshIdentity(form) { form.querySelector('#fallback').hidden = !alternateRoute(readProfile(form)); }

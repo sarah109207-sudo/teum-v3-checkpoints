@@ -104,13 +104,15 @@ function recordMilestone(state, action, label, milestone, details) {
   return record({ ...state, xp: state.xp + Number(!exists) }, action, label, { ...details, milestone });
 }
 
+const questTransitions = {
+  found: ['accepted', 'deferred', 'declined'],
+  accepted: ['deferred', 'declined'], deferred: ['accepted', 'declined'],
+};
+export const canChooseQuestStatus = (from, to) => questTransitions[from]?.includes(to) ?? false;
+
 export function chooseQuest(state, id, status) {
   const quest = state.quests.find(item => item.id === id);
-  const allowed = {
-    found: ['accepted', 'deferred', 'declined'],
-    accepted: ['deferred', 'declined'], deferred: ['accepted', 'declined'],
-  };
-  if (state.finished || !quest || quest.dueDay < state.day || !allowed[quest.status]?.includes(status)) return state;
+  if (state.finished || !quest || quest.dueDay < state.day || !canChooseQuestStatus(quest.status, status)) return state;
   const { title } = eventsById[quest.cardId].quest;
   const action = { accepted: '수락', deferred: '보류', declined: '거절' }[status];
   const next = { ...state, quests: state.quests.map(item => item.id === id ? { ...item, status } : item) };
@@ -183,13 +185,15 @@ export function completeQuest(state, id) {
   const event = eventsById[quest.cardId];
   const definition = event.quest;
   const key = actionKey(definition, `quest:${id}`);
-  const next = applyEffects(state, definition, `quest/${id}`, definition.actionCost);
-  next.quests = state.quests.map(item => item.id === id ? { ...item, status: 'completed' } : item);
-  next.xp += 2;
-  const completed = record(next, 'quest-complete', `${definition.title} · 완료`, {
-    id, key, who: event.who, line: fillLine(definition.completedLine, state.profile),
-  });
+  const resolved = { ...state, quests: state.quests.map(item => item.id === id ? { ...item, status: 'completed' } : item) };
+  const completed = rewardQuest(resolved, definition, { id, key, who: event.who, line: fillLine(definition.completedLine, state.profile) });
   return discoverCard(completed, definition.reward.cardId);
+}
+
+export function rewardQuest(state, definition, details) {
+  if (state.finished || state.journal.some(entry => entry.action === 'quest-complete' && entry.id === details.id)) return state;
+  const next = applyEffects(state, definition, `quest/${details.id}`, definition.actionCost);
+  return record({ ...next, xp: next.xp + 2 }, 'quest-complete', `${definition.title} · 완료`, details);
 }
 
 export function advanceDay(state) {
@@ -235,7 +239,8 @@ export function practiceCount(state) {
   const events = state.events.filter(event => event.status === 'resolved' &&
     eventsById[event.cardId].choices.some(choice => choice.id === event.choiceId && choice.practice)).length;
   const quests = state.quests.filter(quest => quest.status === 'completed' && eventsById[quest.cardId].quest.practice).length;
-  return activities + events + quests;
+  const chapterPractice = state.journal.filter(entry => entry.action === 'quest-complete' && entry.practice).length;
+  return activities + events + quests + chapterPractice;
 }
 
 export const serialize = state => JSON.stringify(state);

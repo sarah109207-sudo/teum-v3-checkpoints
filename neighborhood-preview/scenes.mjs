@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { block, clay, group, object, oval, rounded, tube } from './model.mjs';
+import { byPlace, places } from './town.mjs';
 
 const churchWhite = clay('#e0cbb8');
 const grayStone = clay('#b8a9a8');
@@ -15,7 +16,6 @@ const hardware = clay('#dec5b7', { roughness: .50, metalness: .08 });
 const soil = clay('#aa8d79');
 const greens = ['#96a880', '#a9ab82', '#8e9c78', '#b1b592'].map(color => clay(color));
 const transform = new T.Object3D();
-export const roomEntry = new T.Vector3(-.18, 0, -.46);
 
 function texture(size, draw) {
   const canvas = document.createElement('canvas');
@@ -87,14 +87,14 @@ function windowFrame(parent, x, y, z, width, height, rotation = 0) {
   return frame;
 }
 
-function brickwork(parent, width, depth) {
+function brickwork(parent, width, depth, h) {
   const base = clay('#ffffff', { bumpMap: grain, bumpScale: .021 });
   const tints = ['#bc8d96', '#c1949c', '#bd8c94', '#c49ba0', '#bf9096', '#c2969d', '#bc929b'].map(value => new T.Color(value));
   const surfaces = [[width, 0, depth / 2], [depth, Math.PI / 2, width / 2], [depth, -Math.PI / 2, width / 2]];
   for (const [span, rotation, front] of surfaces) {
     const wall = group(parent);
     wall.rotation.y = rotation;
-    const perRow = Math.ceil(span / .55) + 1, rows = 14, cells = [];
+    const perRow = Math.ceil(span / .55) + 1, rows = Math.floor((h-.06)/.267), cells = [];
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < perRow; col++) {
         const x = -span / 2 + col * .55 - (row % 2 ? .275 : 0);
@@ -148,17 +148,17 @@ function building(parent, info) {
   const { x, z, w, d, h, color, primary = false } = info;
   const house = group(parent, x, 0, z);
   block(house, primary ? mortar : clay(color, { bumpMap: grain, bumpScale: .013 }), [w, h, d], [0, h / 2 + .05, 0], .081);
-  if (primary) brickwork(house, w, d);
+  if (primary) brickwork(house, w, d, h);
   block(house, grayStone, [w + .11,.18,d + .11], [0,.10,0], .040);
   rooftop(house, w, d, h + .10, !primary && churchWhite);
   const front = d / 2 + .073;
-  const top = primary ? 3.08 : h * .74;
+  const top = primary ? h * .77 : h * .74;
   windowFrame(house, -w * .26, top, front, 1.06,.82);
   windowFrame(house, w * .23, top, front, 1.02,.82);
   windowFrame(house, -w * .26, 1.38, front, 1.06,.82);
   windowFrame(house, w / 2 + .075, top,-d * .03, .89,.80, Math.PI / 2);
   windowFrame(house, w / 2 + .075, 1.36,-d * .03, .89,.80, Math.PI / 2);
-  frontDoor(house, primary ? roomEntry.x - x : w * .19, front);
+  frontDoor(house, info.doorX - x, front);
   if (primary) {
     const corner = w / 2 - .165;
     tube(house, churchWhite, [[corner,h+.065,front],[corner,h-.13,front+.067],[corner,2.88,front+.073],[corner,1.15,front+.074],[corner,.39,front+.073],[corner-.12,.25,front+.085],[corner-.135,.06,front+.09]], .052, 12);
@@ -182,13 +182,6 @@ function planter(parent, x, z, size = 1) {
     }
   }
 }
-
-export const parcels = [
-  { x: -1.30, z: -2.85, w: 3.77, d: 3.10, h: 3.92, color: '#c1949c', primary: true },
-  { x: -5.69, z: -3.78, w: 3.80, d: 3.42, h: 3.37, color: '#d5c4a6' },
-  { x: 3.86, z: -4.09, w: 3.75, d: 3.78, h: 3.89, color: '#bcc5ae' },
-  { x: 8.86, z: -5.00, w: 3.60, d: 3.60, h: 3.65, color: '#c1bdbe' },
-];
 
 export function streetScene() {
   const scene = new T.Scene();
@@ -217,10 +210,28 @@ export function streetScene() {
   const rim = object(scene, new T.TorusGeometry(.184,.011,7,28), grayStone, 1.51,.018,.89);
   rim.rotation.x = -Math.PI / 2;
   for (let i = -3; i <= 3; i++) block(scene, rubber, [.23,.008,.014], [1.51,.022,.89 + i * .037], .004).rotation.y = .16;
-  parcels.forEach(info => building(scene, info));
-  planter(scene, -1.95,-.43, .85);
-  planter(scene, 1.54,-.68, .86);
-  planter(scene, 3.75,-1.33, 1);
+  block(scene, grayStone, [13.8,.115,1.54], [-.88,.04,-4.95], .048);
+  block(scene, grayStone, [1.56,.117,5.12], [-1.37,.041,-2.82], .045);
+  block(scene, grayStone, [1.64,.124,1.09], [.08,.042,3.36], .047);
+  for (const info of places.filter(place => place.w)) {
+    building(scene, info);
+    planter(scene, info.x - info.w * .33, info.doorZ -.06, .71);
+  }
+  const stop = group(scene,-.58,0,3.10);
+  block(stop, doorInset, [.12,1.77,.12],[0,.92,0],.046);
+  block(stop, churchWhite, [.94,.73,.105],[0,1.30,0],.064);
+  const sign = object(stop, new T.PlaneGeometry(.78,.58), paperLabel('버스 정류장',['노선 안내']),0,1.30,-.058);
+  sign.rotation.y = Math.PI;
+  oval(stop,doorInset,[.16,.156,.096],[0,1.83,0]);
+  const bus = group(scene, 0, .03, 2.28);
+  block(bus, clay('#9fae90'), [2.65,.88,1.01],[0,.61,0],.11);
+  block(bus, churchWhite, [2.63,.28,1.015],[0,.91,0],.085);
+  for (const side of [-1,1]) {
+    for (const x of [-.83,-.27,.28,.84]) block(bus,glass,[.45,.33,.044],[x,.76,side*.519],.043);
+    for (const x of [-.81,.81]) oval(bus,rubber,[.196,.196,.074],[x,.225,side*.460]);
+  }
+  block(bus,darkGlass,[.054,.29,.75],[1.319,.80,0],.045);
+  scene.userData.bus = bus;
   return scene;
 }
 
@@ -253,7 +264,6 @@ export function insideScene() {
   block(scene, walls, [.20,2.95,5.3], [-2.20,1.48,.34], .044);
   block(scene, walls, [.20,2.95,5.3], [2.20,1.48,.34], .044);
   block(scene, cream, [4.39,.17,5.34], [0,2.98,.34], .031).castShadow = false;
-  block(scene, churchWhite, [.77,.083,.30], [0,2.866,-.66], .03).castShadow = false;
   block(scene, trim, [4.39,.15,.15], [0,.12,-1.99], .025);
   block(scene, trim, [.13,.15,5.10], [-2.09,.12,.36], .025);
   block(scene, clay('#b49888'), [4.28,.160,5.0], [0,-.047,.32], .030);
@@ -296,6 +306,65 @@ export function insideScene() {
   // A warm light near the open entrance softens the surfaces facing the camera.
   const lamp = new T.PointLight('#ffe3bc', 11, 6, 2);
   lamp.position.set(-.90,2.61,1.31);
+  scene.add(lamp);
+  return scene;
+}
+
+export function chapterInterior(id) {
+  if (id === 'home') return insideScene();
+  const scene = new T.Scene();
+  scene.background = new T.Color('#c9bdb6');
+  lights(scene, true);
+  const palette = { office:['#d9d0ba','#88a09a'], faculty:['#d7c5b6','#987e76'], hall:['#d0d2be','#91a086'], cafe:['#e0cfbd','#ab887a'] }[id];
+  const wall = clay(palette[0]), highlight = clay(palette[1]), wood = clay('#b5937b'), floor = clay('#c4ad9e');
+  const [w,d] = [4.72,5.82];
+  block(scene,wall,[w,3.01,.17],[0,1.48,-2.17],.045);
+  for (const side of [-1,1]) block(scene,wall,[.17,3.01,d],[side*2.33,1.47,.64],.04);
+  block(scene,wall,[w,.135,d],[0,2.98,.64],.04).castShadow=false;
+  block(scene,floor,[w,.17,d],[0,-.087,.64],.045);
+  block(scene,highlight,[4.52,.23,.083],[0,.22,-2.06],.027);
+  if (id === 'office') {
+    block(scene,highlight,[3.46,.78,.71],[0,.42,-.81],.073);
+    block(scene,churchWhite,[3.53,.083,.84],[0,.837,-.82],.032);
+    const window = object(scene,new T.PlaneGeometry(1.58,.525),paperLabel('민원 창구',[]),0,2.26,-2.067);
+    window.castShadow=false;
+    block(scene,hardware,[.57,.027,.29],[.83,.895,-.76],.015);
+    block(scene,darkGlass,[.41,.31,.071],[-.78,1.010,-1.068],.017).rotation.y=.18;
+  }
+  if (id === 'faculty') {
+    block(scene,wood,[2.15,.145,.81],[.45,.73,-.86],.045);
+    for (const x of [-.52,1.43]) block(scene,wood,[.13,.65,.69],[x,.345,-.85],.036);
+    block(scene,highlight,[1.06,1.80,.42],[-1.54,.94,-1.84],.055);
+    for (let row=0;row<3;row++) {
+      block(scene, wood,[1.03,.071,.52],[-1.54,.383+row*.51,-1.78],.027);
+      for (let j=0;j<6;j++) block(scene,[churchWhite,highlight,jade,ledge][j%4],[.093,.23+.028*(j%4),.25],[-1.94+j*.147,.53+row*.51,-1.69],.009);
+    }
+    block(scene,churchWhite,[.50,.029,.44],[.28,.816,-.56],.014);
+  }
+  if (id === 'hall') {
+    for (const [x,title,tone] of [[-.86,'학생회관', '#ede1c9'], [.86,'동네 문화','#ebd7d2']]) {
+      block(scene,wood,[1.52,.97,.126],[x,1.55,-2.04],.052);
+      block(scene,highlight,[1.37,.83,.047],[x,1.55,-1.955],.025);
+      object(scene,new T.PlaneGeometry(1.12,.70),paperLabel(title,['소식과 행사'],tone),x,1.55,-1.923);
+    }
+    block(scene,wood,[2.80,.13,.58],[0,.35,-1.54],.04);
+    for (const x of [ -1.1, 1.1]) block(scene,highlight,[.14,.35,.43],[x,.19,-1.54],.035);
+  }
+  if (id === 'cafe') {
+    windowFrame(scene,0,1.82,-2.03,1.64,.84);
+    const table = object(scene,new T.CylinderGeometry(.61,.61,.081,32),wood,0,.65,-.42);
+    table.receiveShadow=true;
+    object(scene,new T.CylinderGeometry(.102,.171,.62,24),highlight,0,.31,-.42);
+    for (const x of [-.23,.23]) {
+      object(scene,new T.CylinderGeometry(.075,.064,.105,18),churchWhite,x,.744,-.48);
+      oval(scene,soil,[.060,.005,.060],[x,.801,-.48]);
+    }
+    block(scene,highlight,[.57,.81,1.52],[-1.96,.42,-.55],.05);
+    block(scene,wood,[.66,.12,1.53],[-1.93,.85,-.55],.044);
+  }
+  planter(scene,1.84,-1.68,.64);
+  const lamp = new T.PointLight('#ffe3bc', 7, 6, 2);
+  lamp.position.set(.1,2.59,.54);
   scene.add(lamp);
   return scene;
 }

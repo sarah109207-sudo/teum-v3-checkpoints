@@ -49,8 +49,7 @@ function lock(parent, material, points, width) {
   return mesh;
 }
 
-function face(parent) {
-  const m = materials;
+function face(parent, m, appearance) {
   const head = group(parent, 0, .864, .018);
   head.scale.set(1.045, 1.06, 1.055);
   loft(head, m.skin, [
@@ -80,6 +79,7 @@ function face(parent) {
   oval(head, m.skin, [.031, .019, .023], [0, -.036, .240]);
   tube(head, m.lip, [[-.037, -.101, .218], [-.017, -.109, .225], [.010, -.108, .225], [.035, -.097, .218]], .004);
   oval(head, m.skin, [.023, .007, .012], [0, -.120, .220]);
+  const mouth = oval(head, m.lip, [.022,.004,.007], [0,-.106,.226]);
   object(head, cap(), m.hair);
   const locks = [
     [[.027,.265,.143],[.003,.282,.195],[-.080,.249,.215],[-.156,.181,.214],[-.147,.124,.192]],
@@ -90,11 +90,22 @@ function face(parent) {
     [[.015,.294,-.064],[.089,.295,-.132],[.171,.243,-.169],[.206,.138,-.169]],
   ];
   locks.forEach((points, i) => lock(head, i % 2 ? m.lock : m.gleam, points, i < 2 ? .048 : .040));
-  return { head, eyes };
+  if (appearance.hair === 'tie') {
+    oval(head,m.hair,[.099,.141,.105],[-.031,-.027,-.250]).rotation.z = -.29;
+    oval(head,m.lock,[.071,.066,.073],[-.024,.048,-.236]);
+  }
+  if (appearance.face === 'glasses') {
+    const frame = clay('#584d50');
+    for (const side of [-1,1]) tube(head,frame,[[side*.047,.059,.240],[side*.063,.087,.245],[side*.114,.088,.232],[side*.155,.066,.212],[side*.150,.015,.214],[side*.102,.002,.235],[side*.051,.020,.243],[side*.047,.059,.240]],.0052);
+    tube(head,frame,[[-.048,.050,.243],[0,.056,.249],[.048,.050,.243]],.0052);
+  }
+  if (appearance.face === 'freckles') for (const side of [-1,1]) for (let i=0;i<3;i++) {
+    oval(head,m.brow,[.005,.004,.003],[side*(.117 + i*.013), -.033 - i*.012,.208 - i*.010]);
+  }
+  return { head, eyes, mouth };
 }
 
-function arm(parent, side) {
-  const m = materials;
+function arm(parent, side, m) {
   const shoulder = group(parent, side * .202, .469, -.003);
   shoulder.rotation.z = side * .14;
   loft(shoulder, m.jacket, [[-.260,.055,.061],[-.219,.078,.073],[-.153,.083,.082],[-.067,.095,.090],[.011,.089,.082],[.040,.052,.052],[.049,.005,.005]]);
@@ -121,8 +132,16 @@ function leg(parent, side) {
   return { hip, knee, shoe };
 }
 
-export function createAvatar(parent) {
-  const m = materials, root = group(parent), body = group(root, 0, .776);
+export function createAvatar(parent, appearance = {}) {
+  const m = {...materials}, root = group(parent), body = group(root, 0, .776);
+  if (appearance.coat) {
+    const color = new T.Color(appearance.coat);
+    m.jacket = clay(color);
+    m.cuff = clay(color.clone().multiplyScalar(.76));
+    m.lapel = clay(color.clone().multiplyScalar(1.16));
+    m.seam = clay(color.clone().multiplyScalar(.72));
+  }
+  if (appearance.hair === 'gray') Object.assign(m,{hair:clay('#827a7e'), lock:clay('#928890'), gleam:clay('#9d9296')});
   loft(body, m.jacket, [[-.026,.180,.115],[-.004,.224,.132],[.124,.224,.145],[.299,.209,.135],[.440,.242,.132],[.485,.213,.116],[.535,.136,.092],[.546,.013,.012]]);
   loft(body, m.knit, [[.022,.054,.043,.110],[.060,.104,.048,.109],[.255,.087,.051,.119],[.440,.080,.050,.104],[.508,.117,.047,.088],[.528,.062,.041,.072]]);
   oval(body, m.skin, [.092,.109,.077], [0,.560,.006]);
@@ -132,8 +151,8 @@ export function createAvatar(parent) {
     tube(body, m.seam, [[side*.226,.440,.056],[side*.212,.288,.088],[side*.199,.096,.101]], .0035);
   }
   for (const y of [.124,.204,.291]) oval(body, m.metal, [.007,.007,.004], [.093,y,.16]);
-  const { head, eyes } = face(body);
-  const arms = [-1, 1].map(side => arm(body, side));
+  const { head, eyes, mouth } = face(body, m, appearance);
+  const arms = [-1, 1].map(side => arm(body, side, m));
   const legs = [-1, 1].map(side => leg(root, side));
   tube(body, m.bagFlap, [[.162,.522,.079],[.156,.486,.159],[.075,.357,.177],[-.052,.217,.176],[-.231,.080,.106]], .018, 10);
   tube(body, m.bagFlap, [[.162,.522,.079],[.169,.520,-.027],[.090,.430,-.128],[-.063,.268,-.150],[-.225,.100,-.087],[-.240,.055,.010]], .018, 10);
@@ -144,8 +163,25 @@ export function createAvatar(parent) {
   block(bag, m.thread, [.030,.044,.013], [-.043,-.028,.111], .009);
   oval(bag, m.metal, [.009,.009,.006], [-.043,-.038,.120]);
   let gait = 0, motion = 0;
+  const measure = new T.Vector3();
 
-  function animate(delta, elapsed, moving) {
+  function projectedBounds(camera) {
+    let left=1, right=-1, bottom=1, top=-1;
+    root.updateWorldMatrix(true,true);
+    root.traverse(mesh => {
+      if (!mesh.isMesh || !mesh.visible) return;
+      if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+      const { min,max }=mesh.geometry.boundingBox;
+      for (const x of [min.x,max.x]) for (const y of [min.y,max.y]) for (const z of [min.z,max.z]) {
+        measure.set(x,y,z).applyMatrix4(mesh.matrixWorld).project(camera);
+        left=Math.min(left,measure.x);right=Math.max(right,measure.x);
+        bottom=Math.min(bottom,measure.y);top=Math.max(top,measure.y);
+      }
+    });
+    return { x:(left+right+2)/4, width:(Math.min(right,1)-Math.max(left,-1))/2, height:(Math.min(top,1)-Math.max(bottom,-1))/2 };
+  }
+
+  function animate(delta, elapsed, moving, speaking = false) {
     motion = T.MathUtils.damp(motion, moving ? 1 : 0, 10, delta);
     gait += delta * 9.7 * motion;
     const wave = Math.sin(gait);
@@ -153,7 +189,8 @@ export function createAvatar(parent) {
     body.rotation.z = wave * .026 * motion;
     body.rotation.x = .063 * motion;
     head.rotation.y = Math.sin(gait * .5) * .060 * motion;
-    head.rotation.x = -.035 - .040 * motion;
+    head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
+    mouth.scale.y = speaking ? .008 + Math.abs(Math.sin(elapsed * 15)) * .011 : .004;
     bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
@@ -170,5 +207,5 @@ export function createAvatar(parent) {
     for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : 1;
   }
 
-  return { root, animate };
+  return { root, animate, projectedBounds };
 }
