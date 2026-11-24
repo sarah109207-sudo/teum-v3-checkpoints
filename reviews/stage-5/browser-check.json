@@ -1,0 +1,31 @@
+{
+  "timings": [
+    {
+      "width": 320,
+      "duration": 956
+    },
+    {
+      "width": 360,
+      "duration": 982
+    },
+    {
+      "width": 390,
+      "duration": 1016
+    },
+    {
+      "width": 430,
+      "duration": 985
+    }
+  ],
+  "ending": "곁에 있는 사람",
+  "beforeItems": [
+    "paid-clip"
+  ],
+  "afterItems": [
+    "work-desk",
+    "second-slippers",
+    "paid-clip",
+    "project-drive"
+  ],
+  "screenshots": 7
+}

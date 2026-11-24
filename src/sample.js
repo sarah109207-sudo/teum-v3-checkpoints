@@ -9,6 +9,7 @@ const roomHits = {
   umbrellas: [337, 251], 'call-stub': [243, 412], 'packed-box': [283, 391], 'work-desk': [105, 274],
   'second-slippers': [243, 412], 'unopened-envelope': [72, 164], 'paid-clip': [181, 265],
   'empty-frame': [122, 191], 'project-drive': [313, 421], 'blank-album': [193, 128],
+  'unpaid-bill': [174, 291], 'empty-lunch': [92, 347], 'closed-monitor': [125, 249], 'bus-card': [74, 172],
 };
 const roomObjects = [...roomItems.present, ...roomItems.future].map(item => ({ ...item, label: item.title, hit: roomHits[item.id] }));
 const speakerName = id => characters[id]?.name || (id === 'self' ? game.profile.name : '미래의 나');

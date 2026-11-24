@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import { randomInt } from 'node:crypto';
-import { actionUsed, activityOptions, advanceDay, availableCardIds, canComplete, canReply, chooseEvent, chooseQuest, completeQuest, drawForDay, newGame, progressOf, readCard, takeAction, visitPlace } from './engine.mjs';
+import { actionUsed, activityOptions, advanceDay, availableCardIds, canComplete, canReply, chooseEvent, chooseQuest, completeQuest, drawForDay, learnClues, newGame, progressOf, readCard, readEventClues, takeAction, visitPlace } from './engine.mjs';
 import { endingTitles, nameEnding, predict } from './forecast.mjs';
 import { chance } from './rules.mjs';
 import { characters, eventsById, forecastDeck, route } from './content.mjs';
@@ -12,11 +12,13 @@ export function trial(seed, date = '2026-11-25', { declineAll = false } = {}) {
   let state = newGame({ seed, date });
   const days = [];
   const choose = (key, possibilities) => possibilities[Math.floor(chance(seed, `trial/${key}`) * possibilities.length)];
+  if (chance(seed, 'trial/opening-photos') < .78) state = learnClues(state, ['campus_scholarship'], 'future');
   while (!state.finished) {
     const { day, date } = state;
     while (state.actions > 0) {
       state = drawForDay(state);
       for (const quest of state.quests.filter(item => item.status === 'found')) {
+        state = readEventClues(state, quest.id);
         state = chooseQuest(state, quest.id, declineAll ? 'declined' : choose(quest.id, ['accepted', 'deferred', 'declined']));
       }
       const current = state;
@@ -25,8 +27,10 @@ export function trial(seed, date = '2026-11-25', { declineAll = false } = {}) {
       const fresh = availableCardIds(current).filter(id => !current.cards.includes(id));
       const card = fresh.find(id => id === 'campus_scholarship') || fresh[0];
       const key = `${day}/${current.actions}`;
-      if (card && !actionUsed(current, 'search')) options.push(() => readCard(current, card));
-      if (card && !actionUsed(current, 'visit:center')) options.push(() => readCard(visitPlace(current, 'center'), card, 'board'));
+      const searchable = fresh.filter(id => Object.hasOwn(current.cardClues, id));
+      const searchCard = searchable.includes(card) ? card : searchable[0];
+      if (searchCard && !actionUsed(current, 'search')) options.push(() => readCard(current, searchCard));
+      if (fresh.includes('campus_scholarship') && !actionUsed(current, 'visit:center')) options.push(() => readCard(visitPlace(current, 'center'), 'campus_scholarship', 'board'));
       for (const event of current.events.filter(event => event.status === 'pending' && event.day === day)) {
         for (const choice of eventsById[event.cardId].choices.filter(choice => canReply(current, event, choice))) {
           options.push(() => chooseEvent(current, event.id, choice.id));

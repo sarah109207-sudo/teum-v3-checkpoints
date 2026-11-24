@@ -52,9 +52,11 @@ function avatar(id, size = 44) {
   </svg>`;
 }
 
-function character({ tired = false, future = false, seated = false } = {}) {
-  const sweater = future ? '#638388' : '#759889';
-  return `<g stroke="#332d38" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+function character({ tired = false, future = false, seated = false, look = game.profile } = {}) {
+  const face = Object.hasOwn(faces, look.face) ? look.face : 'basic';
+  const outfit = Object.hasOwn(outfits, look.outfit) ? look.outfit : 'sage';
+  const sweater = outfits[outfit][1];
+  return `<g stroke="#332d38" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" data-face="${face}" data-outfit="${outfit}" data-expression="${tired ? 'tired' : 'rest'}">
     <ellipse class="hana-shadow" cx="46" cy="93" rx="27" ry="7" fill="#242439" opacity=".28" stroke="none"/>
     <path class="hana-trousers" d="M30 77h33l2 12-11 4-9-3-8 3-12-3z" fill="#51526a"/>
     <path class="shoe shoe-left" d="M29 89q-10 0-10 6h16l4-5" fill="#f6e9ca"/><path class="shoe shoe-right" d="M55 90q11-1 12 5H52z" fill="#f6e9ca"/>
@@ -72,6 +74,8 @@ function character({ tired = false, future = false, seated = false } = {}) {
     <path class="hana-worried" d="m29 42 7 2m19 0 7-2m-20 14q4-6 8 0" fill="none"/>
     <path class="hana-delighted" d="M31 47q3-4 6 0m17 0q3-4 6 0M41 53h10q-4 7-10 0Z" fill="#a45858"/>
     <path class="hana-sleep-eyes" d="M30 46q4 4 8 0m14 0q4 4 8 0m-18 9h7" fill="none"/>
+    ${face === 'glasses' ? '<path d="M26 42h15l-1 10H28zm24 0h15l-2 10H51zm-9 4h9" fill="none"/>' : ''}
+    ${face === 'freckles' ? '<path d="M29 51h.1m4 1h.1m-1 4h.1m24-4h.1m4-1h.1m-1 4h.1" stroke="#9a605d"/>' : ''}
     </g>
     ${seated ? '<path d="M22 72q15 5 26 2 13-5 23-2v16l-22 7-28-8z" fill="#657f95"/><path d="m28 81 23 6 14-5" fill="none" stroke="#a6bdcb"/>' : ''}
   </g>`;
@@ -112,8 +116,21 @@ function room(future, { mood, objects }, interactive = false) {
     sticker: '<g transform="translate(302 407) rotate(10)"><rect width="21" height="24" rx="3" fill="#d9ce9e"/><path d="M10 4q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8z" fill="#577b71"/></g>',
     receipt: '<path d="m172 316 21-6 8 28-5-2-2 4-5-2-3 4-5-2z" fill="#f4e2b6" stroke="#795e6c"/><path d="m179 322 12-3m-10 8 11-3" stroke="#896776"/>',
   };
-  const marks = { 'campus-postcard': 'photos', 'two-aprons': 'bag', 'cat-sketch': 'photos', 'refund-email': 'mail', umbrellas: 'sun', 'call-stub': 'messages', 'work-desk': 'money', 'second-slippers': 'home', 'unopened-envelope': 'mail', 'paid-clip': 'check', 'empty-frame': 'photos', 'project-drive': 'notes', 'blank-album': 'journal' };
-  const prop = id => props[id] || (id === 'packed-box' ? moveBox(283, 391, 1.06) : `<g transform="translate(${roomHits[id][0] - 12} ${roomHits[id][1] - 13}) rotate(-6)"><rect width="25" height="26" rx="3" fill="${light}" stroke="${edge}"/><g transform="translate(4 4)" color="${edge}">${icon(marks[id], 17)}</g></g>`);
+  const marks = { 'campus-postcard': 'photos', 'two-aprons': 'bag', 'cat-sketch': 'photos', 'refund-email': 'mail', umbrellas: 'sun', 'call-stub': 'messages', 'unopened-envelope': 'mail', 'paid-clip': 'check', 'empty-frame': 'photos', 'project-drive': 'notes', 'blank-album': 'journal', 'unpaid-bill': 'notes', 'bus-card': 'map' };
+  const shaped = {
+    'campus-postcard': '<g transform="translate(195 110) rotate(-7)"><rect width="40" height="30" rx="2" fill="#d5c6b9" stroke="#32394d"/><rect x="3" y="3" width="34" height="21" rx="1" fill="#708d9e"/><path d="m7 21 9-9 5 4 11-9v14z" fill="#45574e"/><path d="M12 11h13v9H12z" fill="#e3c5a7"/><path d="M15 14h7m-7 3h6" stroke="#5c605e"/></g>',
+    'two-aprons': '<g transform="translate(32 209)" stroke="#36394c" stroke-width="1.4"><path d="m6 2 13 1 3 12 5 18-24 1L7 14Z" fill="#8b9fb1"/><path d="m6 2q6-9 13 1" fill="none"/><path d="m19 7 13-1 5 11 7 15-23 5-1-18Z" fill="#b19f98"/><path d="m19 7q5-10 13-1M26 20l9-2 1 6-9 2z" fill="none"/></g>',
+    'packed-box': moveBox(283, 391, 1.06),
+    'second-slippers': '<g fill="#92b5c1" stroke="#333d55" stroke-width="2"><path d="m225 409 7-13q14-4 17 8l-3 12q-13 8-21-7z"/><path d="m246 418 7-13q14-4 17 8l-3 12q-13 8-21-7z"/><path d="m229 405 15 5m6 5 16 4" fill="none"/></g>',
+    'empty-lunch': '<g stroke="#27334b" stroke-width="2"><path d="m70 338 38 2-4 16-28 1z" fill="#c09b9b"/><ellipse cx="89" cy="339" rx="20" ry="7" fill="#565f70"/><ellipse cx="89" cy="339" rx="14" ry="4" fill="#ad9093"/></g>',
+  };
+  for (const id of ['work-desk', 'closed-monitor']) {
+    const [x, y] = roomHits[id];
+    shaped[id] = `<g transform="translate(${x - 21} ${y - 32})" stroke="#253247" stroke-width="2"><rect width="45" height="30" rx="3" fill="${id === 'work-desk' ? '#7fc5d1' : '#28304a'}"/><path d="M22 31v7m-12 0h25"/><path d="m5 22 10-8 7 4 15-8" fill="none" stroke="${id === 'work-desk' ? '#e1f2df' : '#34425a'}"/></g>`;
+  }
+  const prop = id => props[id] || shaped[id] || `<g transform="translate(${roomHits[id][0] - 12} ${roomHits[id][1] - 13}) rotate(-6)"><rect width="25" height="26" rx="3" fill="${light}" stroke="${edge}"/><g transform="translate(4 4)" color="${edge}">${icon(marks[id], 17)}</g></g>`;
+  const added = future && interactive ? ui.roomDiff.added : [];
+  const removed = future && interactive ? ui.roomDiff.removed.filter(id => !objects.includes(id)) : [];
   return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${html(game.profile.name)}의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
       <linearGradient id="room-window" x2="0" y2="1"><stop class="room-sky-high" stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop class="room-sky-low" offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
@@ -164,10 +181,11 @@ function room(future, { mood, objects }, interactive = false) {
     ${!interactive && !movingOut ? `<path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/><path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>` : ''}
     ${movingOut ? `${moveBox(313, 351, 1.08)}${moveBox(298, 303, .86)}${moveBox(87, 355, .92)}${moveBox(55, 401, .78)}` : ''}
     ${cozy ? `<path d="m296 368 7-28 24 3-5 31z" fill="${light}" stroke="${edge}" stroke-width="2"/><path d="M308 351q-18-16-7-28 11 4 10 20 4-21 17-21 5 14-17 29" fill="#658f76" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${objects.map(id => `<g class="room-object-art" data-object-art="${id}">${prop(id)}</g>`).join('')}
+    ${objects.map(id => `<g class="room-object-art ${added.includes(id) ? 'prop-arrived' : ''}" data-object-art="${id}">${prop(id)}</g>`).join('')}
+    ${removed.map(id => `<g class="prop-vanished" aria-hidden="true">${prop(id)}</g>`).join('')}
     <path class="room-scene-tint" d="M0 0h390v500H0z"/>
     <path d="M0 0h390v500H0z" fill="url(#room-vignette)"/>
-    ${interactive ? roomActor(future, tired) : `<g transform="translate(144 318)">${character({ tired, future })}</g>`}
+    ${interactive ? roomActor(future, tired || future) : `<g transform="translate(144 318)">${character({ tired: tired || future, future })}</g>`}
     ${roomObjects.filter(item => interactive && objects.includes(item.id)).map(item => `<g class="room-point" role="button" tabindex="0" data-do="object" data-value="${item.id}" aria-label="${item.label}" transform="translate(${item.hit.join(' ')})"><rect x="-28" y="-28" width="56" height="56" rx="28" fill="transparent"/><circle cx="0" cy="0" r="8" fill="${edge}" stroke="${glow}" stroke-width="1"/><path d="M0-3v6m-3-3h6" stroke="${glow}" stroke-linecap="round"/></g>`).join('')}
   </svg>`;
 }

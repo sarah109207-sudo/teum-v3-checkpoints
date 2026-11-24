@@ -20,7 +20,26 @@
         }
       ],
       "checks": [],
-      "partial": true
+      "partial": true,
+      "simulation": {
+        "label": "월세 일정과 생활비 다시 맞추기",
+        "effects": {
+          "money.fixed": [
+            -38000,
+            -24000
+          ],
+          "mind": [
+            3,
+            6
+          ]
+        },
+        "add": [
+          "rent-reminder"
+        ],
+        "remove": [
+          "rent-risk"
+        ]
+      }
     },
     {
       "id": "sejong_edo",
@@ -42,7 +61,16 @@
           "value": "세종"
         }
       ],
-      "partial": true
+      "partial": true,
+      "simulation": {
+        "label": "다음 장학 일정 챙겨 두기",
+        "effects": {
+          "mind": [
+            5,
+            9
+          ]
+        }
+      }
     },
     {
       "id": "campus_scholarship",
@@ -58,7 +86,20 @@
         }
       ],
       "checks": [],
-      "partial": true
+      "partial": true,
+      "simulation": {
+        "label": "근로와 수업 시간을 다시 맞추기",
+        "effects": {
+          "mind": [
+            8,
+            12
+          ],
+          "money.income": [
+            -24000,
+            -12000
+          ]
+        }
+      }
     },
     {
       "id": "sejong_supporters",
@@ -75,7 +116,19 @@
       ],
       "sourceNote": "원문 확인 필요",
       "verification": "확인 필요",
-      "checks": []
+      "checks": [],
+      "simulation": {
+        "label": "영상 프로젝트 준비해 보기",
+        "effects": {
+          "dream": [
+            7,
+            12
+          ]
+        },
+        "add": [
+          "editing"
+        ]
+      }
     },
     {
       "id": "sejong_jobs",
@@ -106,7 +159,16 @@
             39
           ]
         }
-      ]
+      ],
+      "simulation": {
+        "label": "아이디어 초안을 만들어 두기",
+        "effects": {
+          "dream": [
+            5,
+            9
+          ]
+        }
+      }
     },
     {
       "id": "sejong_savings",
@@ -162,7 +224,20 @@
           "op": "lte",
           "value": 120
         }
-      ]
+      ],
+      "simulation": {
+        "label": "이번 달 저축 분량 따로 떼어 보기",
+        "effects": {
+          "money.balance": [
+            -20000,
+            -10000
+          ],
+          "mind": [
+            4,
+            8
+          ]
+        }
+      }
     },
     {
       "id": "sejong_transit",
@@ -194,7 +269,16 @@
           "op": "gte",
           "value": 13
         }
-      ]
+      ],
+      "simulation": {
+        "label": "교통비 지출 계획 바꿔 보기",
+        "effects": {
+          "money.fixed": [
+            -12000,
+            -6000
+          ]
+        }
+      }
     },
     {
       "id": "seoul_rent",
@@ -229,7 +313,16 @@
           "op": "eq",
           "value": false
         }
-      ]
+      ],
+      "simulation": {
+        "label": "이사 뒤 생활비 계획 세우기",
+        "effects": {
+          "mind": [
+            4,
+            8
+          ]
+        }
+      }
     },
     {
       "id": "move_seoul",
@@ -313,7 +406,20 @@
           "op": "eq",
           "value": false
         }
-      ]
+      ],
+      "simulation": {
+        "label": "이사 지출 목록 다시 짜기",
+        "effects": {
+          "mind": [
+            4,
+            8
+          ],
+          "money.balance": [
+            -15000,
+            -8000
+          ]
+        }
+      }
     },
     {
       "id": "scan",
@@ -358,7 +464,19 @@
           "op": "eq",
           "value": true
         }
-      ]
+      ],
+      "simulation": {
+        "label": "계약 전에 확인할 것 적어 두기",
+        "effects": {
+          "mind": [
+            6,
+            10
+          ]
+        },
+        "remove": [
+          "deposit-risk"
+        ]
+      }
     }
   ]
 }

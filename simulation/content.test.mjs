@@ -123,6 +123,9 @@ test('future apps include 8 negative and 4 positive outcomes with a marked ficti
   assert(outlook.news.some(alert => alert.fictional));
   assert(outlook.room.objects.includes('packed-box'));
   assert.equal(roomItems.present.length, 12);
-  assert.equal(roomItems.future.length, 8);
-  assert([...roomItems.present, ...roomItems.future].every(item => short(item.memory) && item.when.length));
+  const futureIds = new Set(roomItems.future.map(item => item.id));
+  assert(forecastDeck.every(event => event.roomItems.length && event.roomItems.every(id => futureIds.has(id))));
+  assert([...futureIds].every(id => forecastDeck.some(event => event.roomItems.includes(id))));
+  assert(outlook.alerts.every(alert => alert.roomItems.every(id => outlook.room.objects.includes(id))));
+  assert([...roomItems.present, ...roomItems.future].every(item => short(item.memory)));
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advanceDay, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, newGame, practiceCount, progressOf, readCard, serialize, takeAction, visitPlace } from './engine.mjs';
+import { advanceDay, applyCardSimulation, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, learnClues, newGame, practiceCount, progressOf, readCard, serialize, takeAction, visitPlace } from './engine.mjs';
 import { endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
 import { samplePopulation, trial } from './run-sample.mjs';
 import { eventDeck, forecastDeck } from './content.mjs';
@@ -97,7 +97,20 @@ test('expired and rejected quests are distinguished in the future', () => {
   assert.equal(predict(declined).opportunities[0].status, 'declined');
   assert.deepEqual(predict(declined).opportunities[0].cardIds, ['campus_scholarship']);
   assert(forecastDiff(predict(declined), predict(waiting)).some(change => change.section === 'opportunities'));
-  assert.deepEqual(readCard(declined, 'campus_scholarship').cards, ['campus_scholarship']);
+  assert.strictEqual(readCard(declined, 'campus_scholarship'), declined);
+  const known = learnClues(declined, predict(declined).opportunities[0].cardIds, 'future');
+  assert.deepEqual(readCard(known, 'campus_scholarship').cards, ['campus_scholarship']);
+});
+
+test('reality card simulation requires a discovery, costs one action and applies once across reloads', () => {
+  const ready = drawEvent(game(), 'morning');
+  assert.strictEqual(applyCardSimulation(ready, 'campus_scholarship'), ready);
+  const found = readCard(learnClues(ready, ['campus_scholarship'], 'future'), 'campus_scholarship');
+  const applied = applyCardSimulation(found, 'campus_scholarship');
+  assert.equal(applied.actions, found.actions - 1);
+  assert(forecastDiff(predict(found), predict(applied)).length > 0);
+  const recovered = deserialize(serialize(applied));
+  assert.strictEqual(applyCardSimulation(recovered, 'campus_scholarship'), recovered);
 });
 
 test('board can reveal a card with every quest declined, using only one travel action', () => {
@@ -124,9 +137,10 @@ test('daily actions have a floor and rest and opinion milestones cannot be farme
   assert.equal(state.actions, 0);
   assert.strictEqual(takeAction(state, 'study'), state);
   assert.equal(takeAction(advanceDay(state), 'opinion').xp, 2);
-  assert.equal(progressOf({ ...state, xp: 5 }).level, 2);
-  assert.equal(progressOf({ ...state, xp: 6 }).level, 3);
-  assert.deepEqual(progressOf({ ...state, xp: 11 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
+  assert.equal(progressOf({ ...state, xp: 11 }).level, 1);
+  assert.equal(progressOf({ ...state, day: 2, xp: 5 }).level, 2);
+  assert.equal(progressOf({ ...state, day: 2, xp: 6 }).level, 3);
+  assert.deepEqual(progressOf({ ...state, day: 3, xp: 11 }).unlocks, ['옆 동네', '3년 뒤', '다른 도시 열차표']);
 });
 
 test('calendar dates, configurable horizons and bounded future room data', () => {

@@ -24,7 +24,7 @@ button:disabled:active { scale: 1; }
 .month-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
 .photo-month { min-height: 69px; display: grid; align-content: center; justify-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 12px; color: var(--strong); background: var(--surface-2); font-size: 12px; }
 .empty-month { border-style: dashed; background: var(--surface); color: var(--muted); }
-.lock-screen.night-lock::after { position: absolute; inset: 0; background: #130e25; content: ''; opacity: .40; pointer-events: none; z-index: 1; }
+[data-time="now"] .lock-screen.night-lock::after { position: absolute; inset: 0; background: #130e25; content: ''; opacity: .40; pointer-events: none; z-index: 1; }
 .room-window.future-changed, .future-entry.future-changed, .chart-panel.future-changed, .balance-top.future-changed, .note-leaf.future-changed, .photo-month.future-changed, .alert-banner.future-changed, .home-hero.future-changed { animation: signal-glitch .6s ease-out both; }
 @keyframes signal-glitch { 0% { filter: brightness(.65); transform: translateX(-4px); } 14% { filter: contrast(1.28); transform: translateX(3px); } 28% { transform: translateX(-2px); } 48% { filter: brightness(1.45); } 100% { filter: none; transform: none; } }
 .butterfly-pending svg { animation: butterfly-pending 2.6s ease-in-out infinite; color: #ffc595; }

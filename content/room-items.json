@@ -160,7 +160,7 @@
     },
     {
       "id": "work-desk",
-      "title": "편집 책상",
+      "title": "작업 모니터",
       "memory": "가게 알바 끝나고도 켜 보고 싶던 책상.",
       "when": [
         {
@@ -241,6 +241,26 @@
           "value": "empty_album"
         }
       ]
+    },
+    {
+      "id": "unpaid-bill",
+      "title": "월세 고지서",
+      "memory": "밀린 고지서를 따로 꺼내 뒀다."
+    },
+    {
+      "id": "empty-lunch",
+      "title": "빈 반찬 통",
+      "memory": "끼니부터 챙겨야겠다고 적어 뒀다."
+    },
+    {
+      "id": "closed-monitor",
+      "title": "꺼진 모니터",
+      "memory": "편집 파일을 열어 두던 화면이 까맣다."
+    },
+    {
+      "id": "bus-card",
+      "title": "버스 카드",
+      "memory": "유리랑 막차 시간을 다시 맞춰 본 날."
     }
   ]
 }

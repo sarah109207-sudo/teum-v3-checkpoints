@@ -13,6 +13,10 @@
         "op": "lt",
         "value": 0
       }
+    ],
+    "roomItems": [
+      "packed-box",
+      "unpaid-bill"
     ]
   },
   {
@@ -29,6 +33,9 @@
         "op": "lt",
         "value": 20
       }
+    ],
+    "roomItems": [
+      "empty-frame"
     ]
   },
   {
@@ -45,6 +52,9 @@
         "op": "lt",
         "value": 10
       }
+    ],
+    "roomItems": [
+      "empty-lunch"
     ]
   },
   {
@@ -67,6 +77,9 @@
         "op": "eq",
         "value": true
       }
+    ],
+    "roomItems": [
+      "unopened-envelope"
     ]
   },
   {
@@ -93,6 +106,9 @@
         "op": "includes",
         "value": "rent-risk"
       }
+    ],
+    "roomItems": [
+      "packed-box"
     ]
   },
   {
@@ -119,6 +135,9 @@
         "op": "eq",
         "value": 0
       }
+    ],
+    "roomItems": [
+      "closed-monitor"
     ]
   },
   {
@@ -140,6 +159,9 @@
         "op": "lt",
         "value": 23
       }
+    ],
+    "roomItems": [
+      "blank-album"
     ]
   },
   {
@@ -167,7 +189,10 @@
         "value": 44
       }
     ],
-    "fictional": true
+    "fictional": true,
+    "roomItems": [
+      "bus-card"
+    ]
   },
   {
     "id": "first_edit",
@@ -188,6 +213,9 @@
         "op": "gte",
         "value": 70
       }
+    ],
+    "roomItems": [
+      "work-desk"
     ]
   },
   {
@@ -214,6 +242,9 @@
         "op": "includes",
         "value": "rent-reminder"
       }
+    ],
+    "roomItems": [
+      "paid-clip"
     ]
   },
   {
@@ -241,6 +272,9 @@
         "op": "includes",
         "value": "kept-in-touch"
       }
+    ],
+    "roomItems": [
+      "second-slippers"
     ]
   },
   {
@@ -267,6 +301,9 @@
         "op": "gte",
         "value": 66
       }
+    ],
+    "roomItems": [
+      "project-drive"
     ]
   }
 ]

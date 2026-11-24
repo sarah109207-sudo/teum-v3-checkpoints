@@ -33,7 +33,7 @@ export function predict(state) {
       if (seen.has(event.id) || (event.salience && chance(state.seed, `headline/${event.id}`) >= event.salience) ||
           !matches({ month: current, state, practice, facts }, event.when)) continue;
       seen.add(event.id);
-      alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line,
+      alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line, roomItems: event.roomItems || [],
         app: event.app, appearance: event.appearance, fictional: event.fictional || false });
     }
   }

@@ -7,8 +7,8 @@ const asset = async name => (await readFile(new URL(`assets/${name}`, root))).to
 const fonts = `@font-face{font-family:Pretendard;src:url(data:font/woff2;base64,${await asset('PretendardVariable.woff2')}) format('woff2');font-weight:45 920;font-display:swap}
 @font-face{font-family:'Nanum Pen Script';src:url(data:font/ttf;base64,${await asset('NanumPenScript.ttf')}) format('truetype');font-display:swap}`;
 const licenses = await Promise.all(['OFL-Pretendard.txt', 'OFL-NanumPenScript.txt'].map(name => read(`assets/${name}`)));
-const styles = await Promise.all(['tokens.css', 'phone.css', 'room-life.css', 'overlays.css', 'play.css'].map(name => read(`src/${name}`)));
-const scripts = await Promise.all(['sample.js', 'art.js', 'room-life.js', 'views.js', 'overlays.js', 'phone.js'].map(name => read(`src/${name}`)));
+const styles = await Promise.all(['tokens.css', 'phone.css', 'room-life.css', 'overlays.css', 'play.css', 'identity.css'].map(name => read(`src/${name}`)));
+const scripts = await Promise.all(['sample.js', 'identity.js', 'art.js', 'room-life.js', 'views.js', 'overlays.js', 'phone.js'].map(name => read(`src/${name}`)));
 const bindings = { route: 'route', characters: 'characters', eventDeck: 'events', forecastDeck: 'future-events',
   reality: 'reality-cards', opening: 'opening', roomItems: 'room-items', freeActions: 'actions' };
 const payloads = await Promise.all(Object.entries(bindings).map(async ([binding, file]) => {

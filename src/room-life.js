@@ -7,16 +7,17 @@ const roomPlaces = {
 const timePlaces = { night: 'desk', dawn: 'bed', morning: 'window' };
 
 function roomActor(future, tired) {
+  const sweater = Object.hasOwn(outfits, game.profile.outfit) ? outfits[game.profile.outfit][1] : outfits.sage[1];
   return `<g class="room-actor" role="button" tabindex="0" data-do="room-actor" aria-label="${html(game.profile.name)}에게 인사하기" data-pace="${tired && future ? 'slow' : 'easy'}" data-pose="idle" data-expression="rest" style="--actor-x:145px;--actor-y:322px">
     <rect x="5" y="0" width="84" height="105" fill="transparent" rx="13"/>
     <g class="actor-body"><g class="actor-pose">
       ${character({ future, tired })}
       <g class="room-pose layer-stretch" stroke="#332d38" stroke-width="2" stroke-linejoin="round">
-        <path d="M26 73q-10-4-15-18L7 38l9-3 8 18 9 10m28-3 12-12 8-16 8 4-7 22-13 18" fill="#7d9d89"/><path d="m7 38-3-8q1-7 5-6l6 4 1 7m65-3 2-7q4-5 7-1l-1 12" fill="#e8c4a0"/>
+        <path d="M26 73q-10-4-15-18L7 38l9-3 8 18 9 10m28-3 12-12 8-16 8 4-7 22-13 18" fill="${sweater}"/><path d="m7 38-3-8q1-7 5-6l6 4 1 7m65-3 2-7q4-5 7-1l-1 12" fill="#e8c4a0"/>
       </g>
-      <g class="room-pose layer-wave" stroke="#332d38" stroke-width="2" stroke-linejoin="round"><path d="m66 65 8-6 1-12 11 1-1 17-13 12" fill="#7d9d89"/><path d="m75 48-2-6 2-6 3 3 2-8 3 0v8l4-6 3 1-3 14z" fill="#edc9a8"/></g>
+      <g class="room-pose layer-wave" stroke="#332d38" stroke-width="2" stroke-linejoin="round"><path d="m66 65 8-6 1-12 11 1-1 17-13 12" fill="${sweater}"/><path d="m75 48-2-6 2-6 3 3 2-8 3 0v8l4-6 3 1-3 14z" fill="#edc9a8"/></g>
       <g class="room-pose layer-laptop" stroke="#332d38" stroke-width="1.7" stroke-linejoin="round"><path d="m22 65 47-3-3 19-43 4z" fill="#516d79"/><path d="m28 68 35-2-2 10-33 3z" fill="#a9c8ca"/><path d="m23 85 43-4 12 5-47 6Z" fill="#968b91"/><path d="m40 74 13-1" stroke="#496774"/><path d="m23 79 9-1 1 4-8 2m36-7 7-1 1 4-7 2" fill="#edc9a8"/></g>
-      <g class="room-pose layer-phone" stroke="#332d38" stroke-width="1.7" stroke-linejoin="round"><path d="m64 69 5-9 10 2-8 18-13 2-3-7z" fill="#769988"/><rect x="67" y="46" width="15" height="25" rx="3" transform="rotate(12 67 46)" fill="#333b52"/><path d="m69 50 8 2-3 12-8-2Z" fill="#b3e4dc"/><path d="m67 63 6 3-2 6-6-1-3-5z" fill="#edc9a8"/></g>
+      <g class="room-pose layer-phone" stroke="#332d38" stroke-width="1.7" stroke-linejoin="round"><path d="m64 69 5-9 10 2-8 18-13 2-3-7z" fill="${sweater}"/><rect x="67" y="46" width="15" height="25" rx="3" transform="rotate(12 67 46)" fill="#333b52"/><path d="m69 50 8 2-3 12-8-2Z" fill="#b3e4dc"/><path d="m67 63 6 3-2 6-6-1-3-5z" fill="#edc9a8"/></g>
     </g><g class="room-pose layer-blanket"><path d="M-7 58q28-12 72 2l10 23-25 23-61-10-10-15Z" fill="${future ? '#587188' : '#8ca9a0'}" stroke="#303746" stroke-width="2"/><path d="M-12 66q31-9 79 2m-81 6q34-4 56 3m-59 9 64 11 26-19" fill="none" stroke="#d0e1d6" stroke-width="1.4" opacity=".65"/></g></g>
     <path class="room-pose layer-sigh" d="M68 51q7-4 12-2m-9 6q10-3 15 0" fill="none" stroke="#c4d8e8" stroke-width="1.6" stroke-linecap="round"/>
   </g>`;

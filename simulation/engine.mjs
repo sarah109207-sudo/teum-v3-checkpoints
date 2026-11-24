@@ -23,7 +23,7 @@ export function newGame({ seed, date, profile = {}, config = {} }) {
     profile: { ...route.profile, ...profile, name: profile.name?.trim() || route.profile.name }, config: settings(config),
     money: { balance: 287400, income: 624000, fixed: 601000 },
     mind: 51, relations: { yuri: 45, mom: 56, moon: 30 }, dream: 26,
-    flags: [], cards: [], xp: 0, events: [], quests: [], journal: [], location: 'room',
+    flags: [], cards: [], cardClues: {}, appliedCards: [], xp: 0, events: [], quests: [], journal: [], location: 'room',
   };
 }
 
@@ -135,14 +135,37 @@ export function availableCardIds(state) {
 export function visitPlace(state, place) {
   const key = `visit:${place}`;
   if (!Object.hasOwn(route.places, place) || state.location === place || !canAct(state, key)) return state;
-  return record({ ...state, actions: state.actions - 1, location: place }, 'visit', route.places[place], { id: place, key });
+  const moved = record({ ...state, actions: state.actions - 1, location: place }, 'visit', route.places[place], { id: place, key });
+  return ['campus', 'center'].includes(place) ? learnClues(moved, ['campus_scholarship'], 'board') : moved;
+}
+
+export function learnClues(state, ids, source) {
+  const next = { ...(state.cardClues || {}) };
+  const available = availableCardIds(state);
+  for (const id of ids) if (available.includes(id) && !Object.hasOwn(next, id)) next[id] = source;
+  return Object.keys(next).length > Object.keys(state.cardClues || {}).length ? { ...state, cardClues: next } : state;
+}
+
+export function readEventClues(state, id) {
+  const event = state.events.find(item => item.id === id);
+  return event?.cardId ? learnClues(state, eventsById[event.cardId].reveal || [], 'quest') : state;
 }
 
 export function readCard(state, id, channel = 'search') {
   if (!availableCardIds(state).includes(id) || state.cards.includes(id)) return state;
   if (channel === 'board') return ['center', 'campus'].includes(state.location) ? discoverCard(state, id) : state;
-  if (channel !== 'search' || !canAct(state, 'search')) return state;
-  return discoverCard(record({ ...state, actions: state.actions - 1 }, 'search', realityById[id].title, { id, key: 'search' }), id);
+  const search = channel === 'search' && Object.hasOwn(state.cardClues || {}, id);
+  const letter = channel === 'letter' && id === 'national_rent' && state.events.some(event => event.cardId === 'rent_envelope');
+  if ((!search && !letter) || !canAct(state, channel)) return state;
+  return discoverCard(record({ ...state, actions: state.actions - 1 }, channel, realityById[id].title, { id, key: channel }), id);
+}
+
+export function applyCardSimulation(state, id) {
+  const option = realityById[id]?.simulation;
+  const key = `simulation:${id}`;
+  if (!option || !state.cards.includes(id) || (state.appliedCards || []).includes(id) || !canAct(state, key)) return state;
+  const next = applyEffects(state, option, key, 1);
+  return record({ ...next, appliedCards: [...(state.appliedCards || []), id] }, 'simulation', option.label, { id, key });
 }
 
 export const drawForDay = state => state.actions === 1 ? drawEvent(state, 'evening') : drawEvent(state, 'morning');
@@ -199,11 +222,12 @@ export function roomFor(state, projected = null, alerts = []) {
   const mood = mind < 30 ? 'tired' : mind >= 60 ? 'good' : 'normal';
   const items = projected ? roomItems.future : roomItems.present;
   const context = { facts: storyFacts(state), alertIds: alerts.map(alert => alert.id) };
-  return { mood, objects: items.filter(item => matches(context, item.when)).map(item => item.id) };
+  const linked = new Set(alerts.flatMap(alert => alert.roomItems || []));
+  return { mood, objects: items.filter(item => linked.has(item.id) || (item.when?.length && matches(context, item.when))).map(item => item.id) };
 }
 
 export function progressOf(state) {
-  return { level: levelFor(state.xp), unlocks: unlocksFor(state.xp), room: roomFor(state) };
+  return { level: levelFor(state.xp, state.day), unlocks: unlocksFor(state.xp, state.day), room: roomFor(state) };
 }
 
 export function practiceCount(state) {
@@ -247,6 +271,8 @@ export function deserialize(text) {
         events.some(event => event.id === quest.id && event.cardId === quest.cardId && event.status === 'quest' && quest.dueDay === event.day + eventsById[quest.cardId].quest.dueInDays)) ||
       !unique(quests.map(quest => quest.id))) throw new TypeError('Invalid event or quest save data');
   const mapped = cards.map(id => id === 'mock-campus-card' ? 'campus_scholarship' : id);
-  return { ...state, profile: { ...route.profile, ...state.profile }, cards: [...new Set(mapped)], config: normalized,
+  const cardClues = Object.fromEntries(Object.entries(state.cardClues || {}).filter(([id, source]) => Object.hasOwn(realityById, id) && ['quest', 'board', 'future'].includes(source)));
+  const appliedCards = Array.isArray(state.appliedCards) ? [...new Set(state.appliedCards.filter(id => mapped.includes(id)))] : [];
+  return { ...state, profile: { ...route.profile, ...state.profile }, cards: [...new Set(mapped)], cardClues, appliedCards, config: normalized,
     location: Object.hasOwn(route.places, state.location) ? state.location : 'room' };
 }
