@@ -1,121 +1,162 @@
 const fmt = new Intl.NumberFormat('ko-KR');
 const won = amount => `${fmt.format(amount)}원`;
-const timeText = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-const dateText = () => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric', weekday: 'long' }).format(new Date());
-const button = (label, action, value = '', kind = 'plain') => `<button type="button" class="button ${kind}" data-do="${action}" data-value="${value}">${label}</button>`;
-const actionIcon = (name, label, action, value = '') => `<button type="button" class="icon-button" data-do="${action}" data-value="${value}" aria-label="${label}">${icon(name, 20)}</button>`;
+const dayLabel = () => ['첫날', '둘째 날', '마지막 날'][game.day - 1];
+const futureYear = () => projection.months.at(-1).month.slice(0, 4);
+const isNight = () => game.actions === 0 && !game.finished;
+const currentRoomTime = () => ui.time === 'future' ? 'dawn' : isNight() ? 'night' : 'morning';
+const currentRoom = () => ui.time === 'future' ? projection.room : progressOf(game).room;
+const activityAvailable = id => !!activityOptions(game)[id] && !actionUsed(game, `action:${id}`) && game.actions > 0 && !game.finished;
+const button = (label, action, value = '', kind = 'plain', enabled = true) => `<button type="button" class="button ${kind}" data-do="${action}" data-value="${html(value)}" ${enabled ? '' : 'disabled'}>${label}</button>`;
+const actionIcon = (name, label, action, value = '') => `<button type="button" class="icon-button" data-do="${action}" data-value="${html(value)}" aria-label="${html(label)}">${icon(name, 20)}</button>`;
+const appBar = (title, context = dayLabel(), back = 'home') => `<div class="app-bar">${actionIcon('back', '뒤로', 'view', back)}<div><small>${html(context)}</small><h1>${html(title)}</h1></div></div>`;
+const row = (symbol, title, detail, action, value, enabled = true) => `<button class="reality-link play-row" type="button" data-do="${action}" data-value="${html(value)}" ${enabled ? '' : 'disabled'}>${icon(symbol, 21)}<span><small>${html(detail)}</small><strong>${html(title)}</strong></span>${icon('arrow', 16)}</button>`;
+const eventRows = () => game.journal.filter(entry => entry.action === 'draw').toReversed();
+const actionTag = key => actionUsed(game, key) ? '오늘 완료' : '행동 소모';
+const changeClass = (section, id) => ui.time === 'future' && ui.highlights.some(change => change.section === section && (id === undefined || change.id === id)) ? 'future-changed' : '';
+const futureApp = app => app === 'ledger' ? 'money' : app;
+const statusName = status => ({ found: '새 퀘스트', accepted: '진행 중', deferred: '보류', declined: '거절', completed: '완료', missed: '기한 지남' })[status];
+const questDeadline = quest => quest.dueDay < game.day || quest.status === 'missed' ? '기한 지남' : quest.dueDay === game.day ? '오늘 밤까지' : '내일 밤까지';
 
 function phoneHeader() {
   const future = ui.time === 'future';
-  const charge = future ? (ui.changed ? 12 : 9) : 82;
-  const clock = ui.view === 'lock' ? `<span data-room-clock>${roomTimeAt(ui.roomTime.now)[2]}</span>` : `<span data-clock>${timeText()}</span>`;
-  return `<header class="phone-header">
-    <div class="status-bar"><span class="brand">${icon('teum', 17)}<strong>틈</strong><span class="brand-divider"></span>${future ? '<span>2027</span>' : clock}</span>
-    <span class="battery" aria-label="배터리 ${charge}%"><svg viewBox="0 0 26 13" width="26" height="13" aria-hidden="true"><rect x="1" y="2" width="21" height="9" rx="2.4" fill="none" stroke="currentColor"/><rect x="3" y="4" width="${Math.max(2, Math.round(charge * .17))}" height="5" rx=".8" fill="currentColor"/><path d="M24 5v3" stroke="currentColor" stroke-width="1.6"/></svg>${charge}%</span></div>
-    <nav class="timeline" aria-label="시점 선택">
-      <button type="button" data-do="time" data-value="now" aria-pressed="${!future}">${icon('sun', 17)} 지금</button>
-      <button type="button" data-do="time" data-value="future" aria-pressed="${future}">${icon('moon', 17)} 1년 뒤</button>
-      <button type="button" class="time-locked" data-do="locked" data-value="years" aria-label="3년 뒤, Lv 3에 열림">${icon('lock', 15)} <span>3년 뒤<small>Lv 3에 열림</small></span></button>
-    </nav>
-  </header>`;
+  const [, , clock] = roomTimeAt(currentRoomTime());
+  const charge = future ? (ui.highlights.length ? 12 : 9) : 82;
+  const ticks = Array.from({ length: dailyActions }, (_, i) => `<i class="${i < game.actions ? 'remaining' : 'spent'}"></i>`).join('');
+  return `<header class="phone-header"><div class="status-bar"><span class="brand">${icon('teum', 17)}<strong>틈</strong><span class="brand-divider"></span><span>${future ? futureYear() : clock}</span></span>
+    <span class="battery" aria-label="배터리 ${charge}%"><svg viewBox="0 0 26 13" width="26" height="13" aria-hidden="true"><rect x="1" y="2" width="21" height="9" rx="2.4" fill="none" stroke="currentColor"/><rect x="3" y="4" width="${Math.max(2, Math.round(charge * .17))}" height="5" rx=".8" fill="currentColor"/></svg>${charge}%</span></div>
+    <nav class="timeline" aria-label="시점 선택"><button type="button" data-do="time" data-value="now" aria-pressed="${!future}">${icon('sun', 17)} 지금</button><button type="button" data-do="time" data-value="future" aria-pressed="${future}">${icon('moon', 17)} 1년 뒤</button><button type="button" class="time-locked" data-do="locked" data-value="years">${icon('lock', 15)} <span>3년 뒤<small>Lv 3에 열림</small></span></button></nav>
+    <div class="home-state phone-metrics"><span>${dayLabel()}</span><span aria-label="남은 행동 ${game.actions}회">행동 <span class="ticks" aria-hidden="true">${ticks}</span></span><span>생활 <b>Lv ${progressOf(game).level}</b></span><strong>${won(future ? projection.ledger.at(-1).balance : game.money.balance)}</strong></div></header>`;
 }
 
 function lockView() {
   const future = ui.time === 'future';
-  const [, period, clock] = roomTimeAt(ui.roomTime[ui.time]);
-  const notice = future
-    ? ['2027년의 내 메모', ui.changed ? futureNotes[1] : preview.packedNote, 'view', 'notes', 'notes']
-    : [`${people.yuri.name} · 방금`, people.yuri.now[0], 'person', 'yuri', 'messages'];
-  return `<section class="lock-screen">
-    <div class="lock-date"><div><span class="section-kicker"><span class="live-dot"></span>${future ? '1년 뒤 내 방' : '내 방'}</span><h1 data-room-clock>${clock}</h1><p>${future ? '2027년' : dateText()} · <span class="room-time-label">${period}</span></p></div>
-    <span class="room-locator">${icon('pin', 14)} 세종 · 조치원</span></div>
-    <div class="room-window">${room(future, ui.rooms[ui.time], true)}<div class="room-speech" role="status" hidden><strong></strong><span></span></div></div>
-    <div class="room-toolbar" aria-label="방 장면 미리보기">
-      <button type="button" data-do="room-time" aria-label="시간대 바꾸기"><span>${icon('sun', 16)}</span><span class="room-time-label">${period}</span> ${icon('arrow', 13)}</button>
-      <button type="button" data-do="room-notice" aria-label="샘플 알림">${icon('mail', 16)} 알림</button>
-      ${future ? `<button type="button" data-do="room-butterfly" aria-pressed="${ui.changed}">${icon('butterfly', 17)} 나비효과</button>` : ''}
-    </div>
-    <div class="lock-actions">
-      <button class="alert-banner" type="button" data-do="${notice[2]}" data-value="${notice[3]}"><span class="alert-icon">${icon(notice[4], 21)}</span><span><small>${notice[0]}</small><strong>${notice[1]}</strong></span>${icon('arrow', 17)}</button>
-      <button class="unlock" type="button" data-do="view" data-value="home">${icon('up', 17)}<span>밀어 올려 열기</span></button>
-    </div>
-  </section>`;
+  const [, period, clock] = roomTimeAt(currentRoomTime());
+  const latest = eventRows().find(entry => entry.day === game.day);
+  const alert = projection.alerts.at(-1);
+  const message = future ? ['미래 폰', alert?.title || '미래의 나', 'view', alert ? futureApp(alert.app) : 'notes', 'notes'] : latest ?
+    [speakerName(latest.who), latest.line, 'event', latest.id, latest.place === 'room' && latest.who === 'self' ? 'mail' : 'messages'] :
+    ['미래의 나', opening.present.title, 'time', 'future', 'messages'];
+  const notice = isNight() ? ['새 알림 1 · 미래 폰', alert?.line || projection.note.line, future ? 'view' : 'time', future ? message[3] : 'future', 'moon'] : message;
+  const step = game.finished ? button('엔딩으로 돌아가기', 'ending', '', 'primary') : isNight() ? button(game.day === game.config.playDays ? '엔딩 보기' : '다음 날', 'next-day', '', 'primary') :
+    `<button class="unlock" type="button" data-do="view" data-value="home">${icon('up', 17)}<span>밀어 올려 열기</span></button>`;
+  return `<section class="lock-screen ${isNight() ? 'night-lock' : ''}"><div class="lock-date"><div><span class="section-kicker"><span class="live-dot"></span>${future ? '1년 뒤 내 방' : '내 방'}</span><h1>${clock}</h1><p>${future ? futureYear() + '년' : dayLabel()} · ${period}</p></div><span class="room-locator">${icon('pin', 14)} ${html(route.places.room)}</span></div>
+    <div class="room-window ${changeClass('room')}">${room(future, currentRoom(), true)}<div class="room-speech" role="status" hidden><strong></strong><span></span></div></div>
+    <div class="lock-actions"><button class="alert-banner ${changeClass('alerts')}" type="button" data-do="${notice[2]}" data-value="${html(notice[3])}"><span class="alert-icon">${icon(notice[4], 21)}</span><span><small>${html(notice[0])}</small><strong>${html(notice[1])}</strong></span>${icon('arrow', 17)}</button>${step}</div></section>`;
 }
 
 function homeView() {
   const future = ui.time === 'future';
-  return `<section class="home-view">
-    <div class="home-state"><span aria-label="남은 행동 2회">행동 <span class="ticks" aria-hidden="true"><i></i><i></i><i></i></span></span><span>생활 <b>Lv 1</b></span><strong>${won(ui.changed && future ? 76800 : mock[ui.time].balance)}</strong></div>
-    <div class="home-hero"><div class="hero-art" aria-hidden="true">${room(future, ui.rooms[ui.time])}</div><div class="hero-ink"><h1>${future ? '1년 뒤의' : '오늘의'}<br>${previewName}<span>.</span></h1><p>${future ? '세종 · 2027년의 기록' : `${previewProfile.school} · 조치원 자취`}</p></div></div>
-    <div class="app-grid" aria-label="앱 목록">${apps.map(([id, name, color]) => `<button class="app-launch" type="button" data-do="view" data-value="${id}"><span class="app-icon ${color}">${icon(id, 27)}${id === 'messages' && !ui.replies.yuri ? '<i class="new-dot" aria-label="새 메시지"></i>' : ''}${id === 'teum' ? '<i class="app-spark">✦</i>' : ''}</span><span>${name}</span></button>`).join('')}</div>
-    <button class="home-quest" type="button" data-do="overlay" data-value="quest"><span class="quest-mark">${icon('quest', 23)}</span><span><small>${people.yuri.name}의 부탁</small><strong>${previewQuest.title}</strong></span>${icon('arrow', 18)}</button>
-  </section>`;
-}
-
-function appBar(name, category, back = 'home', extra = '') {
-  return `<div class="app-bar">${actionIcon('back', '뒤로', 'view', back)}<div><small>${category}</small><h1>${name}</h1></div>${extra}</div>`;
+  const pending = game.events.findLast(event => event.day === game.day && (event.status === 'pending' || game.quests.some(quest => quest.id === event.id && quest.status === 'found')));
+  const place = future ? `${futureYear()}년의 기록` : route.places[game.location];
+  return `<section class="home-view"><div class="home-hero ${changeClass('room')}"><div class="hero-art" aria-hidden="true">${room(future, currentRoom())}</div><div class="hero-ink"><h1>${future ? '1년 뒤의' : '오늘의'}<br>${html(game.profile.name)}<span>.</span></h1><p>${html(place)}</p></div></div>
+  <div class="app-grid" aria-label="앱 목록">${apps.map(([id, name, color]) => `<button class="app-launch" type="button" data-do="view" data-value="${id}"><span class="app-icon ${color}">${icon(id, 27)}${id === 'messages' && pending && !future ? '<i class="new-dot" aria-label="새 메시지"></i>' : ''}</span><span>${name}</span></button>`).join('')}</div>
+  ${!future && pending ? row('messages', eventsById[pending.cardId].title, '받은 알림', 'event', pending.id) : ''}
+  ${game.finished ? button('엔딩으로 돌아가기', 'ending', '', 'primary') : isNight() ? button(game.day === game.config.playDays ? '엔딩 보기' : '다음 날', 'next-day', '', 'primary') : ''}</section>`;
 }
 
 function messagesView() {
-  return `${appBar('메시지', '받은 편지함')}<div class="view-body list-body">${Object.entries(people).map(([id, person]) => `<button class="inbox-row" type="button" data-do="person" data-value="${id}">${avatar(id, 49)}<span><strong>${person.name}</strong><small>${person[ui.time].at(-1)}</small></span><span class="inbox-end">${person.time}${id === 'yuri' && !ui.replies.yuri ? '<i class="new-dot"></i>' : ''}</span></button>`).join('')}</div>`;
+  if (ui.time === 'future') return futureList('메시지', projection.messages.map(message => ({ ...message, title: speakerName(message.from) })), 'messages');
+  const entries = eventRows();
+  return `${appBar('메시지')}<div class="view-body list-body play-list">${entries.map(entry => row(entry.who === 'self' ? 'notes' : 'messages', entry.line, speakerName(entry.who), 'event', entry.id)).join('')}
+  ${activityRow('catchUp', 'messages')}${entries.length ? '' : '<p class="play-empty">받은 메시지가 없어요.</p>'}</div>`;
 }
 
-function chatView() {
-  const person = people[ui.person];
-  const chosen = ui.replies[ui.person];
-  const future = ui.time === 'future';
-  return `${appBar(person.name, person.tag, 'messages', avatar(ui.person, 44))}
-    <div class="chat-space ${person.theme}"><div class="chat-body view-body"><span class="chat-day">${future ? '2027년 · 마지막 대화' : '오늘 · 수업 직후'}</span>
-    ${person[ui.time].map((line, index) => `<div class="bubble-row">${index === 0 ? avatar(ui.person, 34) : '<span class="avatar-gap"></span>'}<span class="bubble">${line}</span></div>`).join('')}
-    ${chosen === undefined && !future ? '<div class="bubble-row"><span class="avatar-gap"></span><span class="typing" aria-label="입력 중…"><i></i><i></i><i></i></span><small>입력 중…</small></div>' : ''}
-    ${chosen !== undefined && !future ? `<p class="bubble my-bubble">${person.replies[chosen]}</p><div class="bubble-row">${avatar(ui.person, 34)}<span class="bubble">${person.reactions[chosen]}</span></div>` : ''}</div>
-    ${future ? '' : `<div class="reply-bar"><small>${chosen === undefined ? '답장하기' : '다른 답장 미리보기'}</small>${person.replies.map((reply, i) => button(`${reply}${icon('arrow', 15)}`, 'reply', i)).join('')}${ui.person === 'yuri' ? button('유리의 부탁 보기', 'overlay', 'quest', 'text-button') : ''}</div>`}</div>`;
+function eventView() {
+  const event = game.events.find(item => item.id === ui.event);
+  const data = eventsById[event.cardId];
+  const reply = game.journal.find(item => item.id === event.id && item.action === 'choice');
+  const entry = eventRows().find(item => item.id === event.id);
+  const quest = game.quests.find(item => item.id === event.id);
+  return `${appBar(speakerName(data.who), route.places[data.place], 'messages')}<div class="chat-space peach"><div class="chat-body view-body"><span class="chat-day">${html(data.title)}</span><span class="bubble">${html(entry.line)}</span>${reply ? `<p class="bubble my-bubble">${html(reply.label)}</p>` : ''}</div>
+  <div class="reply-bar">${quest ? button('퀘스트 보기', 'quest', quest.id, 'primary') : (data.choices || []).filter(choice => event.status === 'pending' && event.day === game.day).map(choice => button(html(choice.label), 'reply', `${event.id}|${choice.id}`, 'plain', canReply(game, event, choice))).join('')}</div></div>`;
+}
+
+function activityRow(id, symbol = 'sparkle') {
+  const option = activityOptions(game)[id];
+  return option ? row(symbol, option.label, actionTag(`action:${id}`), 'activity', id, activityAvailable(id)) : '';
 }
 
 function balanceGraph() {
-  const chart = [...mock[ui.time].chart];
-  if (ui.time === 'future' && ui.changed) chart[11] = 76.8;
-  const points = chart.map((value, index) => [45 + index * 23.6, 140 - value * .24]);
-  const line = points.map(([x, y]) => `${x},${y}`).join(' ');
-  const [lastX, lastY] = points.at(-1);
-  return `<svg class="balance-graph" viewBox="0 0 330 160" role="img" aria-label="12개월 샘플 잔액 추이">
-    <defs><linearGradient id="graphFill" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".23"/><stop offset="1" stop-color="currentColor" stop-opacity=".02"/></linearGradient></defs>
-    ${[50, 25, 0].map((value, i) => `<path d="M43 ${20 + 60 * i}h272" class="graph-grid"/><text x="4" y="${24 + 60 * i}">${value ? `${value}만` : '0'}</text>`).join('')}
-    <polygon points="45,140 ${line} ${lastX},140" fill="url(#graphFill)"/>
-    <polyline points="${line}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>
-    ${points.map(([x, y], index) => `<circle cx="${x}" cy="${y}" r="${index === 11 ? 4.4 : 2}" fill="currentColor"/>`).join('')}
-    <circle cx="${lastX}" cy="${lastY}" r="8.5" fill="none" stroke="currentColor" opacity=".44"/>
-    ${[1, 4, 7, 10, 12].map(month => `<text x="${points[month - 1][0]}" y="158" text-anchor="middle">${month}월</text>`).join('')}
-  </svg>`;
+  const values = projection.ledger.map(entry => entry.balance);
+  const min = Math.min(...values, 0), max = Math.max(...values, 1);
+  const points = values.map((balance, i) => [12 + i * (276 / Math.max(values.length - 1, 1)), 105 - (balance - min) / (max - min) * 92]);
+  const y = 105 - (0 - min) / (max - min) * 92;
+  return `<svg class="balance-graph" viewBox="0 0 300 118" role="img" aria-label="1년 뒤까지의 잔액 추이"><path class="graph-grid" d="M12 ${y}h276"/><polyline points="${points.map(p => p.join(',')).join(' ')}" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/><circle cx="${points.at(-1)[0]}" cy="${points.at(-1)[1]}" r="4" fill="currentColor"/></svg>`;
 }
 
 function moneyView() {
-  const data = mock[ui.time];
-  return `${appBar('가계부', `${previewName}의 생활비`)}<div class="view-body money-view">
-    <div class="balance-top"><small>${ui.time === 'future' ? '2027년 샘플 잔액' : '남은 생활비 · 샘플'}</small><div>${won(ui.time === 'future' && ui.changed ? 76800 : data.balance)}</div><span>${icon('pin', 13)} 조치원 자취방</span></div>
-    <section class="chart-panel"><h2>12개월 잔액</h2>${balanceGraph()}</section>
-    <h2 class="list-title">최근 내역</h2><ul class="transactions">${data.entries.map(([kind, name, meta, amount]) => `<li><span class="transaction-icon">${icon(kind, 19)}</span><span><strong>${name}</strong><small>${meta}</small></span><b>${amount}</b></li>`).join('')}</ul>
-  </div>`;
+  const future = ui.time === 'future';
+  const balance = future ? projection.ledger.at(-1).balance : game.money.balance;
+  return `${appBar('가계부')}<div class="view-body money-view play-list"><div class="balance-top ${changeClass('ledger')}"><small>${future ? '마지막 예상 잔액' : '지금 잔액'}</small><div>${won(balance)}</div><span>${html(route.places.room)}</span></div>
+  ${future ? `<section class="chart-panel ${changeClass('ledger')}"><h2>잔액 추이</h2>${balanceGraph()}</section>${futureRows(projection.alerts.filter(alert => alert.app === 'ledger'), 'alerts')}` :
+  `${projection.unresolvedHousing ? '<p class="play-warning">월세 위기가 남아 있어요</p>' : ''}${activityRow('rent-budget', 'home')}${activityRow('cancel-subscription', 'money')}${activityRow('extraShift', 'bag')}`}</div>`;
+}
+
+function futureRows(entries, section) {
+  return entries.map(entry => `<article class="future-entry ${changeClass(section, entry.id)}"><small>${html(entry.month)}</small><h2>${html(entry.title)}</h2><p>${html(entry.line)}</p></article>`).join('');
+}
+
+function futureList(title, entries, section) {
+  return `${appBar(title, '1년 뒤')}<div class="view-body standard-body play-list">${futureRows(entries, section) || '<p class="play-empty">남아 있는 알림이 없어요.</p>'}</div>`;
 }
 
 function notesView() {
+  if (ui.time === 'now') return `${appBar('메모')}<div class="view-body standard-body play-list">${clueList() || '<p class="play-empty">미래 폰에서 발견한 단서가 이곳에 모여요.</p>'}${activityRow('rest', 'moon')}</div>`;
+  const missed = forecastDeck.find(event => event.id === 'missed_quest');
+  return `${appBar('메모', '1년 뒤')}<div class="view-body note-view play-list"><article class="note-leaf ${changeClass('note')}"><span>미래의 나</span><p>${html(projection.note.line)}</p></article>
+  ${projection.opportunities.map(clue => `<article class="future-entry ${changeClass('opportunities', clue.id)}"><small>${statusName(clue.status)}</small><h2>${html(clue.title)}</h2><p>${html(missed.line)}</p>${button('지금 폰에서 찾아보기', 'trace', clue.id)}</article>`).join('')}</div>`;
+}
+
+function photosView() {
   const future = ui.time === 'future';
-  const note = future ? futureNotes[Number(ui.changed)] : preview.dailyNote;
-  return `${appBar('메모', future ? `2027년의 ${previewName}` : `${previewName}의 일상`)}<div class="view-body note-view"><article class="note-leaf"><span>${future ? '2027년의 나에게서' : '오늘의 메모'}</span><p>${note.replace('\n', '<br>')}</p><small>${future ? '새벽 02:17' : '집에 와서'}</small></article>${future ? button(`${icon('butterfly', 19)} 나비효과 보기`, 'glitch', '', 'primary') : ''}</div>`;
+  if (!future) return `${appBar('사진')}<div class="view-body standard-body play-list"><div class="photo-print">${room(false, currentRoom())}<p>${html(route.places.room)}</p></div>${activityRow('study', 'photos')}</div>`;
+  return `${appBar('사진', '1년 뒤')}<div class="view-body standard-body play-list"><div class="month-grid">${projection.photos.map(item => `<div class="photo-month ${item.empty ? 'empty-month' : ''} ${changeClass('photos', item.month)}">${icon('photos', 22)}<span>${item.month.slice(-2)}월</span>${item.empty ? '<small>빈 달</small>' : ''}</div>`).join('')}</div>${futureRows(projection.alerts.filter(alert => alert.app === 'photos'), 'alerts')}</div>`;
 }
 
-function lockRow(iconName, label, id) {
-  return `<button type="button" class="locked-row" data-do="locked" data-value="${id}"><span class="fog-mark">${icon(iconName, 27)}</span><span><strong>${label}</strong><small>Lv 3에 열림</small></span>${icon('lock', 17)}</button>`;
+function cardRows(ids, channel) {
+  return ids.map(id => {
+    const card = realityById[id];
+    const saved = game.cards.includes(id);
+    return row('journal', card.title, saved ? '도감에 저장됨' : channel === 'board' ? '게시판 공고' : '현실 카드 · 행동 소모',
+      saved ? 'card' : channel, id, saved || (!game.finished && (channel === 'board' || (game.actions > 0 && !actionUsed(game, 'search')))));
+  }).join('');
 }
 
-function otherApp(view) {
-  if (view === 'map') return `${appBar('지도', '세종 · 조치원')}<div class="view-body standard-body"><div class="map-panel"><svg viewBox="0 0 350 170" role="img" aria-label="자취방에서 고려대 세종캠퍼스까지의 개념도"><path d="M-20 44c100-73 186 184 390 63" class="map-water"/><path d="M-9 142q103-121 362-88M67-12l29 58 46 96 11 44m84-200-12 154 10 46m46-186 37 175" class="map-roads"/><path d="M75 112 95 83 183 76 236 68" class="map-route"/><circle cx="75" cy="112" r="7"/><circle cx="236" cy="68" r="7"/><text x="39" y="140">내 자취방</text><text x="175" y="48">고려대 세종캠퍼스</text></svg></div>${lockRow('map', '옆 동네', 'district')}${lockRow('ticket', '다른 도시 열차표', 'train')}</div>`;
-  if (view === 'photos') return `${appBar('사진', `${previewName}의 앨범`)}<div class="view-body standard-body"><div class="photo-print">${room(ui.time === 'future', ui.rooms[ui.time])}<p>${ui.time === 'future' ? '이사 전에 남긴 방' : '조치원에서 본 저녁빛'}</p></div>${button(`${icon('quest', 18)} 게시판 사진 퀘스트`, 'overlay', 'quest')}</div>`;
-  if (view === 'search') return `${appBar('검색', `${previewName}의 검색 기록`)}<div class="view-body standard-body"><div class="search-term">${icon('search')} 교내 근로장학</div><button type="button" class="reality-link" data-do="overlay" data-value="reality">${icon('journal', 22)}<span><small>현실 카드 · [${reality.type}]</small><strong>${reality.title}</strong></span>${icon('arrow', 17)}</button></div>`;
-  if (view === 'news') return `${appBar('뉴스', '저장한 소식')}<div class="view-body standard-body"><button type="button" class="feature-news" data-do="overlay" data-value="reality"><span>${ui.time === 'future' ? '허구 · 2027년 샘플 화면' : '캠퍼스 게시판'}</span><strong>${ui.time === 'future' ? '지난 학기에 놓친 게시판' : '수업 가기 전에 챙겨 볼 것'}</strong><small>교내 장학 현실 카드 ${icon('arrow', 14)}</small></button></div>`;
-  return `${appBar('틈', ui.time === 'future' ? '1년 뒤의 기록' : '두 폰 사이')}<div class="view-body standard-body teum-view"><div class="butterfly-insignia">${icon('butterfly', 88)}</div><h2>나비효과</h2>${button(`${icon('sparkle', 19)} 나비효과 시험`, 'glitch', '', 'primary')}${button(`${icon('journal', 18)} 수첩 펼치기`, 'journal', 'quests')}${lockRow('moon', '3년 뒤', 'years')}</div>`;
+function searchView() {
+  if (ui.time === 'future') return futureList('검색 기록', projection.search, 'search');
+  const entries = availableCardIds(game).filter(id => !ui.searchIds || ui.searchIds.includes(id));
+  const needle = ui.query.toLocaleLowerCase().trim();
+  const hits = entries.filter(id => [realityById[id].title, realityById[id].type, realityById[id].summary].join(' ').toLocaleLowerCase().includes(needle));
+  return `${appBar('검색')}<div class="view-body standard-body play-list"><form class="play-search"><input name="q" aria-label="현실 카드 검색어" placeholder="월세, 장학금, 프로그램" value="${html(ui.query)}">${button('찾기', 'filter')}</form>
+  ${cardRows(hits, 'search') || '<p class="play-empty">찾을 수 있는 공고가 없어요.</p>'}</div>`;
+}
+
+function mapView() {
+  const future = ui.time === 'future';
+  return `${appBar('지도', future ? '1년 뒤' : route.places[game.location])}<div class="view-body standard-body play-list">${Object.entries(route.places).map(([id, place]) =>
+    row('pin', place, future ? '저장한 장소' : id === game.location ? '지금 있는 곳' : actionTag(`visit:${id}`), 'visit', id,
+      !future && id !== game.location && !game.finished && game.actions > 0 && !actionUsed(game, `visit:${id}`))).join('')}
+    ${!future && ['campus', 'center'].includes(game.location) ? `<h2 class="list-title">게시판</h2>${cardRows(availableCardIds(game), 'board')}` : ''}
+    ${!future && game.location === 'room' ? activityRow('rest', 'moon') : ''}${!future && game.location === 'studio' ? activityRow('study', 'photos') : ''}</div>`;
+}
+
+function teumView() {
+  if (ui.time === 'future') return notesView();
+  return `${appBar('오늘 할 일')}<div class="view-body standard-body play-list">${Object.keys(activityOptions(game)).map(id => activityRow(id)).join('')}${button('미래 폰 보기', 'time', 'future')}</div>`;
+}
+
+function endingView() {
+  const before = startProjection();
+  const ending = nameEnding(projection);
+  const beforeBalance = before.ledger.at(-1).balance;
+  const lastBalance = projection.ledger.at(-1).balance;
+  const move = (from, to) => from === to ? '→' : to > from ? '↑' : '↓';
+  const first = before.months.at(-1), last = projection.months.at(-1);
+  return `<div class="view-body ending-view"><div class="ending-hero"><div class="room-window">${room(true, projection.room, true)}<div class="room-speech" role="status" hidden><strong></strong><span></span></div></div><div class="ending-heading"><span>1년 뒤 내 방</span><h1>${ending}</h1><p>${html(projection.note.line)}</p></div></div>
+    <section class="ending-panel"><h2>내가 바꾼 것</h2><ul><li>미래 잔액 ${won(beforeBalance)} → ${won(lastBalance)}</li><li>유리와의 관계 ${move(first.relations.yuri, last.relations.yuri)} · 꿈 ${move(first.dream, last.dream)}</li><li>${projection.unresolvedHousing ? '아직 풀리지 않은 월세·보증금 위기' : '월세·보증금 위기 없음'}</li></ul></section>
+    <section class="ending-panel"><h2>찾은 현실 카드와 다음 할 일</h2>${game.cards.length ? game.cards.map(id => `<div class="ending-card">${row('journal', realityById[id].title, nextForCard(realityById[id]), 'card', id)}</div>`).join('') : '<p>발견한 카드가 없어요.</p>'}</section>${button('다시 하기', 'restart', '', 'primary')}</div>`;
 }
 
 function phoneFooter() {
-  return `<nav class="phone-footer" aria-label="기본 조작">${actionIcon('lock', '내 방 잠금화면', 'view', 'lock')}<button class="home-button" type="button" data-do="view" data-value="home" aria-label="홈으로">${icon('teum', 20)}</button>${actionIcon('journal', '수첩 열기', 'journal', 'quests')}</nav>`;
+  return `<nav class="phone-footer" aria-label="빠른 메뉴">${actionIcon('lock', '내 방 잠금화면', 'view', 'lock')}${actionIcon('home', '홈으로', 'view', 'home')}<button type="button" class="home-button ${hasFutureChange() ? 'butterfly-pending' : ''}" data-do="time" data-value="${ui.time === 'now' ? 'future' : 'now'}" aria-label="${ui.time === 'now' ? '미래 폰 열기' : '지금 폰 열기'}">${icon('teum', 21)}</button>${actionIcon('journal', '수첩 열기', 'journal', 'quests')}</nav>`;
 }

@@ -21,4 +21,4 @@ createServer((request, response) => {
     'X-Content-Type-Options': 'nosniff',
   });
   response.end(request.method === 'HEAD' ? undefined : html);
-}).listen(port, address, () => console.log(`틈 1단계: http://${address}:${port}/`));
+}).listen(port, address, () => console.log(`틈 미리보기: http://${address}:${port}/`));

@@ -134,7 +134,7 @@ export function availableCardIds(state) {
 
 export function visitPlace(state, place) {
   const key = `visit:${place}`;
-  if (!Object.hasOwn(route.places, place) || !canAct(state, key)) return state;
+  if (!Object.hasOwn(route.places, place) || state.location === place || !canAct(state, key)) return state;
   return record({ ...state, actions: state.actions - 1, location: place }, 'visit', route.places[place], { id: place, key });
 }
 
@@ -179,7 +179,7 @@ export function advanceDay(state) {
   };
   const settled = expired.reduce((current, quest) => record(current, 'quest-missed', `${eventsById[quest.cardId].quest.title} · 기한 지남`, { id: quest.id }), next);
   if (state.day === state.config.playDays) return { ...settled, finished: true };
-  return { ...settled, day: state.day + 1, date: calendarDay(state.date, 1), actions: dailyActions };
+  return { ...settled, day: state.day + 1, date: calendarDay(state.date, 1), actions: dailyActions, location: 'room' };
 }
 
 export function storyFacts(state) {

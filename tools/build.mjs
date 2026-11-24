@@ -7,21 +7,20 @@ const asset = async name => (await readFile(new URL(`assets/${name}`, root))).to
 const fonts = `@font-face{font-family:Pretendard;src:url(data:font/woff2;base64,${await asset('PretendardVariable.woff2')}) format('woff2');font-weight:45 920;font-display:swap}
 @font-face{font-family:'Nanum Pen Script';src:url(data:font/ttf;base64,${await asset('NanumPenScript.ttf')}) format('truetype');font-display:swap}`;
 const licenses = await Promise.all(['OFL-Pretendard.txt', 'OFL-NanumPenScript.txt'].map(name => read(`assets/${name}`)));
-const styles = await Promise.all(['tokens.css', 'phone.css', 'room-life.css', 'overlays.css'].map(name => read(`src/${name}`)));
+const styles = await Promise.all(['tokens.css', 'phone.css', 'room-life.css', 'overlays.css', 'play.css'].map(name => read(`src/${name}`)));
 const scripts = await Promise.all(['sample.js', 'art.js', 'room-life.js', 'views.js', 'overlays.js', 'phone.js'].map(name => read(`src/${name}`)));
-const [route, characters, events, reality, items, preview] = await Promise.all(
-  ['route', 'characters', 'events', 'reality-cards', 'room-items', 'phone-preview'].map(async name => JSON.parse(await read(`content/${name}.json`))),
-);
-const previewData = JSON.stringify({
-  profile: route.profile, preview,
-  names: Object.fromEntries(Object.entries(characters).map(([id, person]) => [id, person.name])),
-  quest: events.find(event => event.id === 'campus_photo').quest,
-  card: reality.cards.find(card => card.id === 'campus_scholarship'), sourceDate: reality.checkedOn,
-  objects: items.present.slice(0, 6),
-}).replaceAll('<', '\\u003c');
+const bindings = { route: 'route', characters: 'characters', eventDeck: 'events', forecastDeck: 'future-events',
+  reality: 'reality-cards', opening: 'opening', roomItems: 'room-items', freeActions: 'actions' };
+const payloads = await Promise.all(Object.entries(bindings).map(async ([binding, file]) => {
+  const json = JSON.stringify(JSON.parse(await read(`content/${file}.json`))).replaceAll('<', '\\u003c');
+  return `const ${binding} = ${json};`;
+}));
+// These internal modules have single-line imports and declarations with named exports.
+const modules = await Promise.all(['rules', 'content', 'eligibility', 'engine', 'forecast'].map(name => read(`simulation/${name}.mjs`)));
+const engine = modules.join('\n').replace(/^import .*;\r?\n|^export \{.*\};\r?\n/gm, '').replace(/^export /gm, '');
 const source = (await read('index.html'))
   .replace('<!-- styles -->', () => `<!-- Fonts and licenses\n${licenses.join('\n\n')}\n-->\n<style>${[fonts, ...styles].join('\n')}</style>`)
-  .replace('<!-- code -->', () => `<script>\n'use strict';\nconst previewData = ${previewData};\n${scripts.join('\n')}\n</script>`);
+  .replace('<!-- code -->', () => `<script>\n'use strict';\n${payloads.join('\n')}\n${engine}\n${scripts.join('\n')}\n</script>`);
 
 await mkdir(output, { recursive: true });
 await writeFile(new URL('index.html', output), source);

@@ -95,16 +95,15 @@ function city(future) {
     <path d="M0 197q106-22 200 0v19H0Z" fill="${future ? '#253752' : '#66415a'}"/>`;
 }
 
-function room(future, mood, interactive = false) {
+function room(future, { mood, objects }, interactive = false) {
   const cold = future || mood === 'tired';
   const tired = mood === 'tired';
   const cozy = mood === 'good';
-  const movingOut = future && !cozy;
+  const movingOut = future && objects.includes('packed-box');
   const colors = cold
     ? ['#353d57', '#273148', '#3a435d', '#6f9caf', '#64738a', '#3c435f', '#232d44', '#899baf', '#515678']
     : ['#986359', '#774a50', '#b7876d', '#e9b277', '#a56b60', '#67505b', '#503e52', '#ffe2ac', '#97706f'];
   const [wall, side, floor, light, desk, bed, edge, glow, rug] = colors;
-  const objects = roomVariants[future ? 'future' : 'now'][mood];
   const props = {
     notice: '<path d="m79 279 52-7 10 11-54 9zm0-5 41-9 10 12-42 8" fill="#dcd3ba" stroke="#797084"/><path d="m91 275 25-6m-21 10 23-5" stroke="#7c6b78"/>',
     prints: '<g transform="translate(45 148) rotate(-9)"><rect width="23" height="28" rx="1" fill="#f8dfad"/><path d="M3 5h17v16H3Z" fill="#815e75"/><path d="M3 19l8-7 9 7v2H3" fill="#d79e8a"/><circle cx="16" cy="9" r="2.5" fill="#ffe0a1"/></g><g transform="translate(69 150) rotate(8)"><rect width="21" height="28" rx="1" fill="#eacfad"/><path d="M3 5h15v16H3Z" fill="#759187"/><path d="m4 19 9-8 5 8" fill="#45686b"/></g>',
@@ -113,7 +112,9 @@ function room(future, mood, interactive = false) {
     sticker: '<g transform="translate(302 407) rotate(10)"><rect width="21" height="24" rx="3" fill="#d9ce9e"/><path d="M10 4q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8z" fill="#577b71"/></g>',
     receipt: '<path d="m172 316 21-6 8 28-5-2-2 4-5-2-3 4-5-2z" fill="#f4e2b6" stroke="#795e6c"/><path d="m179 322 12-3m-10 8 11-3" stroke="#896776"/>',
   };
-  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${previewName}의 자취방" role="${interactive ? 'group' : 'img'}">
+  const marks = { 'campus-postcard': 'photos', 'two-aprons': 'bag', 'cat-sketch': 'photos', 'refund-email': 'mail', umbrellas: 'sun', 'call-stub': 'messages', 'work-desk': 'money', 'second-slippers': 'home', 'unopened-envelope': 'mail', 'paid-clip': 'check', 'empty-frame': 'photos', 'project-drive': 'notes', 'blank-album': 'journal' };
+  const prop = id => props[id] || (id === 'packed-box' ? moveBox(283, 391, 1.06) : `<g transform="translate(${roomHits[id][0] - 12} ${roomHits[id][1] - 13}) rotate(-6)"><rect width="25" height="26" rx="3" fill="${light}" stroke="${edge}"/><g transform="translate(4 4)" color="${edge}">${icon(marks[id], 17)}</g></g>`);
+  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${html(game.profile.name)}의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
       <linearGradient id="room-window" x2="0" y2="1"><stop class="room-sky-high" stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop class="room-sky-low" offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
       <radialGradient id="room-light"><stop stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
@@ -161,9 +162,9 @@ function room(future, mood, interactive = false) {
     <path d="M90 219q15-12 24 1l3 9-22 8Z" fill="${movingOut ? '#414a5e' : light}" stroke="${edge}" stroke-width="2"/><ellipse class="room-lamp" cx="106" cy="232" rx="11" ry="3" transform="rotate(-20 106 232)" fill="${tired ? '#343949' : glow}"/>
     ${!tired ? '<ellipse class="room-glow" cx="106" cy="254" rx="52" ry="38" fill="url(#room-light)"/>' : ''}
     ${!interactive && !movingOut ? `<path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/><path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${movingOut ? `${moveBox(313, 351, 1.08)}${moveBox(298, 303, .86)}${moveBox(87, 355, .92)}${moveBox(55, 401, .78)}${moveBox(283, 391, 1.06)}` : ''}
+    ${movingOut ? `${moveBox(313, 351, 1.08)}${moveBox(298, 303, .86)}${moveBox(87, 355, .92)}${moveBox(55, 401, .78)}` : ''}
     ${cozy ? `<path d="m296 368 7-28 24 3-5 31z" fill="${light}" stroke="${edge}" stroke-width="2"/><path d="M308 351q-18-16-7-28 11 4 10 20 4-21 17-21 5 14-17 29" fill="#658f76" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${objects.map(id => `<g class="room-object-art" data-object-art="${id}">${props[id]}</g>`).join('')}
+    ${objects.map(id => `<g class="room-object-art" data-object-art="${id}">${prop(id)}</g>`).join('')}
     <path class="room-scene-tint" d="M0 0h390v500H0z"/>
     <path d="M0 0h390v500H0z" fill="url(#room-vignette)"/>
     ${interactive ? roomActor(future, tired) : `<g transform="translate(144 318)">${character({ tired, future })}</g>`}
