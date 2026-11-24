@@ -1,0 +1,79 @@
+import { roomFor } from './engine.mjs';
+import { calendarMonth, clamp, roll } from './rules.mjs';
+import { forecastDeck } from './samples.mjs';
+
+function runMonth(previous, state, number) {
+  const spread = 1 + (number - 1) / 18;
+  const draw = (key, range) => roll(state.seed, `forecast/${number}/${key}`, range);
+  const shock = Math.round(draw('expense', [-66000, 34000]) * spread);
+  const pressure = previous.balance < 0 || state.flags.includes('rent-risk') ? 2 : 0;
+  const relations = Object.fromEntries(Object.entries(previous.relations).map(([person, value]) => {
+    const decay = person === 'yuri' && state.flags.includes('kept-in-touch') ? [-2, 1] : [-4, 0];
+    return [person, clamp(value + draw(person, decay))];
+  }));
+  return {
+    number, month: calendarMonth(state.date, number), relations,
+    balance: previous.balance + state.money.income - state.money.fixed + shock,
+    mind: clamp(previous.mind + draw('energy', [-4, 1]) - pressure),
+    dream: clamp(previous.dream + draw('dream', [-1, 2]) + (state.flags.includes('editing') ? 1 : 0)),
+  };
+}
+
+export function predict(state) {
+  const months = [];
+  const alerts = [];
+  const seen = new Set();
+  let current = { balance: state.money.balance, relations: state.relations, mind: state.mind, dream: state.dream };
+  for (let number = 1; number <= state.config.forecastMonths; number += 1) {
+    current = runMonth(current, state, number);
+    months.push(current);
+    for (const event of forecastDeck) {
+      if (seen.has(event.id) || !event.when(current, state)) continue;
+      seen.add(event.id);
+      alerts.push({ id: event.id, month: current.month, title: event.alert, from: event.from, line: event.line });
+    }
+  }
+  const lastNote = alerts.at(-1);
+  const firstLost = alerts.find(alert => alert.id === 'lost_contact' || alert.id === 'burnout');
+  const room = roomFor({ ...current, flags: state.flags, cards: state.cards, moved: current.balance < 0 });
+  return {
+    months, alerts, room,
+    ledger: months.map(({ month, balance }) => ({ month, balance })),
+    messages: alerts.filter(alert => alert.from !== 'me').map(({ id, month, from, line }) => ({ id, month, from, line })),
+    note: lastNote ? { id: lastNote.id, line: lastNote.line } : { id: 'quiet', line: '별일 없는 날도 이렇게 하나씩 남는다.' },
+    photos: months.map(({ month, number }) => ({ month, empty: Boolean(firstLost && month >= firstLost.month && number % 3 !== 0) })),
+    horizons: state.config.forecastYears.map(year => ({ year, month: months[year * 12 - 1]?.month ?? null })),
+  };
+}
+
+function appendDifferences(changes, section, before, after, key) {
+  const oldById = new Map(before.map(item => [item[key], item]));
+  const newById = new Map(after.map(item => [item[key], item]));
+  for (const id of new Set([...oldById.keys(), ...newById.keys()])) {
+    const oldValue = oldById.get(id) ?? null;
+    const newValue = newById.get(id) ?? null;
+    if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) changes.push({ section, id, before: oldValue, after: newValue });
+  }
+}
+
+export function forecastDiff(before, after) {
+  const changes = [];
+  for (const section of ['alerts', 'ledger', 'messages', 'photos']) {
+    appendDifferences(changes, section, before[section], after[section], ['ledger', 'photos'].includes(section) ? 'month' : 'id');
+  }
+  for (const section of ['room', 'note']) {
+    if (JSON.stringify(before[section]) !== JSON.stringify(after[section])) changes.push({ section, id: section, before: before[section], after: after[section] });
+  }
+  return changes;
+}
+
+export const endingTitles = ['평범한 화요일', '지켜낸 돈', '곁에 있는 사람', '내 길', '다시, 틈'];
+
+export function nameEnding(forecast) {
+  const { balance, mind, dream, relations } = forecast.months.at(-1);
+  if (balance < -260000 || mind < 13) return '다시, 틈';
+  if (dream >= 75) return '내 길';
+  if (relations.yuri >= 55 || relations.mom >= 70) return '곁에 있는 사람';
+  if (balance >= 1050000) return '지켜낸 돈';
+  return '평범한 화요일';
+}
