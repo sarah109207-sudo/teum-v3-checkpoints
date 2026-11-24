@@ -2,7 +2,8 @@ const phone = document.querySelector('#phone');
 const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const ui = {
   time: 'now', view: 'lock', rooms: { now: 'normal', future: 'tired' },
-  person: 'yuri', replies: {}, overlay: '', tab: 'quests', memory: '', locked: 'years',
+  roomTime: { now: 'night', future: 'dawn' },
+  person: 'yuri', replies: {}, overlay: '', tab: 'quests', locked: 'years',
   saved: false, changed: false, questChoice: '', opinion: '',
   reduce: systemMotion.matches, sound: true,
 };
@@ -10,6 +11,7 @@ let focusReturn = null;
 let audioContext;
 let touchStart;
 let glitchId = 0;
+let roomLife;
 
 function getView() {
   const views = { lock: lockView, home: homeView, messages: messagesView, chat: chatView, money: moneyView, notes: notesView };
@@ -17,6 +19,8 @@ function getView() {
 }
 
 function render({ animate = '', restore = '', keepScroll = false } = {}) {
+  roomLife?.destroy();
+  roomLife = null;
   const oldScroll = keepScroll ? phone.querySelector('.journal-panel')?.scrollTop : 0;
   if (!animate.includes('glitching')) glitchId += 1;
   phone.dataset.time = ui.time;
@@ -24,6 +28,11 @@ function render({ animate = '', restore = '', keepScroll = false } = {}) {
   phone.dataset.view = ui.view;
   document.querySelector('meta[name="theme-color"]').content = ui.time === 'future' ? '#0b1020' : '#fff6e9';
   phone.innerHTML = `<div class="phone-stack" ${ui.overlay ? 'inert' : ''}>${phoneHeader()}<div class="phone-content ${animate}">${getView()}</div>${ui.view === 'lock' ? '' : phoneFooter()}</div>${ui.time === 'future' ? cracks() : ''}${drawOverlay()}<div class="sr-only" id="live-feedback" role="status"></div>`;
+  const roomShell = !ui.overlay && phone.querySelector('.room-window');
+  if (roomShell) roomLife = activateRoom(roomShell, {
+    time: ui.roomTime[ui.time], future: ui.time === 'future',
+    tired: ui.rooms[ui.time] === 'tired', reduce: ui.reduce,
+  });
   if (oldScroll) phone.querySelector('.journal-panel').scrollTop = oldScroll;
   if (restore) phone.querySelector(restore)?.focus({ preventScroll: true });
   else if (ui.overlay) phone.querySelector('.dialog')?.focus({ preventScroll: true });
@@ -78,14 +87,12 @@ function go(view) {
   if (view === ui.view && !ui.overlay) return;
   ui.view = view;
   ui.overlay = '';
-  ui.memory = '';
   render({ animate: 'app-enter', restore: view === 'lock' ? '.unlock' : '.app-bar .icon-button, .app-launch' });
 }
 
 function setTime(time) {
   if (time === ui.time) return;
   ui.time = time;
-  ui.memory = '';
   render({ animate: 'time-enter', restore: `[data-do="time"][data-value="${time}"]` });
 }
 
@@ -93,7 +100,6 @@ function runGlitch() {
   ui.time = 'future';
   ui.view = 'notes';
   ui.overlay = '';
-  ui.memory = '';
   render({ animate: 'glitching', restore: '.note-view button' });
   const id = ++glitchId;
   const original = ui.changed;
@@ -108,8 +114,7 @@ function runGlitch() {
   }
   window.setTimeout(() => {
     if (id !== glitchId) return;
-    ui.changed = !original;
-    ui.rooms.future = ui.changed ? 'good' : 'tired';
+    setFutureSample(!original);
     if (ui.reduce) note.textContent = nextText.join('');
     const battery = phone.querySelector('.battery');
     if (battery) battery.outerHTML = new DOMParser().parseFromString(phoneHeader(), 'text/html').querySelector('.battery').outerHTML;
@@ -120,14 +125,35 @@ function runGlitch() {
   }, ui.reduce ? 210 : 610);
 }
 
+function setFutureSample(changed) {
+  ui.changed = changed;
+  ui.rooms.future = changed ? 'good' : 'tired';
+}
+
+function cycleRoomTime() {
+  const index = roomTimes.findIndex(([key]) => key === ui.roomTime[ui.time]);
+  const [next, label] = roomTimes[(index + 1) % roomTimes.length];
+  ui.roomTime[ui.time] = next;
+  phone.querySelector('.room-time-label').textContent = label;
+  roomLife?.setTime(next);
+  feedback(`${label} 장면`);
+}
+
 function handleAction(trigger) {
   const { do: action, value } = trigger.dataset;
   switch (action) {
     case 'time': setTime(value); break;
     case 'view': go(value); break;
     case 'person': ui.person = value; go('chat'); break;
-    case 'object': ui.memory = value; render({ restore: `[data-do="object"][data-value="${value}"]` }); break;
-    case 'object-clear': ui.memory = ''; render({ restore: '.alert-banner' }); break;
+    case 'object': roomLife?.remember(value); break;
+    case 'room-actor': roomLife?.greet(); break;
+    case 'room-time': cycleRoomTime(); break;
+    case 'room-notice': roomLife?.notify(); break;
+    case 'room-butterfly':
+      setFutureSample(!ui.changed);
+      render({ animate: 'time-enter', restore: '[data-do="room-butterfly"]' });
+      feedback(ui.changed ? '미래 방이 조금 밝아졌어요.' : '이사 준비 중인 미래 방으로 돌아왔어요.');
+      break;
     case 'overlay': openOverlay(value, trigger); break;
     case 'journal': ui.tab = value; openOverlay('journal', trigger); break;
     case 'journal-tab': ui.tab = value; render({ restore: `[data-do="journal-tab"][data-value="${value}"]` }); break;

@@ -1,0 +1,59 @@
+.hana-worried, .hana-delighted, .hana-sleep-eyes, .room-pose { display: none; }
+.room-actor { cursor: pointer; --pace: 3.05s; --step: .43s; --gesture: 1s; transform: translate(var(--actor-x), var(--actor-y)); transition: transform var(--travel, 0ms) linear; }
+.room-actor[data-pace="slow"] { --pace: 4.7s; --step: .66s; --gesture: 1.4s; }
+.room-actor:focus-visible > rect { stroke: #ffc978; stroke-dasharray: 3 5; stroke-width: 2; }
+.actor-body, .actor-pose, .hana-head, .hana-eye, .room-object-art, .layer-wave { transform-box: fill-box; transform-origin: center; }
+.actor-body { animation: room-breathe var(--pace) ease-in-out infinite; }
+.room-actor .hana-eye { animation: room-blink 4.9s linear infinite; }
+.room-actor[data-pace="slow"] .hana-eye { animation-duration: 6.8s; }
+.room-actor[data-prop-motion] .hana-eye { animation-play-state: paused; }
+.room-actor[data-pose="tilt"] .hana-head { animation: room-tilt var(--gesture) ease-in-out both; }
+.room-actor[data-pose="work"] .layer-laptop,
+.room-actor[data-pose="stretch"] .layer-stretch,
+.room-actor[data-pose="sleep"] .layer-blanket,
+.room-actor[data-pose="phone"] .layer-phone,
+.room-actor[data-pose="wave"] .layer-wave,
+.room-actor[data-pose="sigh"] .layer-sigh { display: inline; }
+.room-actor:is([data-pose="stretch"], [data-pose="wave"]) .plain-arms { opacity: .3; }
+.room-actor[data-pose="stretch"] .actor-body { animation: room-stretch calc(var(--pace) * 1.5) ease-in-out infinite; }
+.room-actor[data-pose="wave"] .layer-wave { animation: room-wave var(--gesture) ease-in-out both; transform-origin: 18% 90%; }
+.room-actor[data-pose="hop"] .actor-body { animation: room-hop var(--gesture) ease-out both; }
+.room-actor[data-pose="walk"] .actor-body { animation: room-step var(--step) ease-in-out infinite; }
+.room-actor[data-pose="walk"][data-direction="left"] .actor-pose { transform: scaleX(-1); }
+.room-actor[data-pose="work"] .actor-pose { transform: translateY(4px) scale(.88); }
+.room-actor[data-pose="work"] :is(.hana-shadow, .hana-trousers, .shoe) { visibility: hidden; }
+.room-actor[data-pose="sleep"] .actor-pose { transform: translate(16px, -13px) rotate(39deg) scale(.86); }
+.room-actor[data-pose="sleep"] .actor-body { animation-name: room-sleep; }
+.room-actor[data-pose="sleep"] :is(.hana-mouth, .hana-eye),
+.room-actor:is([data-expression="good"], [data-expression="worry"]) .hana-mouth { display: none; }
+.room-actor[data-pose="sleep"] .hana-sleep-eyes,
+.room-actor[data-expression="good"] .hana-delighted,
+.room-actor[data-expression="worry"] .hana-worried { display: inline; }
+.room-actor[data-expression="good"] .hana-eye { opacity: 0; }
+.room-actor[data-pose="sigh"] .layer-sigh { animation: room-sigh 2.4s ease-out both; }
+.room-scene-tint { opacity: 0; pointer-events: none; }
+.room-art[data-day="dawn"] .room-scene-tint { fill: #253858; opacity: .32; }
+.room-art[data-day="morning"] .room-scene-tint { fill: #ffe0a6; opacity: .13; }
+.room-art[data-day="dawn"] .room-glow, .room-art[data-day="morning"] .room-glow { opacity: 0; }
+.room-art[data-day="dawn"] .room-lamp { fill: #57566b; }
+.room-art[data-day="dawn"] .room-sky-disc { scale: .55; transform-box: fill-box; transform-origin: center; }
+.room-toolbar { display: flex; justify-content: flex-end; gap: 5px; min-height: 44px; flex-shrink: 0; padding-inline: 16px; }
+.room-toolbar button { min-height: 44px; padding: 0 9px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 670; border-radius: 10px; color: inherit; }
+.room-toolbar button:hover, .room-toolbar button:focus-visible { background: #fff4df14; }
+.room-toolbar svg { color: var(--accent); }
+.room-speech { position: absolute; z-index: 2; top: 10px; inset-inline: 15px; width: fit-content; max-width: calc(100% - 30px); padding: 8px 12px; border-radius: 11px 11px 11px 2px; border: 1px solid #ecd4a0; background: #fff1dc; color: #352938; box-shadow: 0 5px 20px #120b1945; pointer-events: none; }
+.room-speech strong, .room-speech span { display: block; }
+.room-speech strong { font-size: 11px; margin-bottom: 3px; color: #805035; }
+.room-speech span { font-size: 14px; line-height: 1.32; }
+@keyframes room-breathe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes room-blink { 0%, 89%, 94%, 100% { transform: scaleY(1); } 91%, 92% { transform: scaleY(.07); } }
+@keyframes room-tilt { 0%, 100% { transform: none; } 45%, 65% { transform: rotate(-8deg); } }
+@keyframes room-stretch { 0%, 54%, 100% { transform: none; } 77% { transform: translateY(-4px) scaleY(1.04); } }
+@keyframes room-wave { 0%, 100% { transform: none; } 20%, 60% { transform: rotate(8deg); } 39%, 81% { transform: rotate(-12deg); } }
+@keyframes room-hop { 0%, 45%, 100% { transform: none; } 22% { transform: translateY(-12px); } 65% { transform: translateY(-7px); } }
+@keyframes room-step { 0%, 100% { transform: translateY(0) rotate(-2deg); } 50% { transform: translateY(-3.5px) rotate(2deg); } }
+@keyframes room-sigh { from { opacity: 0; transform: translateX(-4px); } 32%, 62% { opacity: .9; } to { opacity: 0; transform: translateX(9px); } }
+@keyframes room-sleep { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+[data-motion="reduced"] .room-actor { transition: none; }
+[data-motion="reduced"] .room-actor .actor-body { animation: room-breathe var(--pace) ease-in-out infinite; }
+[data-motion="reduced"] .room-actor :is(.hana-head, .layer-wave, .layer-sigh) { animation: none; }

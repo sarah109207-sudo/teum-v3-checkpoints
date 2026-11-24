@@ -17,7 +17,7 @@ function realityOverlay() {
     <article class="paper"><span class="paper-tag">[${reality.type}]</span><h2 id="overlay-title">${reality.title}</h2>
     <p class="paper-summary">${reality.summary}</p>
     <dl class="paper-details"><div><dt>지금 상태</dt><dd>${reality.status}</dd></div><div><dt>게임 속 쓰임</dt><dd>${reality.gameplay}</dd></div></dl>
-    <p class="card-match"><span>고세종 · 샘플 판정</span> <strong>확인 필요</strong></p>
+    <p class="card-match"><span>김하나 · 샘플 판정</span> <strong>확인 필요</strong></p>
     <dl class="provenance"><div><dt>기관</dt><dd>${reality.institution}</dd></div><div><dt>기준일</dt><dd>${reality.date}</dd></div><div><dt>출처</dt><dd>${reality.source}</dd></div></dl>
     </article><div class="card-actions">${button(ui.saved ? '도감에서 보기' : '도감에 저장', 'save-card', '', 'primary')}${button('게임에서 써 보기', 'card-preview')}</div>`;
 }
@@ -33,7 +33,7 @@ function journalPanel() {
     <button class="setting-row" type="button" role="switch" aria-checked="${ui.sound}" data-do="sound"><span>효과음</span><span class="switch"></span></button>
     <div class="visual-picker"><strong>방 상태 미리보기</strong><div class="three-actions">${Object.entries(moodNames).map(([id, name]) => button(name, 'mood', id, id === ui.rooms[ui.time] ? 'primary' : 'plain')).join('')}</div></div>
     ${button('퀘스트 완료 창 보기', 'overlay', 'complete')}${button('레벨업 창 보기', 'overlay', 'level')}${button('나비효과 시험', 'glitch')}
-    <div class="journal-entry"><strong>고세종 · 만 23세</strong><p>세종 · 고려대 세종캠퍼스 재학</p><p>월세 자취 · 알바 병행 · 소득 모름</p></div>
+    <div class="journal-entry"><strong>김하나 · 만 23세</strong><p>세종 · 고려대 세종캠퍼스 재학</p><p>월세 자취 · 알바 병행 · 소득 모름</p></div>
     </div>`;
   return `<button class="journal-quest" type="button" data-do="overlay" data-value="quest">${icon('quest', 25)}<span><strong>캠퍼스 게시판 한 컷</strong><small>${ui.questChoice || '발견'} · 유리 · 내일 밤까지</small></span>${icon('arrow', 17)}</button>${button('완료 창 미리보기', 'overlay', 'complete')}`;
 }
@@ -41,7 +41,7 @@ function journalPanel() {
 function overlayBody(name) {
   if (name === 'quest') return questOverlay();
   if (name === 'reality') return realityOverlay();
-  if (name === 'journal') return `<div class="sheet-handle"></div><div class="modal-head"><h2 id="overlay-title">고세종의 수첩</h2>${actionIcon('close', '수첩 닫기', 'close')}</div>
+  if (name === 'journal') return `<div class="sheet-handle"></div><div class="modal-head"><h2 id="overlay-title">김하나의 수첩</h2>${actionIcon('close', '수첩 닫기', 'close')}</div>
     <nav class="journal-tabs" aria-label="수첩 메뉴">${journalTabs.map(([id, label]) => `<button type="button" data-do="journal-tab" data-value="${id}" aria-pressed="${ui.tab === id}">${label}</button>`).join('')}</nav><div class="journal-panel">${journalPanel()}</div>`;
   if (name === 'locked') return `<div class="modal-head"><span class="fog-mark">${icon('lock', 25)}</span>${actionIcon('close', '잠긴 목표 닫기', 'close')}</div><h2 id="overlay-title">${lockNames[ui.locked]}</h2><p>Lv 3에 열림</p>${button('돌아가기', 'close', '', 'primary')}`;
   const level = name === 'level';

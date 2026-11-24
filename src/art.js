@@ -55,18 +55,24 @@ function avatar(id, size = 44) {
 function character({ tired = false, future = false, seated = false } = {}) {
   const sweater = future ? '#638388' : '#759889';
   return `<g stroke="#332d38" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="46" cy="93" rx="27" ry="7" fill="#242439" opacity=".28" stroke="none"/>
-    <path d="M30 77h33l2 12-11 4-9-3-8 3-12-3z" fill="#51526a"/>
-    <path d="M29 89q-10 0-10 6h16l4-5m16 0q11-1 12 5H52" fill="#f6e9ca"/>
+    <ellipse class="hana-shadow" cx="46" cy="93" rx="27" ry="7" fill="#242439" opacity=".28" stroke="none"/>
+    <path class="hana-trousers" d="M30 77h33l2 12-11 4-9-3-8 3-12-3z" fill="#51526a"/>
+    <path class="shoe shoe-left" d="M29 89q-10 0-10 6h16l4-5" fill="#f6e9ca"/><path class="shoe shoe-right" d="M55 90q11-1 12 5H52z" fill="#f6e9ca"/>
     <path d="M23 63q6-10 24-10t23 9l-3 22-19 5-26-6z" fill="${sweater}"/>
-    <path d="M23 65q-10 6-8 13l8 3 6-8m37-10q7 2 11 10l-5 7-8-6" fill="${sweater}"/>
+    <path class="plain-arms" d="M23 65q-10 6-8 13l8 3 6-8m37-10q7 2 11 10l-5 7-8-6" fill="${sweater}"/>
     <path d="M36 61q11 8 22-2m-32 22 40 2" fill="none" stroke="#c6d3ad"/>
+    <g class="hana-head">
     <path d="M23 42q-8-6-10 3t8 13m47-18q9-5 9 4t-10 12" fill="#eac39f"/>
     <path d="M18 37q0-23 29-24 27 0 26 28l-5 15q-5 12-22 12-17 0-25-14z" fill="#f1ccaa"/>
     <path d="M18 46C6 31 17 13 29 10c0-4 8-8 13-5 13-7 31 1 32 8 8 7 8 19-3 33l-6-14-4 4-2-13-15 11 2-8-18 12-3-6-4 17z" fill="#393644"/>
     <path d="M21 25c5-10 16-13 25-14m3 5 12-5" fill="none" stroke="#686071"/>
     <path d="M27 53h5m28 0h5" stroke="#dc8b80" stroke-width="2.4"/>
-    ${tired ? '<path d="m30 45 7 2m18 0 7-2m-18 10q3-1 5 0" fill="none"/>' : '<path d="M34 45v3m23-3v3m-15 6q4 4 8 0" fill="none"/>'}
+    <path class="hana-eye" d="M34 45v${tired ? 1 : 3}m23-${tired ? 1 : 3}v${tired ? 1 : 3}" fill="none"/>
+    <path class="hana-mouth" d="${tired ? 'M42 55q4-2 8 0' : 'M42 54q4 4 8 0'}" fill="none"/>
+    <path class="hana-worried" d="m29 42 7 2m19 0 7-2m-20 14q4-6 8 0" fill="none"/>
+    <path class="hana-delighted" d="M31 47q3-4 6 0m17 0q3-4 6 0M41 53h10q-4 7-10 0Z" fill="#a45858"/>
+    <path class="hana-sleep-eyes" d="M30 46q4 4 8 0m14 0q4 4 8 0m-18 9h7" fill="none"/>
+    </g>
     ${seated ? '<path d="M22 72q15 5 26 2 13-5 23-2v16l-22 7-28-8z" fill="#657f95"/><path d="m28 81 23 6 14-5" fill="none" stroke="#a6bdcb"/>' : ''}
   </g>`;
 }
@@ -89,6 +95,7 @@ function room(future, mood, interactive = false) {
   const cold = future || mood === 'tired';
   const tired = mood === 'tired';
   const cozy = mood === 'good';
+  const movingOut = future && !cozy;
   const colors = cold
     ? ['#353d57', '#273148', '#3a435d', '#6f9caf', '#64738a', '#3c435f', '#232d44', '#899baf', '#515678']
     : ['#986359', '#774a50', '#b7876d', '#e9b277', '#a56b60', '#67505b', '#503e52', '#ffe2ac', '#97706f'];
@@ -102,7 +109,7 @@ function room(future, mood, interactive = false) {
     sticker: '<g transform="translate(302 407) rotate(10)"><rect width="21" height="24" rx="3" fill="#d9ce9e"/><path d="M10 4q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8z" fill="#577b71"/></g>',
     receipt: '<path d="m172 316 21-6 8 28-5-2-2 4-5-2-3 4-5-2z" fill="#f4e2b6" stroke="#795e6c"/><path d="m179 322 12-3m-10 8 11-3" stroke="#896776"/>',
   };
-  return `<svg class="room-art" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}고세종의 자취방" role="${interactive ? 'group' : 'img'}">
+  return `<svg class="room-art" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}김하나의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
       <linearGradient id="room-window" x2="0" y2="1"><stop stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
       <radialGradient id="room-light"><stop stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
@@ -114,13 +121,14 @@ function room(future, mood, interactive = false) {
     <path d="M0 36 63 70v253L0 388Z" fill="${side}"/><path d="m333 67 57-39v367l-57-58Z" fill="${side}"/>
     <path d="M0 374 61 318l268 8 61 69v105H0Z" fill="${floor}"/>
     <path d="m62 320-13 180m58-179-4 179m51-178 4 178m45-177 13 177m32-174 23 174m22-174 38 174m-331-83 390 6m-390 30 390 9m-368-81 343 6" stroke="#322a43" opacity=".26" fill="none"/>
+    ${movingOut ? `<path d="M41 389l43-11 106 25-47 23z" fill="${rug}" stroke="${edge}" stroke-width="2"/><path d="m44 392 98 25 39-17" fill="none" stroke="${light}" opacity=".46"/>` : `
     <path d="M30 372q171-33 337 36l-55 54-250-8z" fill="${rug}" stroke="${edge}" stroke-width="2"/>
     <path d="M30 372q171-33 337 36l-55 54-250-8z" fill="url(#room-weave)"/>
-    <path d="M39 376q150-25 318 34l-48 46-244-7Z" stroke="${glow}" stroke-dasharray="2 5" opacity=".65" fill="none"/>
+    <path d="M39 376q150-25 318 34l-48 46-244-7Z" stroke="${glow}" stroke-dasharray="2 5" opacity=".65" fill="none"/>`}
     <g transform="translate(111 36)">
       <path d="M-9-12h214v188H-9z" fill="${edge}" opacity=".65"/>
       <g clip-path="url(#room-view)"><path d="M0 0h200v165H0z" fill="url(#room-window)"/>
-        <circle cx="${cold ? 151 : 149}" cy="${cold ? 34 : 72}" r="${cold ? 11 : 24}" fill="${glow}"/>
+        <circle class="room-sky-disc" cx="${cold ? 151 : 149}" cy="${cold ? 34 : 72}" r="${cold ? 11 : 24}" fill="${glow}"/>
         <circle cx="149" cy="72" r="52" fill="url(#room-light)" opacity=".45"/>
         <path d="M8 49h61m-49 5h29m77 5h64m-52 5h47m-162 26h59" opacity=".44" stroke="${glow}" stroke-width="1.8"/>
         <g transform="translate(0 -45)">${city(cold)}</g>
@@ -132,7 +140,8 @@ function room(future, mood, interactive = false) {
     <path d="M92 26q5 70-5 166l27 7c-1-33 19-87 13-173Z" fill="${bed}" stroke="${edge}" stroke-width="2"/>
     <path d="M318 26q-8 60 4 88l-6 81 22-9-2-160Z" fill="${bed}" stroke="${edge}" stroke-width="2"/>
     <path d="M97 33q13 54-5 152m16-148q7 73-9 150m230-152 2 144" fill="none" stroke="${light}" opacity=".45"/>
-    <path d="M72 343 112 232l153-38 59 147-119 108Z" fill="url(#room-light)" opacity="${tired ? '.18' : '.62'}"/>
+    ${movingOut ? `<path d="M110 39h201v107l-48 15-40-22-36 18-43-20-35 14Z" fill="#232b40" stroke="${edge}" stroke-width="2"/><path d="M134 40v103m15-102 6 93m23-94 7 108m87-106 5 104m15-104 8 91" stroke="#4b5368" stroke-width="2" opacity=".7"/><path d="m204 47 6 91 10-49z" fill="#adbed0" opacity=".3"/>` : ''}
+    <path class="room-glow" d="M72 343 112 232l153-38 59 147-119 108Z" fill="url(#room-light)" opacity="${tired ? '0' : '.62'}"/>
     <path d="m214 361 77 32 82-71-77-30Z" fill="${edge}" opacity=".38"/>
     <path d="M225 338v34m62-13v39m71-96v33" stroke="${edge}" stroke-width="6" stroke-linecap="round"/>
     <path d="M217 334q0-4 5-8l70-55q4-3 11-1l58 22q6 2 6 9v16l-76 66-73-29Z" fill="${bed}" stroke="${edge}" stroke-width="2"/>
@@ -144,17 +153,21 @@ function room(future, mood, interactive = false) {
     <path d="M31 285 144 265l46 22-112 28z" fill="${desk}" stroke="${edge}" stroke-width="2"/>
     <path d="m31 285 47 30 112-28v9l-111 29-48-31Zm8 14v67l8 3 2-65m28 18-2 67 9 3 2-70m91-24-2 59 8 1 3-62" fill="${bed}" stroke="${edge}" stroke-width="2"/>
     <path d="m64 275 12-8 19 4-12 8z" fill="${edge}"/><path d="m76 272 4-38 16-12" stroke="${edge}" stroke-width="3" fill="none"/>
-    <path d="M90 219q15-12 24 1l3 9-22 8Z" fill="${light}" stroke="${edge}" stroke-width="2"/><ellipse cx="106" cy="232" rx="11" ry="3" transform="rotate(-20 106 232)" fill="${glow}"/>
-    ${!tired ? '<ellipse cx="106" cy="254" rx="52" ry="38" fill="url(#room-light)"/>' : ''}
-    <path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/>
-    <path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>
-    ${future && !cozy ? `<g stroke="${edge}" stroke-width="2"><path d="m253 389 32-19 34 14-32 16z" fill="#9ba2a4"/><path d="m253 389 34 11 32-16v35l-32 17-34-12z" fill="#656e83"/><path d="m286 399 1 36m-23-54 35 13" fill="none" stroke="#a8a6a1"/><path d="m266 403 14 5v9l-14-4z" fill="#cfcec1"/></g>` : ''}
+    <path d="M90 219q15-12 24 1l3 9-22 8Z" fill="${movingOut ? '#414a5e' : light}" stroke="${edge}" stroke-width="2"/><ellipse class="room-lamp" cx="106" cy="232" rx="11" ry="3" transform="rotate(-20 106 232)" fill="${tired ? '#343949' : glow}"/>
+    ${!tired ? '<ellipse class="room-glow" cx="106" cy="254" rx="52" ry="38" fill="url(#room-light)"/>' : ''}
+    ${!interactive && !movingOut ? `<path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/><path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>` : ''}
+    ${movingOut ? `${moveBox(313, 351, 1.08)}${moveBox(298, 303, .86)}${moveBox(87, 355, .92)}${moveBox(55, 401, .78)}${moveBox(283, 391, 1.06)}` : ''}
     ${cozy ? `<path d="m296 368 7-28 24 3-5 31z" fill="${light}" stroke="${edge}" stroke-width="2"/><path d="M308 351q-18-16-7-28 11 4 10 20 4-21 17-21 5 14-17 29" fill="#658f76" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${objects.map(id => props[id]).join('')}
-    <g transform="translate(${tired ? '242 251) scale(.86)' : '144 318) scale(1.02)'}">${character({ tired, future, seated: tired })}</g>
+    ${objects.map(id => `<g class="room-object-art" data-object-art="${id}">${props[id]}</g>`).join('')}
+    <path class="room-scene-tint" d="M0 0h390v500H0z"/>
     <path d="M0 0h390v500H0z" fill="url(#room-vignette)"/>
-    ${roomObjects.filter(item => interactive && objects.includes(item.id)).map(item => `<g class="room-point" role="button" tabindex="0" data-do="object" data-value="${item.id}" aria-label="${item.label}" transform="translate(${item.hit.join(' ')})"><rect x="-26" y="-26" width="52" height="52" rx="26" fill="transparent"/><circle cx="0" cy="0" r="8" fill="${edge}" stroke="${glow}" stroke-width="1"/><path d="M0-3v6m-3-3h6" stroke="${glow}" stroke-linecap="round"/></g>`).join('')}
+    ${interactive ? roomActor(future, tired) : `<g transform="translate(144 318)">${character({ tired, future })}</g>`}
+    ${roomObjects.filter(item => interactive && objects.includes(item.id)).map(item => `<g class="room-point" role="button" tabindex="0" data-do="object" data-value="${item.id}" aria-label="${item.label}" transform="translate(${item.hit.join(' ')})"><rect x="-28" y="-28" width="56" height="56" rx="28" fill="transparent"/><circle cx="0" cy="0" r="8" fill="${edge}" stroke="${glow}" stroke-width="1"/><path d="M0-3v6m-3-3h6" stroke="${glow}" stroke-linecap="round"/></g>`).join('')}
   </svg>`;
+}
+
+function moveBox(x, y, scale) {
+  return `<g transform="translate(${x} ${y}) scale(${scale})" stroke="#222a3b" stroke-width="2" stroke-linejoin="round"><path d="M-45-17-7-40l47 19-38 22Z" fill="#92958f"/><path d="M-45-17 2 1v39l-47-18Z" fill="#686e73"/><path d="M2 1 40-21v37L2 40Z" fill="#495765"/><path d="m-25-30 47 20v15l-9 5-1-16-46-19Z" fill="#c4b995" stroke="none"/><path d="m-35 1 25 9v12l-25-9Z" fill="#b2b4a9" stroke-width="1"/><path d="m-31 7 16 6" stroke="#6e7475" stroke-width="1.2"/><path d="m28 10 4-8 4 4m-4-4v14" stroke="#c9c8b5" stroke-width="1.4" fill="none"/></g>`;
 }
 
 function cracks() {

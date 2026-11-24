@@ -20,8 +20,8 @@
 .game-reward { background: #343a50; color: #fff3dc; }
 .game-reward small { display: flex; gap: 4px; align-items: center; color: #ffd89f; font-size: 12px; margin-bottom: 5px; }
 .game-reward strong { font-size: 15px; }
-.reality-link.dashed { border: 1px dashed #e3ac91; background: #3d3545; }
-.reality-link.dashed small { color: #ffd3b8; }
+.reality-link.dashed { border: 2px dashed #ffc6a5; background: #4e3844; box-shadow: 0 0 0 2px #ffc6a51a; }
+.reality-link.dashed small, .reality-link.dashed > svg { color: #ffe0c9; }
 .three-actions, .two-actions, .card-actions { display: grid; gap: 7px; }
 .three-actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .two-actions, .card-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
