@@ -77,9 +77,17 @@ export function forecastDiff(before, after) {
 
 export const endingTitles = ['평범한 화요일', '지켜낸 돈', '곁에 있는 사람', '내 길', '다시, 틈'];
 
+export function endingProblem(forecast) {
+  const { balance, mind } = forecast.months.at(-1);
+  if (forecast.unresolvedHousing) return 'housing';
+  if (balance < 0 || forecast.currentBalance < 0) return 'cash';
+  if (mind < 13) return 'exhaustion';
+  return null;
+}
+
 export function nameEnding(forecast) {
-  const { balance, mind, dream, relations } = forecast.months.at(-1);
-  if (balance < 0 || forecast.currentBalance < 0 || forecast.unresolvedHousing || mind < 13) return '다시, 틈';
+  const { balance, dream, relations } = forecast.months.at(-1);
+  if (endingProblem(forecast)) return '다시, 틈';
   if (forecast.keptLearning && dream >= 75) return '내 길';
   if (relations.yuri >= 60 || relations.mom >= 75) return '곁에 있는 사람';
   if (balance >= 1050000) return '지켜낸 돈';

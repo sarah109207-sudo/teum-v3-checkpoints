@@ -1,9 +1,9 @@
 const phone = document.querySelector('#phone');
-const storageKey = 'teum.play.stage5.v1';
+const storageKey = 'teum.play.stage7.v1';
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const ui = { time: 'now', view: 'lock', event: '', quest: '', card: '', overlay: '', tab: 'quests',
   highlights: [], roomDiff: { added: [], removed: [] }, query: '', searchIds: null, searchPick: '', introFuture: false,
-  showHint: false, reduce: motionPreference.matches, sound: true };
+  showHint: false, policyPreview: false, photo: '', reduce: motionPreference.matches, sound: true };
 let game;
 let projection;
 let seenFuture;
@@ -36,14 +36,14 @@ function savePlay() {
   if (!personal) return;
   try {
     localStorage.setItem(storageKey, JSON.stringify({ game: serialize(game), personal, seenFuture, remembered, effectsLog, nightRoom, hintDays,
-      time: ui.time, introFuture: ui.introFuture, sound: ui.sound, reduce: ui.reduce }));
+    time: ui.time, introFuture: ui.introFuture, sound: ui.sound, reduce: ui.reduce, playtest: playtestEnabled ? playtestLog : null }));
     storageFailed = false;
   } catch { storageFailed = true; }
 }
 
 function restorePlay() {
   try {
-    const raw = JSON.parse(localStorage.getItem(storageKey));
+    const raw = JSON.parse(localStorage.getItem(storageKey) || localStorage.getItem('teum.play.stage5.v1'));
     if (!raw?.personal || typeof raw.personal !== 'object') return;
     const savedGame = deserialize(raw.game);
     const validProjection = value => value && ['months', 'alerts', 'ledger', 'messages', 'news', 'search', 'photos', 'opportunities'].every(key => Array.isArray(value[key])) && value.room && value.note;
@@ -54,6 +54,7 @@ function restorePlay() {
     if (Array.isArray(raw.effectsLog)) effectsLog = raw.effectsLog;
     if (Array.isArray(raw.nightRoom)) nightRoom = raw.nightRoom;
     if (Array.isArray(raw.hintDays)) hintDays = raw.hintDays;
+    if (playtestEnabled && raw.playtest?.started) playtestLog = raw.playtest;
     ui.time = raw.time === 'future' ? 'future' : 'now';
     ui.introFuture = ui.time === 'future' && !!raw.introFuture;
     ui.sound = raw.sound !== false;
@@ -96,8 +97,7 @@ function beginPlay(intro = false) {
 
 function getView() {
   const views = { lock: lockView, home: homeView, messages: messagesView, event: eventView, money: moneyView,
-    notes: notesView, photos: photosView, search: searchView, map: mapView, news: () => ui.time === 'future'
-      ? futureList('뉴스', projection.news, 'news') : `${appBar('뉴스')}<div class="view-body standard-body play-list">${cardRows(availableCardIds(game).filter(id => realityById[id].discussion && game.cards.includes(id)), 'search') || '<p class="play-empty">저장한 정책 소식이 없어요.</p>'}${activityRow('opinion', 'news')}</div>`,
+    notes: notesView, photos: photosView, search: searchView, map: mapView, news: newsView,
     teum: teumView, ending: endingView, identity: identityView };
   return views[ui.view]();
 }
@@ -120,7 +120,8 @@ function render({ animate = '', focus = '' } = {}) {
     if (ui.time === 'future') ui.roomDiff = { added: [], removed: [] };
   }
   if (ui.overlay) phone.querySelector('.dialog').focus({ preventScroll: true });
-  else if (focus) phone.querySelector(focus)?.focus({ preventScroll: true });
+  else if (focus) (phone.querySelector(focus + ':not([disabled])') || phone.querySelector('.focus-point') || phone.querySelector('.home-button'))?.focus({ preventScroll: true });
+  observePlaytestScreen();
 }
 
 function chime(name) {
@@ -146,10 +147,12 @@ function chime(name) {
   } catch { /* Audio and vibration are optional on mobile. */ }
 }
 
-function modal(name, id) {
+function modal(name, id, preview = false) {
   clearTimeout(discoveryTimer);
   ui.overlay = name;
   if (['discovery', 'reality'].includes(name)) ui.card = id;
+  ui.policyPreview = name === 'reality' && preview;
+  if (name === 'place-photo') ui.photo = id;
   if (['quest', 'complete'].includes(name)) ui.quest = id;
   if (name === 'quest') {
     game = readEventClues(game, id);
@@ -195,7 +198,7 @@ function go(view) {
     const fresh = game.quests.find(quest => quest.status === 'found' && quest.dueDay >= game.day);
     if (fresh) { modal('quest', fresh.id); return; }
   }
-  render({ animate: 'app-enter', focus: view === 'lock' ? '.alert-banner' : '.app-bar .icon-button' });
+  render({ animate: 'app-enter', focus: view === 'lock' ? '.alert-banner' : view === 'identity' ? '[name="region"]' : '.app-bar .icon-button' });
 }
 
 function roomDifference(before, after) {
@@ -249,7 +252,11 @@ function perform(next, completedQuest = null) {
   if (next === game) return;
   const previous = game;
   const decision = next.journal.slice(previous.journal.length).find(entry => entry.key || entry.action === 'quest-choice');
-  if (decision) effectsLog.push({ label: decision.label, result: effectOf(projection, predict(next)) });
+  if (decision) {
+    const isolated = predict(next);
+    effectsLog.push({ label: decision.label, result: effectOf(projection, isolated) });
+    butterflyPending ||= forecastDiff(projection, isolated).length > 0;
+  }
   game = drawForDay(next);
   projection = predict(game);
   if (isNight()) { ui.time = 'now'; ui.view = 'lock'; }
@@ -281,7 +288,7 @@ function nextDay() {
   savePlay();
   scheduleHint();
   if (progressOf(game).level > priorLevel) { modal('level'); return; }
-  render({ animate: 'app-enter', focus: game.finished ? '' : '.alert-banner' });
+  render({ animate: 'app-enter', focus: game.finished ? '.ending-heading h1' : '.alert-banner' });
   if (!game.finished && !ui.reduce && roomLife) {
     const message = eventRows().find(entry => entry.day === game.day);
     if (message) roomLife.notify(speakerName(message.who), message.line);
@@ -324,6 +331,7 @@ function handleAction(trigger) {
   if (['reply', 'activity', 'quest-choice', 'quest-complete', 'visit', 'board', 'search', 'letter', 'apply-card'].includes(action) && ui.time !== 'now') return;
   switch (action) {
     case 'onboard': if (!personal) go('identity'); break;
+    case 'customize': modal('customize'); break;
     case 'intro-clue': {
       const clue = opening.futureClues[Number(value)];
       const id = `opening:${value}`;
@@ -335,10 +343,15 @@ function handleAction(trigger) {
     case 'view': if (value === 'search') { ui.searchIds = null; ui.searchPick = ''; } go(value); break;
     case 'night-future': setTime('future'); break;
     case 'future-notes': setTime('future'); go('notes'); break;
+    case 'future-news': setTime('future'); go('news'); break;
+    case 'place-photo': if (Object.hasOwn(placeScenes, value)) modal('place-photo', value); break;
+    case 'policy': if (realityById[value]?.discussion) modal('reality', value, !game.cards.includes(value)); break;
     case 'time': setTime(value); break;
     case 'next-day': nextDay(); break;
     case 'ending': if (game.finished) { ui.time = 'future'; go('ending'); } break;
-    case 'restart': beginPlay(); break;
+    case 'restart': resetPlaytest(); beginPlay(); break;
+    case 'playtest-surprise': playtestMark('surprise'); render({ focus: '.playtest-reaction' }); break;
+    case 'playtest-download': downloadPlaytest(); break;
     case 'event': {
       const event = game.events.find(item => item.id === value);
       if (!event?.cardId) return;
@@ -378,9 +391,10 @@ function handleAction(trigger) {
     case 'hint-open': ui.showHint = false; setTime('now'); go('messages'); break;
     case 'erase-request': modal('erase'); break;
     case 'erase':
-      try { localStorage.removeItem(storageKey); } catch { storageFailed = true; }
+      try { localStorage.removeItem(storageKey); localStorage.removeItem('teum.play.stage5.v1'); } catch { storageFailed = true; }
       personal = null;
       identityDraft = {};
+      resetPlaytest();
       ui.sound = true;
       ui.reduce = motionPreference.matches;
       showFirstLock();
@@ -403,26 +417,35 @@ phone.addEventListener('submit', event => {
     beginPlay(true);
     return;
   }
+  if (event.target.matches('.customize-form')) {
+    event.preventDefault();
+    const { name, age, face, outfit, district } = readIdentity(event.target);
+    personal = { ...personal, name, age, face, outfit, district };
+    game = { ...game, profile: { ...game.profile, name: name || route.profile.name, age: age ?? route.profile.age, face, outfit,
+      declared: { ...game.profile.declared, district, age } } };
+    savePlay();
+    closeModal();
+    return;
+  }
   if (!event.target.matches('.play-search')) return;
   event.preventDefault();
   handleAction(event.target.querySelector('[data-do="filter"]'));
 });
 phone.addEventListener('input', event => {
-  const form = event.target.closest('.identity-form');
-  if (!form) return;
-  const district = form.elements.district;
-  district.disabled = !form.elements.region.value;
-  if (event.target.name === 'region') district.value = '';
-  identityDraft = readIdentity(form);
-  form.querySelector('.identity-fallback').hidden = !alternateRoute(identityDraft);
-  if (['face', 'outfit'].includes(event.target.name)) form.querySelector('.identity-avatar svg').innerHTML = character({ look: identityDraft });
+  const identity = event.target.closest('.identity-form');
+  if (identity) {
+    identityDraft = readIdentity(identity);
+    identity.querySelector('.identity-fallback').hidden = !alternateRoute(identityDraft);
+  }
+  const customize = event.target.closest('.customize-form');
+  if (customize && ['face', 'outfit'].includes(event.target.name)) customize.querySelector('.identity-avatar svg').innerHTML = character({ look: readIdentity(customize) });
 });
 phone.addEventListener('keydown', event => {
   if (event.key === 'Escape' && ui.overlay) { event.preventDefault(); closeModal(); return; }
   const svgButton = event.target.closest('g[role="button"]');
   if (svgButton && ['Enter', ' '].includes(event.key)) { event.preventDefault(); handleAction(svgButton); }
   if (!ui.overlay || event.key !== 'Tab') return;
-  const items = [...phone.querySelectorAll('.dialog :is(button:not([disabled]), a[href])')];
+  const items = [...phone.querySelectorAll('.dialog :is(button, input, select, summary, a[href]):not([disabled])')].filter(element => element.getClientRects().length);
   if (event.shiftKey && (document.activeElement === items[0] || document.activeElement.classList.contains('dialog'))) { event.preventDefault(); items.at(-1)?.focus(); }
   else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0]?.focus(); }
 });
@@ -435,9 +458,9 @@ phone.addEventListener('touchend', event => {
   touchStart = null;
 }, { passive: true });
 motionPreference.addEventListener('change', event => { ui.reduce = event.matches; savePlay(); render(); });
-document.addEventListener('pointerdown', scheduleHint, { passive: true });
-document.addEventListener('keydown', scheduleHint);
-document.addEventListener('visibilitychange', scheduleHint);
+for (const event of ['pointerdown', 'keydown', 'wheel', 'visibilitychange']) {
+  document.addEventListener(event, () => { scheduleHint(); armPlaytestIdle(); }, { passive: true });
+}
 
 restorePlay();
 if (!game) showFirstLock();

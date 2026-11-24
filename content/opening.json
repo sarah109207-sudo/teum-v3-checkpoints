@@ -28,6 +28,12 @@
       "line": "{region}에서 월세날마다 같은 결제가 겹쳤다."
     }
   ],
+  "futureNews": {
+    "id": "future-campus-news",
+    "title": "빈 강의실에 야간 편집실이 열렸다",
+    "line": "문 앞에 헤드폰을 빌려주는 바구니가 생겼다.",
+    "fictional": true
+  },
   "hint": {
     "title": "유리 · 새 문자",
     "line": "미래 메모나 게시판 봤어? 거기서 검색할 말이 나와."

@@ -16,8 +16,13 @@
 .identity-screen header span { display: inline-flex; align-items: center; gap: 6px; color: var(--strong); font-weight: 740; font-size: 13px; }
 .identity-screen h1 { margin: 4px 0 7px; font-size: clamp(34px, 10vw, 42px); letter-spacing: -.055em; }
 .identity-screen p { color: var(--muted); font-size: 14px; line-height: 1.45; }
-.identity-form, .identity-fields { display: grid; gap: 12px; }
+.identity-form, .customize-form, .identity-fields { display: grid; gap: 12px; }
 .identity-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.identity-fields.identity-basics { grid-template-columns: 1fr; }
+.identity-basics select { height: 52px; }
+.identity-later { text-align: center; }
+.customize-dialog { padding: 12px 16px 16px; }
+.customize-dialog .modal-head { margin-bottom: 9px; }
 .identity-fields label { display: grid; gap: 4px; font-size: 13px; font-weight: 730; }
 .identity-fields :is(input, select) { color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 11px; min-width: 0; width: 100%; height: 44px; padding: 0 9px; font: 500 16px Pretendard, sans-serif; }
 .identity-fields :is(input, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

@@ -1,0 +1,60 @@
+{
+  "widths": [
+    {
+      "width": 320,
+      "futurePhoneMs": 1073
+    },
+    {
+      "width": 360,
+      "futurePhoneMs": 981
+    },
+    {
+      "width": 390,
+      "futurePhoneMs": 957
+    },
+    {
+      "width": 430,
+      "futurePhoneMs": 1059
+    }
+  ],
+  "keyboardMarks": {
+    "futurePhone": 692,
+    "realityCard": 999,
+    "butterfly": 1245
+  },
+  "humanSurprise": null,
+  "idle": {
+    "uninterruptedPlay": 0,
+    "deliberate40sPause": 1
+  },
+  "overflow": 0,
+  "auditedScreens": [
+    "first lock",
+    "identity",
+    "first future",
+    "customize",
+    "discovery",
+    "reality card",
+    "ending",
+    "future news",
+    "policy preview",
+    "now/messages",
+    "future/messages",
+    "now/money",
+    "future/money",
+    "now/photos",
+    "future/photos",
+    "now/notes",
+    "future/notes",
+    "now/search",
+    "future/search",
+    "now/map",
+    "future/map",
+    "now/news",
+    "future/news",
+    "now/teum",
+    "future/teum",
+    "home"
+  ],
+  "longParagraphs": []
+}

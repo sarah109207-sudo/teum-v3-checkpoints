@@ -6,7 +6,8 @@ const address = process.argv[2] || '127.0.0.1';
 const port = Number(process.argv[3] || 4387);
 
 createServer((request, response) => {
-  if (request.url !== '/' && request.url !== '/index.html') {
+  const path = new URL(request.url, 'http://localhost').pathname;
+  if (path !== '/' && path !== '/index.html') {
     response.writeHead(404).end();
     return;
   }

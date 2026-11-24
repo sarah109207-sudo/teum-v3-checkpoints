@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { advanceDay, applyCardSimulation, chooseEvent, chooseQuest, completeQuest, deserialize, discoverCard, drawEvent, learnClues, newGame, practiceCount, progressOf, readCard, serialize, takeAction, visitPlace } from './engine.mjs';
-import { endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
+import { endingProblem, endingTitles, forecastDiff, nameEnding, predict } from './forecast.mjs';
 import { samplePopulation, trial } from './run-sample.mjs';
 import { eventDeck, forecastDeck } from './content.mjs';
 
@@ -194,12 +194,18 @@ test('more shifts alone cannot raise the aspiration or produce the creative endi
 
 test('cash below zero, rent crisis or deposit crisis overrides other endings', () => {
   const ordinary = predict(game());
-  for (const next of [
-    { ...ordinary, currentBalance: -1 },
-    { ...ordinary, months: [{ ...ordinary.months.at(-1), balance: -1 }] },
-    predict({ ...game(), flags: ['rent-risk'] }),
-    predict({ ...game(), flags: ['deposit-risk'] }),
-  ]) assert.equal(nameEnding(next), '다시, 틈');
+  assert.equal(endingProblem(ordinary), null);
+  const closingMonth = ordinary.months.at(-1);
+  for (const [next, reason] of [
+    [{ ...ordinary, currentBalance: -1 }, 'cash'],
+    [{ ...ordinary, months: [{ ...closingMonth, balance: -1 }] }, 'cash'],
+    [{ ...ordinary, months: [{ ...closingMonth, mind: 5 }] }, 'exhaustion'],
+    [predict({ ...game(), flags: ['rent-risk'] }), 'housing'],
+    [predict({ ...game(), flags: ['deposit-risk'] }), 'housing'],
+  ]) {
+    assert.equal(endingProblem(next), reason);
+    assert.equal(nameEnding(next), '다시, 틈');
+  }
   const overdue = drawEvent(drawEvent(game(), 'morning'), 'evening');
   assert(predict(overdue).unresolvedHousing);
   assert(!predict(takeAction(overdue, 'rent-budget')).unresolvedHousing);

@@ -1,0 +1,17 @@
+const placeScenes = {
+  room: { tone: ['#a9afbd', '#f2c69b'], scene: '<path d="M0 37h164v52H0z" fill="#8b625e"/><path d="M29 22h71v49H29z" fill="#e2af93" stroke="#f8d9b0" stroke-width="4"/><path d="M64 23v44m-33-16h67" stroke="#6c6170" stroke-width="2"/><path d="m0 82 164-12v24H0z" fill="#c2917d"/><path d="m95 77 26-18 31 7v18l-28 7-29-5Z" fill="#c3c4a2"/><path d="m13 76 24-14 36 8-29 16z" fill="#624d5b"/>' },
+  campus: { tone: ['#b6cdd3', '#f0dcbd'], scene: '<path d="M0 61 44 44l32 13 45-19 43 19v26H0z" fill="#8ca18c"/><path d="M18 43h49v34H18zm81-11h49v46H99z" fill="#9b7976"/><path d="M59 20h44v55H59z" fill="#bd927d"/><path d="M58 20l23-9 22 9" fill="#aa6c61"/><path d="M60 75h43v5H60zM77 56h12v19H77z" fill="#5b5c66"/><path d="M25 50h33m-33 12h33m47-20h34m-33 13h34M67 31h27M67 44h27" stroke="#e4d7aa" stroke-width="4"/><path d="M0 85h164v7H0z" fill="#c6b6a3"/>' },
+  shop: { tone: ['#a18880', '#deb18f'], scene: '<path d="M17 28h130v60H17z" fill="#6a505a"/><path d="M27 33h110v16H27z" fill="#d9a775"/><path d="M22 49h120l7 12H15z" fill="#bc7562"/><path d="M33 62h47v22H33zm59 0h28v26H92z" fill="#f2c185"/><path d="M61 62v22m45-22v26" stroke="#8e665b" stroke-width="3"/><path d="M31 52v8m22-8v8m22-8v8m22-8v8m22-8v8m19-8v8" stroke="#e9b991" stroke-width="5"/><path d="M0 87h164v7H0z" fill="#423d4b"/>' },
+  stop: { tone: ['#8da6b7', '#d4ccb8'], scene: '<path d="M0 66 45 40l42 16 38-18 39 18v25H0z" fill="#677b83"/><path d="M0 82h164v12H0z" fill="#5a626e"/><path d="M25 37h99v45H25z" fill="#8eb1b8" fill-opacity=".69" stroke="#4a6368" stroke-width="3"/><path d="M19 35h112v5H19zM37 70h65v5H37z" fill="#344e56"/><path d="M146 39v42" stroke="#466069" stroke-width="3"/><circle cx="146" cy="37" r="8" fill="#e0b17c"/><path d="M9 88h38m28 0h32" stroke="#dedbbd" stroke-width="3"/>' },
+  studio: { tone: ['#738b90', '#b2a089'], scene: '<path d="M9 10h146v79H9z" fill="#4d626d"/><path d="M23 21h118v58H23z" fill="#b6a38e"/><path d="M29 83h106" stroke="#4b4d53" stroke-width="5"/><path d="M33 35h59v36H33z" fill="#343d4d" stroke="#4c5761" stroke-width="4"/><path d="m39 59 12-7 6 5 16-13 13 7" fill="none" stroke="#9cd4cc" stroke-width="3"/><path d="M62 70v9m-12 0h25" stroke="#475461" stroke-width="4"/><path d="M113 45h17v27h-17z" fill="#d9c592"/><circle cx="122" cy="52" r="3" fill="#786a67"/><circle cx="122" cy="64" r="5" fill="#786a67"/>' },
+  center: { tone: ['#aac4b6', '#ddd4b7'], scene: '<path d="M0 55 34 38l45 14 32-13 53 16v39H0z" fill="#858f81"/><path d="M30 25h103v51H30z" fill="#6b584e"/><path d="M36 30h91v40H36z" fill="#a88670"/><path d="M28 76v12m107-12v12" stroke="#5c4d54" stroke-width="5"/><path d="M43 36h20v27H43zm49-1h27v29H92z" fill="#ead9aa"/><path d="m70 40 17 2-2 23-19-4z" fill="#e4aaa0"/><path d="m47 43 12 0m-12 5h12m-12 5h10m49-8h9m-13 5h13m-13 5h10" stroke="#948371" stroke-width="1.2"/>' },
+};
+
+function placeArt(id) {
+  const { tone, scene } = placeScenes[id];
+  return `<svg class="place-art" aria-hidden="true" viewBox="0 0 164 94" preserveAspectRatio="xMidYMid slice"><path d="M0 0h164v94H0z" fill="${tone[0]}"/><circle cx="129" cy="18" r="10" fill="${tone[1]}"/><path d="M0 62h164v32H0z" fill="${tone[1]}"/>${scene}<path d="M.5.5h163v93H.5z" fill="none" stroke="#171e3144"/></svg>`;
+}
+
+function placeTile(id, detail, action, enabled = true) {
+  return `<button class="place-tile" type="button" data-do="${action}" data-value="${id}" ${enabled ? '' : 'disabled'}>${placeArt(id)}<span><strong>${html(route.places[id])}</strong><small>${html(detail)}</small></span>${icon('arrow', 16)}</button>`;
+}

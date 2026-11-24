@@ -27,17 +27,26 @@ function identityOptions(values, selected) {
   return [['', '모름'], ...entries].map(([value, label]) => `<option value="${html(value)}" ${value === selected ? 'selected' : ''}>${html(label)}</option>`).join('');
 }
 
+const identitySelect = (data, label, key, values) => `<label>${label}<select name="${key}">${identityOptions(values, data[key] || '')}</select></label>`;
+
 function identityView() {
   const data = identityDraft;
-  const select = (label, key, values) => `<label>${label}<select name="${key}">${identityOptions(values, data[key] || '')}</select></label>`;
   return `<section class="identity-screen"><header><span>${icon('teum', 17)} 본인 확인</span><h1>나 확인하기</h1><p>모르면 비워 두세요. 답은 이 기기에만 남아요.</p></header>
-    <form class="identity-form"><div class="identity-fields">
-    ${select('시·도', 'region', regions)}<label>시·군·구<input name="district" maxlength="20" placeholder="모름" value="${html(data.district || '')}" ${data.region ? '' : 'disabled'}></label>
-    ${select('현재 상태', 'status', statuses)}${select('사는 집', 'housing', housingTypes)}
+    <form class="identity-form"><div class="identity-fields identity-basics">
+    ${identitySelect(data, '지역', 'region', regions)}${identitySelect(data, '현재 상태', 'status', statuses)}${identitySelect(data, '사는 집', 'housing', housingTypes)}</div>
+    <p class="identity-fallback" ${alternateRoute(data) ? '' : 'hidden'}>아직 준비 중, 고세종 루트로 체험</p>
+    <button class="button primary" type="submit">미래 폰 열기 ${icon('arrow', 18)}</button>
+    <p class="identity-later">나이와 이름, 얼굴과 옷은 나중에 꾸밀 수 있어요.</p></form></section>`;
+}
+
+function customizeOverlay() {
+  const data = personal;
+  return `<div class="modal-head"><h2 id="overlay-title">나중에 꾸미기</h2>${actionIcon('close', '꾸미기 닫기', 'close')}</div>
+    <form class="customize-form"><div class="identity-fields">
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="${html(data.age ?? '')}"></label>
     <label>이름<input name="name" maxlength="20" placeholder="모름" value="${html(data.name || '')}"></label>
-    ${select('얼굴', 'face', faces)}${select('옷', 'outfit', Object.fromEntries(Object.entries(outfits).map(([id, [name]]) => [id, name])))}</div>
+    ${identitySelect(data, '얼굴', 'face', faces)}${identitySelect(data, '옷', 'outfit', Object.fromEntries(Object.entries(outfits).map(([id, [name]]) => [id, name])))}
+    ${data.region ? `<label>시·군·구<input name="district" maxlength="20" placeholder="모름" value="${html(data.district || '')}"></label>` : ''}</div>
     <div class="identity-avatar"><svg viewBox="0 0 88 100" aria-label="선택한 얼굴과 옷 미리보기">${character({ look: data })}</svg><span>내 방에 나타날 모습</span></div>
-    <p class="identity-fallback" ${alternateRoute(data) ? '' : 'hidden'}>아직 준비 중, 고세종 루트로 체험</p>
-    <button class="button primary" type="submit">미래 폰 열기 ${icon('arrow', 18)}</button></form></section>`;
+    <button class="button primary" type="submit">모습 저장하기</button></form>`;
 }

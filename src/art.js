@@ -120,18 +120,26 @@ function room(future, { mood, objects }, interactive = false) {
   const shaped = {
     'campus-postcard': '<g transform="translate(195 110) rotate(-7)"><rect width="40" height="30" rx="2" fill="#d5c6b9" stroke="#32394d"/><rect x="3" y="3" width="34" height="21" rx="1" fill="#708d9e"/><path d="m7 21 9-9 5 4 11-9v14z" fill="#45574e"/><path d="M12 11h13v9H12z" fill="#e3c5a7"/><path d="M15 14h7m-7 3h6" stroke="#5c605e"/></g>',
     'two-aprons': '<g transform="translate(32 209)" stroke="#36394c" stroke-width="1.4"><path d="m6 2 13 1 3 12 5 18-24 1L7 14Z" fill="#8b9fb1"/><path d="m6 2q6-9 13 1" fill="none"/><path d="m19 7 13-1 5 11 7 15-23 5-1-18Z" fill="#b19f98"/><path d="m19 7q5-10 13-1M26 20l9-2 1 6-9 2z" fill="none"/></g>',
-    'packed-box': moveBox(283, 391, 1.06),
-    'second-slippers': '<g fill="#92b5c1" stroke="#333d55" stroke-width="2"><path d="m225 409 7-13q14-4 17 8l-3 12q-13 8-21-7z"/><path d="m246 418 7-13q14-4 17 8l-3 12q-13 8-21-7z"/><path d="m229 405 15 5m6 5 16 4" fill="none"/></g>',
-    'empty-lunch': '<g stroke="#27334b" stroke-width="2"><path d="m70 338 38 2-4 16-28 1z" fill="#c09b9b"/><ellipse cx="89" cy="339" rx="20" ry="7" fill="#565f70"/><ellipse cx="89" cy="339" rx="14" ry="4" fill="#ad9093"/></g>',
+    'packed-box': `${moveBox(324, 350, 1.22)}${moveBox(322, 289, 1)}${moveBox(267, 398, 1.33)}${moveBox(344, 432, .79)}`,
+    'second-slippers': '<g transform="translate(221 406)" stroke="#2c3952" stroke-width="2.4"><ellipse cx="42" cy="32" rx="41" ry="11" fill="#242d48" opacity=".5"/><path d="M1 24 12 2Q29-8 39 5l-5 25q-18 14-33-6Z" fill="#f0b78b"/><path d="M44 31 54 9Q71 0 82 14l-6 25q-19 13-32-8Z" fill="#bddbd3"/><path d="m6 17 28 8m15-1 27 10" fill="none" stroke="#394a62" stroke-width="4"/><path d="m14 8 13-2m27 13 14-5" stroke="#fff0d5" fill="none"/></g>',
+    'empty-lunch': '<g stroke="#293451" stroke-width="2.4"><ellipse cx="86" cy="371" rx="37" ry="9" fill="#282e47" opacity=".5"/><path d="M56 345l57 1-3 22q-20 12-47 1z" fill="#db9c8f"/><ellipse cx="85" cy="345" rx="32" ry="12" fill="#f4baa6"/><ellipse cx="85" cy="345" rx="24" ry="7" fill="#646575"/><path d="m42 334 2-21q29-19 52-2l2 15-35 7z" fill="#e2a894"/><path d="m52 318 32-5" stroke="#fff0d5"/></g>',
   };
   for (const id of ['work-desk', 'closed-monitor']) {
-    const [x, y] = roomHits[id];
-    shaped[id] = `<g transform="translate(${x - 21} ${y - 32})" stroke="#253247" stroke-width="2"><rect width="45" height="30" rx="3" fill="${id === 'work-desk' ? '#7fc5d1' : '#28304a'}"/><path d="M22 31v7m-12 0h25"/><path d="m5 22 10-8 7 4 15-8" fill="none" stroke="${id === 'work-desk' ? '#e1f2df' : '#34425a'}"/></g>`;
+    const on = id === 'work-desk';
+    shaped[id] = `<g transform="translate(37 197)" data-monitor="${on ? 'on' : 'off'}" stroke="#1c2c43" stroke-width="3">
+      ${on ? '<path d="M24 36h75l34 57-122 9z" fill="#82ecf2" opacity=".24" stroke="none"/>' : ''}
+      <path d="M46 69v10l-18 7 52-2-17-6V64z" fill="#8199a7"/>
+      <path d="m6 10 102-9v62L6 73z" fill="#25364e"/><path d="m13 16 88-9v49L13 65z" fill="${on ? '#83deeb' : '#182239'}" stroke="${on ? '#c1edf0' : '#596981'}"/>
+      ${on ? '<path d="m23 45 16-12 11 7 15-17 23 10v16l-65 7z" fill="#d6f8e5" stroke="none"/><path d="m25 48 21-3m20-5 20-5m-31 20 34-5" stroke="#377a99" stroke-width="2"/>' : '<path d="m18 42 51-27m-42 34 56-29" stroke="#35435b" stroke-width="2"/>'}
+      <circle cx="95" cy="61" r="2.5" fill="${on ? '#a4fce6' : '#ed9877'}" stroke="none"/></g>`;
   }
   const prop = id => props[id] || shaped[id] || `<g transform="translate(${roomHits[id][0] - 12} ${roomHits[id][1] - 13}) rotate(-6)"><rect width="25" height="26" rx="3" fill="${light}" stroke="${edge}"/><g transform="translate(4 4)" color="${edge}">${icon(marks[id], 17)}</g></g>`;
   const added = future && interactive ? ui.roomDiff.added : [];
   const removed = future && interactive ? ui.roomDiff.removed.filter(id => !objects.includes(id)) : [];
-  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${html(game.profile.name)}의 자취방" role="${interactive ? 'group' : 'img'}">
+  const visibleProps = objects.filter(id => id !== 'closed-monitor' || !objects.includes('work-desk'));
+  const quietMonitor = future && !visibleProps.some(id => id === 'work-desk' || id === 'closed-monitor');
+  const changed = [...added, ...removed].filter(id => roomHits[id]);
+  return `<svg class="room-art" data-packed="${movingOut}" data-future="${future}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}${html(game.profile.name)}의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
       <linearGradient id="room-window" x2="0" y2="1"><stop class="room-sky-high" stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop class="room-sky-low" offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
       <radialGradient id="room-light"><stop stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
@@ -178,20 +186,21 @@ function room(future, { mood, objects }, interactive = false) {
     <path d="m64 275 12-8 19 4-12 8z" fill="${edge}"/><path d="m76 272 4-38 16-12" stroke="${edge}" stroke-width="3" fill="none"/>
     <path d="M90 219q15-12 24 1l3 9-22 8Z" fill="${movingOut ? '#414a5e' : light}" stroke="${edge}" stroke-width="2"/><ellipse class="room-lamp" cx="106" cy="232" rx="11" ry="3" transform="rotate(-20 106 232)" fill="${tired ? '#343949' : glow}"/>
     ${!tired ? '<ellipse class="room-glow" cx="106" cy="254" rx="52" ry="38" fill="url(#room-light)"/>' : ''}
-    ${!interactive && !movingOut ? `<path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/><path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${movingOut ? `${moveBox(313, 351, 1.08)}${moveBox(298, 303, .86)}${moveBox(87, 355, .92)}${moveBox(55, 401, .78)}` : ''}
+    ${!future && !interactive ? `<path d="m123 273 7-23 25-6-8 26z" fill="#374656" stroke="${edge}" stroke-width="2"/><path d="m127 269 6-16 18-4-5 17z" fill="${cold ? '#7696ad' : '#cf9b8c'}"/><path d="M122 273l25-4 13 8-25 6z" fill="${light}" stroke="${edge}" stroke-width="1.5"/>` : ''}
     ${cozy ? `<path d="m296 368 7-28 24 3-5 31z" fill="${light}" stroke="${edge}" stroke-width="2"/><path d="M308 351q-18-16-7-28 11 4 10 20 4-21 17-21 5 14-17 29" fill="#658f76" stroke="${edge}" stroke-width="1.5"/>` : ''}
-    ${objects.map(id => `<g class="room-object-art ${added.includes(id) ? 'prop-arrived' : ''}" data-object-art="${id}">${prop(id)}</g>`).join('')}
-    ${removed.map(id => `<g class="prop-vanished" aria-hidden="true">${prop(id)}</g>`).join('')}
     <path class="room-scene-tint" d="M0 0h390v500H0z"/>
     <path d="M0 0h390v500H0z" fill="url(#room-vignette)"/>
+    ${quietMonitor ? shaped['closed-monitor'] : ''}
+    ${visibleProps.map(id => `<g class="room-object-art ${added.includes(id) ? 'prop-arrived' : ''}" data-object-art="${id}">${prop(id)}</g>`).join('')}
+    ${removed.filter(id => id !== 'closed-monitor').map(id => `<g class="prop-vanished" aria-hidden="true">${prop(id)}</g>`).join('')}
+    ${changed.map(id => `<g class="prop-signal" aria-hidden="true" transform="translate(${roomHits[id][0]} ${roomHits[id][1] - 19})"><circle r="23"/><path d="M20-25v12m-6-6h12M-25-4v8m-4-4h8"/></g>`).join('')}
     ${interactive ? roomActor(future, tired || future) : `<g transform="translate(144 318)">${character({ tired: tired || future, future })}</g>`}
-    ${roomObjects.filter(item => interactive && objects.includes(item.id)).map(item => `<g class="room-point" role="button" tabindex="0" data-do="object" data-value="${item.id}" aria-label="${item.label}" transform="translate(${item.hit.join(' ')})"><rect x="-28" y="-28" width="56" height="56" rx="28" fill="transparent"/><circle cx="0" cy="0" r="8" fill="${edge}" stroke="${glow}" stroke-width="1"/><path d="M0-3v6m-3-3h6" stroke="${glow}" stroke-linecap="round"/></g>`).join('')}
+    ${roomObjects.filter(item => interactive && visibleProps.includes(item.id)).map(item => `<g class="room-point" role="button" tabindex="0" data-do="object" data-value="${item.id}" aria-label="${item.label}" transform="translate(${item.hit.join(' ')})"><rect x="-28" y="-28" width="56" height="56" rx="28" fill="transparent"/><circle cx="0" cy="0" r="8" fill="${edge}" stroke="${glow}" stroke-width="1"/><path d="M0-3v6m-3-3h6" stroke="${glow}" stroke-linecap="round"/></g>`).join('')}
   </svg>`;
 }
 
 function moveBox(x, y, scale) {
-  return `<g transform="translate(${x} ${y}) scale(${scale})" stroke="#222a3b" stroke-width="2" stroke-linejoin="round"><path d="M-45-17-7-40l47 19-38 22Z" fill="#92958f"/><path d="M-45-17 2 1v39l-47-18Z" fill="#686e73"/><path d="M2 1 40-21v37L2 40Z" fill="#495765"/><path d="m-25-30 47 20v15l-9 5-1-16-46-19Z" fill="#c4b995" stroke="none"/><path d="m-35 1 25 9v12l-25-9Z" fill="#b2b4a9" stroke-width="1"/><path d="m-31 7 16 6" stroke="#6e7475" stroke-width="1.2"/><path d="m28 10 4-8 4 4m-4-4v14" stroke="#c9c8b5" stroke-width="1.4" fill="none"/></g>`;
+  return `<g transform="translate(${x} ${y}) scale(${scale})" stroke="#302c40" stroke-width="2" stroke-linejoin="round"><path d="M-45-17-7-40l47 19-38 22Z" fill="#d1a98b"/><path d="M-45-17 2 1v39l-47-18Z" fill="#a9826d"/><path d="M2 1 40-21v37L2 40Z" fill="#8e675a"/><path d="m-25-30 47 20v15l-9 5-1-16-46-19Z" fill="#ecd3aa" stroke="none"/><path d="m-35 1 25 9v12l-25-9Z" fill="#ecd9b9" stroke-width="1"/><path d="m-31 7 16 6" stroke="#88685d" stroke-width="1.2"/><path d="m28 10 4-8 4 4m-4-4v14" stroke="#eccea8" stroke-width="1.4" fill="none"/></g>`;
 }
 
 function cracks() {
