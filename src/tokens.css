@@ -1,0 +1,31 @@
+:root {
+  font-family: Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --hand: 'Nanum Pen Script', 'Nanum Brush Script', cursive;
+  --gap-1: 4px;
+  --gap-2: 8px;
+  --gap-3: 12px;
+  --gap-4: 16px;
+  --gap-5: 24px;
+  --gap-6: 32px;
+  --target: 44px;
+  --radius: 18px;
+  --motion-app: 240ms;
+  --motion-time: 500ms;
+  --motion-glitch: 600ms;
+  --motion-quick: 160ms;
+  --ease: cubic-bezier(.2,.75,.25,1);
+}
+[data-time="now"] {
+  --bg: #fff6e9; --ink: #1b1530; --muted: #685749;
+  --surface: #fffaf2; --surface-2: #f4e8d6; --line: #e3d1bb;
+  --accent: #ffb547; --secondary: #ff8a7a; --strong: #87452b;
+  --button: #302635; --on-button: #fff6e9; --focus: #a84a30;
+  --shadow: 0 12px 24px #76492514;
+}
+[data-time="future"] {
+  --bg: #0b1020; --ink: #e8ecf8; --muted: #aab9cf;
+  --surface: #141e32; --surface-2: #202d44; --line: #34445e;
+  --accent: #7fe3ff; --secondary: #b79cff; --strong: #a9e9f6;
+  --button: #a6e8f8; --on-button: #101929; --focus: #7fe3ff;
+  --shadow: 0 12px 24px #03071144;
+}

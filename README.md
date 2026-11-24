@@ -1,0 +1,20 @@
+# 틈 v3 · 1단계
+
+고려대 세종캠퍼스에 다니는 고세종의 지금 폰과 1년 뒤 폰을 살펴보는 모바일 디자인 시안. 대사와 생활비, 퀘스트 반응은 화면 확인용 샘플이다. 교내 장학 현실 카드는 제공된 ‘첫 루트’ 표에서 옮겼다.
+
+## 열기
+
+Node.js로 실행한다.
+
+```sh
+node tools/build.mjs
+node tools/serve.mjs
+```
+
+PC에서는 `http://127.0.0.1:4387/`을 연다. 휴대폰과 같은 Wi-Fi에서 시험할 때는 `node tools/serve.mjs <PC의 Wi-Fi IPv4 주소>`로 실행하고 휴대폰 브라우저에서 `http://<PC의 Wi-Fi IPv4 주소>:4387/`을 연다. 빌드된 `dist/index.html`은 단일 파일로도 열린다.
+
+## 확인 화면
+
+390 × 844 CSS 픽셀로 캡처한 [1단계 화면 8장](reviews/stage-1)이 있다. 나비효과는 시작 후 320 ms 프레임이다.
+
+Playwright가 설치된 환경에서 `node tools/qa.mjs`를 실행하면 캡처와 터치 동작 점검을 다시 수행한다. `TEUM_PLAYWRIGHT`, `TEUM_CHROME`으로 기존 설치 경로를 지정할 수 있고, `TEUM_PREVIEW_URL`로 HTTP 미리보기 주소를 지정할 수 있다.
