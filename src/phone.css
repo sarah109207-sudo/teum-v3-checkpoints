@@ -40,8 +40,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .room-window { position: relative; flex: 1; overflow: hidden; min-height: 0; container-type: size; background: #533c46; }
 [data-time="future"] .room-window { background: #263148; }
 .room-window .room-art { display: block; height: 100%; width: 100%; }
-.room-art .room-point { cursor: pointer; color: #fff6e9; }
-.room-art .room-point:focus-visible > circle { stroke-width: 3px; }
+.room-art .room-point { cursor: pointer; color: #fff6e9; outline: none; }
+.room-art .room-point:is(:focus-visible, .is-glowing) > circle { stroke: #fff2cd; stroke-width: 2px; filter: drop-shadow(0 0 5px #ffc978); }
 .lock-actions { display: grid; gap: 3px; z-index: 2; padding: 8px 17px max(5px, env(safe-area-inset-bottom)); }
 .alert-banner { display: grid; grid-template-columns: auto 1fr auto; align-items: center; text-align: left; gap: 11px; min-height: 66px; padding: 9px 12px; border: 1px solid #ffd79e61; border-radius: 16px; background: #fbe7c7; color: #332737; box-shadow: 0 8px 17px #170e223c; animation: alert-drop var(--motion-app) var(--ease) both; }
 [data-time="future"] .alert-banner { background: #263750; color: #e8ecf8; border-color: #638099; }

@@ -132,9 +132,10 @@ function setFutureSample(changed) {
 
 function cycleRoomTime() {
   const index = roomTimes.findIndex(([key]) => key === ui.roomTime[ui.time]);
-  const [next, label] = roomTimes[(index + 1) % roomTimes.length];
+  const [next, label, clock] = roomTimes[(index + 1) % roomTimes.length];
   ui.roomTime[ui.time] = next;
-  phone.querySelector('.room-time-label').textContent = label;
+  phone.querySelectorAll('.room-time-label').forEach(node => { node.textContent = label; });
+  phone.querySelectorAll('[data-room-clock]').forEach(node => { node.textContent = clock; });
   roomLife?.setTime(next);
   feedback(`${label} 장면`);
 }

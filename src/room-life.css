@@ -31,12 +31,20 @@
 .room-actor[data-expression="worry"] .hana-worried { display: inline; }
 .room-actor[data-expression="good"] .hana-eye { opacity: 0; }
 .room-actor[data-pose="sigh"] .layer-sigh { animation: room-sigh 2.4s ease-out both; }
-.room-scene-tint { opacity: 0; pointer-events: none; }
-.room-art[data-day="dawn"] .room-scene-tint { fill: #253858; opacity: .32; }
-.room-art[data-day="morning"] .room-scene-tint { fill: #ffe0a6; opacity: .13; }
-.room-art[data-day="dawn"] .room-glow, .room-art[data-day="morning"] .room-glow { opacity: 0; }
-.room-art[data-day="dawn"] .room-lamp { fill: #57566b; }
-.room-art[data-day="dawn"] .room-sky-disc { scale: .55; transform-box: fill-box; transform-origin: center; }
+.room-scene-tint, .room-morning-ray { opacity: 0; pointer-events: none; }
+.room-art[data-day="dawn"] .room-sky-high { stop-color: #263c70; }
+.room-art[data-day="dawn"] .room-sky-low { stop-color: #87add1; }
+.room-art[data-day="dawn"] .room-scene-tint { fill: #3b528b; opacity: .48; }
+.room-art[data-day="dawn"] .room-sky-disc { fill: #dce9ff; scale: .51; transform-box: fill-box; transform-origin: center; }
+.room-art[data-day="morning"] .room-sky-high { stop-color: #a1d0e9; }
+.room-art[data-day="morning"] .room-sky-low { stop-color: #ffedbd; }
+.room-art[data-day="morning"] .room-sky-disc { fill: #fff5bd; }
+.room-art[data-day="morning"][data-packed="false"] .room-scene-tint { fill: #fff0bd; opacity: .33; }
+.room-art[data-day="morning"][data-packed="false"] .room-morning-ray { opacity: .42; }
+.room-art:is([data-day="dawn"], [data-day="morning"]) .room-glow { opacity: 0; }
+.room-art:is([data-day="dawn"], [data-day="morning"]) .room-lamp { fill: #535668; }
+.room-art[data-day="dawn"] .city-lights { fill: #b6cef1; }
+.room-art[data-day="morning"] .city-lights { fill: #d3a7a1; opacity: .52; }
 .room-toolbar { display: flex; justify-content: flex-end; gap: 5px; min-height: 44px; flex-shrink: 0; padding-inline: 16px; }
 .room-toolbar button { min-height: 44px; padding: 0 9px; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 670; border-radius: 10px; color: inherit; }
 .room-toolbar button:hover, .room-toolbar button:focus-visible { background: #fff4df14; }

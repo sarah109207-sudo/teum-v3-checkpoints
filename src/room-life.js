@@ -1,7 +1,8 @@
-const roomTimes = [['night', '밤'], ['dawn', '새벽'], ['morning', '아침']];
+const roomTimes = [['night', '밤', '21:42'], ['dawn', '새벽', '02:17'], ['morning', '아침', '08:10']];
+const roomTimeAt = key => roomTimes.find(([id]) => id === key);
 const roomPlaces = {
   floor: [145, 322, 'idle'], desk: [76, 214, 'work'],
-  bed: [234, 269, 'sleep'], window: [158, 231, 'stretch'],
+  bed: [234, 269, 'sleep'], window: [164, 256, 'stretch'],
 };
 const timePlaces = { night: 'desk', dawn: 'bed', morning: 'window' };
 
@@ -34,6 +35,7 @@ function activateRoom(shell, { time, future, tired, reduce }) {
   let timer = 0;
   let messageTimer = 0;
   let objectMotion = null;
+  let highlightedPoint = null;
   let waved = false;
 
   function speechLine(title, text) {
@@ -41,7 +43,10 @@ function activateRoom(shell, { time, future, tired, reduce }) {
     speech.children[1].textContent = text;
     speech.hidden = false;
     clearTimeout(messageTimer);
-    messageTimer = setTimeout(() => { speech.hidden = true; }, 3850);
+    messageTimer = setTimeout(() => {
+      speech.hidden = true;
+      highlightedPoint?.classList.remove('is-glowing');
+    }, 3850);
   }
 
   function pose(name) {
@@ -121,12 +126,24 @@ function activateRoom(shell, { time, future, tired, reduce }) {
       if (!object) return;
       speechLine(object.label, object.memory);
       const prop = art.querySelector(`[data-object-art="${id}"]`);
+      highlightedPoint?.classList.remove('is-glowing');
+      highlightedPoint = art.querySelector(`.room-point[data-value="${id}"]`);
+      highlightedPoint?.classList.add('is-glowing');
       if (reduce || !prop) return;
       objectMotion?.cancel();
       actor.dataset.propMotion = 'yes';
-      const motion = prop.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-6deg)' }, { transform: 'rotate(5deg)' }, { transform: 'rotate(0)' }], { duration: 410, easing: 'ease-out' });
+      const motion = prop.animate([
+        { transform: 'rotate(0)', filter: 'drop-shadow(0 0 0 transparent)' },
+        { transform: 'rotate(-5deg)', filter: 'drop-shadow(0 0 7px #ffe3a1)' },
+        { transform: 'rotate(4deg)', filter: 'drop-shadow(0 0 3px #ffc978)' },
+        { transform: 'rotate(0)', filter: 'drop-shadow(0 0 0 transparent)' },
+      ], { duration: 520, easing: 'ease-out' });
       objectMotion = motion;
-      const resumeBlink = () => { if (objectMotion === motion) delete actor.dataset.propMotion; };
+      const resumeBlink = () => {
+        if (objectMotion !== motion) return;
+        delete actor.dataset.propMotion;
+        highlightedPoint?.classList.remove('is-glowing');
+      };
       void motion.finished.then(resumeBlink, resumeBlink);
     },
     destroy() { stop(); clearTimeout(messageTimer); objectMotion?.cancel(); },

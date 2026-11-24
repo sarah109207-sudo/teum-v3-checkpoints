@@ -86,7 +86,11 @@ function city(future) {
     <path d="M0 160c46-32 62-25 83-16s53 12 117-22v88H0Z" fill="${future ? '#324962' : '#754c60'}"/>
     ${buildings.map(([x, y, w, h], i) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${(future ? ['#33425c', '#263954', '#3f536c'] : ['#755164', '#563c56', '#866077'])[i % 3]}"/>
       <path d="M${x + 3} ${y}h${w - 6}" stroke="#fff4df" opacity=".44"/>
-      ${[0, 1, 2, 3].map(row => [0, 1, 2].map(col => `<rect x="${x + 4 + col * (w - 4) / 3}" y="${y + 12 + row * 13}" width="${Math.max(3, w / 7)}" height="4" rx=".6" fill="${(i + row * 3 + col * 2) % 5 < 2 ? (future ? '#b6dfe2' : '#ffd083') : (future ? '#607789' : '#a7767b')}"/>`).join('')).join('')}`).join('')}
+      ${[0, 1, 2, 3].map(row => [0, 1, 2].map(col => {
+        const lit = (i + row * 3 + col * 2) % 5 < 2;
+        const fill = lit ? (future ? '#b6dfe2' : '#ffd083') : (future ? '#607789' : '#a7767b');
+        return `<rect ${lit ? 'class="city-lights"' : ''} x="${x + 4 + col * (w - 4) / 3}" y="${y + 12 + row * 13}" width="${Math.max(3, w / 7)}" height="4" rx=".6" fill="${fill}"/>`;
+      }).join('')).join('')}`).join('')}
     <path d="M0 112q40 26 110 46t95 9M0 123q42 27 110 43t95 8m-113-24v52m-7-49h17" stroke="${future ? '#223146' : '#51394c'}" stroke-width="1.4" fill="none"/>
     <path d="M0 197q106-22 200 0v19H0Z" fill="${future ? '#253752' : '#66415a'}"/>`;
 }
@@ -109,9 +113,9 @@ function room(future, mood, interactive = false) {
     sticker: '<g transform="translate(302 407) rotate(10)"><rect width="21" height="24" rx="3" fill="#d9ce9e"/><path d="M10 4q0 8 6 8-6 0-6 8 0-8-6-8 6 0 6-8z" fill="#577b71"/></g>',
     receipt: '<path d="m172 316 21-6 8 28-5-2-2 4-5-2-3 4-5-2z" fill="#f4e2b6" stroke="#795e6c"/><path d="m179 322 12-3m-10 8 11-3" stroke="#896776"/>',
   };
-  return `<svg class="room-art" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}김하나의 자취방" role="${interactive ? 'group' : 'img'}">
+  return `<svg class="room-art" data-packed="${movingOut}" viewBox="0 0 390 500" aria-label="${future ? '1년 뒤 ' : ''}김하나의 자취방" role="${interactive ? 'group' : 'img'}">
     <defs>
-      <linearGradient id="room-window" x2="0" y2="1"><stop stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
+      <linearGradient id="room-window" x2="0" y2="1"><stop class="room-sky-high" stop-color="${cold ? '#232e50' : '#9e6280'}"/><stop class="room-sky-low" offset="1" stop-color="${cold ? '#8aadc0' : '#f5a178'}"/></linearGradient>
       <radialGradient id="room-light"><stop stop-color="${glow}" stop-opacity=".7"/><stop offset="1" stop-color="${glow}" stop-opacity="0"/></radialGradient>
       <radialGradient id="room-vignette"><stop offset=".55" stop-color="#17192a" stop-opacity="0"/><stop offset="1" stop-color="#17192a" stop-opacity=".55"/></radialGradient>
       <pattern id="room-weave" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 1h8M2 5h4" stroke="#fff0d1" stroke-opacity=".16" stroke-width=".6"/></pattern>
@@ -142,6 +146,7 @@ function room(future, mood, interactive = false) {
     <path d="M97 33q13 54-5 152m16-148q7 73-9 150m230-152 2 144" fill="none" stroke="${light}" opacity=".45"/>
     ${movingOut ? `<path d="M110 39h201v107l-48 15-40-22-36 18-43-20-35 14Z" fill="#232b40" stroke="${edge}" stroke-width="2"/><path d="M134 40v103m15-102 6 93m23-94 7 108m87-106 5 104m15-104 8 91" stroke="#4b5368" stroke-width="2" opacity=".7"/><path d="m204 47 6 91 10-49z" fill="#adbed0" opacity=".3"/>` : ''}
     <path class="room-glow" d="M72 343 112 232l153-38 59 147-119 108Z" fill="url(#room-light)" opacity="${tired ? '0' : '.62'}"/>
+    <path class="room-morning-ray" d="m126 186 44 2 100 237-77-12Zm56 1 26-2 135 222-61 18Z" fill="#ffe8a8"/>
     <path d="m214 361 77 32 82-71-77-30Z" fill="${edge}" opacity=".38"/>
     <path d="M225 338v34m62-13v39m71-96v33" stroke="${edge}" stroke-width="6" stroke-linecap="round"/>
     <path d="M217 334q0-4 5-8l70-55q4-3 11-1l58 22q6 2 6 9v16l-76 66-73-29Z" fill="${bed}" stroke="${edge}" stroke-width="2"/>

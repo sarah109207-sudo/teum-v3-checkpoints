@@ -5,11 +5,14 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.TEUM_PLAYWRIGHT || 'playwright');
-const output = new URL('../reviews/stage-1/', import.meta.url);
-const roomOutput = new URL('../reviews/stage-1-room-life/', import.meta.url);
+const tuning = process.argv.includes('--tuning');
+const output = new URL(tuning ? '../dist/qa-stage1/' : '../reviews/stage-1/', import.meta.url);
+const roomOutput = new URL(tuning ? '../dist/qa-room-life/' : '../reviews/stage-1-room-life/', import.meta.url);
+const tuningOutput = new URL('../reviews/stage-1-polish/', import.meta.url);
 const previewUrl = process.env.TEUM_PREVIEW_URL || new URL('../dist/index.html', import.meta.url).href;
 await mkdir(output, { recursive: true });
 await mkdir(roomOutput, { recursive: true });
+if (tuning) await mkdir(tuningOutput, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.TEUM_CHROME, headless: true });
 const failures = [];
 const tap = (p, action, value = '') => p.locator(`[data-do="${action}"][data-value="${value}"]`).first().tap();
@@ -29,9 +32,9 @@ async function start(width, height, reducedMotion = 'no-preference') {
   return { context, page };
 }
 
-async function shot(page, name, animations = 'disabled') {
+async function shot(page, name, animations = 'disabled', folder = output) {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, output)), animations });
+  await page.screenshot({ path: fileURLToPath(new URL(`${name}.png`, folder)), animations });
 }
 
 try {
@@ -64,11 +67,16 @@ try {
   await home(page);
   await tap(page, 'overlay', 'quest');
   assert.match(await read(page, '.quest-content'), /게임 보상[\s\S]*현실 보상/);
+  assert.match(await read(page, '.game-reward'), /꿈 ↑/);
+  assert.doesNotMatch(await read(page, '.game-reward'), /\d/);
   await shot(page, '06-quest');
+  if (tuning) await shot(page, '04-quest', 'disabled', tuningOutput);
   await tap(page, 'overlay', 'reality');
   const card = await read(page, '.paper');
-  for (const line of ['면학(경제여건), 근로장학 등 종류가 규정에 있음. 금액·일정은 학기별 공지', '학기마다 공지 확인', '캠퍼스 게시판 퀘스트. 근로장학은 ‘알바 대신’ 선택지', '장학금 지급 규정(26.01)']) assert(card.includes(line));
+  for (const line of ['면학(경제여건), 근로장학 등 종류가 규정에 있음. 금액·일정은 학기별 공지', '학기마다 공지 확인', '장학금 지급 규정(26.01)']) assert(card.includes(line));
+  assert.doesNotMatch(card, /게임 속 쓰임|알바 대신/);
   await shot(page, '07-reality-card');
+  if (tuning) await shot(page, '03-reality-card', 'disabled', tuningOutput);
   await tap(page, 'save-card');
   assert.equal(await page.locator('.collection-card.unknown').count(), 3);
   await tap(page, 'journal-tab', 'clues');
@@ -76,6 +84,7 @@ try {
   await tap(page, 'journal-tab', 'settings');
   await tap(page, 'overlay', 'complete');
   assert.equal(await page.locator('.reward-drop li').count(), 3);
+  assert.match(await read(page, '.reward-drop'), /꿈 ↑/);
   await tap(page, 'overlay', 'level');
   assert.equal(await read(page, '#overlay-title'), '생활 Lv 2');
   await page.keyboard.press('Escape');
@@ -133,11 +142,21 @@ try {
   const { context: roomTrial, page: roomPage } = await start(390, 844);
   const actor = roomPage.locator('.room-actor');
   const pose = () => actor.getAttribute('data-pose');
+  const visualTime = () => roomPage.evaluate(() => ({
+    time: document.querySelector('.lock-date [data-room-clock]').textContent,
+    statusTime: document.querySelector('.status-bar [data-room-clock]').textContent,
+    sky: getComputedStyle(document.querySelector('.room-sky-high')).stopColor,
+    lamp: getComputedStyle(document.querySelector('.room-glow')).opacity,
+    ray: getComputedStyle(document.querySelector('.room-morning-ray')).opacity,
+  }));
   const snapRoom = name => roomPage.screenshot({ path: fileURLToPath(new URL(`${name}.png`, roomOutput)), animations: 'disabled' });
   const roomButton = value => roomPage.locator(`[data-do="${value}"]`).tap({ force: true });
   await roomPage.clock.pauseAt(await roomPage.evaluate(() => Date.now() + 300));
   assert.equal(await pose(), 'idle');
   assert.equal(await actor.locator('.hana-eye').evaluate(node => getComputedStyle(node).animationName), 'room-blink');
+  const night = await visualTime();
+  assert.equal(night.time, '21:42');
+  assert(Number(night.lamp) > 0);
   await snapRoom('01-idle');
   await roomPage.clock.runFor(5000);
   assert.equal(await pose(), 'walk');
@@ -147,10 +166,19 @@ try {
   await roomButton('room-time');
   await roomPage.clock.runFor(1600);
   assert.equal(await pose(), 'sleep');
+  const dawn = await visualTime();
+  assert.deepEqual(dawn, { time: '02:17', statusTime: '02:17', sky: 'rgb(38, 60, 112)', lamp: '0', ray: '0' });
   await snapRoom('03-dawn');
+  if (tuning) await shot(roomPage, '01-dawn-room', 'disabled', tuningOutput);
   await roomButton('room-time');
   await roomPage.clock.runFor(1600);
   assert.equal(await pose(), 'stretch');
+  const morning = await visualTime();
+  assert.equal(morning.time, '08:10');
+  assert.equal(morning.statusTime, '08:10');
+  assert.notEqual(morning.sky, dawn.sky);
+  assert(Number(morning.ray) > 0);
+  if (tuning) await shot(roomPage, '02-morning-room', 'disabled', tuningOutput);
   await roomButton('room-notice');
   assert.equal(await pose(), 'phone');
   assert.equal(await actor.getAttribute('data-expression'), 'good');
@@ -159,7 +187,11 @@ try {
   assert.equal(await actor.getAttribute('data-expression'), 'worry');
   await roomButton('room-actor');
   assert.equal(await pose(), 'wave');
-  await roomPage.locator('[data-do="object"][data-value="lunch"]').tap({ force: true });
+  const propPoint = roomPage.locator('[data-do="object"][data-value="lunch"]');
+  await propPoint.tap({ force: true });
+  assert.match(await propPoint.getAttribute('class'), /is-glowing/);
+  assert.equal(await propPoint.evaluate(node => getComputedStyle(node).outlineStyle), 'none');
+  assert(await roomPage.locator('[data-object-art="lunch"]').evaluate(node => node.getAnimations().length > 0));
   assert.match(await read(roomPage, '.room-speech'), /제일 작은|작은 통/);
   await snapRoom('05-interaction');
   await roomPage.locator('[data-do="time"][data-value="future"]').tap({ force: true });
@@ -172,6 +204,7 @@ try {
   await roomTrial.close();
   assert.deepEqual(failures, []);
   console.log('14 screenshots at 390×844, including 6 room poses. Touch, night/dawn/morning, walking, expressions, butterfly, and reduced motion checked at 320–430px. No browser errors.');
+  if (tuning) console.log('4 tuning captures at 390×844. Clock, sky, lighting, reward text, card fields, and object feedback checked.');
 } finally {
   await browser.close();
 }

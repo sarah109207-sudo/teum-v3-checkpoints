@@ -8,8 +8,9 @@ const actionIcon = (name, label, action, value = '') => `<button type="button" c
 function phoneHeader() {
   const future = ui.time === 'future';
   const charge = future ? (ui.changed ? 12 : 9) : 82;
+  const clock = ui.view === 'lock' ? `<span data-room-clock>${roomTimeAt(ui.roomTime.now)[2]}</span>` : `<span data-clock>${timeText()}</span>`;
   return `<header class="phone-header">
-    <div class="status-bar"><span class="brand">${icon('teum', 17)}<strong>틈</strong><span class="brand-divider"></span><span ${future ? '' : 'data-clock'}>${future ? '2027' : timeText()}</span></span>
+    <div class="status-bar"><span class="brand">${icon('teum', 17)}<strong>틈</strong><span class="brand-divider"></span>${future ? '<span>2027</span>' : clock}</span>
     <span class="battery" aria-label="배터리 ${charge}%"><svg viewBox="0 0 26 13" width="26" height="13" aria-hidden="true"><rect x="1" y="2" width="21" height="9" rx="2.4" fill="none" stroke="currentColor"/><rect x="3" y="4" width="${Math.max(2, Math.round(charge * .17))}" height="5" rx=".8" fill="currentColor"/><path d="M24 5v3" stroke="currentColor" stroke-width="1.6"/></svg>${charge}%</span></div>
     <nav class="timeline" aria-label="시점 선택">
       <button type="button" data-do="time" data-value="now" aria-pressed="${!future}">${icon('sun', 17)} 지금</button>
@@ -21,16 +22,16 @@ function phoneHeader() {
 
 function lockView() {
   const future = ui.time === 'future';
-  const roomTime = roomTimes.find(([key]) => key === ui.roomTime[ui.time]);
+  const [, period, clock] = roomTimeAt(ui.roomTime[ui.time]);
   const notice = future
     ? ['2027년의 내 메모', ui.changed ? '작년엔 몰랐던 공지, 이번엔 챙겼다.' : '이사 박스는 아직 테이프도 안 뜯었다.', 'view', 'notes', 'notes']
     : ['유리 · 방금', '하나야 수업 끝났냐?', 'person', 'yuri', 'messages'];
   return `<section class="lock-screen">
-    <div class="lock-date"><div><span class="section-kicker"><span class="live-dot"></span>${future ? '1년 뒤 내 방' : '내 방'}</span><h1 ${future ? '' : 'data-clock'}>${future ? '2027' : timeText()}</h1><p>${future ? '1년 뒤 · 새벽 02:17' : dateText()}</p></div>
+    <div class="lock-date"><div><span class="section-kicker"><span class="live-dot"></span>${future ? '1년 뒤 내 방' : '내 방'}</span><h1 data-room-clock>${clock}</h1><p>${future ? '2027년' : dateText()} · <span class="room-time-label">${period}</span></p></div>
     <span class="room-locator">${icon('pin', 14)} 세종 · 조치원</span></div>
     <div class="room-window">${room(future, ui.rooms[ui.time], true)}<div class="room-speech" role="status" hidden><strong></strong><span></span></div></div>
     <div class="room-toolbar" aria-label="방 장면 미리보기">
-      <button type="button" data-do="room-time" aria-label="시간대 바꾸기"><span>${icon('sun', 16)}</span><span class="room-time-label">${roomTime[1]}</span> ${icon('arrow', 13)}</button>
+      <button type="button" data-do="room-time" aria-label="시간대 바꾸기"><span>${icon('sun', 16)}</span><span class="room-time-label">${period}</span> ${icon('arrow', 13)}</button>
       <button type="button" data-do="room-notice" aria-label="샘플 알림">${icon('mail', 16)} 알림</button>
       ${future ? `<button type="button" data-do="room-butterfly" aria-pressed="${ui.changed}">${icon('butterfly', 17)} 나비효과</button>` : ''}
     </div>

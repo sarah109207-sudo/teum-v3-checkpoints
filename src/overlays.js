@@ -7,7 +7,7 @@ function questOverlay() {
   <div class="quest-content"><div class="quest-source">${avatar('yuri', 31)}<span>출처 · 유리</span></div>
   <h2 id="overlay-title">캠퍼스<br>게시판 한 컷</h2><p class="quest-story">수업 전에 계단 옆 게시판 찍어 줄래?</p>
   <div class="quest-meta"><span><small>기한</small><strong>내일 밤까지</strong></span><span><small>필요</small><strong>행동 1</strong></span></div>
-  <div class="game-reward"><small>${icon('sparkle', 16)} 게임 보상</small><strong>유리 호감 ↑ · 꿈 +10</strong></div>
+  <div class="game-reward"><small>${icon('sparkle', 16)} 게임 보상</small><strong>유리 호감 ↑ · 꿈 ↑</strong></div>
   <button class="reality-link dashed" type="button" data-do="overlay" data-value="reality"><span><small>현실 보상 · [${reality.type}]</small><strong>${reality.title}</strong></span>${icon('arrow', 18)}</button>
   <div class="three-actions">${button('수락', 'quest-choice', '수락', 'primary')}${button('보류', 'quest-choice', '보류')}${button('거절', 'quest-choice', '거절')}</div></div>`;
 }
@@ -16,7 +16,7 @@ function realityOverlay() {
   return `<div class="reality-head"><span>${icon('journal', 18)} 현실 카드</span>${actionIcon('close', '현실 카드 닫기', 'close')}</div>
     <article class="paper"><span class="paper-tag">[${reality.type}]</span><h2 id="overlay-title">${reality.title}</h2>
     <p class="paper-summary">${reality.summary}</p>
-    <dl class="paper-details"><div><dt>지금 상태</dt><dd>${reality.status}</dd></div><div><dt>게임 속 쓰임</dt><dd>${reality.gameplay}</dd></div></dl>
+    <dl class="paper-details"><div><dt>지금 상태</dt><dd>${reality.status}</dd></div></dl>
     <p class="card-match"><span>김하나 · 샘플 판정</span> <strong>확인 필요</strong></p>
     <dl class="provenance"><div><dt>기관</dt><dd>${reality.institution}</dd></div><div><dt>기준일</dt><dd>${reality.date}</dd></div><div><dt>출처</dt><dd>${reality.source}</dd></div></dl>
     </article><div class="card-actions">${button(ui.saved ? '도감에서 보기' : '도감에 저장', 'save-card', '', 'primary')}${button('게임에서 써 보기', 'card-preview')}</div>`;
@@ -47,7 +47,7 @@ function overlayBody(name) {
   const level = name === 'level';
   return `<div class="modal-head"><span class="completion-label">${icon(level ? 'sparkle' : 'check', 20)} ${level ? '레벨업' : '퀘스트 완료'}</span>${actionIcon('close', '창 닫기', 'close')}</div>
     <h2 id="overlay-title">${level ? '생활 Lv 2' : '캠퍼스 게시판 한 컷'}</h2>
-    ${level ? `<svg class="jump-character" viewBox="0 0 98 110" aria-hidden="true">${character()}</svg>` : '<ul class="reward-drop"><li>유리 호감 ↑</li><li>꿈 +10</li><li>현실 카드 · 교내 장학</li></ul>'}
+    ${level ? `<svg class="jump-character" viewBox="0 0 98 110" aria-hidden="true">${character()}</svg>` : '<ul class="reward-drop"><li>유리 호감 ↑</li><li>꿈 ↑</li><li>현실 카드 · 교내 장학</li></ul>'}
     ${button(level ? '닫기' : '레벨업 창 보기', level ? 'close' : 'overlay', level ? '' : 'level', 'primary')}`;
 }
 
