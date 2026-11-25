@@ -58,7 +58,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 
 #overlays:empty { display:none; }
 #overlays { position:absolute; inset:0; z-index:8; display:grid; align-items:center; justify-items:center; padding: 16px; background:#3029386e; }
-#overlays[data-kind='dialogue'] { align-items:end; padding-bottom:max(18px,env(safe-area-inset-bottom)); background:linear-gradient(0deg,#292236a1,transparent 52%); }
+#overlays:is([data-kind='dialogue'],[data-kind='rent-question']) { align-items:end; padding-bottom:max(18px,env(safe-area-inset-bottom)); background:linear-gradient(0deg,#292236a1,transparent 52%); }
 #overlays[data-kind='key'] { isolation:isolate; background:#49362d5e; }
 #overlays[data-kind='key']::before { position:absolute; inset:-20%; z-index:-1; content:''; background:radial-gradient(ellipse at 50% 48%,#fff0cbef 0%,#ffd3a4c9 22%,#f5a97453 52%,transparent 70%); animation:apricot-wave 1.45s cubic-bezier(.19,.78,.28,1) both; }
 @keyframes apricot-wave { 0% { opacity:.18; transform:scale(.30) } 35% { opacity:1 } 100% { opacity:.77; transform:scale(1.18) } }
@@ -110,6 +110,9 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .verdict b { border-radius:16px; padding:5px 8px; white-space:nowrap; background:#e2edef; color:#2d5a61; }
 .verdict b.ineligible { color:#803a3b; background:#f5d5cb; }
 .verdict b.eligible { color:#3c5c45; background:#d9e5ce; }
+.verdict-note { display:block; margin:6px 0 0; }
+.card-timing { background:#f4e6d2; padding:8px; border-radius:8px; font-size:13px; }
+.card-timing strong { display:block; margin-bottom:2px; }
 .reason,.next,.paper .details { font-size:13px; }
 .next strong,.paper a,.paper details span { display:block; }
 .paper small { color:#775747; }
@@ -134,6 +137,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .phone-list { display:grid; gap:7px; }
 .phone-list article,.waiting-future { border:1px solid #ae9a8655; border-radius:10px; padding:8px; background:#f2e5d5; }
 .phone-list article p { margin:4px 0 0; font-size:13px; }
+.rent-notice-lines .verified { background:#e3ebda; border-color:#c3d1b3; }
+.rent-notice .rent-habit { color:#3c5c45; font-weight:800; }
 .phone-list article small { display:block; margin-top:4px; }
 .phone-list .fog { color:#756c66; background:#ece5d9; }
 .old-room { margin:4px 0 9px; background:#493e50; overflow:hidden; border-radius:13px; }

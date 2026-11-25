@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ageVerdict, alternateRoute, cards, cardVerdict, chooseJob, cleared, complete, defaultProfile, futureOf, level, objective, questDecision, readSave,
-  recruit, rentQuestAvailable, roomOf, startChapter, writeSave } from './chapter.mjs';
+import { ageVerdict, alternateRoute, answerRentQuestion, cards, cardVerdict, chooseJob, cleared, complete, confirmRentNotice, defaultProfile, futureOf, level,
+  nextRentQuestion, objective, questDecision, readSave, recruit, rentQuestAvailable, roomOf, startChapter, writeSave } from './chapter.mjs';
+import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { isWalkable, pathBetween, places } from './town.mjs';
 
 function run(profile = {}, option = 0) {
@@ -67,7 +68,7 @@ test('local finances preserve zero, handle unknown values, and do not alter the 
   assert.equal(cardVerdict(blank,'jeonip').outcome,'맞음');
 });
 
-test('existing chapter saves can discover the rent placeholder without reopening the main story',()=>{
+test('existing chapter saves can discover the rent card without reopening the main story',()=>{
   const stored=JSON.parse(writeSave(run()));
   delete stored.status.rent;
   delete stored.personal.monthlyIncome;
@@ -83,14 +84,65 @@ test('existing chapter saves can discover the rent placeholder without reopening
   assert.equal(state.status.rent,'deferred');
   state=questDecision(state,'rent','accepted');
   assert.strictEqual(complete(state,'rent','clerk'),state);
+  assert.strictEqual(complete(state,'rent','landlord'),state);
+  state=confirmRentNotice(state);
+  assert.strictEqual(confirmRentNotice(state),state);
+  assert.equal(nextRentQuestion(state),'age');
+  state=answerRentQuestion(state,'age',null);
+  state=answerRentQuestion(state,'separate','yes');
+  state=answerRentQuestion(state,'parentsOver','unknown');
   state=complete(state,'rent','landlord');
   assert.equal(state.status.rent,'completed');
   assert(cleared(state));
   assert.equal(state.cards.at(-1),'youth-rent');
-  assert.deepEqual(cards['youth-rent'].src,[]);
-  assert.equal(cards['youth-rent'].asof,'');
-  assert.equal(cards['youth-rent'].p,'[현실 카드 필요: 청년월세]');
+  assert.strictEqual(cards['youth-rent'],rentCardSource.rent);
+  assert.equal(cardVerdict(state,'youth-rent').outcome,'확인 필요');
   assert.strictEqual(complete(readSave(writeSave(state)),'rent','landlord').exp,225);
+});
+
+test('rent conditions use the supplied boundaries and prioritize a known mismatch',()=>{
+  for (const [profile,separate,parents,expected] of [
+    [{age:19,monthlyIncome:2190000,assets:'9000000000000000000000'},'yes','no','맞음'],
+    [{age:34,monthlyIncome:0},'yes','no','맞음'],
+    [{age:18,monthlyIncome:null},'yes','unknown','지금은 아님'],
+    [{age:35,monthlyIncome:0},'yes','no','지금은 아님'],
+    [{age:23,monthlyIncome:2190001},'yes','no','지금은 아님'],
+    [{age:23,monthlyIncome:'9000000000000000000000'},'yes','no','지금은 아님'],
+    [{age:23,monthlyIncome:0,housing:'전세'},'yes','no','지금은 아님'],
+    [{age:23,monthlyIncome:0},'no','unknown','지금은 아님'],
+    [{age:23,monthlyIncome:0},'yes','yes','지금은 아님'],
+    [{age:23,monthlyIncome:0},'yes','unknown','확인 필요'],
+    [{age:23,monthlyIncome:null},'yes','no','확인 필요'],
+    [{age:23,monthlyIncome:0,housing:'모름'},'yes','no','확인 필요'],
+  ]) {
+    let state=startChapter({profile,seed:42,date:'2026-11-25'});
+    state=questDecision(questDecision(state,'q1','accepted'),'rent','accepted');
+    state=confirmRentNotice(state);
+    assert.equal(nextRentQuestion(state),'separate');
+    state=answerRentQuestion(state,'separate',separate);
+    assert.strictEqual(answerRentQuestion(state,'separate','no'),state);
+    state=readSave(writeSave(state));
+    assert.equal(nextRentQuestion(state),'parentsOver');
+    state=answerRentQuestion(state,'parentsOver',parents);
+    const verdict=cardVerdict(state,'youth-rent');
+    assert.equal(verdict.outcome,expected);
+    assert.match(verdict.timing,/5월 29일/);
+    if (expected==='맞음') assert.equal(verdict.note,'정확한 소득 계산은 신청할 때 정해져요');
+    else assert(verdict.line);
+  }
+});
+
+test('a sample default age is never used as a rent answer',()=>{
+  const start=startChapter({profile:{age:23,ageProvided:false,monthlyIncome:0},seed:42,date:'2026-11-25'});
+  const accepted=confirmRentNotice(questDecision(questDecision(start,'q1','accepted'),'rent','accepted'));
+  assert.equal(nextRentQuestion(accepted),'age');
+  for (const [age,expected] of [[null,'확인 필요'],[22,'맞음'],[35,'지금은 아님']]) {
+    let state=answerRentQuestion(accepted,'age',age);
+    state=answerRentQuestion(state,'separate','yes');
+    state=answerRentQuestion(state,'parentsOver','no');
+    assert.equal(nextRentQuestion(state),undefined);
+    assert.equal(cardVerdict(state,'youth-rent').outcome,expected);
+  }
 });
 
 test('navigation can reach every pair of doorways without crossing buildings',()=>{

@@ -2,8 +2,8 @@ import * as T from 'three';
 import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact, streetScene } from './scenes.mjs';
 import { byPlace, insidePlaces, isWalkable, pathBetween, places, points, worldBounds } from './town.mjs';
-import { cards, choiceDialogue, chooseJob, cleared, coats, complete, currentQuest, defaultProfile, level, npcName, objective,
-  normalizeProfile, questDecision, readSave, recruit, rentQuestAvailable, startChapter, writeSave } from './chapter.mjs';
+import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
+  nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable, startChapter, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -319,6 +319,38 @@ function afterReward() {
   else setPanel(null);
 }
 
+function finishQuest(q, target) {
+  const prior=level(game);
+  const settled=complete(game,q.id,target);
+  if (settled===game) return;
+  game=settled;
+  if (q.id!=='rent') guide='objective';
+  pendingLevel=level(game)>prior;
+  save();hud();updateGuide();revealKey(q.card);
+}
+
+function showRentRumor() {
+  say([rentCheckContent.reversal.rumor],()=>{
+    const checked=confirmRentNotice(game);
+    const newHabit=checked!==game;
+    if (newHabit) { game=checked;save(); }
+    setPanel({kind:'rent-notice',newHabit});
+  });
+}
+
+function continueRentCheck() {
+  const field=nextRentQuestion(game);
+  if (field) setPanel({kind:'rent-question',field});
+  else if (game.status.rent==='completed') setPanel({kind:'card',id:quests.rent.card});
+  else finishQuest(quests.rent,quests.rent.target);
+}
+
+function answerRent(value) {
+  const next=answerRentQuestion(game,panel.field,value);
+  if (next===game) return;
+  game=next;save();continueRentCheck();
+}
+
 function interactWith(id, questId) {
   const goal=objective(game,questId);
   if (goal?.target!==id) return;
@@ -329,6 +361,11 @@ function interactWith(id, questId) {
   }
   const q=goal.q;
   if (game.status[q.id]!=='accepted') { offer(q);return; }
+  if (q.id==='rent') {
+    if (game.rentCheck.noticeRead) continueRentCheck();
+    else say(q.done,showRentRumor);
+    return;
+  }
   if (goal.member) {
     say(q.party_lines[id],()=>{
       game=recruit(game,id);save();hud();updateGuide();
@@ -336,13 +373,7 @@ function interactWith(id, questId) {
     });
     return;
   }
-  say(choiceDialogue(game,q),()=>{
-    const prior=level(game);
-    game=complete(game,q.id,id);
-    if (q.id!=='rent') guide='objective';
-    pendingLevel=level(game)>prior;
-    save();hud();updateGuide();revealKey(q.card);
-  });
+  say(choiceDialogue(game,q),()=>finishQuest(q,id));
 }
 
 function enter(id) {
@@ -520,7 +551,13 @@ sheet.addEventListener('click',event=>{
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='edit-finances') setPanel({kind:'finances'});
-  else if (name==='view-card') setPanel({kind:'card',id:value});
+  else if (name==='rent-check') continueRentCheck();
+  else if (name==='rent-answer') answerRent(panel.field==='age' ? null : value);
+  else if (name==='view-card') {
+    if (value!==quests.rent.card) setPanel({kind:'card',id:value});
+    else if (game.rentCheck.noticeRead) continueRentCheck();
+    else showRentRumor();
+  }
   else if (name==='memento') setPanel({kind:'room',memory:({notice:'입주할 때 챙기던 종이가 남았다.',prints:'상담을 마치고 다시 꺼내 본 시험 촬영 사진.',frame:'영화 약속을 하던 날의 웃음.',sticker:'셋이서 다음 기수를 기다리기로 했다.'})[value]});
 });
 
@@ -534,6 +571,11 @@ sheet.addEventListener('input',event=>{
   else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
 });
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='rent-age') {
+    event.preventDefault();
+    const age=event.target.elements.age.valueAsNumber;
+    answerRent(Number.isNaN(age) ? null : age);return;
+  }
   if(event.target.id==='edit-finances') {
     event.preventDefault();
     game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal)})};

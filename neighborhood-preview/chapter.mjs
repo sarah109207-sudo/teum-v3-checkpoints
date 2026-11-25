@@ -1,15 +1,18 @@
 import source from './chapter-source.json' with { type: 'json' };
 import rentSource from './chapter-rent.json' with { type: 'json' };
+import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
 import { byPlace, points } from './town.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, ...rentSource.CARDS };
+export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent };
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
+export const rentCheckContent = rentSource.check;
 export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스템';
 const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', monthlyIncome: null, assets: null };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
+const newRentCheck = () => ({ noticeRead:false, answers:{} });
 export const coats = { sage: '#638582', lilac: '#92829d', oat: '#ba9d85', blue: '#72929f' };
 export const faces = { basic:'기본', glasses:'안경', freckles:'주근깨' };
 
@@ -23,11 +26,15 @@ function wonOrUnknown(amount) {
 
 export function normalizeProfile(input) {
   const values = { ...base, ...input };
-  return { ...values, age: Number.isInteger(values.age) && values.age >= 1 && values.age <= 120 ? values.age : null,
+  const age = validAge(values.age) ? values.age : null;
+  const ageProvided = age!==null && (input?.ageProvided ?? Object.hasOwn(input ?? {},'age'));
+  return { ...values, age, ageProvided,
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
     face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets) };
 }
+
+const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
 
 export const alternateRoute = values => ['region','school','status','housing'].some(key => values[key] && values[key] !== base[key]);
 export const defaultProfile = () => ({ ...base });
@@ -36,14 +43,17 @@ export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample });
-  return { version:1, personal, brain, status:{...initial}, choices:{}, party:[], cards:[], titles:[], exp:0,
+  return { version:1, personal, brain, status:{...initial}, choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
     messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:[byPlace.home.doorX, .68], meters:0 };
 }
 
 export function readSave(text) {
   const state = JSON.parse(text);
   if (state?.version !== 1 || !state.personal || !state.status || !Array.isArray(state.position) || !state.position.every(Number.isFinite) || !Array.isArray(state.party)) return null;
-  return { ...state, personal:normalizeProfile(state.personal), status:{...initial,...state.status}, brain:deserialize(state.brain) };
+  // Older saves stored the sample age even when the player left the field blank.
+  const ageProvided=state.personal.ageProvided ?? (state.personal.age!==base.age);
+  return { ...state, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
+    rentCheck:state.rentCheck ?? newRentCheck(), brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
@@ -51,6 +61,23 @@ export const cleared = state => order.every(id => state.status[id] === 'complete
 export const level = state => 1 + [60, 140, 240].filter(threshold => state.exp >= threshold).length;
 export const futureOf = state => cleared(state) ? predict(state.brain) : null;
 export const rentQuestAvailable = state => ['accepted','completed'].includes(state.status.q1) && state.status.rent !== 'completed';
+
+export function nextRentQuestion(state) {
+  const { answers } = state.rentCheck;
+  if (!state.personal.ageProvided && !Object.hasOwn(answers,'age')) return 'age';
+  return ['separate','parentsOver'].find(field=>!Object.hasOwn(answers,field));
+}
+
+export function confirmRentNotice(state) {
+  if (state.rentCheck.noticeRead || !['accepted','completed'].includes(state.status.rent)) return state;
+  return { ...state, rentCheck:{...state.rentCheck,noticeRead:true} };
+}
+
+export function answerRentQuestion(state, field, value) {
+  if (!field || !state.rentCheck.noticeRead || field!==nextRentQuestion(state)) return state;
+  if (field==='age' ? value!==null && !validAge(value) : !rentCheckContent.questions[field].choices.some(([,option])=>option===value)) return state;
+  return { ...state, rentCheck:{...state.rentCheck,answers:{...state.rentCheck.answers,[field]:value}} };
+}
 
 function questForInteraction(state, id) {
   if (id === 'rent') return rentQuestAvailable(state) ? quests.rent : null;
@@ -101,6 +128,7 @@ const received = {
 export function complete(state, id, target) {
   const q = questForInteraction(state,id);
   if (q?.id !== id || q.target !== target || state.status[id] !== 'accepted' || q.party?.some(member => !state.party.includes(member))) return state;
+  if (id==='rent' && (!state.rentCheck.noticeRead || nextRentQuestion(state))) return state;
   const { practice = false, add, ...effects } = outcomes[id][state.choices[id] || 0];
   const brain = rewardQuest(state.brain, { title:q.title, effects, add, actionCost:0 }, { id:`chapter1:${id}`, practice });
   const position = order.indexOf(id);
@@ -111,11 +139,38 @@ export function complete(state, id, target) {
 }
 
 export function cardVerdict(state, id) {
+  if (id === 'youth-rent') return rentVerdict(state);
   const card = cards[id];
-  if ((id === 'scholar' || id === 'youth-rent') && state.personal.monthlyIncome === null) {
+  if (id === 'scholar' && state.personal.monthlyIncome === null) {
     return {outcome:'확인 필요',incomeMissing:true};
   }
   return {outcome:card.v,incomeMissing:false};
+}
+
+function evaluateConditions(checks) {
+  const failed=checks.find(([result])=>result===false);
+  if (failed) return {outcome:'지금은 아님',line:failed[1]};
+  const missing=checks.find(([result])=>result===null);
+  if (missing) return {outcome:'확인 필요',line:missing[2]};
+  return {outcome:'맞음'};
+}
+
+function rentVerdict(state) {
+  const { personal, rentCheck:{answers} } = state;
+  const { ageRange:[minAge,maxAge], housing, monthlyIncomeMaxManWon, notice, eligibleNote } = rentCheckContent;
+  const age=personal.ageProvided ? personal.age : answers.age;
+  const income=personal.monthlyIncome;
+  const unknown=value=>value==null || value==='모름' || value==='unknown';
+  const verdict=evaluateConditions([
+    [unknown(age) ? null : age>=minAge && age<=maxAge, '대상 나이 범위를 벗어나요.', '나이를 알면 나이 조건을 확인할 수 있어요.'],
+    [unknown(personal.housing) ? null : personal.housing===housing, '월세에 살고 있어야 해요.', '집 형태를 알면 주거 조건을 확인할 수 있어요.'],
+    [unknown(answers.separate) ? null : answers.separate==='yes', '부모님과 따로 살고 있어야 해요.', '부모님과 따로 사는지 확인이 필요해요.'],
+    [unknown(income) ? null : BigInt(income)<=BigInt(monthlyIncomeMaxManWon)*10000n, '한 달 소득이 본인 기준을 넘어요.', '내 소득·자산에서 한 달 소득을 적으면 확인할 수 있어요.'],
+    [unknown(answers.parentsOver) ? null : answers.parentsOver==='no', '부모님 소득 기준을 넘을 것 같아요.', '부모님 소득을 대충이라도 알면 바로 판정할 수 있어요.'],
+  ]);
+  const eligible=verdict.outcome==='맞음';
+  return { ...verdict, note:eligible ? eligibleNote : '', next:rentCheckContent.next[verdict.outcome],
+    timing:`${eligible?'조건은 맞아요. 다만 ':''}${notice} → 다음 모집 때 신청` };
 }
 
 export function ageVerdict(state, id) {

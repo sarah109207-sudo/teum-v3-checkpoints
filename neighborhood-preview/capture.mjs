@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cards, order } from './chapter.mjs';
+import { cards, cardVerdict, order } from './chapter.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT || 'playwright');
 const out=new URL('../reviews/chapter-1-reinforcement/',import.meta.url);
@@ -61,12 +61,17 @@ async function collect(page,id,recordKey=false) {
   const paper=page.locator('.paper');
   await paper.waitFor();
   const card=cards[id];
+  const verdict=cardVerdict(await game(page),id);
   assert.equal(await page.locator('.card h2').innerText(),card.t);
   assert((await paper.textContent()).includes(card.p));
-  assert((await paper.textContent()).includes(card.vr));
-  assert((await paper.textContent()).includes(card.next));
-  assert.equal(await paper.locator('.verdict b').innerText(),card.v);
-  if(id==='youth-rent') assert.equal(await paper.locator('a,small,.next').count(),0);
+  if(id!=='youth-rent') assert((await paper.textContent()).includes(card.vr));
+  const next=id==='youth-rent' ? verdict.next : card.next;
+  if (next) assert((await paper.textContent()).includes(next));
+  assert.equal(await paper.locator('.verdict b').innerText(),verdict.outcome);
+  if(id==='youth-rent') {
+    assert.equal(await paper.locator('.official-sources summary').innerText(),'더보기 · 공식 출처');
+    assert(await paper.locator('.card-timing').isVisible());
+  }
   if(id==='scholar') assert.match(await paper.innerText(),/한 달 소득을 모르면/);
   for(const [text,url] of card.src) {
     const link=paper.getByText(text,{exact:true});
@@ -137,7 +142,13 @@ try {
   assert.equal(await page.locator('.panel.quest h2').innerText(),'월세 부담을 줄일 길 찾기');
   await shot(page,'02-rent-quest');
   await action(page,'accept','rent');
-  await rent.tap();await speak(page);await collect(page,'youth-rent',true);
+  await rent.tap();await speak(page);
+  await action(page,'rent-check');
+  await page.locator('#rent-age input').fill('23');
+  await page.getByRole('button',{name:'답하기'}).tap();
+  await action(page,'rent-answer','yes');
+  await action(page,'rent-answer','no');
+  await collect(page,'youth-rent',true);
   assert.equal((await game(page)).status.rent,'completed');
   assert.equal((await game(page)).status.q1,'accepted');
   await page.reload();
@@ -150,7 +161,7 @@ try {
   assert.equal((await game(page)).personal.monthlyIncome,null);
   assert.equal((await game(page)).personal.assets,null);
   await action(page,'phone-tab','dex');
-  await page.getByRole('button',{name:'청년월세 지원 · 확인 필요'}).waitFor();
+  await page.getByRole('button',{name:'청년월세 지원 (국토교통부) · 확인 필요'}).waitFor();
   await action(page,'close');
   await leave(page);
   await page.locator('#look').tap();

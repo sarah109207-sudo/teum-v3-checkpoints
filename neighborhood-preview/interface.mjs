@@ -1,4 +1,4 @@
-import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, npcName, order, quests, roomOf } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, quests, rentCheckContent, roomOf } from './chapter.mjs';
 import { byPlace, places } from './town.mjs';
 import { drawRoom } from 'teum-existing-room';
 
@@ -68,14 +68,36 @@ function cardPanel(state, panel) {
   const card = cards[panel.id];
   const personal = ageVerdict(state,panel.id);
   const verdict = cardVerdict(state,panel.id);
+  const rent=panel.id==='youth-rent';
+  const reason=rent ? verdict.line : card.vr;
+  const next=rent ? verdict.next : card.next;
+  const support=Array.from(card.p).length>75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
-    ${Array.from(card.p).length > 75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`}
-    <div class="verdict"><span>${card.src.length ? '고세종 · 조건 확인' : '조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>${card.vr ? `<p class="reason">${esc(card.vr)}</p>` : ''}
+    ${rent ? '' : support}
+    <div class="verdict"><span>${rent ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${verdict.note ? `<small class="verdict-note">${esc(verdict.note)}</small>` : ''}
     ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
-    ${card.next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(card.next)}</p>` : ''}${card.asof ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
-    ${card.src.length ? `<details class="details"><summary>더보기 · 출처</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : ''}</article>
+    ${verdict.timing ? `<p class="card-timing"><strong>모집 시기</strong>${esc(verdict.timing)}</p>` : ''}
+    ${rent ? support : ''}
+    ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
+    ${card.src.length ? `<details class="details official-sources"><summary>${rent?'더보기 · 공식 출처':'더보기 · 출처'}</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : ''}</article>
     ${footer(button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+}
+
+function rentNotice(panel) {
+  const {notice,reversal} = rentCheckContent;
+  const message = ([who,line])=>`<article><b>${esc(npcName(who))}</b><p>${esc(line)}</p></article>`;
+  return `${head('내 폰 · 검색','청년월세 공지 확인')}<div class="phone-list rent-notice-lines">${message(reversal.rumor)}<article class="verified"><b>공식 공지</b><p>${esc(notice)}.</p></article>${message(reversal.reply)}</div>
+    <p class="rent-habit">${esc(panel.newHabit ? reversal.reward : '확인하는 습관 · 기록됨')}</p>${footer(button('내 조건 확인','rent-check','',true))}`;
+}
+
+function rentQuestion(field) {
+  const {line,choices} = rentCheckContent.questions[field];
+  return `${head('월세 이야기',npcName('landlord'),false)}<p class="dialogue-line" id="rent-question-line">${esc(line)}</p>${choices
+    ? footer(...choices.map(([label,value])=>button(label,'rent-answer',value)))
+    : `<form class="identity" id="rent-age"><input name="age" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="나이" aria-labelledby="rent-question-line">
+      <div class="panel-buttons">${button('모름','rent-answer','unknown')}<button type="submit" class="primary">답하기</button></div></form>`}`;
 }
 
 export function mapPoint(x,z){return [(x+9.9)*18.4+4,(z+9.6)*18.8+5];}
@@ -99,7 +121,11 @@ function phone(state, panel) {
   const tab = panel.tab;
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}</div>`;
-  else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>state.cards.includes(id) ? button(`${card.t} · ${cardVerdict(state,id).outcome}`,'view-card',id) : '<article class="fog">아직 찾지 못한 현실 카드</article>').join('')}</div>`;
+  else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>{
+    if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
+    const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
+    return button(`${card.t} · ${label}`,'view-card',id);
+  }).join('')}</div>`;
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     const next = futureOf(state);
@@ -116,6 +142,8 @@ export function overlayContent(state, panel, map) {
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
   if (kind === 'card') return cardPanel(state,panel);
+  if (kind === 'rent-notice') return rentNotice(panel);
+  if (kind === 'rent-question') return rentQuestion(panel.field);
   if (kind === 'dialogue') {
     const [speaker,line] = panel.lines[panel.index];
     const name = speaker === 'me' ? state.personal.name : npcName(speaker);
@@ -133,7 +161,7 @@ export function overlayContent(state, panel, map) {
 
 export function readProfile(form) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...data, age:data.age ? Number(data.age) : defaultProfile().age, ...readFinances(form) };
+  return { ...data, age:data.age ? Number(data.age) : defaultProfile().age, ageProvided:!!data.age, ...readFinances(form) };
 }
 
 export function readFinances(form, profile) {
