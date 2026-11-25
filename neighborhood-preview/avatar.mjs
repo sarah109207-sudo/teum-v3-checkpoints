@@ -223,8 +223,14 @@ export function createAvatar(parent, appearance = {}) {
   const { head, eyes, mouth } = face(body, m, appearance);
   const helmet=appearance.rideReady ? group(head) : null;
   if (helmet) {
-    oval(helmet,clay('#859993'),[.317,.146,.307],[0,.230,-.008]);
-    oval(helmet,clay('#e3d1ac'),[.303,.037,.293],[0,.169,-.007]);
+    const shell=clay('#d7dbcb'),trim=clay('#496a73');
+    loft(helmet,shell,[[.139,.276,.249,-.035],[.168,.312,.308,-.035],[.24,.332,.340,-.025],[.319,.299,.31,-.013],[.394,.201,.22,0],[.420,.012,.01,0]]);
+    oval(helmet,trim,[.297,.043,.165],[0,.162,.209]);
+    oval(helmet,clay('#b98779'),[.062,.033,.021],[0,.208,-.337]);
+    for(const x of [-.125,0,.125]) {
+      const vent=oval(helmet,trim,[.025,.013,.073],[x,.385-Math.abs(x)*.20,.075]);
+      vent.rotation.x=.36;
+    }
     const webbing=clay('#706656');
     for (const side of [-1,1]) tube(helmet,webbing,[[side*.246,.152,.116],[side*.240,-.035,.115],[side*.150,-.182,.160],[side*.075,-.213,.137]],.012);
     helmet.visible=false;

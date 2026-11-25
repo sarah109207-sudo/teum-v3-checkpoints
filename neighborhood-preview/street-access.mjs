@@ -65,13 +65,23 @@ export function streetAt(x,z) {
   const pedestrian=!!(onCrossing||walkway||dedicatedCycle&&cycle.way.walk);
   return {pedestrian,carriageway,ride,sidewalk,
     type:onCrossing ? 'crossing' : dedicatedCycle ? 'cycle' : protectedFoot ? 'sidewalk' : carriageway ? 'road' : 'outside',
-    roadGrade:road?.way.grade??0};
+    roadGrade:road?.way.grade??0,roadKind:road?.way.kind};
 }
 
 export function clearWalking(x,z) {
   if (!inBounds(x,z)) return false;
   const street=streetAt(x,z);
   return street.pedestrian||street.ride||isWalkable(x,z);
+}
+
+export function scooterSurface(from,to) {
+  const street=streetAt(...to);
+  if(street.type!=='crossing'||!street.carriageway)return street.type;
+  const crossings=crossingsAt(...to,street.roadGrade);
+  if(!crossings.length)return street.type;
+  const dx=to[0]-from[0],dz=to[1]-from[1];
+  const across=crossings.some(({axis})=>Math.abs(dx*axis[0]+dz*axis[1])>=Math.hypot(dx,dz)*.58);
+  return across?'crossing':'road';
 }
 
 function along(a,b,visit,spacing=.29) {
@@ -157,21 +167,6 @@ export function scooterRoute(start,end) {
   const route=pathBetween(start,to,{mode:'scooter',radius:1.25});
   const points=[start,...route];
   return points.slice(1).every((p,i)=>along(point(points[i]),point(p),(x,z)=>streetAt(x,z).ride)) ? route : [];
-}
-
-export function checkScooterStep(start,end) {
-  let last=start, blocked=null;
-  const length=distance(point(start),point(end))||1;
-  const noseX=(end.x-start.x)/length*.48,noseZ=(end.z-start.z)/length*.48;
-  along(point(start),point(end),(x,z)=>{
-    const where=streetAt(x,z);
-    if (!inBounds(x,z)||!where.ride) {blocked=where.sidewalk||where.pedestrian?'sidewalk':'outside';return false;}
-    const ahead=streetAt(x+noseX,z+noseZ);
-    if (!ahead.ride&&(ahead.sidewalk||ahead.pedestrian)) {blocked='sidewalk';return false;}
-    last={x,z};
-    return true;
-  },.18);
-  return {position:last,blocked};
 }
 
 export function rightLane(at,offset,sign=1,halfWidth=.30) {

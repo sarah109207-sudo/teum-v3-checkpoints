@@ -137,19 +137,19 @@ export function vehicle(scene,paint,isBus) {
 }
 export function traffic(scene) {
   const presets=[
-    ['home','#bd968d',false,1.35],
+    ['home','#bd968d',false,.75],
     ['campus','#aabb9b',true,1.40],
     ['office','#a9bcc2',false,1.22],
     ['station','#8fa78c',true,1.15],
     ['underpass','#c9aa83',false,1.55],
   ];
-  const roads=osm.roads.filter(([kind,,grade])=>bigKinds.has(kind)&&grade<=0)
-    .map(([kind,width,grade,line])=>({route:routeMeasure(line),width,grade}));
+  const roads=osm.roads.filter(([kind,,grade])=>(bigKinds.has(kind)||['residential','living_street'].includes(kind))&&grade<=0)
+    .map(([kind,width,grade,line])=>({route:routeMeasure(line),width,grade,major:bigKinds.has(kind)}));
   const used=new Set();
   const vehicles=[];
   for(const [id,shade,bus,speed] of presets) {
     const site=byPlace[id],loc=id==='office'?[site.doorX-8.5,site.doorZ+3.9]:[site.doorX,site.doorZ];
-    const candidates=roads.filter(road=>road.route.length>7.0&&!used.has(road));
+    const candidates=roads.filter(road=>road.route.length>7.0&&!used.has(road)&&(id==='home'||road.major));
     let best=null,score=Infinity,phase=0;
     for(const road of candidates)for(const seg of road.route.segments) {
       const near=onSegment(loc,seg.from,seg.to),cost=distance(loc,near.point);
@@ -164,14 +164,21 @@ export function traffic(scene) {
     vehicles.push({id,rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth,halfLength:bus ? 1.19 : .80,
       distance:Math.max(0,start),direction:1,laneGates});
   }
-  return (x,z,delta,occupied)=>{
+  return (x,z,delta,occupied,pedestrian)=>{
     let near=null;
     const yielding=[];
     for(const vehicle of vehicles) {
       const {id,rig,road,speed,halfWidth,halfLength,laneGates}=vehicle;
       const end=road.route.length;
       if (vehicle.distance<=.002&&vehicle.direction<0||vehicle.distance>=end-.002&&vehicle.direction>0) vehicle.direction*=-1;
-      const desired=Math.max(0,Math.min(end,vehicle.distance+vehicle.direction*speed*delta));
+      const before=followRoute(road.route,vehicle.distance);
+      const lane=rightLane(before,.27*road.width,vehicle.direction,halfWidth)??before;
+      const dx=x-lane.x,dz=z-lane.z;
+      const ahead=(dx*before.dx+dz*before.dz)*vehicle.direction;
+      const urgent=pedestrian?.grade===road.grade&&ahead>-.25&&ahead<4.4&&Math.abs(dx*before.dz-dz*before.dx)<1.4;
+      const braking=urgent&&pedestrian.seconds<2.1;
+      const throttle=braking ? 0 : urgent ? .47 : 1;
+      const desired=Math.max(0,Math.min(end,vehicle.distance+vehicle.direction*speed*delta*throttle));
       vehicle.distance=yieldDistance(vehicle.distance,desired,laneGates[vehicle.direction>0 ? 0 : 1],occupied,halfLength);
       const waiting=Math.abs(desired-vehicle.distance)>.002;
       const p=followRoute(road.route,vehicle.distance);
@@ -181,8 +188,9 @@ export function traffic(scene) {
       rig.visible=separation<29;
       rig.position.set(car.x,.058,car.z);
       rig.rotation.y=Math.atan2(p.dx*vehicle.direction,p.dz*vehicle.direction);
+      rig.rotation.x=braking ? .045 : 0;
       if (rig.visible&&waiting) yielding.push(id);
-      if (!waiting&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade};
+      if ((!waiting||braking)&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade,braking};
     }
     return {near,yielding};
   };

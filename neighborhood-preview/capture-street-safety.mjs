@@ -10,7 +10,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
-const out=new URL('../reviews/chapter-1-street-safety/',import.meta.url);
+const out=new URL('./dist/street-safety-check/',import.meta.url);
 await mkdir(out,{recursive:true});
 const errors=[];
 const preview=page=>page.locator('#preview');
@@ -20,7 +20,8 @@ async function open(where,riding=false) {
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true,reducedMotion:'reduce'});
   page.setDefaultTimeout(22000);
   page.on('pageerror',error=>{errors.push(error.message);console.error(error);});
-  let state={...startChapter({profile:{license:'원동기'},seed:2,date:'2026-11-25'}),place:'street',position:where};
+  const initial=startChapter({profile:{license:'원동기'},seed:2,date:'2026-11-25'});
+  let state={...initial,place:'street',position:where,story:{...initial.story,openingSeen:true,charged:true}};
   if (riding) state=hireScooter(collectHelmet(acceptHelmetTask(state)),true);
   await page.addInitScript(raw=>{
     if (!localStorage.getItem('teum.chapter1.v1')) localStorage.setItem('teum.chapter1.v1',raw);
@@ -76,17 +77,17 @@ try {
 
   const pm=await open([19.25,-90.75],true);
   assert.equal(await preview(pm).getAttribute('data-transport'),'scooter');
-  await pm.keyboard.down('ArrowLeft');
-  await pm.getByText('킥보드는 차도 오른쪽이나 자전거도로로',{exact:true}).waitFor();
+  await stopAt(pm,'ArrowLeft','data-street-surface','sidewalk');
+  await pm.locator('#preview[data-street-surface="sidewalk"]').waitFor();
   await pm.keyboard.up('ArrowLeft');
   const [x,z]=(await preview(pm).getAttribute('data-position')).split(',').map(Number);
-  assert.equal(streetAt(x,z).ride,true);
+  assert.equal(streetAt(x,z).type,'sidewalk');
   assert.equal(await preview(pm).getAttribute('data-road-warning'),null);
   assert.equal(await preview(pm).getAttribute('data-transport'),'scooter');
-  await shot(pm,'02-sidewalk-block');
+  await shot(pm,'02-sidewalk-ride');
   assert.deepEqual(errors,[]);
-  await writeFile(new URL('browser-check.json',out),JSON.stringify({width:390,hornStarts,blockedAt:[x,z]},null,2)+'\n');
-  console.log('390px: carriageway tint, two-note horn, leaving the carriageway and scooter boundary passed.');
+  await writeFile(new URL('browser-check.json',out),JSON.stringify({width:390,hornStarts,rodeOnSidewalk:[x,z]},null,2)+'\n');
+  console.log('390px: carriageway tint, two-note horn, returning to the sidewalk and riding over the curb passed.');
 } finally {
   await browser.close();
 }

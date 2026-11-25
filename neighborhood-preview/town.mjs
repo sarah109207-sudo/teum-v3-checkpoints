@@ -55,10 +55,10 @@ export function groundHeight(x,z) {
   return .083;
 }
 function makePlace(id, landmark) {
-  const [short,color]=styles[id];
+  const [short,color]=styles[id]??[landmark.title,'#899b83'];
   const {point,outline,title}=landmark;
-  const interior=['home','office','faculty','hall','cafe','station','stationBack'].includes(id);
-  const face=outline ? faceTowardRoad(outline,id==='campus'?entryRoads:thoroughfares) : null;
+  const interior=['home','office','faculty','hall','cafe','station','stationBack'].includes(id)||landmark.faculty===true;
+  const face=outline ? faceTowardRoad(outline,id==='campus'?entryRoads:landmark.campus ? campusApproaches : thoroughfares) : null;
   const configured=id==='campus'&&campusEntranceOverride ? geoPoint(...campusEntranceOverride) : null;
   const visualDoor=configured||point||face.facade;
   const [x,z]=point||midpoint(
@@ -76,10 +76,24 @@ const definitions={
   railBridge:{id:'802414281',title:'조치원교',point:midpoint(bridgeLine[0],bridgeLine.at(-1))},
   footbridge:{id:'1381349297',title:'철도 보행육교',point:midpoint(railwayFootbridge[0],railwayFootbridge.at(-1))},
 };
+const campusApproaches=[...thoroughfares,...osm.roads.filter(([kind,,grade])=>grade===0&&['footway','pedestrian','path'].includes(kind))
+  .flatMap(([, , ,line])=>line.slice(1).map((b,i)=>[line[i],b]))];
+const campusRecords=new Map(osm.buildings.map(record=>[record[0],record]));
+const facultyBuildings={'석원경상관':'business','공공정책관':'policy','과학기술1관':'science','과학기술2관':'pharmacy','체육관':'sports'};
+export const campusLocations=(osm.campusNames??[]).map(([name,osmId])=>{
+  if (!osmId) return {name,location_check:true};
+  const record=campusRecords.get(osmId);
+  const id=Object.keys(osm.landmarks).find(key=>osm.landmarks[key].id===osmId)??facultyBuildings[name]??'campus-'+osmId;
+  definitions[id]={id:osmId,title:name,outline:record[3],campus:!osm.landmarks[id],faculty:!!facultyBuildings[name]};
+  return {name,id,osmId,height:record[1]*.24,outline:record[3],location_check:false};
+});
 export const byPlace=Object.fromEntries(Object.entries(definitions).map(([id,data])=>[id,makePlace(id,data)]));
+export const campusBuildings=campusLocations.filter(item=>!item.location_check).map(item=>({...item,...byPlace[item.id]}));
+export const departments=[['모름','모름'],['business','글로벌비즈니스대학'],['policy','공공정책대학'],['science','과학기술대학'],['pharmacy','약학대학'],['sports','국제스포츠학부']];
+export const professorPlace=personal=>byPlace[personal?.department]?.interior&&Object.values(facultyBuildings).includes(personal.department) ? personal.department : 'faculty';
 const mapOrder=['campus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart'];
 export const places=mapOrder.map(id=>byPlace[id]);
-export const insidePlaces=places.filter(place=>place.interior);
+export const insidePlaces=Object.values(byPlace).filter(place=>place.interior);
 export const districtOf=(x,z)=>{
   const loc=[x,z];
   if(distance(loc,byPlace.campus.visualDoor)<17)return '고려대 세종캠퍼스';

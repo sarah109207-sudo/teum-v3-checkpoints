@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { osm } from './osm-navigation.mjs';
 import { busRoute, busStops, scooterRacks } from './mobility.mjs';
-import { checkScooterStep, pedestrianRun, rightLane, safePedestrianRun, scooterLaunch, scooterRoute, streetAt, walkingRoute } from './street-access.mjs';
+import { clearWalking, pedestrianRun, rightLane, safePedestrianRun, scooterLaunch, scooterRoute, streetAt, walkingRoute } from './street-access.mjs';
 
 const walkway={x:18.5,z:-90.75}, lane={x:19.25,z:-90.75};
 const street=p=>streetAt(p.x,p.z);
@@ -28,15 +28,10 @@ test('mapped crossing ways allow walking and only markings make zebra stripes',(
   assert.equal(osm.crosswalks.some(line=>JSON.stringify(line)===JSON.stringify(plain[3])),false);
 });
 
-test('a swept scooter move stops at the edge even when the input crosses the whole sidewalk',()=>{
-  const stop=checkScooterStep(lane,walkway);
-  assert.equal(stop.blocked,'sidewalk');
-  assert(street(stop.position).ride);
-  assert(stop.position.x>walkway.x);
-  const fast=checkScooterStep(lane,{x:17.4,z:lane.z});
-  assert.equal(fast.blocked,'sidewalk');
-  assert(street(fast.position).ride);
-  assert.equal(checkScooterStep(lane,{x:19.8,z:lane.z}).blocked,null);
+test('the curb is traversable while legal lane classification still detects sidewalk riding',()=>{
+  assert(clearWalking(walkway.x,walkway.z));
+  assert.equal(street(walkway).ride,false);
+  assert.deepEqual(walkingRoute(lane,walkway),[walkway]);
 });
 
 test('racks still have a legal launch and campus has a walking-only resident loop',()=>{

@@ -247,6 +247,12 @@ def emit(source, output):
     data={'origin':ORIGIN,'scale':SCALE,'metersPerDegree':[LAT,LON],'bounds':BOUNDS,'landmarks':landmarks,
           'buildings':buildings,'roads':roads,'rails':rails,'waters':waters,'waterAreas':islands,'crossings':crossing,
           'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops,'crosswalks':crosswalks}
+    campus_names = json.loads((Path(__file__).parent/'teum-campus-names.json').read_text(encoding='utf8'))['buildings']
+    named_buildings = {display_name(t):i for i,(_,t) in ways.items() if i in by_id and display_name(t)}
+    data['campusNames'] = [[item['name'], named_buildings.get(item['name'])] for item in campus_names]
+    civic_tags = ('townhall','post_office','police','fire_station','hospital','community_centre','library')
+    data['publicNames'] = [[i,display_name(t)] for i,(_,t) in ways.items() if i in by_id and display_name(t)
+                           and (t.get('office')=='government' or t.get('amenity') in civic_tags)]
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
     print(f'{len(buildings)} buildings, {len(roads)} road ways, {len(pos)} connected navigation nodes, {len(edges)} edges, {len(crossing)} crossing ways')

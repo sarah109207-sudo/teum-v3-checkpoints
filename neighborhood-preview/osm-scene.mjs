@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { block, clay, group, oval } from './model.mjs';
 import { osm, distance, walkPoint } from './osm-navigation.mjs';
-import { byPlace, places, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
+import { byPlace, places, campusBuildings, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
 import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
 import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
@@ -14,7 +14,8 @@ const materials={
   green:clay('#81957a'), straw:clay('#a1aa7e'), apricot:clay('#dba778'), roof:clay('#a89483'), post:clay('#79837d'),
 };
 const railHeight=z=>.17+2.9*Math.max(0,Math.min(1,(32-Math.abs(z-51))/15));
-const mainPlaces=new Map(places.map(p=>[p.osmId,p]));
+const mainPlaces=new Map([...(osm.publicNames??[]).map(([id,title])=>[id,{id:'public',title}]),...[...places,...campusBuildings].map(p=>[p.osmId,p])]);
+const campusIds=new Set(campusBuildings.map(item=>item.osmId));
 const signTextures=new Map();
 function placePart(parent,placement) {
   const [x,z]=placement.visualDoor;
@@ -114,7 +115,7 @@ export function osmStreetScene() {
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const fade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.23,depthWrite:false});
   fade.forceSinglePass=true;
-  const exteriorMaterials=[mat,fade];
+  const exteriorMaterials=[mat,fade,new T.MeshLambertMaterial({visible:false})];
   const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
@@ -226,9 +227,36 @@ export function osmStreetScene() {
     });
   }
   tileAt(byPlace.campus.visualDoor).details.push(campusSign);
-  for(const [title,p] of osm.officialLabels.filter(([name])=>['학술정보원','과학기술1관','공공정책관','농심국제관','문화스포츠관'].includes(name))) {
-    tileAt(p).details.push(g=>standaloneSign(g,{visualDoor:p,angle:0,title}));
+  for(const entry of campusBuildings) {
+    tileAt(entry.visualDoor).details.push(g=>{
+      const plaque=placePart(g,entry);
+      plaque.translateZ(.92);
+      block(plaque,materials.cream,[1.65,.39,.54],[0,.24,0],.065);
+      block(plaque,materials.stucco,[1.40,.085,.44],[0,.045,0],.038);
+      label(plaque,entry.name,.254,1.46,.275,'#32445d');
+    });
   }
+  const library=campusBuildings.find(item=>item.name==='학술정보원');
+  if(library)tileAt([library.x,library.z]).details.push(g=>{
+    const tower=group(g,library.x,library.height-.03,library.z);
+    const navy=clay('#455972'),face=clay('#f0dfb7'),hand=clay('#303f54');
+    block(tower,materials.cream,[1.46,1.89,1.13],[0,.94,0],.13);
+    block(tower,navy,[1.60,.17,1.26],[0,1.92,0],.06);
+    for(const side of [0,Math.PI]) {
+      const clock=group(tower);clock.rotation.y=side;
+      const rim=new T.Mesh(new T.CylinderGeometry(.55,.55,.08,32),navy);
+      rim.rotation.x=Math.PI/2;rim.position.set(0,1.15,.59);clock.add(rim);
+      const dial=new T.Mesh(new T.CylinderGeometry(.47,.47,.02,32),face);
+      dial.rotation.x=Math.PI/2;dial.position.set(0,1.15,.636);clock.add(dial);
+      const minute=block(clock,hand,[.036,.31,.022],[.07,1.28,.653],.013);minute.rotation.z=-.45;
+      const hour=block(clock,hand,[.044,.24,.022],[-.07,1.22,.655],.013);hour.rotation.z=.85;
+      for(let i=0;i<12;i++) {
+        const angle=i/12*Math.PI*2;
+        const tick=block(clock,navy,[.026,.052,.016],[Math.sin(angle)*.382,1.15+Math.cos(angle)*.382,.653],.006);
+        tick.rotation.z=-angle;
+      }
+    }
+  });
   const stop=byPlace.stop;
   tileAt(stop.visualDoor).details.push(g=>{
     const booth=placePart(g,stop);
@@ -253,7 +281,7 @@ export function osmStreetScene() {
       if(result&&building.name) {
         const sign=group(tile.detailGroup,result.x,0,result.z);
         sign.rotation.y=result.angle;
-        label(sign,building.name,result.y,result.width,0,building.family==='shop'?'#6c5a50':'#44645a');
+        label(sign,building.name,result.y,result.width,0,campusIds.has(building.id)?'#32445d':building.family==='shop'?'#6c5a50':'#44645a');
         tile.signs.push([building.id,sign]);
       }
     }
@@ -264,7 +292,8 @@ export function osmStreetScene() {
   }
 
   function applyFade(tile,obscured) {
-    const key=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id).join('-');
+    const hidden=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
+    const key=hidden.length ? (busView?'bus:':'')+hidden.join('-') : '';
     if(key===tile.fadeKey&&!tile.needsGroups)return;
     tile.fadeKey=key;tile.needsGroups=false;
     for(const layer of [tile.shell,tile.windows,tile.features]) {
@@ -273,7 +302,7 @@ export function osmStreetScene() {
       geometry.clearGroups();
       let start=0,count=0,materialIndex=0;
       for(const range of layer.ranges) {
-        const next=obscured.has(range.id)?1:0;
+        const next=obscured.has(range.id)?busView?2:1:0;
         if(count&&next!==materialIndex) {
           geometry.addGroup(start,count,materialIndex);
           start=range.first;count=0;
@@ -286,13 +315,14 @@ export function osmStreetScene() {
     for(const [id,sign] of tile.signs)sign.visible=!obscured.has(id);
   }
 
-  let obscured=new Set(),lastCheck=-Infinity,drawn=0,detailedCount=0;
+  let obscured=new Set(),lastCheck=-Infinity,drawn=0,detailedCount=0,busView=false;
   scene.userData.occlusion=(camera,position,view,time)=>{
     if(time-lastCheck<55)return;
     lastCheck=time;
+    busView=view==='bus';
     const eye=camera.position,dx=eye.x-position.x,dz=eye.z-position.z,span=Math.hypot(dx,dz)||1;
     const protectedPoints=[{x:position.x,y:position.y+.83,z:position.z}];
-    if(view==='overhead')for(const offset of [-2.2,0,2.2]) {
+    if(view==='overhead'||busView)for(const offset of [-2.2,0,2.2]) {
       protectedPoints.push({x:position.x+dx/span*1.85-dz/span*offset,y:position.y+.04,z:position.z+dz/span*1.85+dx/span*offset});
     }
     const next=new Set();
@@ -305,7 +335,7 @@ export function osmStreetScene() {
     return {faded:obscured.size,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
-  scene.userData.update=(x,z,radius,delta,occupied)=>{
+  scene.userData.update=(x,z,radius,delta,occupied,pedestrian)=>{
     if(Math.hypot(x-lastX,z-lastZ)>5||radius!==lastRadius) {
       lastX=x;lastZ=z;lastRadius=radius;
       const economical=radius<44;
@@ -350,7 +380,7 @@ export function osmStreetScene() {
         }
       }
     }
-    const trafficState=moveTraffic(x,z,delta,occupied);
+    const trafficState=moveTraffic(x,z,delta,occupied,pedestrian);
     sun.position.set(x-10,18,z+12);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();
     return trafficState;
   };

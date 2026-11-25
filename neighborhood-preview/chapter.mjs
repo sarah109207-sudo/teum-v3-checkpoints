@@ -3,11 +3,12 @@ import rentSource from './chapter-rent.json' with { type: 'json' };
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
-import { byPlace, points } from './town.mjs';
+import { byPlace, departments, points, professorPlace } from './town.mjs';
+import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard };
+export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard };
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
 export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스템';
@@ -34,7 +35,8 @@ export function normalizeProfile(input) {
   const values = { ...base, ...input };
   const age = validAge(values.age) ? values.age : null;
   const ageProvided = age!==null && (input?.ageProvided ?? Object.hasOwn(input ?? {},'age'));
-  return { ...values, age, ageProvided,
+  return { ...values, age, ageProvided,department:departments.some(([id])=>id===values.department)?values.department:'모름',
+    schoolYear:['1','2','3','4'].includes(String(values.schoolYear)) ? String(values.schoolYear) : '모름',
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
     face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
@@ -48,9 +50,9 @@ export const defaultProfile = () => ({ ...base });
 export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
-  const brain = newGame({ seed, date, profile: sample });
+  const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
   return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    mobility:newMobility(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
+    story:newStory(),mobility:newMobility(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
 }
 
 export function readSave(text) {
@@ -61,13 +63,13 @@ export function readSave(text) {
   const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
   const position=state.mapVersion===mapVersion ? state.position : spawnAt(state.place);
   return { ...state, mapVersion, position, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
-    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), mobility:restoreMobility(state.mobility),brain:deserialize(state.brain) };
+    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), story:restoreStory(state),mobility:restoreMobility(state.mobility),brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
 export const cleared = state => order.every(id => state.status[id] === 'completed');
 export const level = state => 1 + [60, 140, 240].filter(threshold => state.exp >= threshold).length;
-export const futureOf = state => cleared(state) ? predict(state.brain) : null;
+export const futureOf = state => cleared(state) ? predict({...state.brain,config:{...state.brain.config,forecastMonths:36}}) : null;
 export const rentQuestAvailable = state => ['accepted','completed'].includes(state.status.q1) && state.status.rent !== 'completed';
 
 export function nextRentQuestion(state) {
@@ -128,7 +130,8 @@ export function objective(state, id) {
   const active = status === 'accepted';
   const member = active && q.party?.find(id => !state.party.includes(id));
   const target = member || (active ? q.target : q.giver);
-  return { q, target, point:points[target], mark: active && !member ? '?' : '!', member };
+  const point=target==='prof' ? {...points.prof,place:professorPlace(state.personal)} : points[target];
+  return { q, target, point, mark: active && !member ? '?' : '!', member };
 }
 
 export function trackedObjective(state) {
@@ -176,7 +179,8 @@ export function complete(state, id, target) {
   const brain = rewardQuest(state.brain, { title:q.title, effects, add, actionCost:0 }, { id:`chapter1:${id}`, practice });
   const position = order.indexOf(id);
   const next = position >= 0 ? order[position + 1] : undefined;
-  return { ...state, brain, acceptedQuests:state.acceptedQuests.filter(accepted=>accepted!==id), status:{ ...state.status, [id]:'completed', ...(next && {[next]: 'found'}) },
+  const variant=id==='rent'&&rentVerdict(state).outcome!=='맞음' ? 'if_not_eligible' : 'after';
+  return { ...state, brain, story:storyUpdate(state.story,questStoryId(id),variant), acceptedQuests:state.acceptedQuests.filter(accepted=>accepted!==id), status:{ ...state.status, [id]:'completed', ...(next && {[next]: 'found'}) },
     cards:[...state.cards,q.card], messages:[...state.messages,received[id]], exp:state.exp + q.exp,
     titles:q.titleGet ? [...state.titles,q.titleGet] : state.titles };
 }
@@ -184,6 +188,7 @@ export function complete(state, id, target) {
 export function cardVerdict(state, id) {
   if (id === 'youth-rent') return rentVerdict(state);
   if (id === 'pm') return pmVerdict(state);
+  if (id === 'national_scholarship') return scholarshipVerdict(state);
   const card = cards[id];
   if (id === 'scholar' && state.personal.monthlyIncome === null) {
     return {outcome:'확인 필요',incomeMissing:true};

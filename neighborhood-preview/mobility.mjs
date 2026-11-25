@@ -10,6 +10,9 @@ export const busSpeed=18;
 export const scooterSpeedMultiplier=2;
 export const safeRideExp=8;
 export const patrolRange=5.6;
+export const pavementFine=30000;
+export const treatmentCost=28000;
+export const settlementCost=18000;
 const patrolChance=.38;
 const feeNames={무면허:'무면허',안전모_미착용:'안전모 미착용'};
 export const normalizeLicense=value=>licenseOptions.includes(value) ? value : '모름';
@@ -56,7 +59,7 @@ export function busRoute(from,to) {
 }
 
 export const newMobility=()=>({helmet:false,helmetTask:false,licenseAsked:false,safeRewarded:false,
-  ride:null,notice:null,encounters:0});
+  ride:null,notice:null,encounters:0,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0});
 export const restoreMobility=saved=>({...newMobility(),...saved});
 const withMobility=(state,patch)=>({...state,mobility:{...state.mobility,...patch}});
 
@@ -82,14 +85,15 @@ export function collectHelmet(state) {
 export function hireScooter(state,helmet) {
   const m=state.mobility;
   if (m.ride||m.notice||normalizeLicense(state.personal.license)==='모름'||(helmet&&!m.helmet)) return state;
-  return {...withMobility(state,{ride:{type:'scooter',helmet,seen:[],distance:0}}),
+  return {...withMobility(state,{ride:{type:'scooter',helmet,seen:[],distance:0,unsafe:false},
+    helmetHook:!helmet&&state.mobility.helmetHook===null ? 'pending' : state.mobility.helmetHook}),
     cards:state.cards.includes('pm') ? state.cards : [...state.cards,'pm']};
 }
 
 export function leaveScooter(state) {
   const {ride,safeRewarded}=state.mobility;
   if (ride?.type!=='scooter') return state;
-  const reward=!safeRewarded&&ride.helmet&&pmVerdict(state).outcome==='맞음'&&ride.distance>=8;
+  const reward=!safeRewarded&&!ride.unsafe&&ride.helmet&&pmVerdict(state).outcome==='맞음'&&ride.distance>=8;
   return withMobility({...state,exp:state.exp+(reward?safeRideExp:0)},{ride:null,safeRewarded:safeRewarded||reward});
 }
 
@@ -102,19 +106,46 @@ export function alightBus(state) {
   return state.mobility.ride?.type==='bus' ? withMobility(state,{ride:null}) : state;
 }
 
-// Roll once per nearby patrol on each ride. A valid license and a helmet skip the roll.
-export function encounterPatrol(state,patrolId) {
+// Each patrol checks the equipment and the surface violations once per ride.
+export function encounterPatrol(state,patrolId,surface='road') {
   const {ride,encounters}=state.mobility;
-  if (ride?.type!=='scooter'||ride.seen.includes(patrolId)) return state;
+  if (ride?.type!=='scooter') return state;
+  const zone=surface==='sidewalk'||surface==='crossing' ? surface : '';
+  const pass=zone ? `${patrolId}/${zone}` : patrolId;
+  if (ride.seen.includes(pass)) return state;
   const failures=[];
   if (state.personal.license==='없음') failures.push('무면허');
   if (!ride.helmet) failures.push('안전모_미착용');
-  if (!failures.length) return state;
-  const next=withMobility(state,{ride:{...ride,seen:[...ride.seen,patrolId]},encounters:encounters+1});
-  if (chance(state.brain.seed,`patrol/${patrolId}/${encounters}`)>=patrolChance) return next;
+  if (!failures.length&&!zone) return state;
+  const next=withMobility(state,{ride:{...ride,seen:[...ride.seen,pass]},encounters:encounters+1});
+  if (chance(state.brain.seed,`patrol/${pass}/${encounters}`)>=patrolChance) return next;
   const items=failures.map(id=>({label:feeNames[id],amount:source.단속_범칙금[id]}));
+  if (zone) items.push({label:zone==='crossing'?'횡단보도 탑승 주행':'보도 주행',amount:pavementFine});
   const total=items.reduce((sum,item)=>sum+item.amount,0);
-  return withMobility(pay(next,total),{ride:null,notice:{items,total}});
+  return withMobility(pay(next,total),{ride:null,notice:{items,total,zone}});
 }
 
 export const acknowledgePatrol=state=>withMobility(state,{notice:null});
+
+export function checkRoadRisk(state,seconds,major) {
+  if (state.mobility.hospital||seconds<2) return {state,accident:false};
+  const draw=state.mobility.riskChecks;
+  const probability=major ? Math.min(.72,.16+(seconds-2)*.065) : Math.min(.045,.003+(seconds-2)*.003);
+  return {state:withMobility(state,{riskChecks:draw+1}),accident:chance(state.brain.seed,'accident/'+draw)<probability};
+}
+
+export function roadAccident(state,recovery) {
+  if (state.mobility.hospital) return state;
+  const {hours,crashes}=state.mobility;
+  return withMobility(pay(state,treatmentCost),{ride:null,hours:hours+12,crashes:crashes+1,hospital:{recovery,cost:treatmentCost}});
+}
+export const leaveHospital=state=>withMobility(state,{hospital:null});
+
+export function scooterContact(state) {
+  if (state.mobility.ride?.type!=='scooter'||state.mobility.incident) return state;
+  return withMobility(state,{ride:null,incident:{kind:'pedestrian'}});
+}
+export function settleIncident(state,agreement) {
+  if (!state.mobility.incident) return state;
+  return withMobility(agreement?pay(state,settlementCost):state,{incident:null});
+}

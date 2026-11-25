@@ -1,0 +1,23 @@
+{
+  "opening": {
+    "futureDate": "2029.11.25",
+    "charged": true
+  },
+  "namedBuildings": [
+    "학술정보원",
+    "석원경상관"
+  ],
+  "pavementFine": 30000,
+  "roadAccident": {
+    "hours": 12,
+    "cost": 28000,
+    "reloadsSafely": true
+  },
+  "questGlitch": true,
+  "ending": {
+    "money": 2,
+    "home": 1,
+    "school": 2,
+    "people": 2
+  }
+}
