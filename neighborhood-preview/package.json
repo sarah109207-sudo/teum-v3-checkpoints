@@ -15,6 +15,7 @@
     "check:character-assets": "node check-character-assets.mjs",
     "check:player-portrait": "node capture-player-portrait.mjs",
     "check:player-projection": "node capture-player-projection.mjs",
+    "check:chapter-two": "node capture-chapter-two.mjs",
     "check:patrol": "node check-patrol.mjs"
   },
   "dependencies": {

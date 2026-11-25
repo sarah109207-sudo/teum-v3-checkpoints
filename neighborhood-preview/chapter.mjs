@@ -6,12 +6,15 @@ import { predict } from '../simulation/forecast.mjs';
 import { byPlace, departments, points, professorPlace } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
+import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard };
+const allCards={...cards,...chapterTwoCards};
+export const cardsFor=state=>state.chapterTwo?allCards:cards;
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
-export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스템';
+export const npcName = id => id==='boss' ? points.boss.name : source.NPCS[id]?.n || points[id]?.name || '시스템';
 const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', playerOutfit:'cardigan', monthlyIncome: null, assets: null, license:'모름' };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
 const newRentCheck = () => ({ noticeRead:false, answers:{} });
@@ -68,6 +71,18 @@ export function readSave(text) {
     acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), story:restoreStory(state),mobility:restoreMobility(state.mobility),brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
+
+export function chapterTwoPreview(date) {
+  let state=startChapter({profile:{license:'2종 보통'},seed:6,date});
+  for(const id of order) {
+    state=questDecision(state,id,'accepted');
+    for(const member of quests[id].party??[])state=recruit(state,member);
+    state=complete(state,id,quests[id].target);
+  }
+  return {...state,place:'cafe',position:spawnAt('cafe'),
+    story:{...state.story,openingSeen:true,charged:true,endingBeat:3,chapter2:true},
+    mobility:{...state.mobility,helmet:true,licenseAsked:true}};
+}
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
 export const cleared = state => order.every(id => state.status[id] === 'completed');
 export const level = state => 1 + [60, 140, 240].filter(threshold => state.exp >= threshold).length;
@@ -188,6 +203,7 @@ export function complete(state, id, target) {
 }
 
 export function cardVerdict(state, id) {
+  if(Object.hasOwn(chapterTwoCards,id))return chapterTwoVerdict(state,id);
   if (id === 'youth-rent') return rentVerdict(state);
   if (id === 'pm') return pmVerdict(state);
   if (id === 'national_scholarship') return scholarshipVerdict(state);

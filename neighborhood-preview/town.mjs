@@ -10,6 +10,7 @@ const entryRoads=osm.roads.filter(([kind,,grade])=>grade===0&&['primary','second
 const styles={
   home:['원룸','#c1949c'],office:['센터','#d9c7a9'],faculty:['행정관','#c6b8a8'],hall:['학생회관','#b4c7ae'],
   cafe:['카페','#d8b8a4'],mart:['마트','#bad0c3'],campus:['캠퍼스','#8da988'],
+  cornerShop:['편의점','#c1dbcf'],
   stop:['정류장','#bdd0a3'],station:['역 정문','#adc4be'],stationBack:['역 후문','#aec1bb'],
   underpass:['지하차도','#d5ae8a'],railBridge:['조치원교','#d5ae8a'],
   footbridge:['보행육교','#d0af85'],
@@ -57,7 +58,7 @@ export function groundHeight(x,z) {
 function makePlace(id, landmark) {
   const [short,color]=styles[id]??[landmark.title,'#899b83'];
   const {point,outline,title}=landmark;
-  const interior=['home','office','faculty','hall','cafe','station','stationBack'].includes(id)||landmark.faculty===true;
+  const interior=['home','office','faculty','hall','cafe','station','stationBack','cornerShop',libraryId].includes(id)||landmark.faculty===true;
   const face=outline ? faceTowardRoad(outline,id==='campus'?entryRoads:landmark.campus ? campusApproaches : thoroughfares) : null;
   const configured=id==='campus'&&campusEntranceOverride ? geoPoint(...campusEntranceOverride) : null;
   const visualDoor=configured||point||face.facade;
@@ -79,6 +80,9 @@ const definitions={
 const campusApproaches=[...thoroughfares,...osm.roads.filter(([kind,,grade])=>grade===0&&['footway','pedestrian','path'].includes(kind))
   .flatMap(([, , ,line])=>line.slice(1).map((b,i)=>[line[i],b]))];
 const campusRecords=new Map(osm.buildings.map(record=>[record[0],record]));
+const libraryId='campus-434752711';
+const shopFootprint=campusRecords.get('777731496');
+definitions.cornerShop={id:shopFootprint[0],title:'모퉁이 편의점',outline:shopFootprint[3]};
 const facultyBuildings={'석원경상관':'business','공공정책관':'policy','과학기술1관':'science','과학기술2관':'pharmacy','체육관':'sports'};
 export const campusLocations=(osm.campusNames??[]).map(([name,osmId])=>{
   if (!osmId) return {name,location_check:true};
@@ -91,7 +95,7 @@ export const byPlace=Object.fromEntries(Object.entries(definitions).map(([id,dat
 export const campusBuildings=campusLocations.filter(item=>!item.location_check).map(item=>({...item,...byPlace[item.id]}));
 export const departments=[['모름','모름'],['business','글로벌비즈니스대학'],['policy','공공정책대학'],['science','과학기술대학'],['pharmacy','약학대학'],['sports','국제스포츠학부']];
 export const professorPlace=personal=>byPlace[personal?.department]?.interior&&Object.values(facultyBuildings).includes(personal.department) ? personal.department : 'faculty';
-const mapOrder=['campus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart'];
+const mapOrder=['campus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart','cornerShop',libraryId];
 export const places=mapOrder.map(id=>byPlace[id]);
 export const insidePlaces=Object.values(byPlace).filter(place=>place.interior);
 export const districtOf=(x,z)=>{
@@ -116,4 +120,6 @@ export const points = {
   bus: { place: 'stop', type: 'object', name: '정류장 안내판', at: [byPlace.stop.x, 1.74, byPlace.stop.z] },
   minji: { place: 'cafe', type: 'npc', name: '민지', at: [-.61, 0, -1.16], coat: '#a99abd', face: 'freckles', hair: 'bob', shape: 'round', garment: 'sweatshirt', gear: 'headphones', trousers: '#846e70' },
   taeo: { place: 'cafe', type: 'npc', name: '태오', at: [.68, 0, -1.33], coat: '#aeb899', hair: 'parted', shape: 'long', garment: 'shirt', gear: 'camera', trousers: '#656270' },
+  boss: { place:'cornerShop',type:'npc',name:'편의점 사장님',at:[.24,0,-1.45],coat:'#a39279',hair:'parted',shape:'round',mature:true,garment:'apron',apron:'#58756c',trousers:'#5e5f63' },
+  career: { place:libraryId,type:'npc',name:'경력개발센터 직원',at:[.27,0,-1.45],coat:'#b2c5ce',hair:'bob',shape:'long',garment:'shirt',gear:'badge',trousers:'#717167' },
 };

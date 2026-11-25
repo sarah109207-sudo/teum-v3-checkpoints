@@ -232,6 +232,24 @@ export function chapterInterior(id) {
     block(scene,highlight,[.57,.81,1.52],[-1.96,.42,-.55],.05);
     block(scene,wood,[.66,.12,1.53],[-1.93,.85,-.55],.044);
   }
+  if(id==='cornerShop') {
+    object(scene,new T.PlaneGeometry(2.45,.49),paperLabel('모퉁이 편의점',['카운터']),0,2.32,-2.04);
+    block(scene,highlight,[2.04,.78,.61],[.31,.40,-.67],.05);
+    block(scene,churchWhite,[2.15,.10,.74],[.31,.81,-.65],.035);
+    block(scene,darkGlass,[.31,.26,.17],[-.35,1.00,-.64],.026);
+    block(scene,wood,[.81,1.76,.34],[-1.50,.88,-1.87],.04);
+    for(let row=0;row<3;row++) {
+      block(scene,churchWhite,[.75,.04,.34],[-1.50,.43+row*.43,-1.67],.017);
+      for(let i=0;i<4;i++)block(scene,[jade,highlight,ledge,churchWhite][(row+i)%4],
+        [.122,.22,.155],[-1.77+i*.165,.56+row*.43,-1.62],.028);
+    }
+  }
+  if(id==='campus-434752711') {
+    object(scene,new T.PlaneGeometry(2.4,.54),paperLabel('경력개발센터',['학술정보원 1층']),0,2.24,-2.045);
+    block(scene,wood,[2.3,.76,.70],[0,.42,-.73],.05);
+    block(scene,churchWhite,[2.4,.09,.79],[0,.82,-.73],.035);
+    block(scene,highlight,[.46,.031,.34],[.63,.884,-.58],.01);
+  }
   planter(scene,1.84,-1.68,.64);
   const lamp = new T.PointLight('#ffe3bc', 7, 6, 2);
   lamp.position.set(.1,2.59,.54);

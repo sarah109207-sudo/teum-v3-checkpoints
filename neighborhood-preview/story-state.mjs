@@ -1,5 +1,6 @@
 import content from './teum-story-ch1.json' with {type:'json'};
 import now from './chapter-scholarship.json' with {type:'json'};
+import { applyChapterTwoFuture } from './chapter-two.mjs';
 
 export const story=content;
 export const futurePhoneName='3년 뒤 내 폰';
@@ -62,5 +63,5 @@ export function futureStory(state) {
   }
   if(state.mobility?.crashes>0) notifications.set('accident',{app:'일정',text:'치료를 받은 날의 기록이 바뀌었어요.',id:'accident',meter:'home'});
   if(state.story.endingBeat>=2) notifications.set('taeo',{...story.chapter_end.beats[2],id:'taeo',meter:'people'});
-  return {meters,notifications:[...notifications.values()]};
+  return applyChapterTwoFuture(state,{meters,notifications:[...notifications.values()]});
 }
