@@ -7,7 +7,7 @@ const names={grandma:'버스 할머니',elder:'동네 어르신',youngWoman:'지
   girl:'어린이 · 여학생',boy:'어린이 · 남학생',classmate:'같은 과 동기'};
 const cast=[
   ...Object.entries(points).filter(([,point])=>point.type==='npc').map(([id,point])=>[id,point.name,point]),
-  ...Object.keys(assets.cast.figures).filter(id=>!points[id]).map(id=>[id,names[id]??id]),
+  ...Object.keys(assets.cast.figures).filter(id=>!points[id]&&!id.startsWith('sheet-')).map(id=>[id,names[id]??id]),
   ['patrol','도보 순찰 경찰',patrolAppearance],
 ];
 const gallery=document.querySelector('#cast');

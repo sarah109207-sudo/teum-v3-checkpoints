@@ -3,6 +3,7 @@ import rentSource from './chapter-rent.json' with { type: 'json' };
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
+import { playerPreset } from './player-presets.mjs';
 import { byPlace, departments, gamePoint, housingPlace, points } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
@@ -20,7 +21,7 @@ export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
 export const npcName = id => id==='boss' ? points.boss.name : source.NPCS[id]?.n || points[id]?.name || '시스템';
-const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', playerOutfit:'cardigan', monthlyIncome: null, assets: null, license:'모름' };
+const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', playerOutfit:'cardigan', preset:'', monthlyIncome: null, assets: null, license:'모름' };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
 const newRentCheck = () => ({ noticeRead:false, answers:{} });
 const mapVersion='jochiwon-osm-1';
@@ -49,6 +50,7 @@ export function normalizeProfile(input) {
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
     face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     playerOutfit:Object.hasOwn(playerOutfits,values.playerOutfit) ? values.playerOutfit : base.playerOutfit,
+    preset:playerPreset(values.preset)?.id??'',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
 }
 

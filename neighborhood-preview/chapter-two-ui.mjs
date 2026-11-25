@@ -1,6 +1,7 @@
 import scenes from './chapter-two-scenes.json' with {type:'json'};
 import { chapterTwo, chapterTwoCards, chapterTwoEndingNotice, insuranceIds, olderThanSixMonths, streetEvents, wageAmounts } from './chapter-two.mjs';
 import { treatmentCost } from './mobility.mjs';
+import { endingHeading, storyEnding } from './ending-view.mjs';
 
 const [job,contract,payslip,commute,party]=chapterTwo.quests;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
@@ -151,7 +152,8 @@ export function chapterTwoOverlay(state,panel,ui) {
       const line=beat===0?'종강 주간의 시작과 지금':beat===1?chapterTwoEndingNotice(state):item.text.replace(/^\[시스템\] /,'');
       return `${head('2장 · 종강',title)}${beat===0?`<div class="clear-future">${lockFace()}${metersPanel(futureStory(state).meters,data.baseline)}</div>`:''}
         <div class="ending-beat"><p>${esc(line)}</p></div>
-        ${beat<4?next('다음 기록','ending'):footer(action('3년 뒤 내 폰','future','lock',true),action('동네로 돌아가기','dismiss'))}`;
+        ${beat<4?next('다음 기록','ending'):`<p class="ending-name">${endingHeading} · ${esc(storyEnding(state))}</p>`+
+          footer(button('친구에게 공유','share-ending'),action('3년 뒤 내 폰','future','lock',true),action('동네로 돌아가기','dismiss'))}`;
     }
     default:return null;
   }

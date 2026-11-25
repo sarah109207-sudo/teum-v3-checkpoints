@@ -21,6 +21,14 @@ FIGURES = {
     "girl": ((54, 663, 226, 997), 141, .70),
     "boy": ((218, 639, 349, 997), 283, .62),
     "classmate": ((898, 86, 1031, 478), 964, .57),
+    "sheet-f1": ((9, 84, 155, 480), 89, .53),
+    "sheet-f3": ((254, 87, 392, 479), 320, .54),
+    "sheet-f4": ((381, 89, 515, 479), 450, .61),
+    "sheet-f5": ((497, 83, 631, 479), 567, .60),
+    "sheet-m1": ((775, 82, 911, 479), 846, .57),
+    "sheet-m3": ((1027, 82, 1158, 479), 1092, .55),
+    "sheet-m5": ((1274, 85, 1406, 479), 1340, .59),
+    "sheet-m6": ((1399, 83, 1527, 479), 1467, .58),
 }
 
 
@@ -47,6 +55,27 @@ def isolate(image, box, center):
         figure &= (x + box[0] >= np.interp(y + box[1], [86, 198, 221, 318, 345, 477], [898, 900, 904, 904, 898, 898]))
     if box[0] == 1316:
         figure &= (x + box[0] >= np.interp(y + box[1], [588, 710, 773, 840, 1001], [1320, 1321, 1316, 1316, 1316]))
+    cuts = {
+        9: ([], [(84, 154), (190, 153), (265, 149), (322, 154)]),
+        254: ([(87, 255), (220, 268), (279, 271), (330, 265)],
+              [(87, 391), (190, 389), (240, 385), (280, 390)]),
+        381: ([(89, 384), (214, 390), (266, 386), (330, 393)],
+              [(89, 515), (205, 507), (274, 505), (323, 508)]),
+        497: ([(83, 498), (205, 509), (272, 505), (332, 499)],
+              [(83, 630), (192, 622), (248, 625), (310, 625)]),
+        775: ([], [(82, 911), (201, 909), (255, 904), (319, 908)]),
+        1027: ([(82, 1027), (212, 1038), (265, 1034), (313, 1030)],
+               [(82, 1158), (205, 1153), (275, 1154), (320, 1157)]),
+        1274: ([(85, 1274), (209, 1275), (268, 1279), (324, 1275)],
+               [(85, 1406), (220, 1400), (285, 1399), (330, 1405)]),
+        1399: ([(83, 1399), (213, 1403), (273, 1401), (323, 1399)], []),
+    }
+    if box[0] in cuts:
+        left, right = cuts[box[0]]
+        if left:
+            figure &= x + box[0] >= np.interp(y + box[1], *zip(*left))
+        if right:
+            figure &= x + box[0] <= np.interp(y + box[1], *zip(*right))
     mask = Image.fromarray(figure.astype('uint8') * 255).copy()
     seed = (center - box[0], round(height * .18))
     ImageDraw.floodfill(mask, seed, 200)
@@ -106,7 +135,7 @@ def rear_colors(rgb, mask, name):
     if len(crown_pixels):
         color = np.median(crown_pixels, axis=0)
         y,x = np.indices(mask.shape)
-        long_hair = name in {'youngWoman','girl'}
+        long_hair = name in {'youngWoman','girl','sheet-f1','sheet-f3','sheet-f4','sheet-f5'}
         hair_end = .44 if long_hair else .26
         middle = np.clip(1-np.abs(x-width*.5)/(width*(.22 if long_hair else .43)),0,1)
         strand = np.clip((height*hair_end-y)/(height*.07),0,1)*(.55+.40*middle)
@@ -117,7 +146,7 @@ def rear_colors(rgb, mask, name):
 
 def compile_sheet(source, target):
     image = Image.open(source).convert('RGB')
-    atlas = Image.new('RGBA', (1536, 1308))
+    atlas = Image.new('RGBA', (1536, ((len(FIGURES)+3)//4)*436))
     figures = {}
     for i, (name, (box, center, split)) in enumerate(FIGURES.items()):
         rgb, mask = isolate(image, box, center)

@@ -3,6 +3,7 @@ import assets from 'teum-character-assets';
 import { createPlayerVisual } from './player-model.mjs';
 import { createCastMember } from './projected-cast.mjs';
 import { points } from './town.mjs';
+import { playerPreset } from './player-presets.mjs';
 
 export function dialogueMood(line) {
   if(/어라|헉|잠깐|설마|진짜로|왜 이래|떴어[?!]|어쩌/.test(line))return 'surprise';
@@ -35,17 +36,18 @@ export function portraitStage() {
     camera.lookAt(center,aim,0);
     camera.updateProjectionMatrix();
   }
-  function attach(container,profile,speaker,mood,appearance=points[speaker]) {
+  function attach(container,profile,speaker,mood,appearance=points[speaker],playerLook='projection') {
     mount=container;mode=mood;last=-Infinity;
     if(!mount)return;
     const personKey=speaker==='me'?'player':speaker;
-    const projected=!!assets.cast?.figures[speaker];
+    const selected=speaker==='me'&&playerLook!=='existing'&&playerPreset(profile?.preset);
+    const projected=!!assets.cast?.figures[selected?.cast??speaker];
     const hasActor=speaker==='me'||projected||appearance?.type==='npc';
     mount.hidden=!hasActor;
     if(!hasActor)return;
     mount.dataset.mood=mood;
     mount.dataset.speaker=speaker;
-    const variants=assets.portraits[personKey];
+    const variants=selected?null:assets.portraits[personKey];
     const dedicated=variants?.[mood];
     const source=dedicated??(speaker==='me'?variants?.neutral:null);
     delete mount.dataset.portraitEffect;
@@ -60,13 +62,13 @@ export function portraitStage() {
     }
     mount.querySelector('img').hidden=true;
     mount.querySelector('canvas').hidden=false;
-    if(key?.speaker!==speaker||speaker==='me'&&key?.profile!==profile) {
+    if(key?.speaker!==speaker||speaker==='me'&&(key?.profile!==profile||key?.playerLook!==playerLook)) {
       model?.dispose?.();
       subject.clear();
-      model=speaker==='me'?createPlayerVisual(subject,profile):createCastMember(subject,speaker,appearance??{}, {shadow:false});
+      model=speaker==='me'?createPlayerVisual(subject,profile,{mode:playerLook}):createCastMember(subject,speaker,appearance??{}, {shadow:false});
       ready=model.ready??Promise.resolve();
       model.root.rotation.y=.05;
-      key={profile,speaker};
+      key={profile,speaker,playerLook};
       frame();
       // A loaded custom player can replace the interim mesh.
       const current=model;

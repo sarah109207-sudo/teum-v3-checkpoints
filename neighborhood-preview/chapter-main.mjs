@@ -26,7 +26,7 @@ import { streetTitle } from './chapter-two-ui.mjs';
 import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue, chooseJob, cleared, complete, completeDiaryQuest, confirmRentNotice, currentQuest, defaultProfile, level,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
-import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
+import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity, usePresetTexture } from './interface.mjs';
 import { cameraPitch, clampZoom, coastOrbit, joystickOffset, nextZoom, normalizeAngle, orbitDrag } from './world-camera.mjs';
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
   hiddenQuests, investigations, namedFriends, noteFailure, presentCard, readInternet, roomAt, roomLabel,
@@ -41,21 +41,28 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry, diaryFragment, focusDiaryLens,
+import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
   prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
+import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
+import { storyEnding } from './ending-view.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
 const coach=$('#coach');
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const previewChapterTwo=new URLSearchParams(location.search).get('preview')==='chapter2';
-const key = previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
+usePresetTexture(root);
+const params=new URLSearchParams(location.search);
+const testMode=params.get('test')==='1';
+const previewChapterTwo=!testMode&&params.get('preview')==='chapter2';
+const key=testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
+const friendTest=testMode?createFriendTest(safeStorage()):null;
+function safeStorage(){try {return localStorage;} catch {return null;}}
 const fpsKey='teum.dev.fps';
-const playerLookKey='teum.player.look';
+const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
 try {fpsEnabled=localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
 let playerLook='projection';
@@ -205,6 +212,7 @@ function addPlayer(profile) {
   root.dataset.playerModel='existing';
   visual.ready.then(()=>{if(player===visual)root.dataset.playerModel=visual.root.userData.modelMode;});
   root.dataset.playerOutfit=profile.playerOutfit;
+  root.dataset.playerPreset=profile.preset??'';
   player.root.rotation.y=rotation;
   player.root.position.copy(position);
 }
@@ -281,6 +289,44 @@ function save() {
   game={...game,place:place || 'street',position:[position.x,position.z],meters,
     mobility:{...game.mobility,patrol:patrolSnapshot(patrols)}};
   try { localStorage.setItem(key,writeSave(game)); } catch { /* Privacy modes may disallow storage. */ }
+  if(friendTest)recordProgress();
+}
+
+function recordProgress() {
+  const tutorial=tutorialOf(game),rows=[];
+  if(tutorial)for(const [index,{id,name}] of lessons.entries()) {
+    if(index>tutorial.step)break;
+    const skipped=tutorial.skippedLessons?.includes(id)||index===tutorial.step&&tutorial.skipped;
+    rows.push({id,name,status:skipped?'skipped':index===tutorial.step?'active':'done'});
+  }
+  let missions;
+  if(diaryEnabled(game)) {
+    const pages=diaryOf(game).rows;
+    missions=diaryEntries.filter(row=>pages[row.id]?.open).map(row=>({
+      id:row.id,name:row.quest,status:pages[row.id].result==='missed'?'missed':pages[row.id].result?'done':'active',
+    }));
+  } else missions=Object.values(quests).filter(q=>['accepted','completed'].includes(game.status[q.id])).map(q=>({
+    id:q.id,name:q.title,status:game.status[q.id]==='completed'?'done':'active',
+  }));
+  friendTest.progress(rows,missions);
+}
+
+const screenLabels={
+  identity:'나 확인하기',opening:'오프닝',charger:'충전기',phone:'폰',map:'동네 지도',dialogue:'대화',card:'현실 카드',
+  quest:'퀘스트',clear:'1장 엔딩','diary-end':'일기 마지막 페이지','diary-quest':'일기 퀘스트','diary-choice':'일기 선택',
+  'diary-rewrite':'나비효과','diary-lens':'미래 렌즈','depth-log':'퀘스트 목록','depth-day':'하루 일정',
+  'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'카드 내밀기','depth-papers':'서류 고르기',
+  'c2-accident':'사고 카드 고르기','c2-ending':'2장 엔딩',finances:'나 확인하기',preset:'외모 꾸미기',
+};
+const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
+  bank:'은행',gallery:'사진첩',lens:'미래 렌즈',memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
+function recordScreen() {
+  if(!friendTest||['friend-survey','friend-settings','ending-share','player-settings'].includes(panel?.kind))return;
+  const area=byPlace[place]?.title??(game?districtOf(position.x,position.z):'시작');
+  let screen=!panel?roomOpen?'내 방':view==='inside'?'건물 안':'동네':screenLabels[panel.kind]??(panel.kind.startsWith('c2-')?'2장 사건':'게임 창');
+  if(panel?.kind==='phone')screen+=' · '+(phoneLabels[panel.section??panel.tab]??'홈');
+  if(panel?.kind==='card')screen+=' · '+(cardsFor(game)[panel.id]?.t??'상세');
+  friendTest.screen(screen,area);
 }
 
 function stampMorning() {
@@ -610,6 +656,7 @@ function hud() {
   $('#look').hidden=indoor&&!roomOpen;$('#look').setAttribute('aria-pressed',String(view==='shoulder'||roomThird));
   $('#look span').textContent=roomOpen?'방 시점':'둘러보기';
   $('#phone').hidden=!game?.story.charged;
+  $('#friend-shortcut').hidden=!friendTest||!game||game.story.charged;
   $('#map-button').hidden=roomOpen||!!lesson&&['desk','phone','door'].includes(lesson.id);
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
   $('#exit').hidden=!indoor;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
@@ -999,6 +1046,11 @@ function setPanel(next) {
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
   if (!open && next) returnFocus=document.activeElement;
   panel=next;
+  if(friendTest) {
+    recordScreen();
+    if(panel?.kind==='diary-end'&&diaryChapter(game)===1&&diaryFragment(game,1)||
+      panel?.kind==='clear'&&panel.beat>=story.chapter_end.beats.length-1)friendTest.finish();
+  }
   root.toggleAttribute('data-table',!!tableActive());
   if (panel) {
     keyboard.clear();stick.set(0,0);walkPath=[];
@@ -1006,7 +1058,7 @@ function setPanel(next) {
     if (pendingMount) {pendingMount=null;hud();}
   }
   sheet.dataset.kind=panel?.kind||'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook},mapState())}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook,test:friendTest?.data},mapState())}</section>` : '';
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
@@ -1016,7 +1068,7 @@ function setPanel(next) {
   }
   if(panel?.kind==='dialogue') {
     const [speaker,line]=panel.lines[panel.index];
-    portraits.attach(sheet.querySelector('.dialogue-portrait'),game.personal,speaker,dialogueMood(line));
+    portraits.attach(sheet.querySelector('.dialogue-portrait'),game.personal,speaker,dialogueMood(line),undefined,playerLook);
   } else portraits.attach(null);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
@@ -2116,7 +2168,7 @@ function tick(t) {
   moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
-  if(moving)lastInput=t;
+  if(moving){lastInput=t;friendTest?.activity();}
   const occupied=view==='inside' ? null : pedestrianTraffic(delta);
   const walkingOrPushing=!rideType()||rideType()==='bike'&&bikePushing;
   const roadOccupant=!safeThisFrame&&view!=='inside'&&walkingOrPushing ? streetAt(position.x,position.z) : null;
@@ -2315,6 +2367,7 @@ root.addEventListener('click',event=>{
   else if(chapter.startsWith('campus-'))campusAction(chapter.slice(7),value);
   else if (chapter==='rent-quest'&&view==='inside'&&place===housingPlace(game.personal)) interactWith('landlord','rent');
   else if (chapter==='room') setPanel({kind:'room'});
+  else if (chapter==='friend-settings'&&friendTest) setPanel({kind:'friend-settings'});
   else if (chapter==='rent-scooter'&&nearbyRental('scooter')?.id===value) openScooter(value);
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value,
     recommended:guidanceConnection?.mode==='bus'&&guidanceConnection.from.id===value?guidanceConnection.to.id:undefined});
@@ -2340,6 +2393,12 @@ function closePanel() {
 }
 
 sheet.addEventListener('click',event=>{
+  const info=event.target.closest('.official-sources :is(summary,a)');
+  if(friendTest&&info) {
+    const card=panel?.kind==='card'?cardsFor(game)[panel.id]?.t:'';
+    if(info.matches('a'))friendTest.click(info.hasAttribute('data-test-today')?'today':'source',card);
+    else if(!info.parentElement.open)friendTest.click('more',card);
+  }
   const action=event.target.closest('[data-action]');if(!action||!panel) return;
   const {action:name,value}=action.dataset;
   if(miniLessons[panel.kind]&&!['close','depth-mini'].includes(name)) {
@@ -2413,9 +2472,18 @@ sheet.addEventListener('click',event=>{
     game={...game,story:{...game.story,endingBeat,chapter2:endingBeat===3}};
     save();setPanel({kind:'clear',beat});
   } else if (name==='share-ending') {
-    const text='틈 · 3년 뒤의 나 — 조치원 1장';
-    const share=navigator.share ? navigator.share({title:'틈',text}) : navigator.clipboard?.writeText(text);
-    share?.catch(()=>{});
+    const url=friendShareUrl();
+    if(url&&navigator.share)navigator.share({title:'틈',text:'3년 뒤의 내 폰을 받았어. 다음 일기는 네가 열어 봐.',url})
+      .catch(error=>{if(error.name!=='AbortError')setPanel({kind:'ending-share',back:panel});});
+    else setPanel({kind:'ending-share',back:panel});
+  } else if(name==='share-link-copy') {
+    const url=friendShareUrl();
+    if(url)copyIntoPanel(`틈 · 3년 뒤의 나 · ${storyEnding(game)}\n다음 일기는 네가 열어 봐.\n${url}`,'공유 링크를 복사했어요.');
+    else reportCopyStatus('웹 주소에서 열면 공유 링크를 복사할 수 있어요.');
+  } else if(name==='friend-end'&&friendTest) {
+    friendTest.finish();setPanel({kind:'friend-survey',back:panel});
+  } else if(name==='friend-settings'&&friendTest) {
+    setPanel({kind:'friend-settings',back:panel});
   } else if (name==='scholarship-check') setPanel({kind:'scholarship'});
   else if (name==='scholarship-answer') {
     const previous=game.story.scholarship;
@@ -2482,6 +2550,7 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='edit-outfit') setPanel({kind:'outfit'});
+  else if (name==='edit-preset') setPanel({kind:'preset',back:panel});
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
   else if (name==='rent-answer') answerRent(['age','monthlyIncome'].includes(panel.field) ? null : value);
@@ -2545,10 +2614,16 @@ function finishCard() {
 }
 
 sheet.addEventListener('input',event=>{
-  if (event.target.matches('[data-finance]')) refreshFinanceInput(event.target);
+  if(event.target.form?.id==='friend-survey')friendTest?.answer(Object.fromEntries(new FormData(event.target.form)));
+  else if (event.target.matches('[data-finance]')) refreshFinanceInput(event.target);
   else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
 });
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='friend-survey'&&friendTest) {
+    event.preventDefault();
+    friendTest.answer(Object.fromEntries(new FormData(event.target)));
+    copyIntoPanel(friendReport(friendTest.data),'결과를 복사했어요. 카톡에 붙여 넣을 수 있어요.');return;
+  }
   if(event.target.id==='rent-income') {
     event.preventDefault();
     answerRent(readFinanceAmount(event.target.elements.monthlyIncome));return;
@@ -2569,14 +2644,42 @@ sheet.addEventListener('submit',event=>{
     game={...game,personal:normalizeProfile({...game.personal,playerOutfit:event.target.elements.playerOutfit.value})};
     addPlayer(game.personal);save();setPanel({kind:'phone',tab:'messages'});return;
   }
+  if(event.target.id==='edit-preset') {
+    event.preventDefault();
+    game={...game,personal:normalizeProfile({...game.personal,preset:event.target.elements.preset.value})};
+    chooseProjectedLook();addPlayer(game.personal);save();setPanel(panel.back);return;
+  }
   if(event.target.id!=='identity')return;
   event.preventDefault();
   const date=today();
   game=activateDiary(startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date}));
+  if(game.personal.preset)chooseProjectedLook();
   place=game.place;position.set(game.position[0],0,game.position[1]);sceneFor(place);
   initializePatrols();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();showOpening();
 });
+
+function chooseProjectedLook() {
+  playerLook='projection';
+  try {localStorage.setItem(playerLookKey,playerLook);} catch { /* Use the selected look until this tab closes. */ }
+}
+
+function friendShareUrl() {
+  if(!['https:','http:'].includes(location.protocol))return '';
+  return location.origin+location.pathname+(testMode?'?test=1':'');
+}
+
+function reportCopyStatus(text) {
+  const status=sheet.querySelector('.friend-copy-status');
+  if(status){status.textContent=text;status.hidden=false;}
+}
+
+async function copyIntoPanel(text,success) {
+  const field=sheet.querySelector('.friend-copy-text');
+  if(!field)return;
+  const copied=await copyText(text,field);
+  if(field.isConnected)reportCopyStatus(copied?success:'아래 글을 길게 눌러 복사해 주세요.');
+}
 
 surface.addEventListener('pointerdown',event=>{
   if(view==='inside'&&!roomOpen||panel||rideType()==='bus')return;
@@ -2707,6 +2810,11 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>keyboard.delete(event.key.toLowerCase()));
 window.addEventListener('blur',()=>keyboard.clear());window.addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',()=>{fpsOrigin=0;fpsFrames=0;});
+if(friendTest) {
+  for(const type of ['pointerdown','keydown','wheel','scroll'])root.addEventListener(type,friendTest.activity,{capture:true,passive:true});
+  document.addEventListener('visibilitychange',friendTest.activity);
+  setInterval(()=>{if(!document.hidden){recordScreen();friendTest.checkIdle();}},1000);
+}
 root.addEventListener('pointerdown',()=>{lastInput=performance.now();},{capture:true});
 window.addEventListener('keydown',()=>{lastInput=performance.now();},{capture:true});
 const chapterFlow=createChapterTwoFlow({

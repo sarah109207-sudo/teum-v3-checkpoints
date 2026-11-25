@@ -2,10 +2,13 @@ import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfil
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
+import assets from 'teum-character-assets';
 import { licenseOptions, rentalLabels, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
-import { nameEnding, predict } from '../simulation/forecast.mjs';
+import { endingHeading, storyEnding } from './ending-view.mjs';
+import { friendSurvey } from './friend-test.mjs';
+import { presetGroups } from './player-presets.mjs';
 import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { today } from './story-state.mjs';
@@ -26,8 +29,10 @@ const head = (label, title, close=true) => `<header class="panel-head"><div><p>$
 const footer = (...buttons) => `<div class="panel-buttons">${buttons.join('')}</div>`;
 const currencyNumber = new Intl.NumberFormat('ko-KR');
 const won = amount => `${currencyNumber.format(amount)}원`;
-const sources = (card,label='더보기 · 공식 출처')=>card.src.length ?
-  `<details class="details official-sources"><summary>${label}</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : '';
+const sources = (card,label='더보기 · 공식 출처',todayLink)=>card.src.length ?
+  `<details class="details official-sources"><summary>${label}</summary>${todayLink?
+    `<a class="soft real-action" data-test-today href="${esc(todayLink)}" target="_blank" rel="noopener noreferrer">현실의 너도 오늘 할 수 있어</a>`:''}
+    ${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : '';
 const manWon = 10000n;
 const financeFields = {
   monthlyIncome: {label:'한 달 소득', warning:1000n},
@@ -81,17 +86,37 @@ function outfitField(current) {
     `<option value="${key}" ${key===current?'selected':''}>${label}</option>`).join('')}</select></label>`;
 }
 
-function identity() {
+export function usePresetTexture(root) {
+  if(assets.cast?.map)root.style.setProperty('--preset-atlas',`url("${assets.cast.map}")`);
+}
+
+function presetPicker(current='') {
+  if(!assets.cast)return '';
+  const [width,height]=assets.cast.atlas;
+  const tile=({id,cast,label})=>{
+    const spec=assets.cast.figures[cast];
+    if(!spec)return '';
+    const size=spec.height*.36,x=spec.origin[0]+spec.axis-size/2,y=Math.max(0,spec.origin[1]-5);
+    const frame=`background-size:${100*width/size}% ${100*height/size}%;background-position:${100*x/(width-size)}% ${100*y/(height-size)}%`;
+    return `<label class="preset-tile"><input type="radio" name="preset" value="${id}" ${id===current?'checked':''}>
+      <span class="preset-thumb" style="${frame}" aria-hidden="true"></span><b>${esc(label)}</b></label>`;
+  };
+  return `<fieldset class="preset-picker"><legend>외모 꾸미기</legend>
+    <label class="preset-default"><input type="radio" name="preset" value="" ${current?'':'checked'}>기본 캐릭터</label>
+    ${presetGroups.map(group=>`<div role="group" aria-label="${group.label}"><p>${group.label}</p><div class="preset-row">${group.items.map(tile).join('')}</div></div>`).join('')}</fieldset>`;
+}
+
+function identity(test=false) {
   const sample = defaultProfile();
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
   const list = (...values) => values.map(value => [value,value]);
-  return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity" autocomplete="off"><div class="fields">
+  return `${head(test?'틈 · 친구 테스트':'틈 · 1장', '나 확인하기',false)}${test?`<div class="friend-entry"><p class="friend-test-note">플레이 기록은 이 기기 안에만 저장돼요.</p>${button('테스트 설정','friend-settings')}</div>`:''}<form class="identity" id="identity" autocomplete="off"><div class="fields">
     ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list(...Object.values(schoolChoice)))}
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(sample.playerOutfit)}</div>
-    ${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>세종 체험 구역에서 시작해요.</p><button type="submit" class="primary">내 집에서 시작</button></form>`;
+    ${presetPicker()}${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>세종 체험 구역에서 시작해요.</p><button type="submit" class="primary">내 집에서 시작</button></form>`;
 }
 
 function questPanel(q) {
@@ -118,6 +143,7 @@ function cardPanel(state, panel) {
   const next=rent ? verdict.next : scholarship&&!current ? '다음 모집 공지를 확인해요.' : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
+  const todayLink=(current||school&&freshness.active&&!freshness.stale)&&verdict.outcome!=='지금은 아님'?card.src.find(([,url])=>url)?.[1]:null;
   const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
@@ -140,7 +166,7 @@ function cardPanel(state, panel) {
     ${panel.id==='pm_law_vote'&&diaryEnabled(state)&&panel.back?.id==='d9_opinion'?
       `<div class="transit-vote">${button('찬성','diary-pm-vote','yes',state.chapterTwo.vote==='yes')}${button('반대','diary-pm-vote','no',state.chapterTwo.vote==='no')}</div>`:''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
-    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처')}</article>
+    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}</article>
     ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
 }
 
@@ -203,7 +229,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button(panel.test?'설정':'캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}`);
@@ -266,7 +292,12 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
-  if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer});
+  if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
+  if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
+  if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(storyEnding(state))}</p>
+    ${footer(button('링크 복사','share-link-copy','',true))}<p class="friend-copy-status" role="status" hidden></p>
+    <textarea aria-label="공유할 링크" class="friend-copy-text" readonly hidden></textarea>`;
+  if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer,friendSurvey});
   if(panel.kind==='diary-lens')return lensOverlay(state,panel,lensScene(panel.id),diaryOf(state).lens[panel.id],diaryOf(state).charge,{esc,button});
   if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head,button,footer});
   if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
@@ -297,11 +328,13 @@ export function overlayContent(state, panel, map) {
     ${departments.map(([id,label])=>button(id==='모름'?'모름 · 행정관에서 묻기':label,'department',id)).join('')}</div>`;
   if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
-  if (kind === 'identity') return identity();
+  if (kind === 'identity') return identity(!!panel.test);
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
   if (kind === 'player-settings') return `${head('내 폰','캐릭터 설정')}<div class="transport-picks">
     ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
-    ${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}</div>`;
+    ${button('외모 꾸미기','edit-preset')}${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}
+    ${panel.test?button('테스트 끝내기','friend-end'):''}</div>`;
+  if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
@@ -319,12 +352,12 @@ export function overlayContent(state, panel, map) {
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;
   if (kind === 'party') return `${head('파티 결성','조치원 영상팟',false)}<div class="party-members">${[[state.personal.name,'영상'],['민지','디자인'],['태오','촬영']].map(([name,role])=>`<div><b>${esc(name)}</b><small>${role}</small></div>`).join('')}</div><p>학생회관 게시판으로 돌아가자.</p>${footer(button('확인','close','',true))}`;
   if (kind === 'clear') {
-    const beat=panel.beat??0,ending=nameEnding(futureOf(state)??predict(state.brain));
+    const beat=panel.beat??0,ending=storyEnding(state,futureOf(state));
     const future=futureStory(state),item=story.chapter_end.beats[beat];
     const end='<div class="clear-future">'+lockFace(state)+metersPanel(future.meters,true)+'</div>';
-    return `${head('1장 클리어 · 3년 뒤의 나',ending)}${end}
+    return `${head('1장 클리어',endingHeading)}<p class="ending-name">${esc(ending)}</p>${end}
       <div class="ending-beat">${beat===0?'<b>1장 전후 비교</b><p>회복한 칸 '+Object.values(future.meters).filter(n=>n===2).length+'개</p>':`<b>${esc(item.app||(['','미래 메모','','시스템'][beat]))}</b><p>${esc(item.text.replace(/^\[시스템\] /,''))}</p>`}</div>
-      ${beat<story.chapter_end.beats.length-1 ? footer(button('다음 기록','ending-next','',true)) : footer(button('공유','share-ending'),button(futurePhoneName,'phone-tab','future'),button('2장 시작','chapter-two-start','',true))}`;
+      ${beat<story.chapter_end.beats.length-1 ? footer(button('다음 기록','ending-next','',true)) : footer(button('공유','share-ending'),button(futurePhoneName,'phone-tab','future'),button('2장 시작','chapter-two-start','',true))+(panel.test?friendSurvey(panel.test,esc):'')}`;
   }
   if (kind === 'phone') return phone(state,panel);
   if (kind === 'room') return `${head('내 원룸','내 방')}<figure class="old-room">${drawRoom(state.brain,roomOf(state))}</figure><div class="keepsakes">${[...roomOf(state).objects].length ? roomOf(state).objects.map(id=>button(({notice:'월세 고지서',prints:'시험 촬영 사진',frame:'유리와 찍은 사진',sticker:'작업실 스티커'})[id]||'내 기록','memento',id)).join('') : '<p>하루의 흔적이 방에 하나씩 남아요.</p>'}</div>${panel.memory ? `<p>${esc(panel.memory)}</p>` : ''}`;

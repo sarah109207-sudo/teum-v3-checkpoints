@@ -105,13 +105,13 @@ export function createCastMember(parent,key,fallback,{seated=false,shadow=true}=
     return {...part,hip,knee};
   });
   const gait=playerGait();
-  return {root,ready:textureReady,sitHeight:spec.legs[0].y*spec.scale,animate(delta,elapsed,walking){
-    gait.update(delta,elapsed,walking&&!seated);
+  return {root,ready:textureReady,sitHeight:spec.legs[0].y*spec.scale,animate(delta,elapsed,walking,speaking,riding){
+    gait.update(delta,elapsed,walking&&!seated&&!riding);
     pose.position.y=gait.bob;
     pose.rotation.z=gait.motion*gait.stride*.028;
     for(const {hip,knee,side} of legs) {
-      hip.rotation.x=seated?-1.46:gait.hip(side)*.76;
-      knee.rotation.x=seated?1.40:gait.knee(side)*.72;
+      hip.rotation.x=seated?-1.46:riding?.type==='bike'?-.77:gait.hip(side)*.76;
+      knee.rotation.x=seated?1.40:riding?.type==='bike'?1.1:gait.knee(side)*.72;
     }
   }};
 }
