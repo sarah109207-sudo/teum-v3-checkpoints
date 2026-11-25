@@ -80,7 +80,9 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .identity small { color:#6c5e52; }
 .finance-fields { margin:13px 0 0; padding:9px; border:1px solid #cbb6a3; border-radius:12px; background:#f1e5d8; }
 .finance-fields legend { padding-inline:5px; color:#455d54; font-size:14px; font-weight:800; }
-.finance-fields label { font-size:13px; }
+.finance-fields label { margin-bottom:3px; font-size:13px; }
+.finance-preview { display:block; min-height:1.3em; margin-top:3px; color:#405e58; font-size:13px; font-weight:730; overflow-wrap:anywhere; }
+.finance-fields .finance-warning { display:block; margin-top:3px; color:#854a31; font-size:12px; word-break:keep-all; }
 .finance-fields p { margin:7px 0 0; color:#615348; font-size:13px; }
 .identity #fallback { padding:4px 0; font-size:13px; color:#794a40; font-weight:800; }
 .panel.quest,.panel.clear,.panel.level,.panel.party { background:#253248; color:#fff4de; border-color:#7d9892; }

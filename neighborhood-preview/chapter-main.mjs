@@ -4,7 +4,7 @@ import { chapterInterior, contact, streetScene } from './scenes.mjs';
 import { byPlace, insidePlaces, isWalkable, pathBetween, places, points, worldBounds } from './town.mjs';
 import { cards, choiceDialogue, chooseJob, cleared, coats, complete, currentQuest, defaultProfile, level, npcName, objective,
   normalizeProfile, questDecision, readSave, recruit, rentQuestAvailable, startChapter, writeSave } from './chapter.mjs';
-import { dialogueLines, esc, overlayContent, readFinances, readProfile, refreshIdentity } from './interface.mjs';
+import { dialogueLines, esc, overlayContent, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -529,11 +529,14 @@ function finishCard() {
   else afterReward();
 }
 
-sheet.addEventListener('input',event=>{if(event.target.form?.id==='identity')refreshIdentity(event.target.form);});
+sheet.addEventListener('input',event=>{
+  if (event.target.matches('[data-finance]')) refreshFinanceInput(event.target);
+  else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
+});
 sheet.addEventListener('submit',event=>{
   if(event.target.id==='edit-finances') {
     event.preventDefault();
-    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target)})};
+    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal)})};
     save();setPanel({kind:'phone',tab:'messages'});return;
   }
   if(event.target.id!=='identity')return;

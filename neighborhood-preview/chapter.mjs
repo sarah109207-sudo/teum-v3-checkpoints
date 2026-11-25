@@ -13,7 +13,13 @@ const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'l
 export const coats = { sage: '#638582', lilac: '#92829d', oat: '#ba9d85', blue: '#72929f' };
 export const faces = { basic:'기본', glasses:'안경', freckles:'주근깨' };
 
-const wonOrUnknown = amount => Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+function wonOrUnknown(amount) {
+  if (typeof amount === 'string' && /^(?:0|[1-9][0-9]*)$/.test(amount)) {
+    const value=Number(amount);
+    return Number.isSafeInteger(value) ? value : amount;
+  }
+  return Number.isSafeInteger(amount) && amount >= 0 ? amount : null;
+}
 
 export function normalizeProfile(input) {
   const values = { ...base, ...input };

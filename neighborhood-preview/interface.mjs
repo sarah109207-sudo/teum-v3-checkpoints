@@ -6,7 +6,20 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
 const head = (label, title, close=true) => `<header class="panel-head"><div><p>${esc(label)}</p><h2 id="panel-title">${esc(title)}</h2></div>${close ? '<button class="close" aria-label="닫기" data-action="close" type="button">×</button>' : ''}</header>`;
 const footer = (...buttons) => `<div class="panel-buttons">${buttons.join('')}</div>`;
-const won = amount => `${new Intl.NumberFormat('ko-KR').format(amount)}원`;
+const currencyNumber = new Intl.NumberFormat('ko-KR');
+const won = amount => `${currencyNumber.format(amount)}원`;
+const manWon = 10000n;
+const financeFields = {
+  monthlyIncome: {label:'한 달 소득', warning:1000n},
+  assets: {label:'자산', warning:100000n},
+};
+const financeWarning = '맞는지 한 번 확인해 주세요';
+const manWonInput = value => /^[0-9,]*$/.test(value);
+
+function readManWon(value) {
+  const digits=value.replaceAll(',','');
+  return digits ? BigInt(digits) : null;
+}
 const outcomeClass = result => result === '맞음' ? 'eligible' : result === '지금은 아님' ? 'ineligible' : 'review';
 
 export function dialogueLines(source, personal) {
@@ -20,8 +33,15 @@ export function dialogueLines(source, personal) {
 }
 
 function finances(profile) {
-  const field = (key,label) => `<label>${label} (원)<input name="${key}" type="number" inputmode="numeric" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="모름" value="${esc(profile[key])}" autocomplete="off" aria-describedby="finances-help"></label>`;
-  return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${field('monthlyIncome','한 달 소득')}${field('assets','자산')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
+  const fields = Object.entries(financeFields).map(([key,{label,warning}])=>{
+    const stored=profile[key]===null ? null : BigInt(profile[key]);
+    const units=stored===null ? null : (stored+manWon/2n)/manWon;
+    const exact=stored!==null&&stored%manWon!==0n;
+    const display=units===null ? '' : currencyNumber.format(units);
+    const preview=exact ? `기존 ${won(stored)}` : display ? `${display}만 원` : '';
+    return `<div><label for="${key}">${label} (만 원)</label><input id="${key}" name="${key}" data-finance type="text" inputmode="numeric" pattern="[0-9,]*" placeholder="모름" value="${display}" autocomplete="off" aria-describedby="${key}-preview ${key}-warning finances-help"><output id="${key}-preview" class="finance-preview" for="${key}">${preview}</output><small id="${key}-warning" class="finance-warning" ${units===null||units<warning?'hidden':''}>${financeWarning}</small></div>`;
+  });
+  return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${fields.join('')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
 }
 
 function identity() {
@@ -31,7 +51,7 @@ function identity() {
   return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity" autocomplete="off"><div class="fields">
     ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list('고려대 세종캠퍼스','다른 학교','모름'))}
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
-    <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="23"></label><label>이름<input name="name" maxlength="12" value="고세종" placeholder="이름"></label>
+    <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${select('coat','옷',[['sage','청록'],['lilac','연보라'],['oat','크림'],['blue','회청색']])}</div>
     ${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
 }
@@ -113,11 +133,28 @@ export function overlayContent(state, panel, map) {
 
 export function readProfile(form) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...data, age:data.age ? Number(data.age) : null, ...readFinances(form) };
+  return { ...data, age:data.age ? Number(data.age) : defaultProfile().age, ...readFinances(form) };
 }
 
-export function readFinances(form) {
-  return { monthlyIncome:form.elements.monthlyIncome.valueAsNumber, assets:form.elements.assets.valueAsNumber };
+export function readFinances(form, profile) {
+  return Object.fromEntries(Object.keys(financeFields).map(key=>{
+    const input=form.elements[key];
+    // Keep the exact won value from an earlier save until the player edits the field.
+    if (profile&&!input.hasAttribute('data-last-value')) return [key,profile[key]];
+    const amount=readManWon(input.value);
+    return [key,amount===null ? null : String(amount*manWon)];
+  }));
+}
+
+export function refreshFinanceInput(input) {
+  if (!manWonInput(input.value)) {
+    input.value=input.dataset.lastValue ?? input.defaultValue;
+    return;
+  }
+  input.dataset.lastValue=input.value;
+  const units=readManWon(input.value);
+  input.form.querySelector(`#${input.name}-preview`).textContent=units===null ? '' : `${currencyNumber.format(units)}만 원`;
+  input.form.querySelector(`#${input.name}-warning`).hidden=units===null||units<financeFields[input.name].warning;
 }
 
 export function refreshIdentity(form) { form.querySelector('#fallback').hidden = !alternateRoute(readProfile(form)); }
