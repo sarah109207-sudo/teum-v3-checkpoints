@@ -43,7 +43,7 @@ export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample });
-  return { version:1, personal, brain, status:{...initial}, choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
+  return { version:1, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
     messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:[byPlace.home.doorX, .68], meters:0 };
 }
 
@@ -52,8 +52,9 @@ export function readSave(text) {
   if (state?.version !== 1 || !state.personal || !state.status || !Array.isArray(state.position) || !state.position.every(Number.isFinite) || !Array.isArray(state.party)) return null;
   // Older saves stored the sample age even when the player left the field blank.
   const ageProvided=state.personal.ageProvided ?? (state.personal.age!==base.age);
+  const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
   return { ...state, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
-    rentCheck:state.rentCheck ?? newRentCheck(), brain:deserialize(state.brain) };
+    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
@@ -75,8 +76,37 @@ export function confirmRentNotice(state) {
 
 export function answerRentQuestion(state, field, value) {
   if (!field || !state.rentCheck.noticeRead || field!==nextRentQuestion(state)) return state;
-  if (field==='age' ? value!==null && !validAge(value) : !rentCheckContent.questions[field].choices.some(([,option])=>option===value)) return state;
+  return withRentAnswer(state,field,value);
+}
+
+function withRentAnswer(state, field, value) {
+  const valid=field==='age' ? value===null || validAge(value) : rentCheckContent.questions[field].choices.some(([,option])=>option===value);
+  if (!valid) return state;
   return { ...state, rentCheck:{...state.rentCheck,answers:{...state.rentCheck.answers,[field]:value}} };
+}
+
+const unknown = value => value==null || value==='모름' || value==='unknown';
+
+export function rentRetryFields(state) {
+  const { personal, rentCheck:{answers} } = state;
+  return [
+    !personal.ageProvided && answers.age===null && 'age',
+    unknown(personal.housing) && 'housing',
+    unknown(personal.monthlyIncome) && 'monthlyIncome',
+    answers.parentsOver==='unknown' && 'parentsOver',
+  ].filter(Boolean);
+}
+
+export function retryRentAnswer(state, field, value) {
+  if (state.status.rent!=='completed' || !rentRetryFields(state).includes(field)) return state;
+  if (field==='monthlyIncome') {
+    return {...state,personal:{...state.personal,monthlyIncome:wonOrUnknown(value)}};
+  }
+  if (field==='housing') {
+    if (!rentCheckContent.questions.housing.choices.some(([,option])=>option===value)) return state;
+    return {...state,personal:{...state.personal,housing:value}};
+  }
+  return withRentAnswer(state,field,value);
 }
 
 function questForInteraction(state, id) {
@@ -94,6 +124,11 @@ export function objective(state, id) {
   return { q, target, point:points[target], mark: active && !member ? '?' : '!', member };
 }
 
+export function trackedObjective(state) {
+  const newest=state.acceptedQuests.findLast(id=>state.status[id]==='accepted');
+  return objective(state,newest);
+}
+
 export function chooseJob(state, id, index) {
   const q = currentQuest(state);
   return q?.id === id && q.choices?.[index] ? { ...state, choices:{ ...state.choices, [id]:index } } : state;
@@ -101,7 +136,8 @@ export function chooseJob(state, id, index) {
 
 export function questDecision(state, id, decision) {
   if (questForInteraction(state,id)?.id !== id || !canChooseQuestStatus(state.status[id], decision)) return state;
-  return { ...state, status:{ ...state.status, [id]:decision } };
+  const acceptedQuests=decision==='accepted' ? [...state.acceptedQuests,id] : state.acceptedQuests;
+  return { ...state, acceptedQuests, status:{ ...state.status, [id]:decision } };
 }
 
 export function recruit(state, id) {
@@ -133,7 +169,7 @@ export function complete(state, id, target) {
   const brain = rewardQuest(state.brain, { title:q.title, effects, add, actionCost:0 }, { id:`chapter1:${id}`, practice });
   const position = order.indexOf(id);
   const next = position >= 0 ? order[position + 1] : undefined;
-  return { ...state, brain, status:{ ...state.status, [id]:'completed', ...(next && {[next]: 'found'}) },
+  return { ...state, brain, acceptedQuests:state.acceptedQuests.filter(accepted=>accepted!==id), status:{ ...state.status, [id]:'completed', ...(next && {[next]: 'found'}) },
     cards:[...state.cards,q.card], messages:[...state.messages,received[id]], exp:state.exp + q.exp,
     titles:q.titleGet ? [...state.titles,q.titleGet] : state.titles };
 }
@@ -160,7 +196,6 @@ function rentVerdict(state) {
   const { ageRange:[minAge,maxAge], housing, monthlyIncomeMaxManWon, notice, eligibleNote } = rentCheckContent;
   const age=personal.ageProvided ? personal.age : answers.age;
   const income=personal.monthlyIncome;
-  const unknown=value=>value==null || value==='모름' || value==='unknown';
   const verdict=evaluateConditions([
     [unknown(age) ? null : age>=minAge && age<=maxAge, '대상 나이 범위를 벗어나요.', '나이를 알면 나이 조건을 확인할 수 있어요.'],
     [unknown(personal.housing) ? null : personal.housing===housing, '월세에 살고 있어야 해요.', '집 형태를 알면 주거 조건을 확인할 수 있어요.'],

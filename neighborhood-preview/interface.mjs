@@ -1,4 +1,4 @@
-import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, quests, rentCheckContent, roomOf } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places } from './town.mjs';
 import { drawRoom } from 'teum-existing-room';
 
@@ -32,15 +32,18 @@ export function dialogueLines(source, personal) {
   });
 }
 
-function finances(profile) {
-  const fields = Object.entries(financeFields).map(([key,{label,warning}])=>{
-    const stored=profile[key]===null ? null : BigInt(profile[key]);
+function financeField(key, amount) {
+    const {label,warning}=financeFields[key];
+    const stored=amount===null ? null : BigInt(amount);
     const units=stored===null ? null : (stored+manWon/2n)/manWon;
     const exact=stored!==null&&stored%manWon!==0n;
     const display=units===null ? '' : currencyNumber.format(units);
     const preview=exact ? `기존 ${won(stored)}` : display ? `${display}만 원` : '';
     return `<div><label for="${key}">${label} (만 원)</label><input id="${key}" name="${key}" data-finance type="text" inputmode="numeric" pattern="[0-9,]*" placeholder="모름" value="${display}" autocomplete="off" aria-describedby="${key}-preview ${key}-warning finances-help"><output id="${key}-preview" class="finance-preview" for="${key}">${preview}</output><small id="${key}-warning" class="finance-warning" ${units===null||units<warning?'hidden':''}>${financeWarning}</small></div>`;
-  });
+}
+
+function finances(profile) {
+  const fields=Object.keys(financeFields).map(key=>financeField(key,profile[key]));
   return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${fields.join('')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
 }
 
@@ -71,6 +74,7 @@ function cardPanel(state, panel) {
   const rent=panel.id==='youth-rent';
   const reason=rent ? verdict.line : card.vr;
   const next=rent ? verdict.next : card.next;
+  const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const support=Array.from(card.p).length>75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${rent ? '' : support}
@@ -82,7 +86,7 @@ function cardPanel(state, panel) {
     ${rent ? support : ''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
     ${card.src.length ? `<details class="details official-sources"><summary>${rent?'더보기 · 공식 출처':'더보기 · 출처'}</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : ''}</article>
-    ${footer(button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+    ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
 }
 
 function rentNotice(panel) {
@@ -92,12 +96,17 @@ function rentNotice(panel) {
     <p class="rent-habit">${esc(panel.newHabit ? reversal.reward : '확인하는 습관 · 기록됨')}</p>${footer(button('내 조건 확인','rent-check','',true))}`;
 }
 
-function rentQuestion(field) {
+function rentQuestion(panel) {
+  const {field,retry}=panel;
   const {line,choices} = rentCheckContent.questions[field];
-  return `${head('월세 이야기',npcName('landlord'),false)}<p class="dialogue-line" id="rent-question-line">${esc(line)}</p>${choices
-    ? footer(...choices.map(([label,value])=>button(label,'rent-answer',value)))
-    : `<form class="identity" id="rent-age"><input name="age" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="나이" aria-labelledby="rent-question-line">
-      <div class="panel-buttons">${button('모름','rent-answer','unknown')}<button type="submit" class="primary">답하기</button></div></form>`}`;
+  const heading=`${head(retry ? '다시 답하기' : '월세 이야기',npcName('landlord'),!!retry)}<p class="dialogue-line" id="rent-question-line">${esc(line)}</p>`;
+  if (choices) {
+    const actions=choices.map(([label,value])=>button(label,'rent-answer',value));
+    return heading+(field==='housing' ? `<div class="map-options">${actions.join('')}</div>` : footer(...actions));
+  }
+  const answerButtons=`<div class="panel-buttons">${button('모름','rent-answer','unknown')}<button type="submit" class="primary">답하기</button></div>`;
+  if (field==='monthlyIncome') return `${heading}<form class="identity finance-fields" id="rent-income">${financeField(field,null)}<p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p>${answerButtons}</form>`;
+  return `${heading}<form class="identity" id="rent-age"><input name="age" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="나이" aria-labelledby="rent-question-line">${answerButtons}</form>`;
 }
 
 export function mapPoint(x,z){return [(x+9.9)*18.4+4,(z+9.6)*18.8+5];}
@@ -143,7 +152,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'quest') return questPanel(panel.q);
   if (kind === 'card') return cardPanel(state,panel);
   if (kind === 'rent-notice') return rentNotice(panel);
-  if (kind === 'rent-question') return rentQuestion(panel.field);
+  if (kind === 'rent-question') return rentQuestion(panel);
   if (kind === 'dialogue') {
     const [speaker,line] = panel.lines[panel.index];
     const name = speaker === 'me' ? state.personal.name : npcName(speaker);
@@ -169,9 +178,13 @@ export function readFinances(form, profile) {
     const input=form.elements[key];
     // Keep the exact won value from an earlier save until the player edits the field.
     if (profile&&!input.hasAttribute('data-last-value')) return [key,profile[key]];
-    const amount=readManWon(input.value);
-    return [key,amount===null ? null : String(amount*manWon)];
+    return [key,readFinanceAmount(input)];
   }));
+}
+
+export function readFinanceAmount(input) {
+  const amount=readManWon(input.value);
+  return amount===null ? null : String(amount*manWon);
 }
 
 export function refreshFinanceInput(input) {

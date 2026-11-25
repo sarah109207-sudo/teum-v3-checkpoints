@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ageVerdict, alternateRoute, answerRentQuestion, cards, cardVerdict, chooseJob, cleared, complete, confirmRentNotice, defaultProfile, futureOf, level,
-  nextRentQuestion, objective, questDecision, readSave, recruit, rentQuestAvailable, roomOf, startChapter, writeSave } from './chapter.mjs';
+  nextRentQuestion, objective, questDecision, readSave, recruit, rentQuestAvailable, rentRetryFields, retryRentAnswer, roomOf, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { isWalkable, pathBetween, places } from './town.mjs';
 
@@ -143,6 +143,41 @@ test('a sample default age is never used as a rent answer',()=>{
     assert.equal(nextRentQuestion(state),undefined);
     assert.equal(cardVerdict(state,'youth-rent').outcome,expected);
   }
+});
+
+test('retry updates unknown rent inputs without repeating known answers or rewards',()=>{
+  const start=startChapter({profile:{ageProvided:false,housing:'모름'},seed:42,date:'2026-11-25'});
+  let state=confirmRentNotice(questDecision(questDecision(start,'q1','accepted'),'rent','accepted'));
+  state=answerRentQuestion(state,'age',null);
+  state=answerRentQuestion(state,'separate','yes');
+  state=answerRentQuestion(state,'parentsOver','unknown');
+  state=complete(state,'rent','landlord');
+  assert.deepEqual(rentRetryFields(state),['age','housing','monthlyIncome','parentsOver']);
+  assert.strictEqual(retryRentAnswer(state,'separate','no'),state);
+  state=retryRentAnswer(state,'age',23);
+  state=retryRentAnswer(state,'housing','월세');
+  state=retryRentAnswer(state,'monthlyIncome','2190000');
+  state=retryRentAnswer(state,'parentsOver','no');
+  assert.deepEqual(rentRetryFields(state),[]);
+  assert.equal(cardVerdict(state,'youth-rent').outcome,'맞음');
+  assert.equal(state.rentCheck.answers.separate,'yes');
+  assert.equal(state.exp,10);
+  assert.deepEqual(state.cards,['youth-rent']);
+  assert.deepEqual(readSave(writeSave(state)),state);
+});
+
+test('tracker follows the newest acceptance and returns to the earlier unfinished quest',()=>{
+  let state=startChapter({profile:{},seed:42,date:'2026-11-25'});
+  assert.equal(trackedObjective(state).q.id,'q1');
+  state=questDecision(state,'q1','accepted');
+  state=questDecision(state,'rent','accepted');
+  assert.equal(trackedObjective(readSave(writeSave(state))).q.id,'rent');
+  state=complete(state,'q1','clerk');
+  assert.equal(trackedObjective(state).q.id,'rent');
+  state=questDecision(state,'q4','accepted');
+  assert.equal(trackedObjective(state).q.id,'q4');
+  state=complete(state,'q4','prof');
+  assert.equal(trackedObjective(state).q.id,'rent');
 });
 
 test('navigation can reach every pair of doorways without crossing buildings',()=>{

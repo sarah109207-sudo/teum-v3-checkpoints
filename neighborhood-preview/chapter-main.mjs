@@ -3,8 +3,9 @@ import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact, streetScene } from './scenes.mjs';
 import { byPlace, insidePlaces, isWalkable, pathBetween, places, points, worldBounds } from './town.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
-  nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable, startChapter, writeSave } from './chapter.mjs';
-import { dialogueLines, esc, overlayContent, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
+  nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
+  rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
+import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -134,7 +135,7 @@ function closeTarget(questId) {
 }
 
 function mapState() {
-  const goal=game&&objective(game);
+  const goal=game&&trackedObjective(game);
   const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark} : null;
   const selected=guide==='objective' ? target : guide ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null;
   return {position,guide,target,selected,walkEnabled:view!=='inside',path:selected ? pathBetween(position,selected) : []};
@@ -208,7 +209,7 @@ function updateGuide() {
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
 
 function hud() {
-  const indoor=view==='inside', quest=game&&objective(game), door=nearbyDoor(), near=closeTarget();
+  const indoor=view==='inside', quest=game&&trackedObjective(game), door=nearbyDoor(), near=closeTarget();
   root.dataset.view=view;root.dataset.place=place||'street';root.dataset.quest=quest?.q.id||'';
   $('#district').textContent='세종 · 조치원';
   $('#place').textContent=indoor ? byPlace[place].title : '원룸 골목';
@@ -218,7 +219,7 @@ function hud() {
   $('#hint').hidden=indoor;
   if (!indoor) $('#hint').textContent=`걸은 거리 ${Math.floor(meters)}m`;
   const tracker=$('#tracker');tracker.hidden=!game;
-  if (game) tracker.innerHTML=quest ? `<b>${esc(quest.q.title)}</b><small>${quest.member ? `${esc(npcName(quest.member))} · 파티원 ${game.party.length}/2` : esc(quest.point?.name || '학과 공지')} · Lv ${level(game)}</small>` : `<b>1장 클리어</b><small>1년 뒤 폰 · Lv ${level(game)}</small>`;
+  if (game) tracker.innerHTML=quest ? `<b>${esc(quest.q.title)}</b><small>${game.status[quest.q.id]==='accepted'?'진행 중':'다음'} · ${quest.member ? `${esc(npcName(quest.member))} (${game.party.length}/2)` : esc(quest.point?.name || '학과 공지')} · Lv ${level(game)}</small>` : `<b>1장 클리어</b><small>1년 뒤 폰 · Lv ${level(game)}</small>`;
   $('#actions').innerHTML=near ? button(near.point.type==='npc'?`${npcName(near.target)}${near.target==='landlord'?'에게 말 걸기':''}`:`${near.point.name} 보기`,'target',near.target)
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
   if (indoor && place==='home') {
@@ -229,13 +230,13 @@ function hud() {
     $('#actions').insertAdjacentHTML('beforeend',button('내 방 보기','room'));
   }
   const routeMark=quest?.point && (indoor ? quest.point.place===place : ['street','stop'].includes(quest.point.place));
-  const markerKey=routeMark ? `${quest.target}/${quest.mark}` : '';
+  const markerKey=routeMark ? `${quest.q.id}/${quest.target}/${quest.mark}` : '';
   if (markerKey!==previousMarker) {
     markerLayer.replaceChildren();markerControls.clear();previousMarker=markerKey;
     if (routeMark) {
       const action=document.createElement('button');
       action.type='button'; action.className=`quest-pin ${quest.mark==='?'?'question':''}`;
-      action.dataset.chapter='target';action.dataset.value=quest.target;action.dataset.anchor=quest.point.type;
+      action.dataset.chapter=quest.q.id==='rent'?'rent-quest':'target';action.dataset.value=quest.target;action.dataset.anchor=quest.point.type;
       action.setAttribute('aria-label',`${quest.point.name} ${quest.mark==='?'?'완료':'퀘스트'}`);action.textContent=quest.mark;
       markerLayer.append(action);markerControls.set(quest.target,action);
     }
@@ -346,9 +347,21 @@ function continueRentCheck() {
 }
 
 function answerRent(value) {
+  if (panel.retry) {
+    const {card,remaining}=panel.retry;
+    const next=retryRentAnswer(game,panel.field,value);
+    if (next===game) return;
+    game=next;save();showRentRetry(card,remaining);
+    return;
+  }
   const next=answerRentQuestion(game,panel.field,value);
   if (next===game) return;
   game=next;save();continueRentCheck();
+}
+
+function showRentRetry(card, fields) {
+  const [field,...remaining]=fields;
+  setPanel(field ? {kind:'rent-question',field,retry:{card,remaining}} : card);
 }
 
 function interactWith(id, questId) {
@@ -515,10 +528,10 @@ $('#look').addEventListener('click',toggleLook);
 $('#exit').addEventListener('click',leave);
 $('#phone').addEventListener('click',()=>game&&setPanel({kind:'phone',tab:'messages'}));
 $('#tracker').addEventListener('click',()=>{
-  const q=objective(game);
+  const q=trackedObjective(game);
   if (!q) setPanel({kind:'clear'});
   else if (q.q.giver==='sys'&&game.status[q.q.id]!=='accepted') offer(q.q);
-  else if (closeTarget()) interactWith(q.target);
+  else if (closeTarget(q.q.id)) interactWith(q.target,q.q.id);
   else {guide='objective';updateGuide();setPanel({kind:'map'});}
 });
 
@@ -535,14 +548,14 @@ root.addEventListener('click',event=>{
 sheet.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]');if(!action||!panel) return;
   const {action:name,value}=action.dataset;
-  if (name==='close') { if (panel.kind==='card'&&panel.found) finishCard();else setPanel(null); }
+  if (name==='close') { if (panel.kind==='card'&&panel.found) finishCard();else setPanel(panel.retry?.card ?? null); }
   else if (name==='next-line') {
     if (panel.index+1<panel.lines.length) setPanel({...panel,index:panel.index+1});
     else panel.finish?.();
   } else if (name==='choice') panel.finish?.(Number(value));
   else if (name==='accept'||name==='defer') {
     game=questDecision(game,value,name==='accept'?'accepted':'deferred');
-    if (value!=='rent') guide='objective';
+    guide='objective';
     save();hud();updateGuide();setPanel(null);
   } else if (name==='guide') {guide=value;updateGuide();setPanel({kind:'map'});}
   else if (name==='walk-guidance') {const spot=mapState().selected;setPanel(null);beginWalk(spot);}
@@ -552,7 +565,8 @@ sheet.addEventListener('click',event=>{
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='rent-check') continueRentCheck();
-  else if (name==='rent-answer') answerRent(panel.field==='age' ? null : value);
+  else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
+  else if (name==='rent-answer') answerRent(['age','monthlyIncome'].includes(panel.field) ? null : value);
   else if (name==='view-card') {
     if (value!==quests.rent.card) setPanel({kind:'card',id:value});
     else if (game.rentCheck.noticeRead) continueRentCheck();
@@ -571,6 +585,10 @@ sheet.addEventListener('input',event=>{
   else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
 });
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='rent-income') {
+    event.preventDefault();
+    answerRent(readFinanceAmount(event.target.elements.monthlyIncome));return;
+  }
   if(event.target.id==='rent-age') {
     event.preventDefault();
     const age=event.target.elements.age.valueAsNumber;
@@ -622,7 +640,7 @@ window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const id=event.key.toLowerCase();
   if(panel){
-    if(id==='escape'&&panel.kind!=='identity') { if(panel.kind==='card'&&panel.found)finishCard();else if(panel.kind==='level')afterReward();else if(panel.kind!=='key')setPanel(null); }
+    if(id==='escape'&&panel.kind!=='identity') { if(panel.kind==='card'&&panel.found)finishCard();else if(panel.kind==='level')afterReward();else if(panel.kind!=='key')setPanel(panel.retry?.card ?? null); }
     if(id==='tab') {
       const focusable=[...sheet.querySelectorAll('button,select,input,summary,a')].filter(item=>item.getClientRects().length);
       const edge=event.shiftKey?focusable[0]:focusable.at(-1);
