@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { createAvatar } from './avatar.mjs';
+import { createPlayerVisual } from './player-model.mjs';
+import { dialogueMood, portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
@@ -14,7 +16,7 @@ import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, bus
   hireScooter, leaveHospital, leaveScooter, patrolRange, roadAccident, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
 import { byPlace, campusBuildings, districtOf, groundHeight, insidePlaces, places, points, professorPlace, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
-import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
+import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity } from './interface.mjs';
@@ -34,6 +36,9 @@ const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,65);
 const street = osmStreetScene(), interiors = new Map();
 const groundEffects=groundFeedback(street);
+const portraits=portraitStage();
+const playerRim=new T.PointLight('#ffd8ad',1.45,2.1,2);
+street.add(playerRim);
 const mobilityProps=createMobilityProps(street);
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
@@ -123,12 +128,14 @@ function sceneFor(id) {
 }
 
 function addPlayer(profile) {
-  if (player) street.remove(player.root);
-  player=createAvatar(street,{face:profile.face,coat:coats[profile.coat],rideReady:true});
+  const rotation=player?.root.rotation.y??-.22;
+  player?.dispose();
+  player=createPlayerVisual(street,profile);
+  root.dataset.playerOutfit=profile.playerOutfit;
   playerScooter=scooter(player.root);
   playerScooter.position.z=.10;
   playerScooter.visible=false;
-  player.root.rotation.y=-.22;
+  player.root.rotation.y=rotation;
   player.root.position.copy(position);
 }
 
@@ -504,6 +511,10 @@ function setPanel(next) {
   }
   sheet.dataset.kind=panel?.kind||'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled},mapState())}</section>` : '';
+  if(panel?.kind==='dialogue') {
+    const [speaker,line]=panel.lines[panel.index];
+    portraits.attach(sheet.querySelector('.dialogue-portrait'),game.personal,speaker,dialogueMood(line));
+  } else portraits.attach(null);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
 }
@@ -807,10 +818,10 @@ function faceCamera(delta) {
     camera.fov=53;
   } else {
     const z=position.z-1.86;
-    const distance=13.6, pitch=T.MathUtils.degToRad(36);
+    const distance=14.65, pitch=T.MathUtils.degToRad(29);
     aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.85+position.y,z);
     eye.set(aim.x+Math.sin(yaw)*distance,aim.y+distance*Math.tan(pitch),aim.z+Math.cos(yaw)*distance);
-    camera.fov=41;
+    camera.fov=42;
   }
   const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*10);
   camera.position.lerp(eye,ease);focus.lerp(aim,ease);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
@@ -991,6 +1002,8 @@ function tick(t) {
     const mounted=rideType()==='scooter';
     const ridingBus=rideType()==='bus';
     player.root.visible=!ridingBus;
+    playerRim.visible=!ridingBus;
+    playerRim.position.set(position.x+.68,position.y+2.11,position.z-.61);
     playerScooter.visible=mounted;
     mobilityProps.bus.visible=ridingBus;
     player.root.position.copy(position);
@@ -998,7 +1011,9 @@ function tick(t) {
     playerShadow.visible=!ridingBus;
     playerShadow.position.set(position.x,position.y+.019,position.z);
     playerScooter.position.y=-.155;
-    player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null);
+    const bearing=Math.atan2(camera.position.x-position.x,camera.position.z-position.z)-player.root.rotation.y;
+    const look=view==='overhead' ? T.MathUtils.clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-Math.PI/6,Math.PI/6) : 0;
+    player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null,{look,lift:view==='overhead'&&!moving?.18:.035});
     animateResidents(delta,elapsed);
     groundEffects.update(delta);
     if ((mounted||ridingBus)&&t>nextRideSave) {save();nextRideSave=t+1700;}
@@ -1017,7 +1032,7 @@ function tick(t) {
       root.dataset.detailedBuildings=String(visible.detailed);
     }
   }
-  renderer.render(scene,camera);placeMarkers();
+  renderer.render(scene,camera);placeMarkers();portraits.draw(t,!reduced.matches);
   if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
@@ -1131,6 +1146,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='toggle-fps') toggleFPS();
   else if (name==='edit-finances') setPanel({kind:'finances'});
+  else if (name==='edit-outfit') setPanel({kind:'outfit'});
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
   else if (name==='rent-answer') answerRent(['age','monthlyIncome'].includes(panel.field) ? null : value);
@@ -1187,6 +1203,11 @@ sheet.addEventListener('submit',event=>{
     const license=rideType() ? game.personal.license : event.target.elements.license.value;
     game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal),license})};
     save();setPanel({kind:'phone',tab:'messages'});return;
+  }
+  if(event.target.id==='edit-outfit') {
+    event.preventDefault();
+    game={...game,personal:normalizeProfile({...game.personal,playerOutfit:event.target.elements.playerOutfit.value})};
+    addPlayer(game.personal);save();setPanel({kind:'phone',tab:'messages'});return;
   }
   if(event.target.id!=='identity')return;
   event.preventDefault();

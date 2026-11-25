@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>틈 · 캐릭터 외모</title>
+<!-- game styles -->
+<style>
+body{min-height:100vh;display:block;margin:0;background:#efeae1;color:#382e2a;font-family:"Malgun Gothic",sans-serif}
+main{padding:24px 26px 28px;width:max-content;max-width:100%;margin:auto}
+.review-header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.review-header .seal{display:grid;place-items:center;border-radius:14px;background:#526f63;color:#fbefdc;width:49px;height:49px;font-size:23px;font-weight:900}
+.review-header h1{font-size:26px;margin:0;letter-spacing:-.065em}
+.review-header p{font-size:13px;margin:4px 0 0;color:#63594d;font-weight:650}
+.board{display:grid;grid-template-columns:310px 388px 408px;gap:13px;align-items:start}
+.review-tile{background:#fbf5e9;border:1px solid #d9ccbb;border-radius:16px;padding:8px;overflow:hidden}
+.review-tile h2{font-size:16px;font-weight:850;margin:2px 3px 8px;letter-spacing:-.04em}
+.reference{display:block;width:100%;height:610px;object-fit:cover;object-position:center;border-radius:10px;background:#e3d5c1}
+.review-tile canvas,.game-shot{display:block;width:100%;height:auto;border-radius:10px}
+.clothes{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+figure{margin:0}figcaption{font-size:12px;font-weight:750;margin:5px 2px;color:#514338}
+.game-shot{width:390px;height:844px;object-fit:contain;background:#d6dfcb}
+.dialog-review{display:grid;grid-template-columns:repeat(3,390px);gap:12px}
+.dialog-example h2{font-size:14px;margin:0 0 6px 5px;color:#4b5d54;letter-spacing:-.025em}
+.dialog-preview{height:615px;position:relative;border:1px solid #c9bdac;border-radius:15px;overflow:hidden;background:#8c9583}
+.dialog-preview>.game-shot{height:100%;width:100%;object-fit:cover;object-position:center;position:absolute;inset:0}
+.dialog-preview::after{position:absolute;content:'';inset:0;background:#241a1638}
+.dialog-preview .panel{position:absolute;bottom:20px;left:12px;width:calc(100% - 24px);z-index:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header class="review-header"><span class="seal" aria-hidden="true">틈</span><div><h1 id="title">새 4등신 캐릭터</h1><p id="subtitle">참고 이미지 · 정면과 옷차림 · 390px 게임 화면</p></div></header>
+<section id="compare" class="board" aria-labelledby="title">
+  <article class="review-tile"><h2>스타일 참고</h2><img class="reference" alt="사용자가 제공한 갈색 웨이브와 패브릭 클레이 스타일 이미지"></article>
+  <article class="review-tile"><h2>새 3D · 정면</h2><canvas id="front" width="510" height="440"></canvas>
+    <div class="clothes"><figure><canvas id="cardigan" width="264" height="326"></canvas><figcaption>니트 · 가디건 · 와이드 데님</figcaption></figure>
+      <figure><canvas id="windbreaker" width="264" height="326"></canvas><figcaption>후드 · 바람막이 · 조거</figcaption></figure></div></article>
+  <article class="review-tile"><h2>실제 게임 화면 · 390px</h2><img class="game-shot" alt="390px 동네에서 카메라 쪽을 바라보는 캐릭터"></article>
+</section>
+<section id="dialogue-review" class="dialog-review" aria-labelledby="title" hidden></section>
+</main>
+<!-- scene -->
+</body>
+</html>

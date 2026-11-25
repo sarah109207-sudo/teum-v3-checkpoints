@@ -2,7 +2,23 @@
   "name": "teum-neighborhood-preview",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "check": "node capture.mjs", "check:clay": "node capture-clay.mjs", "check:mobility": "node capture-mobility.mjs", "check:street-safety": "node capture-street-safety.mjs", "check:crossings": "node capture-mobility.mjs --crossings", "check:future-phone": "node capture-future-phone.mjs", "check:ground-walk": "node check-ground-walk.mjs" },
-  "dependencies": { "three": "0.187.0" },
-  "devDependencies": { "esbuild": "0.25.12" }
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node capture.mjs",
+    "check:clay": "node capture-clay.mjs",
+    "check:mobility": "node capture-mobility.mjs",
+    "check:street-safety": "node capture-street-safety.mjs",
+    "check:crossings": "node capture-mobility.mjs --crossings",
+    "check:future-phone": "node capture-future-phone.mjs",
+    "check:ground-walk": "node check-ground-walk.mjs",
+    "check:character-review": "node capture-character-review.mjs",
+    "check:character-assets": "node check-character-assets.mjs"
+  },
+  "dependencies": {
+    "@pixiv/three-vrm": "3.6.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
 }

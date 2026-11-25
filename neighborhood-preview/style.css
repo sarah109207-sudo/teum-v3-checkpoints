@@ -103,6 +103,17 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .real-reward { border:2px dashed #f4ba9d; background:#5c414a; }
 .real-reward small { color:#ffe0c7; }
 .dialogue-line { min-height:45px; font-size:17px; font-weight:670; word-break:keep-all; }
+.panel.dialogue { padding:0; overflow:hidden; }
+.dialogue-layout { display:grid; grid-template-columns:minmax(105px,35%) minmax(0,1fr); min-height:170px; }
+.dialogue-portrait { position:relative; align-self:stretch; overflow:hidden; background:#e4d8c6; }
+.dialogue-portrait :is(canvas,img) { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 20%; }
+.dialogue-copy { display:flex; flex-direction:column; min-width:0; padding:12px 12px 11px; }
+.dialogue-copy .panel-head { margin-bottom:3px; }
+.dialogue-copy .panel-head h2 { font-size:20px; letter-spacing:-.055em; }
+.dialogue-copy .panel-head .close { width:34px; min-width:34px; height:34px; font-size:21px; }
+.dialogue-copy .dialogue-line { font-size:16px; margin:6px 0 8px; overflow-wrap:anywhere; }
+.dialogue-copy .panel-buttons { margin-top:auto; flex-wrap:wrap; }
+.dialogue-copy .panel-buttons > * { flex-basis:100%; padding-inline:7px; }
 .panel.key { color:#4c2e25; padding:18px 17px; background:#fff2dce8; border-color:#fff5dc; text-align:center; box-shadow:0 0 0 6px #ffd4a644,0 15px 66px #a9593366; animation:key-appear 340ms ease-out both; }
 .key .panel-head { justify-content:center; margin-bottom:8px; }
 .key .panel-head p { font-size:13px; color:#855139; }

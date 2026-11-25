@@ -1,4 +1,4 @@
-import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, playerOutfits, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places, campusBuildings, campusLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
@@ -37,6 +37,11 @@ export function dialogueLines(source, personal) {
   });
 }
 
+export function dialogueCard(name,line,buttons) {
+  return `<div class="dialogue-layout"><div class="dialogue-portrait" aria-hidden="true"><canvas width="224" height="284"></canvas><img alt="" hidden></div>
+    <div class="dialogue-copy">${head('대화',name)}<p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
+}
+
 function financeField(key, amount) {
     const {label,warning}=financeFields[key];
     const stored=amount===null ? null : BigInt(amount);
@@ -56,6 +61,11 @@ function licenseField(license,disabled=false) {
   return `<label class="license-field">운전면허<select name="license" ${disabled?'disabled':''}>${licenseOptions.map(value=>`<option ${license===value?'selected':''}>${value}</option>`).join('')}</select></label>`;
 }
 
+function outfitField(current) {
+  return `<label>옷차림<select name="playerOutfit">${Object.entries(playerOutfits).map(([key,label])=>
+    `<option value="${key}" ${key===current?'selected':''}>${label}</option>`).join('')}</select></label>`;
+}
+
 function identity() {
   const sample = defaultProfile();
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
@@ -65,7 +75,7 @@ function identity() {
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
-    ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${select('coat','옷',[['sage','청록'],['lilac','연보라'],['oat','크림'],['blue','회청색']])}</div>
+    ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(sample.playerOutfit)}</div>
     ${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
 }
 
@@ -161,7 +171,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${state.mobility.hours?`<article>게임 시간 · ${state.mobility.hours}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${button('내 옷차림','edit-outfit')}${state.mobility.hours?`<article>게임 시간 · ${state.mobility.hours}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
   else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -248,6 +258,7 @@ export function overlayContent(state, panel, map) {
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity();
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
+  if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
   if (kind === 'card') return cardPanel(state,panel);
@@ -257,7 +268,8 @@ export function overlayContent(state, panel, map) {
     const [speaker,line] = panel.lines[panel.index];
     const name = speaker === 'me' ? state.personal.name : npcName(speaker);
     const picks = panel.index === panel.lines.length-1 && panel.choices;
-    return `${head('대화',name)}<p class="dialogue-line">${esc(line)}</p>${picks ? footer(...picks.map(([text],i)=>button(text,'choice',i,i===0))) : footer(button(panel.index === panel.lines.length-1?'계속':'다음','next-line','',true))}`;
+    return dialogueCard(name,line,picks ? picks.map(([text],i)=>button(text,'choice',i,i===0))
+      : [button(panel.index === panel.lines.length-1?'계속':'다음','next-line','',true)]);
   }
   if (kind === 'key') return `<div class="key-spark" aria-hidden="true"><svg viewBox="0 0 96 74" width="96" height="74" fill="none"><path d="M30 43a14 14 0 1 1 12 7l-9 9-7-1-1 6-11 1 1-11 16-14" fill="#e3a365" stroke="#814e39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="45" cy="35" r="5" fill="#ffe9bc" stroke="#814e39" stroke-width="2"/><path d="M68 12v13m-6-6h12M75 40v9m-4.5-4.5h9M21 15v9m-4.5-4.5h9M55 56l4 4" stroke="#ac693f" stroke-width="2.5" stroke-linecap="round"/></svg></div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;

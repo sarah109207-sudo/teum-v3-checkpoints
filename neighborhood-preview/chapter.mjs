@@ -12,7 +12,7 @@ export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmC
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
 export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스템';
-const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', monthlyIncome: null, assets: null, license:'모름' };
+const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', playerOutfit:'cardigan', monthlyIncome: null, assets: null, license:'모름' };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
 const newRentCheck = () => ({ noticeRead:false, answers:{} });
 const mapVersion='jochiwon-osm-1';
@@ -22,6 +22,7 @@ function spawnAt(place) {
 }
 export const coats = { sage: '#638582', lilac: '#92829d', oat: '#ba9d85', blue: '#72929f' };
 export const faces = { basic:'기본', glasses:'안경', freckles:'주근깨' };
+export const playerOutfits = {cardigan:'니트 · 가디건',windbreaker:'후드 · 바람막이'};
 
 function wonOrUnknown(amount) {
   if (typeof amount === 'string' && /^(?:0|[1-9][0-9]*)$/.test(amount)) {
@@ -39,6 +40,7 @@ export function normalizeProfile(input) {
     schoolYear:['1','2','3','4'].includes(String(values.schoolYear)) ? String(values.schoolYear) : '모름',
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
     face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
+    playerOutfit:Object.hasOwn(playerOutfits,values.playerOutfit) ? values.playerOutfit : base.playerOutfit,
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
 }
 

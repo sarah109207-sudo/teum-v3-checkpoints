@@ -262,7 +262,7 @@ export function createAvatar(parent, appearance = {}) {
     return { x:(left+right+2)/4, width:(Math.min(right,1)-Math.max(left,-1))/2, height:(Math.min(top,1)-Math.max(bottom,-1))/2 };
   }
 
-  function animate(delta, elapsed, moving, speaking = false, riding = null) {
+  function animate(delta, elapsed, moving, speaking = false, riding = null, {look=0,mood='neutral'} = {}) {
     if (helmet) helmet.visible=!!riding?.helmet;
     motion = T.MathUtils.damp(motion, moving&&!riding ? 1 : 0, 10, delta);
     gait += delta * 9.7 * motion;
@@ -270,9 +270,10 @@ export function createAvatar(parent, appearance = {}) {
     body.position.y = .776 + Math.sin(elapsed * 2.5) * .006 * (1 - motion) + Math.abs(wave) * .022 * motion;
     body.rotation.z = wave * .026 * motion;
     body.rotation.x = .063 * motion;
-    head.rotation.y = Math.sin(gait * .5) * .060 * motion;
+    head.rotation.y = Math.sin(gait * .5) * .060 * motion+look;
     head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
-    mouth.scale.y = speaking ? .008 + Math.abs(Math.sin(elapsed * 15)) * .011 : .004;
+    const surprise=mood==='surprise', smile=mood==='smile';
+    mouth.scale.y = surprise ? 2.8 : smile ? 1.3 : speaking ? .85+Math.abs(Math.sin(elapsed * 15))*.85 : 1;
     if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
@@ -292,7 +293,7 @@ export function createAvatar(parent, appearance = {}) {
       legs.forEach(({hip,knee,shoe},i)=>{hip.rotation.x=i ? .27 : -.13;knee.rotation.x=.18;shoe.rotation.x=-.12;});
     }
     const blink = elapsed % 4.25;
-    for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : 1;
+    for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : surprise ? 1.22 : smile ? .54 : 1;
   }
 
   return { root, animate, projectedBounds };
