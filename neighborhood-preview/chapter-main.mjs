@@ -4,13 +4,15 @@ import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
 import { crossingGates, occupiedCrossings, yieldDistance } from './crossings.mjs';
-import { clearWalking, pedestrianRun, rightLane, scooterLaunch, scooterRoute, scooterSurface, sidewalkPoint, streetAt, walkingRoute } from './street-access.mjs';
+import { pedestrianRun, rightLane, scooterLaunch, scooterRoute, scooterSurface, sidewalkPoint, slowsScooter, streetAt, surfaceUnder, walkingRoute } from './street-access.mjs';
+import { nearestOpen, terrainStep } from './terrain.mjs';
+import { groundFeedback } from './ground-feedback.mjs';
 import { onSegment } from './osm-navigation.mjs';
 import { drawBase } from './osm-map.mjs';
 import { createMobilityProps, scooter } from './mobility-scene.mjs';
 import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, busSpeed, busStops, checkRoadRisk, collectHelmet, encounterPatrol,
   hireScooter, leaveHospital, leaveScooter, patrolRange, roadAccident, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
-import { byPlace, campusBuildings, districtOf, groundHeight, insidePlaces, places, points, professorPlace, walkPoint, walkSpeed, worldBounds } from './town.mjs';
+import { byPlace, campusBuildings, districtOf, groundHeight, insidePlaces, places, points, professorPlace, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
@@ -31,6 +33,7 @@ let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,65);
 const street = osmStreetScene(), interiors = new Map();
+const groundEffects=groundFeedback(street);
 const mobilityProps=createMobilityProps(street);
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
@@ -89,6 +92,7 @@ let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let keyTimer, openingTimer, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
 let roadEntry=false, roadSeconds=0, nextRisk=0, recoveryUntil=0, hornAt=-Infinity, gaveHorn=false, hornCount=0, streetMessageTimer;
+let moveBlock='';
 const streetNotice=$('#street-notice');
 const labels=$('#building-labels');
 const campusLabels=new Map();
@@ -133,9 +137,11 @@ try {
   if (raw) game=readSave(raw);
 } catch { /* Unreadable or disabled storage can start a new session. */ }
 if (game) {
-  position.set(game.position[0],groundHeight(...game.position),game.position[1]);
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
   view=place?'inside':'overhead';
+  const [x,z]=game.position;
+  if(place||game.mobility.ride?.type==='bus')position.set(x,groundHeight(x,z),z);
+  else setWalkPosition(x,z);
   meters=Number(game.meters)||0;
   if (game.mobility.ride?.type==='bus') setBusTrip(game.mobility.ride);
 }
@@ -198,6 +204,11 @@ function destinationFor(target) {
   if (point.place==='street') return {x:point.at[0],z:point.at[2]};
   const named=byPlace[point.place];
   return {x:named.doorX,z:named.doorZ};
+}
+
+function setWalkPosition(x,z) {
+  const safe=nearestOpen({x,z})??{x:byPlace.home.doorX,z:byPlace.home.doorZ};
+  position.set(safe.x,groundHeight(safe.x,safe.z),safe.z);
 }
 
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
@@ -739,7 +750,7 @@ function enter(id) {
 function leave() {
   if (view!=='inside') return;
   const origin=byPlace[place];
-  position.set(origin.doorX,groundHeight(origin.doorX,origin.doorZ),origin.doorZ);
+  setWalkPosition(origin.doorX,origin.doorZ);
   player.root.rotation.y=origin.angle;
   place='';view=outsideView;angleSnap=true;priorNear='';
   if (view==='shoulder') shoulder=Math.PI;
@@ -815,7 +826,8 @@ function stride(delta) {
     dz+=stick.y*Math.cos(angle)-stick.x*Math.sin(angle);
   }
   const riding=rideType()==='scooter';
-  const speed=walkSpeed*delta*(riding?scooterSpeedMultiplier:1);
+  const ground=surfaceUnder(position.x,position.z);
+  const speed=walkSpeed*delta*(riding?scooterSpeedMultiplier:1)*(riding&&slowsScooter(ground) ? .5 : 1);
   if (dx||dz) {
     cancelMount();
     walkPath=[];
@@ -827,12 +839,10 @@ function stride(delta) {
       const scale=Math.min(1,speed/Math.hypot(dx,dz));dx*=scale;dz*=scale;
     }
   }
-  let x=position.x+dx,z=position.z+dz;
-  if (!clearWalking(x,z)) {
-    x=clearWalking(x,position.z)?x:position.x;
-    z=clearWalking(x,z)?z:position.z;
-  }
   if (pendingMount&&!walkPath.length) mountScooter(pendingMount.helmet);
+  if(!dx&&!dz)return false;
+  const {x,z,blocked}=terrainStep(position.x,position.z,dx,dz);
+  moveBlock ||= blocked;
   const moved=Math.hypot(x-position.x,z-position.z);
   if (moved>.0001||(riding&&(dx||dz))) {
     const facing=riding ? Math.atan2(dx,dz) : Math.atan2(x-position.x,z-position.z);
@@ -843,6 +853,7 @@ function stride(delta) {
   if (moved>.0001) {
     const start=[position.x,position.z];
     position.set(x,groundHeight(x,z),z);
+    groundEffects.pass(position,moved,ground,riding,audioContext,!reduced.matches);
     if (riding) {
       const type=scooterSurface(start,[x,z]);
       game.mobility.ride.distance+=moved;
@@ -947,6 +958,7 @@ function tick(t) {
   if (frozen) { requestAnimationFrame(tick); return; }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const steps=Math.max(1,Math.ceil(delta/.05));
+  moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
   const occupied=view==='inside' ? null : pedestrianTraffic(delta);
@@ -988,6 +1000,7 @@ function tick(t) {
     playerScooter.position.y=-.155;
     player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null);
     animateResidents(delta,elapsed);
+    groundEffects.update(delta);
     if ((mounted||ridingBus)&&t>nextRideSave) {save();nextRideSave=t+1700;}
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
   }
@@ -1015,6 +1028,8 @@ function tick(t) {
   }
   if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=statusLine();$('#place').textContent=districtOf(position.x,position.z);}nextMap=t+210; }
   root.dataset.walking=String(moving);root.dataset.position=`${position.x.toFixed(2)},${position.z.toFixed(2)}`;
+  root.dataset.moveBlock=moveBlock;
+  root.dataset.ground=view==='inside'?'inside':surfaceUnder(position.x,position.z);
   root.dataset.meters=meters.toFixed(2);
   root.dataset.frameMs=fpsAverage.toFixed(1);
   requestAnimationFrame(tick);
@@ -1196,10 +1211,7 @@ surface.addEventListener('pointerup',event=>{
   ray.setFromCamera(pointer,camera);
   const clicked=ray.ray.intersectPlane(floor,new T.Vector3());
   if(clicked){
-    clicked.x=T.MathUtils.clamp(clicked.x,worldBounds.left,worldBounds.right);clicked.z=T.MathUtils.clamp(clicked.z,worldBounds.back,worldBounds.front);
-    const location=streetAt(clicked.x,clicked.z);
-    const to=location.type==='outside'?walkPoint(clicked.x,clicked.z,9):{x:clicked.x,z:clicked.z};
-    if(to)beginWalk(to);
+    beginWalk({x:clicked.x,z:clicked.z});
   }
 });
 surface.addEventListener('pointercancel',()=>{gesture=null;});

@@ -1,0 +1,32 @@
+[
+  {
+    "area": "고려대 세종캠퍼스",
+    "seconds": 30.03,
+    "meters": 225.54,
+    "frames": 602,
+    "surfaces": [
+      "grass",
+      "parking",
+      "paved"
+    ],
+    "actualObstacleContacts": {
+      "wall": 4
+    },
+    "unexpectedStops": 0
+  },
+  {
+    "area": "모과빛 원룸 골목",
+    "seconds": 30,
+    "meters": 152.42,
+    "frames": 369,
+    "surfaces": [
+      "grass",
+      "parking",
+      "paved"
+    ],
+    "actualObstacleContacts": {
+      "wall": 29
+    },
+    "unexpectedStops": 0
+  }
+]

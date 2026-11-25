@@ -2,7 +2,8 @@ import { block, clay, group, oval } from './model.mjs';
 import { distance, onSegment, osm } from './osm-navigation.mjs';
 import { box, ellipsoid, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
-import { clearWalking, rightLane } from './street-access.mjs';
+import { onStreetNetwork, rightLane } from './street-access.mjs';
+import { registerFlowerbed } from './terrain.mjs';
 import { crossings, crossingGates, yieldDistance } from './crossings.mjs';
 import { followRoute, routeMeasure } from './street-motion.mjs';
 
@@ -29,6 +30,9 @@ function lamp(buffer,x,z,nx,nz) {
 function flowerbed(buffer,x,z,nx,nz,seed) {
   const at=(a,y,b)=>[x+a*nz+b*nx,y,z-a*nx+b*nz];
   box(buffer,at,0,.125,0,1.08,.25,.49,'#af9277');
+  registerFlowerbed([[-.54,-.245],[.54,-.245],[.54,.245],[-.54,.245]].map(([a,b])=>{
+    const [px,,pz]=at(a,0,b);return [px,pz];
+  }));
   for(let i=0;i<5;i++) {
     const [px,,pz]=at((i-2)*.19,0,seed%2 ? .038 : -.038);
     ellipsoid(buffer,px,.27,pz,.15,.13,.17,canopy[i],true);
@@ -63,7 +67,7 @@ export function greenVerge(tileAt,clear) {
         const a=j/7*Math.PI*2+i, scale=1+Math.sin(j*3+i)*.16;
         return [x+Math.cos(a)*rw*scale,z+Math.sin(a)*rd*scale];
       });
-      if ([[x,z],...ring].some(p=>!clear(p)||clearWalking(...p))) continue;
+      if ([[x,z],...ring].some(p=>!clear(p)||onStreetNetwork(...p))) continue;
       const tile=tileAt([x,z]);
       polygon(tile.ground,ring,-.010,greens[i%greens.length]);
       if (i%13===3) flowerbed(tile.streetDecor,x,z,0,1,i);
@@ -85,7 +89,7 @@ export function decorAlongRoads(tileAt,clear) {
       for(const side of [-1,1]) {
         const nx=-dz*side,nz=dx*side, offset=width/2+.76;
         const at=[x+nx*offset,z+nz*offset];
-        if(clearWalking(...at)||!clear(at))continue;
+        if(onStreetNetwork(...at)||!clear(at))continue;
         const key=Math.floor(at[0]/3.2)+'/'+Math.floor(at[1]/3.2);
         if(occupied.has(key))continue;
         const tile=tileAt(at);

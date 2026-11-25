@@ -7,6 +7,7 @@ import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell }
 import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
 import { streetLayout } from './street-layout.mjs';
 import { centerlines } from './street-markings.mjs';
+import { railWidth, waterWidth } from './terrain.mjs';
 
 const tileSize=16;
 const materials={
@@ -139,7 +140,11 @@ export function osmStreetScene() {
     flatPolygon(base,ring,-.021,ring===osm.landmarks.campus.outline?'#adc09e':'#9ebecc');
     scene.add(makeMesh(base,mat,false));
   }
-  for(const line of osm.waters)pieces(line,(batch,a,b)=>ribbon(batch,a,b,1.35,-.006,-.006,'#89aaa8',.10));
+  const terrainColors={grass:'#a8bd8a',dirt:'#c7ae90',field:'#bba286',parking:'#b9b2a7',flowerbed:'#b69379'};
+  const groundPatches=makeBatch();
+  for(const [kind,ring] of osm.terrain??[])flatPolygon(groundPatches,ring,-.017,terrainColors[kind]);
+  if(groundPatches.xyz.length)scene.add(makeMesh(groundPatches,mat,false));
+  for(const line of osm.waters)pieces(line,(batch,a,b)=>ribbon(batch,a,b,waterWidth,-.006,-.006,'#89aaa8',.10));
   for(const {kind,width,grade,line,surface} of streetLayout) {
     const arterial=['primary','secondary','tertiary'].includes(kind);
     const road=surface==='road';
@@ -177,7 +182,7 @@ export function osmStreetScene() {
   }
   for(const line of osm.rails)pieces(line,(batch,a,b)=>{
     const y=railHeight(a[1]),Y=railHeight(b[1]);
-    ribbon(batch,a,b,.84,y-.08,Y-.08,'#a59683');
+    ribbon(batch,a,b,railWidth,y-.08,Y-.08,'#a59683');
     const len=distance(a,b);
     if(!len)return;
     const [nx,nz]=[-(b[1]-a[1])/len,(b[0]-a[0])/len];
@@ -336,6 +341,7 @@ export function osmStreetScene() {
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
   scene.userData.update=(x,z,radius,delta,occupied,pedestrian)=>{
+    if(Math.max(Math.abs(land.position.x-x),Math.abs(land.position.z-z))>240)land.position.set(x,-.047,z);
     if(Math.hypot(x-lastX,z-lastZ)>5||radius!==lastRadius) {
       lastX=x;lastZ=z;lastRadius=radius;
       const economical=radius<44;

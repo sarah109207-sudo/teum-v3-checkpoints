@@ -1,6 +1,7 @@
-import { distance, isWalkable, onSegment, pathBetween, worldBounds } from './osm-navigation.mjs';
+import { distance, isWalkable, localGroundPath, onSegment, pathBetween, walkPoint, worldBounds } from './osm-navigation.mjs';
 import { streetLayout } from './street-layout.mjs';
 import { crossingsAt } from './crossings.mjs';
+import { groundSurface, nearestOpen, obstructionBetween, terrainObstacle } from './terrain.mjs';
 
 const cellSize=7;
 const grid=new Map();
@@ -68,7 +69,11 @@ export function streetAt(x,z) {
     roadGrade:road?.way.grade??0,roadKind:road?.way.kind};
 }
 
-export function clearWalking(x,z) {
+export const clearWalking=(x,z)=>!terrainObstacle(x,z);
+export const surfaceUnder=(x,z)=>groundSurface(x,z,streetAt(x,z).type!=='outside');
+export const slowsScooter=surface=>surface==='grass'||surface==='flowerbed';
+
+export function onStreetNetwork(x,z) {
   if (!inBounds(x,z)) return false;
   const street=streetAt(x,z);
   return street.pedestrian||street.ride||isWalkable(x,z);
@@ -133,12 +138,33 @@ export function pedestrianRun(start,end) {
 }
 
 export function walkingRoute(start,end) {
-  const a=point(start),b=point(end),length=distance(a,b);
-  if (length<3.5&&along(a,b,clearWalking)) return [end];
-  if (length<16&&safePedestrianRun([a,b])) return [end];
-  const foot=pathBetween(start,end,{mode:'foot',radius:1.15});
-  if (foot.length&&safePedestrianRun([point(start),...foot.map(point)])) return foot;
-  return pathBetween(start,end);
+  end=nearestOpen(end);
+  if(!end)return [];
+  const local=localGroundPath(start,end,obstructionBetween);
+  if(local.length)return local;
+  const from=walkPoint(start.x,start.z,34),to=walkPoint(end.x,end.z,34);
+  if(!from||!to)return [];
+  const path=pathBetween(from,to);
+  if(!path.length)return [];
+  const first=connectWalkSegments(start,[...path,end]);
+  if(first.length)return first;
+  const alternate=pathBetween(from,to,{permit:(a,b)=>!obstructionBetween(a,b)});
+  return alternate.length ? connectWalkSegments(start,[...alternate,end]) : [];
+}
+
+function connectWalkSegments(start,path) {
+  const result=[];
+  let current=start;
+  for(const node of path) {
+    const next=nearestOpen(node);
+    if(!next)return [];
+    if(distance(point(current),point(next))<.02)continue;
+    const detour=localGroundPath(current,next,obstructionBetween);
+    if(!detour.length)return [];
+    result.push(...detour);
+    current=next;
+  }
+  return result;
 }
 
 export function scooterLaunch(x,z,radius=9) {
@@ -166,7 +192,8 @@ export function scooterRoute(start,end) {
   if (!to) return [];
   const route=pathBetween(start,to,{mode:'scooter',radius:1.25});
   const points=[start,...route];
-  return points.slice(1).every((p,i)=>along(point(points[i]),point(p),(x,z)=>streetAt(x,z).ride)) ? route : [];
+  return points.slice(1).every((p,i)=>!obstructionBetween(point(points[i]),point(p))&&
+    along(point(points[i]),point(p),(x,z)=>streetAt(x,z).ride)) ? route : [];
 }
 
 export function rightLane(at,offset,sign=1,halfWidth=.30) {

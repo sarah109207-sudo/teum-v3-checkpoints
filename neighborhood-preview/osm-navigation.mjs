@@ -61,7 +61,7 @@ export function onSegment(p,a,b) {
   return {point:[a[0]+dx*t,a[1]+dz*t],t};
 }
 
-function nearestEdge(p,radius,edges=grid) {
+function nearestEdge(p,radius,edges=grid,permit) {
   let best=null, bestDistance=radius;
   const span=Math.ceil(radius/gridSize);
   const seen=new Set();
@@ -70,7 +70,7 @@ function nearestEdge(p,radius,edges=grid) {
       if(seen.has(edge))continue;
       seen.add(edge);
       const {point,t}=onSegment(p,edge.a,edge.b),d=distance(point,p);
-      if(d<bestDistance){bestDistance=d;best={edge,point,t};}
+      if(d<bestDistance&&(!permit||permit(edge.a,edge.b))){bestDistance=d;best={edge,point,t};}
     }
   }
   return best;
@@ -112,15 +112,61 @@ function dequeue(queue) {
   return first;
 }
 
+// A short detour off the street graph, around an actual map obstacle.
+export function localGroundPath(start,end,obstruction) {
+  const a=[start.x,start.z], b=[end.x,end.z];
+  if(!obstruction(a,b))return [end];
+  const length=distance(a,b);
+  if(length>36)return [];
+  const spacing=.75, padding=Math.min(8,4+length*.19);
+  const origin=[Math.min(a[0],b[0])-padding,Math.min(a[1],b[1])-padding];
+  const cols=Math.ceil((Math.abs(a[0]-b[0])+2*padding)/spacing)+1;
+  const rows=Math.ceil((Math.abs(a[1]-b[1])+2*padding)/spacing)+1;
+  const startId=cols*rows, goal=startId+1;
+  const point=id=>id===startId?a:id===goal?b:[origin[0]+id%cols*spacing,origin[1]+Math.floor(id/cols)*spacing];
+  const costs=new Float64Array(goal+1).fill(Infinity), parents=new Int32Array(goal+1).fill(-1);
+  const queue=[];
+  const visit=(id,at,prior,cost)=>{
+    const next=point(id), weight=cost+distance(at,next);
+    if(weight>=costs[id]||obstruction(at,next))return;
+    costs[id]=weight;parents[id]=prior;
+    enqueue(queue,[weight+distance(next,b),id,weight]);
+  };
+  costs[startId]=0;enqueue(queue,[length,startId,0]);
+  while(queue.length) {
+    const [,id,cost]=dequeue(queue);
+    if(cost!==costs[id])continue;
+    if(id===goal) {
+      const route=[];
+      for(let node=id;node!==startId;node=parents[node])route.push(point(node));
+      const ordered=route.reverse(), result=[];
+      let at=a;
+      for(let i=0;i<ordered.length;i++){
+        while(i+1<ordered.length&&!obstruction(at,ordered[i+1]))i++;
+        at=ordered[i];result.push({x:at[0],z:at[1]});
+      }
+      return result;
+    }
+    const at=point(id);
+    if(distance(at,b)<4)visit(goal,at,id,cost);
+    const x=Math.round((at[0]-origin[0])/spacing),z=Math.round((at[1]-origin[1])/spacing);
+    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++) {
+      const nx=x+dx,nz=z+dz;
+      if(nx>=0&&nx<cols&&nz>=0&&nz<rows)visit(nz*cols+nx,at,id,cost);
+    }
+  }
+  return [];
+}
+
 export function vehiclePoint(x,z) {
   const stop=nearestEdge([x,z],6,vehicleGrid);
   return stop ? {x:stop.point[0],z:stop.point[1]} : null;
 }
 
-export function pathBetween(start,end,{vehicle=false,mode='all',radius=12}={}) {
+export function pathBetween(start,end,{vehicle=false,mode='all',radius=12,permit}={}) {
   const [edges,links]=vehicle ? [vehicleGrid,vehicleNeighbors]
     : mode==='foot' ? [footGrid,footNeighbors] : mode==='scooter' ? [scooterGrid,scooterNeighbors] : [grid,neighbors];
-  const from=nearestEdge([start.x,start.z],radius,edges),to=nearestEdge([end.x,end.z],radius,edges);
+  const from=nearestEdge([start.x,start.z],radius,edges,permit),to=nearestEdge([end.x,end.z],radius,edges,permit);
   if(!from||!to||(mode==='all'&&!vehicle&&!isWalkable(end.x,end.z)))return [];
   if(from.edge===to.edge) return [{x:from.point[0],z:from.point[1]},{x:to.point[0],z:to.point[1]},end];
   const goal=osm.nodes.length;
@@ -145,7 +191,7 @@ export function pathBetween(start,end,{vehicle=false,mode='all',radius=12}={}) {
       return points.reverse().map(([x,z])=>({x,z})).concat(end);
     }
     if(costs.has(id))invite(goal,cost+costs.get(id),id);
-    for(const [adj,len] of links[id])invite(adj,cost+len,id);
+    for(const [adj,len] of links[id])if(!permit||permit(osm.nodes[id],osm.nodes[adj]))invite(adj,cost+len,id);
   }
   return [];
 }

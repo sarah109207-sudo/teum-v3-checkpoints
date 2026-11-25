@@ -138,6 +138,20 @@ def outer_rings(relation, ways):
             rings.append(ring)
     return rings
 
+def ground_kind(attrs):
+    landuse, natural, leisure, material = (attrs.get(k) for k in ('landuse','natural','leisure','surface'))
+    if landuse == 'flowerbed' or natural == 'flowerbed' or leisure == 'flowerbed':
+        return 'flowerbed'
+    if attrs.get('amenity') == 'parking' and attrs.get('parking') not in ('underground','multi-storey'):
+        return 'parking'
+    if leisure in ('pitch','track'):
+        return 'grass' if material == 'grass' else 'field'
+    if landuse in ('grass','meadow','recreation_ground') or natural == 'grassland' or leisure == 'garden':
+        return 'grass'
+    if material in ('dirt','earth','ground','gravel','sand','fine_gravel','compacted'):
+        return 'dirt'
+    return None
+
 def emit(source, output):
     root, nodes, ways = parse(source)
     def points(refs):
@@ -146,7 +160,7 @@ def emit(source, output):
         return attrs.get('name:ko') or attrs.get('name') or ''
     def visible_refs(refs):
         return all(ref in nodes for ref in refs) and any(inside(nodes[ref][0],12) for ref in refs)
-    buildings, roads, rails, waters, crossing, islands, crosswalks = [], [], [], [], [], [], []
+    buildings, roads, rails, waters, crossing, islands, crosswalks, terrain = [], [], [], [], [], [], [], []
     by_id = {}
     graph = defaultdict(list)
     rail_segments=[(a,b) for refs,t in ways.values() if t.get('railway')=='rail' and visible_refs(refs)
@@ -176,6 +190,9 @@ def emit(source, output):
             waters.append(points(refs))
         if ring and t.get('natural')=='water':
             islands.append(points(refs[:-1]))
+        ground = ground_kind(t)
+        if ring and ground:
+            terrain.append([ground,points(refs[:-1])])
         width, kind = width_and_type(t)
         if not width:
             continue
@@ -205,11 +222,21 @@ def emit(source, output):
             graph[b].append((a,width,grade))
     for relation in root.findall('relation'):
         t=tags(relation)
-        if t.get('type')!='multipolygon' or t.get('building') in (None,'no'):
+        if t.get('type')!='multipolygon':
             continue
-        for index,refs in enumerate(outer_rings(relation,ways)):
-            if visible_refs(refs):
-                buildings.append([relation.get('id')+'r'+str(index),*height(t),points(refs[:-1]),t.get('building')])
+        ground = ground_kind(t)
+        building = t.get('building') not in (None,'no')
+        water = t.get('natural') == 'water'
+        if ground or building or water:
+            for index,refs in enumerate(outer_rings(relation,ways)):
+                if not visible_refs(refs):
+                    continue
+                if water:
+                    islands.append(points(refs[:-1]))
+                if ground:
+                    terrain.append([ground,points(refs[:-1])])
+                if building:
+                    buildings.append([relation.get('id')+'r'+str(index),*height(t),points(refs[:-1]),t.get('building')])
 
     # Retain disconnected pedestrian segments for rendering. Routing uses the
     # connected component which contains the signed railway-station entrance.
@@ -246,7 +273,7 @@ def emit(source, output):
                  if inside(p) and t.get('highway')=='bus_stop' and display_name(t)]
     data={'origin':ORIGIN,'scale':SCALE,'metersPerDegree':[LAT,LON],'bounds':BOUNDS,'landmarks':landmarks,
           'buildings':buildings,'roads':roads,'rails':rails,'waters':waters,'waterAreas':islands,'crossings':crossing,
-          'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops,'crosswalks':crosswalks}
+          'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops,'crosswalks':crosswalks,'terrain':terrain}
     campus_names = json.loads((Path(__file__).parent/'teum-campus-names.json').read_text(encoding='utf8'))['buildings']
     named_buildings = {display_name(t):i for i,(_,t) in ways.items() if i in by_id and display_name(t)}
     data['campusNames'] = [[item['name'], named_buildings.get(item['name'])] for item in campus_names]
