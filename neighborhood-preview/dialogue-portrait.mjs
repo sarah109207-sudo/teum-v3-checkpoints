@@ -6,7 +6,7 @@ import { points } from './town.mjs';
 
 export function dialogueMood(line) {
   if(/어라|헉|잠깐|설마|진짜로|왜 이래|떴어[?!]|어쩌/.test(line))return 'surprise';
-  if(/고마|좋아|다행|반갑|웃|ㅋㅋ|좋지|해냈|고생했/.test(line))return 'smile';
+  if(/고마|좋아|다행|반갑|웃|하하|ㅋㅋ|좋지|해냈|고생했/.test(line))return 'smile';
   return 'neutral';
 }
 

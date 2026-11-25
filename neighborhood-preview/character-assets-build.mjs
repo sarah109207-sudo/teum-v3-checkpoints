@@ -59,7 +59,11 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
     projection={...JSON.parse(outline),map:'data:image/webp;base64,'+map.toString('base64')};
     if(rear)projection.rear='data:image/png;base64,'+rear.toString('base64');
   }
-  return JSON.stringify({face,portraits,model,projection}).replaceAll('<','\\u003c');
+  const castRoot=resolve(root,'cast');
+  const castSpec=await asset(resolve(castRoot,'cast.json'));
+  const cast=castSpec?{...JSON.parse(castSpec),'map':'data:image/webp;base64,'+
+    (await asset(resolve(castRoot,'atlas.webp'),true)).toString('base64')}:null;
+  return JSON.stringify({face,portraits,model,projection,cast}).replaceAll('<','\\u003c');
 }
 
 export const characterSignature=json=>createHash('sha256').update(json).digest('hex');

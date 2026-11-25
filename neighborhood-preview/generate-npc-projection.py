@@ -1,0 +1,158 @@
+"""Compile the supplied character sheet into one texture and sculpted outlines."""
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
+
+# Source-space crops, figure center, and the first row of independently moving legs.
+FIGURES = {
+    "yuri": ((614, 87, 759, 478), 684, .52),
+    "taeo": ((1150, 86, 1281, 478), 1214, .56),
+    "minji": ((149, 78, 269, 478), 207, .56),
+    "landlord": ((798, 605, 953, 1001), 872, .54),
+    "prof": ((950, 579, 1110, 1001), 1024, .56),
+    "grandma": ((1174, 620, 1323, 1001), 1248, .92),
+    "elder": ((1316, 588, 1490, 1001), 1395, .52),
+    "youngWoman": ((413, 605, 571, 1000), 501, .52),
+    "youngMan": ((573, 578, 720, 1001), 642, .57),
+    "girl": ((54, 663, 226, 997), 141, .70),
+    "boy": ((218, 639, 349, 997), 283, .62),
+    "classmate": ((898, 86, 1031, 478), 964, .57),
+}
+
+
+def isolate(image, box, center):
+    rgb = np.asarray(image.crop(box), dtype=np.int16)
+    height, width = rgb.shape[:2]
+    y, x = np.indices((height, width))
+    paper = np.array([236, 229, 230])
+    score = np.linalg.norm(rgb - paper, axis=2)
+    warmth = rgb[:, :, 0] - rgb[:, :, 2]
+    # Soft contact shadows are nearly as neutral as the paper at the soles.
+    last_rows = y > height * .91
+    figure = (score > 15) & (~last_rows | (warmth > 15) | (rgb.min(axis=2) < 155))
+    # Cut along the narrow gap where figures on the same row nearly touch.
+    if box[0] == 614:
+        figure &= (x + box[0] >= np.interp(y + box[1], [87, 195, 242, 315, 477], [614, 621, 625, 621, 614]))
+    if box[0] == 149:
+        figure &= (x + box[0] >= np.interp(y + box[1], [78, 196, 212, 283, 330, 477], [149, 151, 156, 156, 149, 149]))
+        figure &= (x + box[0] <= np.interp(y + box[1], [78, 195, 216, 242, 278, 477], [269, 261, 259, 261, 268, 269]))
+    if box[0] == 1150:
+        figure &= (x + box[0] >= np.interp(y + box[1], [86, 203, 224, 293, 326, 477], [1150, 1151, 1156, 1156, 1150, 1150]))
+        figure &= (x + box[0] <= np.interp(y + box[1], [86, 195, 219, 299, 335, 477], [1280, 1278, 1276, 1276, 1280, 1280]))
+    if box[0] == 898:
+        figure &= (x + box[0] >= np.interp(y + box[1], [86, 198, 221, 318, 345, 477], [898, 900, 904, 904, 898, 898]))
+    if box[0] == 1316:
+        figure &= (x + box[0] >= np.interp(y + box[1], [588, 710, 773, 840, 1001], [1320, 1321, 1316, 1316, 1316]))
+    mask = Image.fromarray(figure.astype('uint8') * 255).copy()
+    seed = (center - box[0], round(height * .18))
+    ImageDraw.floodfill(mask, seed, 200)
+    body = np.asarray(mask) == 200
+    if body.sum() < width * height * .18:
+        raise ValueError(f"Cannot isolate figure {box}")
+    # Close pinholes in fabric without filling the gap between the ankles.
+    solid = Image.fromarray(body.astype('uint8') * 255).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
+    padded = ImageOps.expand(solid, border=1, fill=0)
+    ImageDraw.floodfill(padded, (0, 0), 127)
+    return rgb.astype('uint8'), np.asarray(padded)[1:-1, 1:-1] != 127
+
+
+def bands(mask, start, end):
+    lines = [y for y in range(start, end) if mask[y].any()]
+    rows = []
+    for y in sorted({lines[0], lines[-1], *lines[::4]}):
+        x = np.flatnonzero(mask[y])
+        rows.append([y, max(0, int(x[0])-1), min(mask.shape[1]-1, int(x[-1])+1)])
+    return rows
+
+
+def edge_colors(rgb, mask):
+    """Remove background color spill from the two-pixel texture margin."""
+    matte = Image.fromarray(mask.astype('uint8') * 255)
+    core = np.pad(np.asarray(matte.filter(ImageFilter.MinFilter(5))) > 0, 4)
+    colors = np.pad(rgb, ((4, 4), (4, 4), (0, 0)), mode='edge')
+    h, w = mask.shape
+    filled = core[4:4+h, 4:4+w].copy()
+    result = rgb.copy()
+    offsets = sorted(((dy, dx) for dy in range(-4, 5) for dx in range(-4, 5)),
+                     key=lambda step: step[0]**2 + step[1]**2)
+    for dy, dx in offsets:
+        source = np.s_[4+dy:4+dy+h, 4+dx:4+dx+w]
+        transfer = ~filled & core[source]
+        result[transfer] = colors[source][transfer]
+        filled |= transfer
+    return result
+
+
+def rear_colors(rgb, mask, name):
+    height, width = mask.shape
+    result = np.zeros_like(rgb, dtype=float)
+    for y, row in enumerate(mask):
+        side = np.flatnonzero(row)
+        if len(side):
+            left, right = side[0], side[-1]
+            t = np.clip((np.arange(width)-left)/max(1, right-left), 0, 1)[:, None]
+            a, b = rgb[y, min(left+5, right)], rgb[y, max(right-5, left)]
+            result[y] = a*(1-t) + b*t
+    extent = Image.fromarray(result.astype('uint8')).filter(ImageFilter.GaussianBlur(5))
+    result = np.asarray(extent).astype(float)
+    # A simple uninterrupted color for the back of the hair or cap. Small
+    # variations from the sheet survive without projecting the face there.
+    crown = np.s_[round(height*.04):round(height*.13), width//4:width*3//4]
+    crown_pixels = rgb[crown][mask[crown]]
+    if len(crown_pixels):
+        color = np.median(crown_pixels, axis=0)
+        y,x = np.indices(mask.shape)
+        long_hair = name in {'youngWoman','girl'}
+        hair_end = .44 if long_hair else .26
+        middle = np.clip(1-np.abs(x-width*.5)/(width*(.22 if long_hair else .43)),0,1)
+        strand = np.clip((height*hair_end-y)/(height*.07),0,1)*(.55+.40*middle)
+        shade = .92+.14*np.sin(np.pi*np.clip(x/width,0,1))-.05*y/height
+        result = result*(1-strand[...,None])+color*shade[...,None]*strand[...,None]
+    return Image.fromarray(np.uint8(np.clip(result,0,255)))
+
+
+def compile_sheet(source, target):
+    image = Image.open(source).convert('RGB')
+    atlas = Image.new('RGBA', (1536, 1308))
+    figures = {}
+    for i, (name, (box, center, split)) in enumerate(FIGURES.items()):
+        rgb, mask = isolate(image, box, center)
+        height, width = mask.shape
+        hip = round(height * split)
+        knee = round(hip + (height - hip) * .53)
+        axis = center - box[0]
+        alpha = Image.fromarray(mask.astype('uint8') * 255).filter(ImageFilter.GaussianBlur(.48))
+        rgb = edge_colors(rgb, mask)
+        front = Image.fromarray(rgb).convert('RGBA')
+        front.putalpha(alpha)
+        rear = rear_colors(rgb, mask, name).convert('RGBA')
+        rear.putalpha(alpha)
+        x, y = (i%4)*384+5, (i//4)*436+5
+        atlas.paste(front, (x, y))
+        atlas.paste(rear, (x+192, y))
+        left, right = mask.copy(), mask.copy()
+        left[:, axis+2:] = False
+        right[:, :axis-1] = False
+        legs = []
+        for side in (left, right):
+            legs.append(bands(side, hip-8, height))
+        figures[name] = {
+            "origin": [x, y], "axis": axis, "height": height, "hip": hip, "knee": knee,
+            "body": bands(mask, 0, hip+4), "legs": legs,
+            "scale": .70 if name in {"girl", "boy"} else .94 if name in {"grandma","elder"} else 1,
+        }
+    target.mkdir(parents=True, exist_ok=True)
+    atlas.save(target / 'atlas.webp', quality=95, method=6)
+    (target / 'cast.json').write_text(json.dumps({"atlas": atlas.size, "figures": figures}, separators=(',', ':')), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source', type=Path)
+    parser.add_argument('target', type=Path)
+    args = parser.parse_args()
+    compile_sheet(args.source, args.target)

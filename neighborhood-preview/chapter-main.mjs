@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createAvatar } from './avatar.mjs';
+import { createCastMember } from './projected-cast.mjs';
 import { createPlayerVisual } from './player-model.mjs';
 import { dialogueMood, portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
@@ -29,7 +29,9 @@ import { cameraPitch, clampZoom, coastOrbit, joystickOffset, nextZoom, normalize
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
   hiddenQuests, investigations, namedFriends, noteFailure, presentCard, readInternet, roomAt, roomLabel,
   spendTime, strengthen } from './depth-state.mjs';
-import { personalRoom, roomSpots } from './personal-room.mjs';
+import { cellUnder, personalRoom, roomSpots, updateRoomEdit } from './personal-room.mjs';
+import { cafeTable } from './cafe-table.mjs';
+import { cardHand } from './card-hand.mjs';
 import { impactSeverity, ragdollAt } from './incident-motion.mjs';
 import { chance } from '../simulation/rules.mjs';
 import { campusAction as applyCampusAction, campusLife, canSocialize, historyLine } from './campus-life.mjs';
@@ -77,24 +79,24 @@ glow.position.y=1.43;
 targetLight.add(glow,ring);
 street.add(targetLight);
 const ambient = [
-  { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
-  { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), place:byPlace.office, offset:[2,10], speed:.94 },
-  { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), place:byPlace.station, offset:[9,4], speed:.89 },
-  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, start:[-5.8,-3.2], offset:[-3.8,-5.2], speed:.88 },
-  { model:createAvatar(street,{coat:'#c8ad92',hair:'perm',shape:'round',mature:true,garment:'cardigan',trousers:'#7e7768'}), place:byPlace.office, offset:[-9,4], speed:.81 },
-  { model:createAvatar(street,{coat:'#a9b798',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#767982'}), place:byPlace.hall, offset:[7,10], speed:1.16 },
-  { model:createAvatar(street,{coat:'#b5a7b6',hair:'silver',shape:'round',mature:true,garment:'cardigan',trousers:'#706e67'}), place:byPlace.home, offset:[12,6], speed:.70 },
-  { model:createAvatar(street,{coat:'#d4b47b',hair:'long',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#67787e'}), place:byPlace.campus, start:[-7.1,-9.7], offset:[-5.1,-11.7], speed:1.05 },
-  { model:createAvatar(street,{coat:'#92aabd',hair:'parted',shape:'long',garment:'sweatshirt',trousers:'#686982'}), place:byPlace.campus, start:[4.6,-5.8], offset:[6.6,-7.8], speed:.96 },
-  { model:createAvatar(street,{coat:'#bb9586',hair:'long',garment:'cardigan',trousers:'#758588'}), place:byPlace.campus, start:[5.9,-9.7], offset:[7.9,-11.7], speed:.84 },
-  { model:createAvatar(street,{coat:'#c6a29b',hair:'bob',shape:'round',garment:'cardigan',trousers:'#6b7a6d'}), place:byPlace.station, offset:[-14,5], speed:.85 },
-  { model:createAvatar(street,{coat:'#b2bd91',hair:'long',garment:'shirt',gear:'backpack',trousers:'#727787'}), place:byPlace.home, offset:[1,-10], speed:1.09 },
-  { model:createAvatar(street,{coat:'#c7b098',hair:'silver',mature:true,garment:'shirt',trousers:'#747b76'}), place:byPlace.office, offset:[-5,7], speed:.82 },
-  { model:createAvatar(street,{coat:'#baa298',hair:'bob',garment:'sweatshirt',trousers:'#728282'}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
-  { model:createAvatar(street,{coat:'#94a29d',hair:'parted',garment:'shirt',gear:'backpack'}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
-  { model:createAvatar(street,{coat:'#bca88d',hair:'long',garment:'cardigan',trousers:'#687883'}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
-  { model:createAvatar(street,{coat:'#acb6c6',hair:'parted',shape:'long',garment:'shirt',gear:'backpack'}), place:byPlace.business, start:[1,4], offset:[-9,5], speed:.98 },
-  { model:createAvatar(street,{coat:'#bfaa9f',hair:'bob',garment:'cardigan',trousers:'#667575'}), place:byPlace.hall, start:[4,-5], offset:[8,-12], speed:.91 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
+  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.office, offset:[2,10], speed:.94 },
+  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.station, offset:[9,4], speed:.89 },
+  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.campus, start:[-5.8,-3.2], offset:[-3.8,-5.2], speed:.88 },
+  { model:createCastMember(street,'boy',{}, {shadow:false}), place:byPlace.office, offset:[-9,4], speed:.81 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.hall, offset:[7,10], speed:1.16 },
+  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.home, offset:[12,6], speed:.70 },
+  { model:createCastMember(street,'girl',{}, {shadow:false}), place:byPlace.campus, start:[-7.1,-9.7], offset:[-5.1,-11.7], speed:1.05 },
+  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.campus, start:[4.6,-5.8], offset:[6.6,-7.8], speed:.96 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.campus, start:[5.9,-9.7], offset:[7.9,-11.7], speed:.84 },
+  { model:createCastMember(street,'boy',{}, {shadow:false}), place:byPlace.station, offset:[-14,5], speed:.85 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.home, offset:[1,-10], speed:1.09 },
+  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.office, offset:[-5,7], speed:.82 },
+  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
+  { model:createCastMember(street,'girl',{}, {shadow:false}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
+  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.business, start:[1,4], offset:[-9,5], speed:.98 },
+  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.hall, start:[4,-5], offset:[8,-12], speed:.91 },
 ];
 for (const [index, actor] of ambient.entries()) {
   const {doorX,doorZ}=actor.place;
@@ -112,6 +114,7 @@ const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 let game, renderer, player, playerScooter, busTrip, pendingMount, busYielding=false;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let roomOpen=false,roomThird=false,roomScene,roomDraft,roomPlayer,roomFacing=0,roomTarget=null,roomNear='';
+let roomCell=null, datingScene;
 let coachKey='',coachNode,lastInput=performance.now(),questAt=lastInput,questHint='',hintGiven=false,npcCoach,nextLearning=0;
 let orbitLessonStart=0,zoomLessonStart=0;
 const roomPosition=new T.Vector3(0,0,1.69);
@@ -128,7 +131,11 @@ let moveBlock='';
 const streetNotice=$('#street-notice');
 const labels=$('#building-labels');
 const campusLabels=new Map();
-for(const building of campusBuildings){const pin=document.createElement('span');pin.textContent=building.name;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
+const overviewPlaces=['campus','office','station','stationBack','hall','home','cafe','stop','hongikCampus','business','cornerShop','newGate','underpass'].map(id=>byPlace[id]).filter(Boolean);
+const labelSites=[...new Map([...campusBuildings,...overviewPlaces].map(site=>[site.id,site])).values()];
+for(const building of labelSites){const pin=document.createElement('span');pin.textContent=building.name??building.title;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
+const zoomDestination=document.createElement('span');
+zoomDestination.className='zoom-destination';zoomDestination.hidden=true;labels.append(zoomDestination);
 let routeCache, fpsAverage=17, qualityRadius=51, reducedDetail=false, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
@@ -136,19 +143,31 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height);
 
 function actor(id, scene) {
   const point=points[id];
-  const model=createAvatar(scene,point);
+  const model=createCastMember(scene,id,point);
   model.root.position.set(...point.at);
   if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
   avatars.set(id,model);
 }
 actor('yuri',street);
+const busGrandma=createCastMember(street,'grandma',{hair:'silver',mature:true,garment:'cardigan'});
+const stopX=byPlace.stop.doorX+1.2,stopZ=byPlace.stop.doorZ+.5;
+const busBench=sidewalkPoint(stopX,stopZ,7)??{x:stopX,z:stopZ};
+busGrandma.root.position.set(busBench.x,groundHeight(busBench.x,busBench.z),busBench.z);
+busGrandma.root.rotation.y=.34;
+permanentStreet.push(busBench);
 
 function sceneFor(id) {
   if (!interiors.has(id)) {
     const scene=chapterInterior(id);
     for (const [name,point] of Object.entries(points)) if (name!=='prof'&&gamePoint(name,game?.personal).place===id&&point.type==='npc') actor(name,scene);
     if (id===professorPlace(game?.personal)) actor('prof',scene);
+    if (id==='cafe') {
+      const yuri=createCastMember(scene,'yuri',points.yuri);
+      yuri.root.position.set(-.69,0,-1.07);yuri.root.rotation.y=.20;
+      avatars.get('minji').root.position.set(1.43,0,-1.43);
+      avatars.get('taeo').root.rotation.y=-.17;
+    }
     interiors.set(id,scene);
   }
   return interiors.get(id);
@@ -349,7 +368,7 @@ function updateLearning(t) {
   if(lesson?.id==='desk'&&roomOpen&&closestRoomSpot()==='desk'){tutorialMark('desk');hud();}
   if(npcCoach)npcCoach.root.visible=!!tutorialHost();
   if(tutorialHost()&&!npcCoach) {
-    const point=tutorialHost();npcCoach=createAvatar(street,point);
+    const point=tutorialHost();npcCoach=createCastMember(street,'landlord',point);
     npcCoach.root.position.set(...point.at);
   }
   const selected=mapState().selected??(target?.point?destinationFor(target.target):null);
@@ -673,24 +692,49 @@ function finishRide(type) {
 }
 
 function placeMarkers() {
+  const overview=view==='overhead'&&zoom<=.51;
   for (const [id, el] of markerControls) {
     const point=points[id], model=id==='landlord'&&tutorialHost()?npcCoach:avatars.get(id);
     if(point.type==='npc'&&!model){el.hidden=true;continue;}
-    if (point.type==='npc') projected.copy(model.root.position).addScaledVector(T.Object3D.DEFAULT_UP,2.01*model.root.scale.y);
+    if (point.type==='npc') projected.copy(model.root.position).addScaledVector(T.Object3D.DEFAULT_UP,(model.root.userData.actorHeight??1.88)*model.root.scale.y+.16);
     else projected.set(...point.at);
     projected.project(camera);
     el.hidden=projected.z< -1 || projected.z>1 || Math.abs(projected.x)>.97 || Math.abs(projected.y)>.97;
     if (!el.hidden) {el.style.left=`${(projected.x+1)*width/2}px`;el.style.top=`${(1-projected.y)*height/2}px`;}
   }
-  for(const building of campusBuildings) {
+  const goal=overview&&game?worldObjective(undefined,true):null;
+  const department=goal?.q.id==='q4'&&!goal.point?byPlace[professorPlace(game.personal)]:null;
+  const target=goal?.point?destinationFor(goal.target):department?{x:department.doorX,z:department.doorZ}:null;
+  zoomDestination.hidden=!target;
+  const used=[];
+  if(target) {
+    projected.set(target.x,groundHeight(target.x,target.z)+1.48,target.z).project(camera);
+    let {x,y}=projected;
+    const offscreen=Math.abs(x)>.81||y>.61||y<-.63||projected.z>1;
+    if(projected.z>1){x=-x;y=-y;}
+    const mark=goal.mark??'!';
+    const direction=offscreen?(Math.abs(x)>Math.abs(y)?x<0?'‹ ':'› ':y>0?'↑ ':'↓ '):'';
+    const label=department?.title??(goal.point.place==='street'?goal.point.name:byPlace[goal.point.place]?.title??goal.point.name);
+    const key=mark+' '+direction+label;
+    if(zoomDestination.dataset.label!==key) {
+      zoomDestination.dataset.label=key;
+      zoomDestination.innerHTML=`<b>${esc(mark)}</b> ${esc(direction+label)}`;
+    }
+    const pinX=(T.MathUtils.clamp(x,-.59,.59)+1)*width/2;
+    const pinY=T.MathUtils.clamp((1-y)*height/2,220,height-160);
+    zoomDestination.style.left=`${pinX}px`;zoomDestination.style.top=`${pinY}px`;
+    used.push({x:pinX,y:pinY,w:Math.min(164,43+label.length*12)});
+  }
+  const drawSites=overview?[...labelSites].sort((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z)):labelSites;
+  for(const building of drawSites) {
     const label=campusLabels.get(building.id);
-    label.hidden=view==='inside'||Math.min(where(building,position.x,position.z),
-      Math.hypot(building.doorX-position.x,building.doorZ-position.z))>15;
+    label.hidden=view==='inside'||(!overview&&!building.name)||(overview&&building.id===(department?.id??goal?.point?.place))||used.length>=8||Math.min(where(building,position.x,position.z),
+      Math.hypot(building.doorX-position.x,building.doorZ-position.z))>(overview?38:15);
     if(label.hidden)continue;
-    projected.set(building.x,building.height+.70,building.z).project(camera);
+    projected.set(building.x,(building.height??2)+.70,building.z).project(camera);
     let anchor=projected.z>=-1&&projected.z<=1&&Math.abs(projected.x)<.81&&Math.abs(projected.y)<1.2
       ? {x:projected.x,y:projected.y} : null;
-    if(!anchor) {
+    if(!anchor&&building.outline) {
       for(const [index,[x,z]] of building.outline.entries()) {
         const [nx,nz]=building.outline[(index+1)%building.outline.length];
         projected.set((x+nx)/2,building.height*.88,(z+nz)/2).project(camera);
@@ -698,10 +742,25 @@ function placeMarkers() {
         if(!anchor||Math.abs(projected.x)<Math.abs(anchor.x))anchor={x:projected.x,y:projected.y};
       }
     }
+    if(overview&&!anchor) {
+      const {doorX,doorZ}=building;
+      projected.set(doorX,groundHeight(doorX,doorZ)+1.8,doorZ).project(camera);
+      if(Math.abs(projected.x)<.78&&Math.abs(projected.y)<.85&&Math.abs(projected.z)<=1)anchor={x:projected.x,y:projected.y};
+    }
     label.hidden=!anchor;
     if(anchor){
-      label.style.left=`${(T.MathUtils.clamp(anchor.x,-.70,.70)+1)*width/2}px`;
-      label.style.top=`${(1-T.MathUtils.clamp(anchor.y,-.70,.59))*height/2}px`;
+      const x=(T.MathUtils.clamp(anchor.x,-.69,.69)+1)*width/2;
+      let y=(1-T.MathUtils.clamp(anchor.y,-.69,.59))*height/2;
+      const w=Math.min(152,18+label.textContent.length*11);
+      if(overview) {
+        y=Math.max(y,211);
+        const clear=at=>used.every(other=>Math.abs(other.y-at)>=32||Math.abs(other.x-x)>=(other.w+w)*.51);
+        const slot=[y,y+28,y-28,y+53].find(at=>at>210&&at<height-107&&clear(at));
+        if(slot===undefined){label.hidden=true;continue;}
+        y=slot;used.push({x,y,w});
+      }
+      label.style.left=`${x}px`;
+      label.style.top=`${y}px`;
     }
   }
 }
@@ -711,15 +770,20 @@ function setPanel(next) {
   clearTimeout(openingTimer);
   if (next?.kind!=='key') freezeUntil=0;
   const open=!!panel,previous=panel?.kind;
+  if(previous!==next?.kind&&['depth-decor','campus-dating'].some(kind=>[previous,next?.kind].includes(kind)))angleSnap=true;
+  const trayScroll=previous==='depth-decor'&&next?.kind===previous&&panel.tab===next.tab?
+    sheet.querySelector('.tray-scroll')?.scrollLeft:0;
   if (!open && next) returnFocus=document.activeElement;
   panel=next;
+  root.toggleAttribute('data-table',!!tableActive());
   if (panel) {
     keyboard.clear();stick.set(0,0);walkPath=[];
     if (pendingMount) {pendingMount=null;hud();}
   }
   sheet.dataset.kind=panel?.kind||'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook},mapState())}</section>` : '';
-  const mini=panel&&miniLessons[panel.kind];
+  if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
+  const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
     const heading=sheet.querySelector('.panel-head');
     heading?.insertAdjacentHTML('afterend',`<aside class="mini-coach"><i aria-hidden="true">☞</i><p>${esc(mini)}</p><button type="button" data-action="depth-mini" data-value="${panel.kind}" aria-label="안내 닫기">×</button></aside>`);
@@ -1049,11 +1113,17 @@ function toggleLook() {
 
 function getPersonalRoom() {
   const design=depthOf(game).room;
-  if(design===roomDraft)return roomScene;
-  roomPlayer?.dispose();
-  roomDraft=design;
-  roomScene=personalRoom(design,cardsFor(game)[design.poster]?.t);
-  roomPlayer=createPlayerVisual(roomScene,game.personal,{mode:playerLook});
+  const roomChanged=design!==roomDraft;
+  if(roomChanged) {
+    roomDraft=design;
+    roomScene=personalRoom(design,cardsFor(game)[design.poster]?.t);
+  }
+  if(!roomPlayer||roomPlayer.root.userData.roomLook!==playerLook||roomPlayer.root.userData.roomProfile!==game.personal) {
+    roomPlayer?.dispose();
+    roomPlayer=createPlayerVisual(roomScene,game.personal,{mode:playerLook});
+    roomPlayer.root.userData.roomLook=playerLook;
+    roomPlayer.root.userData.roomProfile=game.personal;
+  } else if(roomChanged)roomScene.add(roomPlayer.root);
   return roomScene;
 }
 
@@ -1089,7 +1159,7 @@ function walkRoom(delta,elapsed) {
   roomPosition.x=T.MathUtils.clamp(roomPosition.x+walk.x*amount,-1.93,1.93);
   roomPosition.z=T.MathUtils.clamp(roomPosition.z+walk.y*amount,-1.07,2.13);
   getPersonalRoom();
-  roomPlayer.root.visible=roomThird;
+  roomPlayer.root.visible=roomThird&&panel?.kind!=='depth-decor';
   roomPlayer.root.position.copy(roomPosition);
   roomPlayer.root.rotation.y=walk.lengthSq()>.01?Math.atan2(walk.x,walk.y):Math.PI-roomFacing;
   roomPlayer.animate(delta,elapsed,walk.lengthSq()>.01);
@@ -1104,7 +1174,7 @@ function depthAction(action,value) {
   }
   if(depthQuestAction(action,value))return;
   const room=depthOf(game).room;
-  if(action==='decor') {setPanel({kind:'depth-decor'});return;}
+  if(action==='decor'&&roomOpen) {roomCell=null;setPanel({kind:'depth-decor'});return;}
   if(action==='day') {setPanel({kind:'depth-day',back:panel});return;}
   if(['pc','internet','internet-app'].includes(action)) {
     const tab=action==='internet-app'&&['gaps','work','market','news','chat'].includes(value)?value:'gaps';
@@ -1112,10 +1182,15 @@ function depthAction(action,value) {
     setPanel({kind:'depth-internet',tab,pc:action==='pc'||!!panel?.pc,back:action==='internet'?panel:panel?.back});
     return;
   }
-  if(action==='furniture'&&panel?.kind==='depth-decor') {setPanel({...panel,selected:value});return;}
-  if(action==='grid'&&panel?.kind==='depth-decor') {
-    const item=room.items.find(item=>item.cell===Number(value));
-    if(item&&item.id!==panel.selected){setPanel({...panel,selected:item.id});return;}
+  if(panel?.kind==='depth-decor'&&action==='tray-tab') {
+    roomCell=null;setPanel({...panel,tab:value,selected:null,placing:false,message:null});return;
+  }
+  if(panel?.kind==='depth-decor'&&action==='furniture') {
+    if(!room.stock.includes(value)&&!room.items.some(item=>item.id===value))return;
+    roomCell=null;setPanel({...panel,selected:value,placing:true,message:null});return;
+  }
+  if(panel?.kind==='depth-decor'&&action==='pick-furniture') {
+    roomCell=null;setPanel({...panel,tab:'furniture',selected:value,placing:false,message:null});return;
   }
   const next=advanceRoom(game,action==='market-buy'?'buy':action==='grid'?'place':action,
     action==='grid'?Number(value):value,panel?.selected);
@@ -1123,7 +1198,11 @@ function depthAction(action,value) {
   if(changed){game=next;if(action==='sleep')stampMorning();save();}
   const message=changed?'배치를 저장했어요.':'지금은 이 변경을 할 수 없어요.';
   if(action==='market-buy')setPanel({...panel,message:changed?'가구를 방으로 보냈어요.':message});
-  else if(panel?.kind==='depth-decor')setPanel({...panel,message});
+  else if(panel?.kind==='depth-decor') {
+    const removed=changed&&action==='remove';
+    setPanel({...panel,selected:removed?null:panel.selected,placing:!changed&&panel.placing,
+      message:changed?action==='grid'?'가구를 놓았어요.':message:action==='grid'?'비어 있는 바닥 칸을 골라요.':message});
+  }
   else if(['sleep','rest'].includes(action)) {
     if(panel?.kind==='depth-day')setPanel({...panel});
     else showStreetNotice(changed?(action==='sleep'?'다음 날 아침이에요.':'체력을 조금 회복했어요.'):'오늘은 침대에서 쉬어요.','story',2400);
@@ -1140,7 +1219,8 @@ function depthQuestAction(action,value) {
       game=depthPatch(game,{mini:[]});save();setPanel({...panel});break;
     case 'mini':
       game=acknowledgeMini(game,value);save();setPanel({...panel});break;
-    case 'risk':body('risk',{back:panel});break;
+    case 'developer':body('developer',{back:panel});break;
+    case 'risk':if(panel?.kind==='depth-developer')body('risk',{back:panel});break;
     case 'rewind':rewindMorning();break;
     case 'log':body('log',{tab:'main',back:panel});tutorialMark('log');break;
     case 'log-tab':body('log',{tab:value,back:panel?.back});break;
@@ -1175,20 +1255,29 @@ function depthQuestAction(action,value) {
       body('present',{npc:value,back:panel});break;
     case 'present': {
       const {npc,q,back}=panel;
-      const wanted=npc==='landlord'?'jeonip':npc==='wage'?'min_wage':'labor_contract';
-      if(value!=='skip')game=presentCard(game,npc,value,wanted);
+      const lesson=currentLesson(game)?.id==='card';
+      const {correct,ids}=cardHand(npc,game.brain.seed,lesson);
+      if(value==='skip'&&lesson||value!=='skip'&&!ids.includes(value))break;
+      if(value!=='skip'&&value!==correct) {
+        const hand={...panel};
+        const speaker=npc==='landlord'?'landlord':npc==='wage'?'taeo':'boss';
+        const line={landlord:'하하, 그건 다른 얘기지. 주소 옮기는 건 어떤 카드야?',
+          wage:'하하, 그 카드 말고 월급을 계산할 단서가 있어.',boss:'하하, 지금은 일 시작 전에 쓸 서류 얘기야.'}[npc];
+        say([[speaker,line]],()=>setPanel(hand),undefined,{back:hand});
+        break;
+      }
+      if(value===correct)game=presentCard(game,npc,value,correct);
       save();
       if(npc==='landlord') {
         if(value==='skip')game=depthPatch(game,{presented:{...d.presented,landlord:{id:null,positive:false}}});
         if(value!=='skip')tutorialMark('card');
         save();
-        say([['landlord',value===wanted?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
+        say([['landlord',value===correct?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
           if(game.status.q1==='completed'||tutorialOf(game)?.practice)setPanel(null);else offer(q);
         });
-      } else if(value===wanted&&npc==='boss')chapterFlow.action('contract','ask',back);
-      else if(value===wanted&&npc==='wage')chapterFlow.action('review-slip','',back);
+      } else if(value===correct&&npc==='boss')chapterFlow.action('contract','ask',back);
+      else if(value===correct&&npc==='wage')chapterFlow.action('review-slip','',back);
       else if(value==='skip')setPanel(back);
-      else say([['boss','그건 지금 이야기랑 다른 카드인데?']],()=>setPanel(back));
       break;
     }
     case 'paper': {
@@ -1293,6 +1382,11 @@ function cancelMount() {
   pendingMount=null;walkPath=[];hud();
 }
 
+function tableActive() {
+  const date=game?.depth?.campus?.dating;
+  return panel?.kind==='campus-dating'&&date&&!date.skipped;
+}
+
 function faceCamera(delta) {
   zoomShown=reduced.matches?zoom:T.MathUtils.damp(zoomShown,zoom,12,delta);
   if(view!=='inside'&&!panel&&orbitVelocity) {
@@ -1300,12 +1394,22 @@ function faceCamera(delta) {
     if(view==='shoulder')shoulder=normalizeAngle(next.turn);else yaw=normalizeAngle(next.turn);
     orbitVelocity=next.velocity;
   }
-  if(roomOpen) {
+  if(tableActive()) {
+    eye.set(.29,3.84,5.68);
+    aim.set(0,.83,1.00);
+    camera.fov=Math.max(54,Math.min(75,61*.47/camera.aspect));
+  } else if(roomOpen&&panel?.kind==='depth-decor') {
+    eye.set(.33,4.40,5.02);
+    aim.set(0,.30,.72);
+    camera.fov=Math.max(55,Math.min(91,75*.46/camera.aspect));
+  } else if(roomOpen) {
     const fx=Math.sin(roomFacing),fz=-Math.cos(roomFacing);
     eye.set(roomPosition.x,1.52,roomPosition.z);
     if(roomThird)eye.set(T.MathUtils.clamp(roomPosition.x-fx*1.35,-2.02,2.02),1.92,Math.min(2.71,roomPosition.z-fz*1.35));
     aim.set(roomPosition.x+fx,1.27,roomPosition.z+fz);
     camera.fov=63;
+  } else if (view==='inside'&&place==='cafe') {
+    eye.set(0,1.71,3.30);aim.set(.20,1.30,-1.32);camera.fov=69;
   } else if (view==='inside') {
     const active=closeTarget();const at=active?.point.at;
     eye.set(0,1.62,2.68);
@@ -1322,11 +1426,12 @@ function faceCamera(delta) {
     aim.copy(position).addScaledVector(direction,4.38);aim.y=1.44+position.y;
     camera.fov=53;
   } else {
-    const pitch=cameraPitch(zoomShown),range=15.9/zoomShown,flat=range*Math.cos(pitch);
+    const overviewWidth=Math.max(0,1-zoomShown);
+    const pitch=cameraPitch(zoomShown),range=15.9*(1+overviewWidth*.35)/zoomShown,flat=range*Math.cos(pitch);
     const sx=Math.sin(yaw),cz=Math.cos(yaw);
     aim.set(position.x-sx*2.7/zoomShown,position.y+.74,position.z-cz*2.7/zoomShown);
     eye.set(aim.x+sx*flat,aim.y+range*Math.sin(pitch),aim.z+cz*flat);
-    camera.fov=42;
+    camera.fov=42+overviewWidth*41;
   }
   const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*10);
   camera.position.lerp(eye,ease);focus.lerp(aim,ease);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
@@ -1487,7 +1592,8 @@ function tick(t) {
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
   if(roomOpen)walkRoom(delta,elapsed);
-  const scene=roomOpen?getPersonalRoom():view==='inside'?sceneFor(place):street;
+  const scene=tableActive()?(datingScene??=cafeTable()):roomOpen?getPersonalRoom():view==='inside'?sceneFor(place):street;
+  if(roomOpen&&scene===roomScene)updateRoomEdit(scene,{shown:panel?.kind==='depth-decor',placing:panel?.placing,cell:roomCell,selected:panel?.selected});
   faceCamera(delta);
   let trafficNear;
   if (view!=='inside') {
@@ -1533,7 +1639,8 @@ function tick(t) {
     playerScooter.position.y=-.155;
     const bearing=Math.atan2(camera.position.x-position.x,camera.position.z-position.z)-player.root.rotation.y;
     const look=view==='overhead' ? T.MathUtils.clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-Math.PI/6,Math.PI/6) : 0;
-    player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null,{look,lift:view==='overhead'&&!moving?.18:.035});
+    const lift=view==='overhead'?(moving?.12:T.MathUtils.lerp(.31,.49,Math.max(0,zoomShown-1))):.035;
+    player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null,{look,lift});
     if(impact) {
       const animation=ragdollAt(Math.max(0,(t-impact.at)/1000),reduced.matches);
       player.root.position.x+=animation.along*impact.dx;player.root.position.z+=animation.along*impact.dz;
@@ -1873,6 +1980,25 @@ surface.addEventListener('pointerup',event=>{
 surface.addEventListener('pointercancel',event=>{
   cameraTouches.delete(event.pointerId);gesture=null;if(!cameraTouches.size)pinch=null;
 });
+
+function aimInRoom(event) {
+  const box=surface.getBoundingClientRect();
+  pointer.set((event.clientX-box.left)/width*2-1,1-(event.clientY-box.top)/height*2);
+  ray.setFromCamera(pointer,camera);
+  const point=ray.ray.intersectPlane(floor,projected);
+  return point?cellUnder(point.x,point.z):null;
+}
+
+surface.addEventListener('click',event=>{
+  if(panel?.kind!=='depth-decor'||!roomScene)return;
+  const cell=aimInRoom(event);
+  const hit=ray.intersectObjects(roomScene.userData.items,true).find(({object})=>object!==object.parent.userData.rim);
+  if(panel.placing&&cell!==null){roomCell=cell;depthAction('grid',cell);}
+  else if(hit)depthAction('pick-furniture',hit.object.parent.userData.furniture);
+});
+surface.addEventListener('pointermove',event=>{
+  if(panel?.kind==='depth-decor'&&panel.placing&&event.pointerType==='mouse')roomCell=aimInRoom(event);
+});
 function setStick(event) {
   const b=joystick.getBoundingClientRect();stick.set((event.clientX-b.left-b.width/2)/22,(event.clientY-b.top-b.height/2)/22).clampLength(0,1);
   joystick.firstElementChild.style.transform=`translate(${stick.x*20}px,${stick.y*20}px)`;
@@ -1889,6 +2015,13 @@ window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const id=event.key.toLowerCase();
   if(panel){
+    if(panel.kind==='depth-decor'&&panel.placing&&['arrowup','arrowdown','arrowleft','arrowright','enter'].includes(id)&&
+      (id!=='enter'||event.target===sheet.querySelector('.panel'))) {
+      const delta={arrowup:-5,arrowdown:5,arrowleft:-1,arrowright:1}[id];
+      if(delta!==undefined)roomCell=T.MathUtils.clamp((roomCell??7)+delta,0,14);
+      else depthAction('grid',roomCell??7);
+      event.preventDefault();return;
+    }
     if(id==='escape'&&panel.kind!=='identity'&&panel.kind!=='key') closePanel();
     if(id==='tab') {
       const focusable=[...sheet.querySelectorAll('button,select,input,summary,a')].filter(item=>item.getClientRects().length);

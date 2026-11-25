@@ -19,6 +19,7 @@ const capture=async file=>page.screenshot({path:fileURLToPath(new URL(file+'.png
 const record=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.v1')));
 const state=startChapter({date:'2026-11-25',seed:21});
 state.story={...state.story,openingSeen:true,charged:true};
+state.status={...state.status,q1:'completed',q4:'completed'};
 state.place='street';state.position=[-47,-86];
 await mkdir(output,{recursive:true});
 try {
@@ -52,8 +53,11 @@ try {
   await scene('depth-decor').tap();
   await active('depth-decor').waitFor();
   await action('depth-furniture','rug').tap();
-  await action('depth-grid','1').tap();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Enter');
   await action('depth-rotate','').tap();
+  await action('depth-tray-tab','wall').tap();
   await action('depth-wall','mist').tap();
   const room=(await record()).depth.room;
   assert.equal(room.wall,'mist');

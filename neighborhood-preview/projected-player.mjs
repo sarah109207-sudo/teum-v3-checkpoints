@@ -13,7 +13,7 @@ const roundAt=(y,top,bottom)=>Math.sqrt(Math.max(.03,Math.sin(Math.PI*T.MathUtil
 function depth(part,y,width,inset) {
   switch(part) {
     case 'face':
-      return [36,16+74*smooth(y,139,205)*(1-.56*smooth(y,303,398)),59];
+      return [44,24+31*smooth(y,139,205)*(1-.56*smooth(y,303,398)),59];
     case 'hair': {
       const crown=1-smooth(y,215,670), taper=roundAt(y,18,712);
       return [-44+crown*22, (58+crown*67)*taper-153*smooth(inset,1,39), (62+crown*63)*taper];
@@ -95,7 +95,8 @@ function shell(part,manifest,ids,hasRear) {
         const inset=insets.length?T.MathUtils.lerp(insets[Math.floor(index)],insets[Math.ceil(index)],index%1):0;
         const [middle,bulge,rear]=depth(id,y,right-left,inset);
         const offset=side ? -rear : Math.max(-72,bulge);
-        point(x,y,middle+offset*Math.sin(angle)**.92*cap,side,Math.sin(angle));
+        const round=Math.sin(angle);
+        point(x,y,middle+offset*round**(id==='face'&&!side?.42:.92)*cap,side,round);
       }
     }
   }

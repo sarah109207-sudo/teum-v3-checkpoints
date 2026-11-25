@@ -48,6 +48,8 @@ try {
   await act(page,'depth-day').tap();
   await capture(page,'02-day-slots');
   await page.locator('[data-action="close"]').tap();
+  await act(page,'phone-tab','messages').tap();
+  await act(page,'depth-developer').tap();
   await act(page,'depth-risk').tap();
   await capture(page,'02-risk-table');
   await page.close();

@@ -30,8 +30,7 @@ export function campusOverlay(state,panel,{head,esc,button,footer}) {
       if(date?.skipped)content='<p>다음에 밥만 같이 먹자고 답했어요.</p>';
       else if(!date)content=`<p>“과팅 나갈래? 카페에서 셋씩 만나기로 했어.”</p>${footer(buttonFor('이번엔 패스','date-start','skip'),buttonFor('가볍게 만나기','date-start','start',true))}`;
       else if(date.round>=3)content=`<p>${date.mood>=3?'새 친구가 생겼어요. 다음에 또 같이 놀기로 했어요.':'조금 어색했지만 마지막엔 같이 웃었어요.'}</p>`;
-      else content=`<div class="campus-table" aria-hidden="true"><div><i></i><i></i><i></i></div><b>카페 자리</b><div><i></i><i></i><i></i></div></div>
-        <label class="depth-energy">분위기 <progress max="5" value="${date.mood}"></progress></label>
+      else content=`<label class="depth-energy"><span>분위기</span><progress max="5" value="${date.mood}"></progress></label>
         <div class="depth-quest-list">${topics.map(([id,text])=>buttonFor(text,'topic',id)).join('')}</div>`;
       return `${head('유리의 초대 · 3 대 3','카페에서 무슨 말을 꺼낼까?')}${content}${panel.message?`<p>${esc(panel.message)}</p>`:''}`;
     }
