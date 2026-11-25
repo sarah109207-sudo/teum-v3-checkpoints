@@ -64,13 +64,16 @@ export function streetAt(x,z) {
   const carriageway=!!(road&&!protectedFoot&&!dedicatedCycle);
   const onCrossing=!!(crossing?.way.walk||crossingsAt(x,z,road?.way.grade??0).length);
   const pedestrian=!!(onCrossing||walkway||dedicatedCycle&&cycle.way.walk);
-  return {pedestrian,carriageway,ride,sidewalk,
+  return {pedestrian,carriageway,ride,sidewalk,simulatedFoot:!!(protectedFoot&&foot.way.simulated),
     type:onCrossing ? 'crossing' : dedicatedCycle ? 'cycle' : protectedFoot ? 'sidewalk' : carriageway ? 'road' : 'outside',
     roadGrade:road?.way.grade??0,roadKind:road?.way.kind};
 }
 
 export const clearWalking=(x,z)=>!terrainObstacle(x,z);
-export const surfaceUnder=(x,z)=>groundSurface(x,z,streetAt(x,z).type!=='outside');
+export const surfaceUnder=(x,z)=>{
+  const street=streetAt(x,z);
+  return groundSurface(x,z,street.type!=='outside'&&!street.simulatedFoot);
+};
 export const slowsScooter=surface=>surface==='grass'||surface==='flowerbed';
 
 export function onStreetNetwork(x,z) {

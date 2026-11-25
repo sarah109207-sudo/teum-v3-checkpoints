@@ -191,7 +191,7 @@ function mapPanel(map) {
     ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
-    ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 걷기':map.scooter?'길 따라 달리기':'길 따라 걷기','walk-guidance','',true)) : ''}
+    ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기','walk-guidance','',true)) : ''}
     <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
@@ -268,6 +268,8 @@ export function overlayContent(state, panel, map) {
   }
   if (!panel) return '';
   const { kind } = panel;
+  if(kind==='guidance-alternative')return `${head('길 따라 가기','다른 방법으로 안내할게요')}<p>킥보드 자동 이동에는 면허와 헬멧이 필요해요.</p>
+    <div class="transport-picks">${button('걸어서','guidance-alternative','walk',true)}${button('버스','guidance-alternative','bus')}${button('어울링','guidance-alternative','bike')}</div>`;
   if (kind==='opening') return openingCut(panel.index,panel.index===0?historyLine(state):'');
   if (kind==='charger') return chargerView();
   if (kind==='glitch') return glitchView(state,panel.event);

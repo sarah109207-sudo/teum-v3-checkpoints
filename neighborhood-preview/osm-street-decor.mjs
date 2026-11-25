@@ -184,7 +184,7 @@ export function traffic(scene) {
   }
   return (x,z,delta,occupied,pedestrian,rider)=>{
     let near=null,riderHit=null;
-    const yielding=[];
+    const yielding=[],blocked=new Set();
     for(const vehicle of vehicles) {
       const {id,rig,road,speed,halfWidth,halfLength,laneGates}=vehicle;
       const end=road.route.length;
@@ -197,7 +197,11 @@ export function traffic(scene) {
       const braking=urgent&&pedestrian.seconds<2.1;
       const throttle=braking ? 0 : urgent ? .47 : 1;
       const desired=Math.max(0,Math.min(end,vehicle.distance+vehicle.direction*speed*delta*throttle));
-      vehicle.distance=yieldDistance(vehicle.distance,desired,laneGates[vehicle.direction>0 ? 0 : 1],occupied,halfLength);
+      const gates=laneGates[vehicle.direction>0 ? 0 : 1];
+      vehicle.distance=yieldDistance(vehicle.distance,desired,gates,occupied,halfLength);
+      for(const gate of gates) {
+        if(vehicle.distance+halfLength>=gate.min&&vehicle.distance-halfLength<=gate.max)blocked.add(gate.id);
+      }
       const waiting=Math.abs(desired-vehicle.distance)>.002;
       const p=followRoute(road.route,vehicle.distance);
       const car=rightLane(p,.27*road.width,vehicle.direction,halfWidth);
@@ -212,6 +216,6 @@ export function traffic(scene) {
       if(rider&&rider.grade===road.grade&&separation<5&&!riderHit&&
         trafficContact(rider,lane,{...car,dx:p.dx,dz:p.dz},halfWidth,halfLength))riderHit=id;
     }
-    return {near,yielding,riderHit};
+    return {near,yielding,riderHit,blocked};
   };
 }

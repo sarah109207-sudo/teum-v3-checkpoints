@@ -313,6 +313,10 @@ def emit(source, output):
     output.with_name('transport.json').write_text(
         json.dumps({'stops':stops,'bikes':bikes},ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
     print(f'{len(buildings)} buildings, {len(roads)} road ways, {len(pos)} connected navigation nodes, {len(edges)} edges, {len(crossing)} crossing ways')
+    signals = [p for p,t in nodes.values() if inside(p) and
+               (t.get('highway') == 'traffic_signals' or t.get('crossing') == 'traffic_signals'
+                or t.get('crossing:signals') == 'yes')]
+    output.with_name('signals.json').write_text(json.dumps(signals,separators=(',',':'))+'\n',encoding='utf8')
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

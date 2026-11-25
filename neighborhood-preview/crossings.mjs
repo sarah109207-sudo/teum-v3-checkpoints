@@ -1,5 +1,6 @@
-import { distance } from './osm-navigation.mjs';
+import { distance, onSegment } from './osm-navigation.mjs';
 import { streetLayout } from './street-layout.mjs';
+import signals from './osm-data/signals.json' with {type:'json'};
 
 const cellSize=6;
 const index=new Map();
@@ -19,7 +20,7 @@ function spanOf(way) {
   const a=way.line[0],b=way.line.at(-1),length=distance(a,b);
   if (length<.24) return null;
   const axis=subtract(b,a).map(value=>value/length);
-  return {a,b,axis,normal:[-axis[1],axis[0]],length,grade:way.grade,marked:way.marked,width:way.width};
+  return {a,b,axis,normal:[-axis[1],axis[0]],length,grade:way.grade,marked:way.marked,width:way.width,simulated:!!way.simulated};
 }
 
 function includesFragment(crossing,fragment) {
@@ -41,6 +42,7 @@ for (const item of crossingWays.map(spanOf).filter(Boolean).sort((a,b)=>b.length
   group.end=Math.max(group.end,u,v);
   group.width=Math.max(group.width,item.width);
   group.marked ||= item.marked;
+  group.simulated &&= item.simulated;
 }
 
 export const crossings=groups.map((group,id)=>{
@@ -49,8 +51,9 @@ export const crossings=groups.map((group,id)=>{
   const corners=[offset(a,group.normal,halfWidth),offset(b,group.normal,halfWidth),
     offset(b,group.normal,-halfWidth),offset(a,group.normal,-halfWidth)];
   const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1]);
-  const value={id,a,b,length,halfWidth,axis:group.axis,normal:group.normal,grade:group.grade,
-    marked:group.marked&&length>=.85,corners,center:offset(a,group.axis,length/2)};
+  const signal=!group.simulated&&group.grade===0?signals.findIndex(p=>distance(p,onSegment(p,a,b).point)<2.1):-1;
+  const value={id,a,b,length,halfWidth,axis:group.axis,normal:group.normal,grade:group.grade,signal,
+    marked:group.marked&&length>=.85,simulated:group.simulated,corners,center:offset(a,group.axis,length/2)};
   for (let x=cell(Math.min(...xs)-.28);x<=cell(Math.max(...xs)+.28);x++) {
     for (let z=cell(Math.min(...zs)-.28);z<=cell(Math.max(...zs)+.28);z++) {
       const k=key(x,z);

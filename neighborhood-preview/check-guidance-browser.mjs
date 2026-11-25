@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir} from 'node:fs/promises';
+import {startChapter,writeSave,readSave} from './chapter.mjs';
+import {hireScooter} from './mobility.mjs';
+import {byPlace} from './town.mjs';
+import {crossings} from './crossings.mjs';
+import {manualCrossing,doorApproach} from './safe-guidance.mjs';
+const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT);
+const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const out='../reviews/safe-guidance';await mkdir(out,{recursive:true});
+const url=process.env.TEUM_PREVIEW_URL??new URL('./dist/index.html',import.meta.url).href;
+const orig=doorApproach(byPlace.home), target=doorApproach(byPlace.campus), errors=[];
+const get=(page,key)=>page.locator('#preview').getAttribute('data-'+key);
+const saved=page=>page.evaluate(()=>localStorage.getItem('teum.chapter1.v1')).then(readSave);
+const shot=(page,name)=>page.screenshot({path:out+'/'+name+'.png',scale:'css'});
+const map=async page=>{await page.locator('#map-button').tap();await page.locator('[data-action=guide][data-value=campus]').tap();await page.locator('[data-action=walk-guidance]').tap();};
+const open=async(at,license,helmet)=>{
+ const pg=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+ pg.setDefaultTimeout(24000);pg.on('pageerror',e=>errors.push(e.message));
+ let game=startChapter({profile:{license},seed:34,date:'2026-11-26'});
+ game={...game,place:'street',position:[at.x,at.z],story:{...game.story,openingSeen:true,charged:true},mobility:{...game.mobility,helmet:true}};
+ if(helmet!==undefined)game=hireScooter(game,helmet);
+ await pg.addInitScript(data=>localStorage.setItem('teum.chapter1.v1',data),writeSave(game));
+ await pg.goto(url);await pg.locator('#preview[data-renderer=three-webgl]').waitFor();return pg;
+};
+try {
+ const walking=await open(orig,'없음');await map(walking);
+ await walking.getByText('안전 경로로 가는 중',{exact:true}).waitFor();
+ await shot(walking,'01-safe-route');
+ await walking.waitForFunction(({x,z})=>{const [a,b]=(document.querySelector('#preview').dataset.position??'0,0').split(',').map(Number);return Math.hypot(a-x,b-z)<1;},target,{timeout:90000});
+ assert.equal((await saved(walking)).mobility.crashes,0);assert(!await get(walking,'road-warning'));
+ console.log('390px walking guidance arrived at campus.');await walking.close();
+ const blocked=await open(orig,'없음',false);await map(blocked);await blocked.locator('#overlays[data-kind=guidance-alternative]').waitFor();
+ for(const item of ['walk','bus','bike'])assert(await blocked.locator('[data-action=guidance-alternative][data-value='+item+']').isVisible());
+ await shot(blocked,'02-alternative');await blocked.locator('[data-action=guidance-alternative][data-value=walk]').tap();
+ await blocked.getByText('안전 경로로 가는 중',{exact:true}).waitFor();
+ assert.equal(await get(blocked,'transport'),'walk');await blocked.close();console.log('Three alternatives offered and walking started.');
+ const heading=[Math.sin(-.22),Math.cos(-.22)];
+ const fixture=crossings.filter(c=>!c.simulated&&c.marked&&c.length>3).flatMap(c=>[c.a.map((p,i)=>p-c.axis[i]*.25),c.b.map((p,i)=>p+c.axis[i]*.25)])
+   .map(([x,z])=>({x,z})).find(start=>manualCrossing(start,heading).length);
+ assert(fixture);
+ const scoot=await open(fixture,'2종 보통',true);
+ await scoot.locator('[data-chapter=push-crossing]').waitFor();
+ await shot(scoot,'03-push-crossing');
+ const before=await get(scoot,'position');
+ await scoot.locator('[data-chapter=push-crossing]').tap();
+ await scoot.locator('#preview[data-guidance=waiting]').waitFor();
+ await scoot.locator('#preview[data-guidance=pushing]').waitFor();
+ await scoot.locator('#preview[data-guidance=""]').waitFor();
+ assert.notEqual(before,await get(scoot,'position'));
+ assert.equal(await get(scoot,'transport'),'scooter');assert.equal((await saved(scoot)).mobility.ride.unsafe,false);
+ assert.deepEqual(errors,[]);console.log('Manual dismount, waiting, pushing and remount all passed.');
+} finally {await browser.close();}

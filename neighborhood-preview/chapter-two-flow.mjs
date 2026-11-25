@@ -91,10 +91,10 @@ export function createChapterTwoFlow(world) {
     if(data?.phase!=='commute'||data.method!==method)return false;
     return accident(startCommuteAccident(state(),method,method==='walk'));
   }
-  function tick(seconds,{moving,mode,road,nearPatrol}) {
+  function tick(seconds,{moving,mode,road,safe=false,nearPatrol}) {
     const data=current();
     if(!data)return;
-    if(data.phase==='commute'&&data.method===mode&&moving) {
+    if(data.phase==='commute'&&data.method===mode&&moving&&!safe) {
       const next=advanceCommute(state(),seconds,mode,road);
       if(next.chapterTwo.phase==='accident'){accident(next);return;}
       if(next!==state())world.transient(next);

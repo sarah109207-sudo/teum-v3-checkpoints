@@ -72,9 +72,11 @@ export function transitOverlay(state,panel,map,{head,footer,button,esc}) {
   if(kind==='bus-stop') {
     const here=busStops.find(stop=>stop.id===id);
     const enough=state.brain.money.balance>=busFare&&travelLeft(state)>=travelCost.bus;
+    const stops=busStops.filter(stop=>busItinerary(id,stop.id).length)
+      .sort((a,b)=>Number(b.id===panel.recommended)-Number(a.id===panel.recommended));
     return `${head('정류장 · 게임용 순환',here.label)}<div class="ride-fare"><span>교통비 <b>${price}</b></span><span>하루 시간 <b>${timeLabel.bus}</b></span></div>
       <p>${minutesText}</p>
-      ${enough?`<div class="transport-picks">${busStops.filter(stop=>busItinerary(id,stop.id).length).map(stop=>button(stop.label+'에서 내리기','board-bus',stop.id)).join('')}</div>`:'<p>교통비나 남은 시간을 확인해요.</p>'}
+      ${enough?`<div class="transport-picks">${stops.map(stop=>button(stop.label+'에서 내리기','board-bus',stop.id,stop.id===panel.recommended)).join('')}</div>`:'<p>교통비나 남은 시간을 확인해요.</p>'}
       <details class="details"><summary>게임용 순환 2개</summary>${linesText}</details>
       ${footer(button('이응패스 확인','transport-card','ieung_pass'),button('걸어가기','close'))}`;
   }
