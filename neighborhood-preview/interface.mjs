@@ -130,6 +130,7 @@ function mapPanel(map) {
   return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
     ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="2.8" stroke-dasharray="4 3"/>` : ''}
     ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
+    <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
     ${map.selected&&map.walkEnabled ? footer(button('길 따라 걷기','walk-guidance','',true)) : ''}
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
@@ -141,7 +142,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}</div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
   else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;

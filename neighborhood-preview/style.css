@@ -48,6 +48,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .bottom .primary { padding-inline: 13px; font-size: 13px; }
 #actions { display: grid; justify-items: center; gap: 6px; }
 .map-disclosure { margin:0; padding:4px 7px; border-radius:9px; background:#faf4e9ed; color:#415951; font-size:12px; font-weight:750; word-break:keep-all; }
+.fps-readout { position:absolute; left:14px; bottom:calc(112px + env(safe-area-inset-bottom)); z-index:7; padding:4px 7px; border-radius:7px; background:#273733dc; color:#f5efdf; font:700 11px/1.1 ui-monospace, monospace; font-variant-numeric:tabular-nums; pointer-events:none; }
+.panel .map-footnote { color:#566a61; font-size:12px; margin:6px 0 4px; }
+.phone-list .developer-option { text-align:left; padding-inline:12px; min-height:44px; }
+.phone-list .developer-option[aria-pressed='true'] { background:#dce8d6; }
 .osm-credit { position:absolute; z-index:10; right:9px; bottom:calc(2px + env(safe-area-inset-bottom)); padding:3px 6px; border-radius:6px; background:#f9f3e9f5; color:#334d46; font-size:11px; font-weight:750; line-height:1.2; text-underline-offset:2px; }
 #look-actions,.bottom { bottom:calc(34px + env(safe-area-inset-bottom)); }
 #joystick { position: absolute; bottom: calc(35px + env(safe-area-inset-bottom)); left: 14px; width: 67px; height: 67px; border-radius: 50%; background: #493d4a52; border: 1px solid #ffefe1bd; display: grid; place-items: center; touch-action: none; }

@@ -108,7 +108,7 @@ def emit(source, output):
         return attrs.get('name:ko') or attrs.get('name') or ''
     def visible_refs(refs):
         return all(ref in nodes for ref in refs) and any(inside(nodes[ref][0],12) for ref in refs)
-    buildings, roads, rails, waters, crossing, islands = [], [], [], [], [], []
+    buildings, roads, rails, waters, crossing, islands, crosswalks = [], [], [], [], [], [], []
     by_id = {}
     graph = defaultdict(list)
     rail_segments=[(a,b) for refs,t in ways.values() if t.get('railway')=='rail' and visible_refs(refs)
@@ -124,7 +124,12 @@ def emit(source, output):
         if ring and t.get('building') not in (None,'no'):
             shape=points(refs[:-1])
             if len(set(shape))>=3:
-                building=[i,*height(t),shape,t.get('building')]
+                kind=t.get('building')
+                if t.get('office')=='government' or t.get('amenity') in ('townhall','police','fire_station','post_office'):
+                    kind='public'
+                elif t.get('shop') or t.get('amenity') in ('restaurant','cafe','fast_food'):
+                    kind='commercial'
+                building=[i,*height(t),shape,kind]
                 buildings.append(building)
                 by_id[i]=building
         if t.get('railway')=='rail':
@@ -150,6 +155,8 @@ def emit(source, output):
             roads.append([kind,width,grade,points(visible)])
         if i in RAIL_WAYS:
             crossing.append([i,RAIL_WAYS[i],grade,kind,way_points])
+        if t.get('footway')=='crossing' and grade==0 and distance(way_points[0],way_points[-1])>.34:
+            crosswalks.append(way_points)
         if t.get('foot') in ('no','private') or (t.get('access') in ('no','private') and t.get('foot') not in ('yes','designated','permissive')):
             continue
         for a,b in zip(refs,refs[1:]):
@@ -200,7 +207,7 @@ def emit(source, output):
                  if inside(p) and t.get('highway')=='bus_stop' and display_name(t)]
     data={'origin':ORIGIN,'scale':SCALE,'metersPerDegree':[LAT,LON],'bounds':BOUNDS,'landmarks':landmarks,
           'buildings':buildings,'roads':roads,'rails':rails,'waters':waters,'waterAreas':islands,'crossings':crossing,
-          'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops}
+          'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops,'crosswalks':crosswalks}
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
     print(f'{len(buildings)} buildings, {len(roads)} road ways, {len(pos)} connected navigation nodes, {len(edges)} edges, {len(crossing)} crossing ways')

@@ -81,6 +81,7 @@ export const places=mapOrder.map(id=>byPlace[id]);
 export const insidePlaces=places.filter(place=>place.interior);
 export const districtOf=(x,z)=>{
   const loc=[x,z];
+  if(distance(loc,byPlace.campus.visualDoor)<17)return '고려대 세종캠퍼스';
   if(distance(loc,[byPlace.underpass.x,byPlace.underpass.z])<22)return '조치원지하차도';
   if(distance(loc,[byPlace.footbridge.x,byPlace.footbridge.z])<14)return '철도 보행육교';
   if(distance(loc,[byPlace.railBridge.x,byPlace.railBridge.z])<15)return '조치원교';

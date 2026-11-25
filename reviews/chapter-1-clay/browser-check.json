@@ -1,0 +1,28 @@
+{
+  "fps": "12 FPS",
+  "walking": {
+    "faded": 2,
+    "built": 183,
+    "detailed": 44,
+    "ambient": 2,
+    "frameMs": 95.2,
+    "avatar": 0.169
+  },
+  "city": {
+    "faded": 0,
+    "built": 217,
+    "detailed": 25,
+    "ambient": 2,
+    "frameMs": 71.9,
+    "avatar": 0.163
+  },
+  "campus": {
+    "faded": 0,
+    "built": 83,
+    "detailed": 14,
+    "ambient": 1,
+    "frameMs": 79.6,
+    "avatar": 0.175
+  },
+  "introMs": 4431
+}

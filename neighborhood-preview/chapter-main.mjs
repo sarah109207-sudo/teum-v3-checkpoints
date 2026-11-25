@@ -2,6 +2,7 @@ import * as T from 'three';
 import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
+import { followRoute, routeMeasure } from './osm-street-decor.mjs';
 import { drawBase } from './osm-map.mjs';
 import { byPlace, districtOf, groundHeight, insidePlaces, isWalkable, pathBetween, places, points, walkPoint, walkSpeed, worldBounds } from './town.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
@@ -14,6 +15,12 @@ const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), 
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const key = 'teum.chapter1.v1';
+const fpsKey='teum.dev.fps';
+let fpsEnabled=false;
+try {fpsEnabled=localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
+const fpsReadout=$('#fps-readout');
+fpsReadout.hidden=!fpsEnabled;
+let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,65);
 const street = osmStreetScene(), interiors = new Map();
@@ -34,11 +41,15 @@ const ambient = [
   { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
   { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), place:byPlace.office, offset:[2,10], speed:.94 },
   { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), place:byPlace.station, offset:[9,4], speed:.89 },
+  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, offset:[-5,11], speed:.88 },
+  { model:createAvatar(street,{coat:'#c8ad92',hair:'perm',shape:'round',mature:true,garment:'cardigan',trousers:'#7e7768'}), place:byPlace.office, offset:[-9,4], speed:.81 },
+  { model:createAvatar(street,{coat:'#a9b798',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#767982'}), place:byPlace.hall, offset:[7,10], speed:1.16 },
+  { model:createAvatar(street,{coat:'#b5a7b6',hair:'silver',shape:'round',mature:true,garment:'cardigan',trousers:'#706e67'}), place:byPlace.home, offset:[12,6], speed:.70 },
 ];
 for (const [index, actor] of ambient.entries()) {
   const start={x:actor.place.doorX,z:actor.place.doorZ};
   const end=walkPoint(start.x+actor.offset[0],start.z+actor.offset[1]);
-  actor.path=[start,...(end ? pathBetween(start,end) : [])];
+  actor.route=routeMeasure([start,...(end ? pathBetween(start,end) : [])].map(({x,z})=>[x,z]));
   actor.model.root.scale.setScalar(index ? .83 : .87);
 }
 
@@ -47,7 +58,7 @@ let view='inside', place='home', outsideView='overhead', panel=null, pendingLeve
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let keyTimer, freezeUntil=0, audioContext;
-let routeCache, fpsAverage=17, qualityRadius=51, nextQuality=0, nextShadow=0, lastScene;
+let routeCache, fpsAverage=17, qualityRadius=51, reducedDetail=false, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
 const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height);
@@ -112,9 +123,27 @@ function resize() {
   width=rect.width; height=rect.height;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
-  renderer?.setPixelRatio(Math.min(devicePixelRatio || 1,1.28));
+  renderer?.setPixelRatio(Math.min(devicePixelRatio||1,reducedDetail ? 1 : 1.32));
   renderer?.setSize(width,height,false);
   angleSnap=true;
+}
+
+function showMapIntro() {
+  if(mapIntroSeen)return;
+  mapIntroSeen=true;
+  const notice=$('#map-intro');
+  notice.hidden=false;
+  setTimeout(()=>{notice.hidden=true;},3000);
+}
+
+function toggleFPS() {
+  fpsEnabled=!fpsEnabled;
+  try {localStorage.setItem(fpsKey,fpsEnabled?'1':'0');} catch { /* The toggle works for the current page. */ }
+  fpsFrames=0;fpsOrigin=0;
+  fpsReadout.hidden=!fpsEnabled;
+  fpsReadout.textContent='– FPS';
+  setPanel(panel);
+  sheet.querySelector('[data-action="toggle-fps"]')?.focus({preventScroll:true});
 }
 
 function save() {
@@ -268,7 +297,7 @@ function setPanel(next) {
   panel=next;
   if (panel) { keyboard.clear();stick.set(0,0);walkPath=[]; }
   sheet.dataset.kind=panel?.kind||'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,panel,mapState())}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled},mapState())}</section>` : '';
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
 }
@@ -409,6 +438,7 @@ function leave() {
   player.root.rotation.y=origin.angle;
   place='';view=outsideView;angleSnap=true;priorNear='';
   if (view==='shoulder') shoulder=Math.PI;
+  showMapIntro();
   save();hud();updateGuide();
 }
 
@@ -493,6 +523,14 @@ function stride(delta) {
 function tick(t) {
   const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
+  if(fpsEnabled&&!document.hidden) {
+    if(fpsOrigin)fpsFrames++;
+    else fpsOrigin=t;
+    if(t-fpsOrigin>=730) {
+      fpsReadout.textContent=`${Math.round(1000*fpsFrames/(t-fpsOrigin))} FPS`;
+      fpsOrigin=t;fpsFrames=0;
+    }
+  }
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
@@ -506,30 +544,47 @@ function tick(t) {
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
-      qualityRadius=fpsAverage>43 ? 39 : 51;
+      const narrow=fpsAverage>46||(reducedDetail&&fpsAverage>32);
+      if(narrow!==reducedDetail) {
+        reducedDetail=narrow;
+        renderer.setPixelRatio(Math.min(devicePixelRatio||1,reducedDetail ? 1 : 1.32));
+        renderer.setSize(width,height,false);
+      }
+      qualityRadius=reducedDetail?34:48;
       nextQuality=t+1500;
     }
-    street.userData.update(position.x,position.z,qualityRadius);
+    street.userData.update(position.x,position.z,qualityRadius,elapsed);
     player.root.position.copy(position);
     playerShadow.position.set(position.x,position.y+.019,position.z);
     player.animate(delta,elapsed,moving);
-    for (const [index, person] of ambient.entries()) {
-      person.model.root.visible=where({x:person.place.doorX,z:person.place.doorZ},position.x,position.z)<31;
-      if(!person.model.root.visible||person.path.length<2)continue;
-      const max=person.path.length-1, phase=(elapsed*person.speed+index*4.1)%(2*max);
-      const step=phase>max?2*max-phase:phase, k=Math.min(max-1,Math.floor(step)), mix=step-k;
-      const a=person.path[k],b=person.path[k+1];
-      person.model.root.position.set(T.MathUtils.lerp(a.x,b.x,mix),.083,T.MathUtils.lerp(a.z,b.z,mix));
-      person.model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(phase>max?Math.PI:0);
-      person.model.animate(delta,elapsed,true);
+    let shown=0;
+    for (const [index,person] of ambient.entries()) {
+      const {length}=person.route;
+      person.model.root.visible=length>0&&shown<(reducedDetail?2:3)&&where({x:person.place.doorX,z:person.place.doorZ},position.x,position.z)<26;
+      if(!person.model.root.visible)continue;
+      const phase=(elapsed*person.speed+index*4.1)%(2*length),back=phase>length;
+      const at=followRoute(person.route,back?2*length-phase:phase);
+      person.model.root.position.set(at.x,groundHeight(at.x,at.z),at.z);
+      person.model.root.rotation.y=Math.atan2(at.dx,at.dz)+(back?Math.PI:0);
+      person.model.animate(delta,elapsed,true);shown++;
     }
+    root.dataset.ambient=String(shown);
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
   }
   for (const [id, model] of avatars) if (points[id].place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
-  faceCamera(delta);renderer.render(scene,camera);placeMarkers();
+  faceCamera(delta);
+  if(view!=='inside') {
+    const visible=street.userData.occlusion(camera,position,view,t);
+    if(visible) {
+      root.dataset.occludedBuildings=String(visible.faded);
+      root.dataset.visibleBuildings=String(visible.drawn);
+      root.dataset.detailedBuildings=String(visible.detailed);
+    }
+  }
+  renderer.render(scene,camera);placeMarkers();
   if (view!=='inside'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
@@ -585,6 +640,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='finish-card') finishCard();
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
+  else if (name==='toggle-fps') toggleFPS();
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
@@ -678,9 +734,13 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>keyboard.delete(event.key.toLowerCase()));
 window.addEventListener('blur',()=>keyboard.clear());window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{fpsOrigin=0;fpsFrames=0;});
 new ResizeObserver(resize).observe(surface);hud();updateGuide();
 if (renderer) {
   resize();requestAnimationFrame(tick);
   if (!game) setPanel({kind:'identity'});
-  else if (currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
+  else {
+    if(view!=='inside')showMapIntro();
+    if(currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
+  }
 }
