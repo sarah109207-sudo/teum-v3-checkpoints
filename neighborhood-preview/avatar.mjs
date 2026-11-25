@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { block, clay, group, loft, object, oval, surface, tube } from './model.mjs';
+import { addGarment, addHeadwear } from './npc-wardrobe.mjs';
 
 const materials = {
   skin: clay('#e5af91'), ear: clay('#ca8c74'), cheek: clay('#df9c83'), nose: clay('#e7ad90'),
@@ -49,9 +50,60 @@ function lock(parent, material, points, width) {
   return mesh;
 }
 
+function sculptHair(head, m, style) {
+  object(head, cap(), m.hair);
+  if (style === 'perm') {
+    for (let row = 0; row < 3; row++) {
+      for (let index = 0; index < 8; index++) {
+        const angle = index * Math.PI / 4 + row * .30;
+        const radius = [.237,.224,.146][row];
+        const y = [.120,.227,.291][row];
+        const center = [Math.sin(angle)*radius,y,Math.cos(angle)*radius-.017];
+        const curl = oval(head,index%3 ? m.lock : m.gleam,[.080,.074,.065],center);
+        curl.rotation.z=angle*.64;
+        const turn = Array.from({length:9},(_,i)=>{
+          const a=.7+i*.53, r=.042-i*.002;
+          return [center[0]+Math.cos(a)*r,center[1]+Math.sin(a)*r,center[2]+Math.cos(angle)*.059+.014];
+        });
+        tube(head,m.hair,turn,.007);
+      }
+    }
+    return;
+  }
+  if (style === 'long' || style === 'bob') {
+    const long=style==='long';
+    const end=long ? -.485 : -.258;
+    loft(head,m.hair,[[end,.176,.076,-.112],[end+.039,.249,.104,-.103],[-.13,.258,.146,-.074],[.034,.256,.207,-.058],[.186,.214,.196,-.027],[.277,.128,.112,-.022],[.302,.009,.010,0]]);
+    for (const side of [-1,1]) {
+      const endX=(long?.224:.161)*side;
+      lock(head,m.lock,[[side*.081,.282,.101],[side*.206,.220,.160],[side*.255,.082,.112],[side*.246,-.113,.135],[endX,end+.021,.183]],long?.049:.058);
+      lock(head,m.gleam,[[side*.076,.277,.160],[side*.163,.228,.205],[side*.226,.131,.193],[side*.254,-.013,.156],[endX,end+.039,.175]],.036);
+    }
+    if (!long) lock(head,m.lock,[[-.217,.206,.121],[-.153,.239,.210],[-.060,.198,.220],[.073,.184,.225],[.157,.133,.199]],.065);
+    return;
+  }
+  if (style === 'silver' || style === 'parted') {
+    const silver=style==='silver';
+    lock(head,m.lock,[[.175,.245,.105],[.111,.297,.145],[-.008,.277,.209],[-.145,.191,.214],[-.211,.148,.174]],silver?.057:.050);
+    lock(head,m.gleam,[[.166,.271,.036],[.047,.312,.112],[-.066,.279,.184],[-.183,.172,.175]],.044);
+    lock(head,m.lock,[[.148,.247,.024],[.222,.204,.086],[.254,.122,.135]],.038);
+    return;
+  }
+  const locks = [
+    [[.027,.265,.143],[.003,.282,.195],[-.080,.249,.215],[-.156,.181,.214],[-.147,.124,.192]],
+    [[.010,.275,.124],[-.059,.300,.144],[-.153,.259,.176],[-.197,.178,.180],[-.185,.136,.158]],
+    [[-.027,.280,.070],[-.131,.292,.085],[-.202,.236,.142],[-.223,.136,.148]],
+    [[.029,.282,.112],[.094,.295,.153],[.159,.255,.204],[.191,.185,.191],[.183,.134,.168]],
+    [[.047,.280,.022],[.148,.285,.069],[.224,.231,.124],[.231,.127,.122]],
+    [[.015,.294,-.064],[.089,.295,-.132],[.171,.243,-.169],[.206,.138,-.169]],
+  ];
+  locks.forEach((points, i) => lock(head, i % 2 ? m.lock : m.gleam, points, i < 2 ? .048 : .040));
+}
+
 function face(parent, m, appearance) {
   const head = group(parent, 0, .864, .018);
-  head.scale.set(1.045, 1.06, 1.055);
+  const shape = { round:[1.115,1.025,1.070], slim:[.970,1.060,1.010], long:[.981,1.146,1.020] };
+  head.scale.set(...(shape[appearance.shape] || [1.045,1.06,1.055]));
   loft(head, m.skin, [
     [-.239, .006, .012, .056], [-.226, .098, .106, .056], [-.196, .146, .149, .041],
     [-.145, .188, .174, .026], [-.083, .221, .199, .014], [-.008, .243, .221],
@@ -64,6 +116,7 @@ function face(parent, m, appearance) {
     oval(head, m.ear, [.024, .039, .009], [side * .266, -.041, .030]);
     const eye = group(head, side * .100, .045, .211);
     eye.rotation.y = side * .22;
+    if (appearance.mature) eye.scale.x=.87;
     eyes.push(eye);
     oval(eye, m.brow, [.045, .032, .010], [0, .001, -.002]);
     oval(eye, m.white, [.040, .025, .010], [0, -.001, .004]);
@@ -72,6 +125,10 @@ function face(parent, m, appearance) {
     tube(eye, m.brow, [[-.039, .007, .004], [-.025, .021, .010], [.001, .024, .011], [.029, .014, .008], [.041, .003, .001]], .0039);
     tube(head, m.brow, [[side * .057, .113, .222], [side * .086, .124, .221], [side * .118, .126, .205], [side * .148, .113, .190]], .0065);
     oval(head, m.cheek, [.033, .014, .008], [side * .150, -.049, .182]).rotation.y = side * .42;
+    if (appearance.mature) {
+      tube(head,m.ear,[[side*.067,-.002,.212],[side*.102,-.017,.210],[side*.137,-.012,.197]],.003);
+      tube(head,m.ear,[[side*.047,-.052,.221],[side*.065,-.071,.209],[side*.072,-.094,.202]],.004);
+    }
     const sideburn = oval(head, m.hair, [.033, .074, .039], [side * .212, .063, .110]);
     sideburn.rotation.z = side * -.32;
   }
@@ -80,20 +137,8 @@ function face(parent, m, appearance) {
   tube(head, m.lip, [[-.037, -.101, .218], [-.017, -.109, .225], [.010, -.108, .225], [.035, -.097, .218]], .004);
   oval(head, m.skin, [.023, .007, .012], [0, -.120, .220]);
   const mouth = oval(head, m.lip, [.022,.004,.007], [0,-.106,.226]);
-  object(head, cap(), m.hair);
-  const locks = [
-    [[.027,.265,.143],[.003,.282,.195],[-.080,.249,.215],[-.156,.181,.214],[-.147,.124,.192]],
-    [[.010,.275,.124],[-.059,.300,.144],[-.153,.259,.176],[-.197,.178,.180],[-.185,.136,.158]],
-    [[-.027,.280,.070],[-.131,.292,.085],[-.202,.236,.142],[-.223,.136,.148]],
-    [[.029,.282,.112],[.094,.295,.153],[.159,.255,.204],[.191,.185,.191],[.183,.134,.168]],
-    [[.047,.280,.022],[.148,.285,.069],[.224,.231,.124],[.231,.127,.122]],
-    [[.015,.294,-.064],[.089,.295,-.132],[.171,.243,-.169],[.206,.138,-.169]],
-  ];
-  locks.forEach((points, i) => lock(head, i % 2 ? m.lock : m.gleam, points, i < 2 ? .048 : .040));
-  if (appearance.hair === 'tie') {
-    oval(head,m.hair,[.099,.141,.105],[-.031,-.027,-.250]).rotation.z = -.29;
-    oval(head,m.lock,[.071,.066,.073],[-.024,.048,-.236]);
-  }
+  sculptHair(head,m,appearance.hair);
+  addHeadwear(head,appearance.gear);
   if (appearance.face === 'glasses') {
     const frame = clay('#584d50');
     for (const side of [-1,1]) tube(head,frame,[[side*.047,.059,.240],[side*.063,.087,.245],[side*.114,.088,.232],[side*.155,.066,.212],[side*.150,.015,.214],[side*.102,.002,.235],[side*.051,.020,.243],[side*.047,.059,.240]],.0052);
@@ -117,8 +162,7 @@ function arm(parent, side, m) {
   return { shoulder, elbow };
 }
 
-function leg(parent, side) {
-  const m = materials;
+function leg(parent, side, m) {
   const hip = group(parent, side * .106, .858, -.014);
   loft(hip, m.pants, [[-.399,.080,.073],[-.347,.096,.090],[-.190,.106,.103],[-.053,.112,.109],[.046,.107,.098],[.081,.047,.044]]);
   const knee = group(hip, 0, -.362, 0);
@@ -132,6 +176,25 @@ function leg(parent, side) {
   return { hip, knee, shoe };
 }
 
+function playerJacket(body, m) {
+  loft(body, m.knit, [[.022,.054,.043,.110],[.060,.104,.048,.109],[.255,.087,.051,.119],[.440,.080,.050,.104],[.508,.117,.047,.088],[.528,.062,.041,.072]]);
+  for (const side of [-1, 1]) {
+    tube(body, m.lapel, [[side*.064,.504,.155],[side*.095,.447,.154],[side*.110,.371,.146],[side*.085,.281,.152],[side*.079,.052,.147]], .021);
+    block(body, m.cuff, [.081,.016,.017], [side*.150,.187,.129], .005).rotation.z = side * -.11;
+    tube(body, m.seam, [[side*.226,.440,.056],[side*.212,.288,.088],[side*.199,.096,.101]], .0035);
+  }
+  for (const y of [.124,.204,.291]) oval(body, m.metal, [.007,.007,.004], [.093,y,.16]);
+  tube(body, m.bagFlap, [[.162,.522,.079],[.156,.486,.159],[.075,.357,.177],[-.052,.217,.176],[-.231,.080,.106]], .018, 10);
+  tube(body, m.bagFlap, [[.162,.522,.079],[.169,.520,-.027],[.090,.430,-.128],[-.063,.268,-.150],[-.225,.100,-.087],[-.240,.055,.010]], .018, 10);
+  const bag = group(body, -.239, .087, .066);
+  bag.rotation.z = -.14;
+  block(bag, m.bag, [.229,.229,.123], [-.038,-.032,.022], .032);
+  block(bag, m.bagFlap, [.227,.114,.049], [-.039,.017,.084], .026);
+  block(bag, m.thread, [.030,.044,.013], [-.043,-.028,.111], .009);
+  oval(bag, m.metal, [.009,.009,.006], [-.043,-.038,.120]);
+  return bag;
+}
+
 export function createAvatar(parent, appearance = {}) {
   const m = {...materials}, root = group(parent), body = group(root, 0, .776);
   if (appearance.coat) {
@@ -141,27 +204,25 @@ export function createAvatar(parent, appearance = {}) {
     m.lapel = clay(color.clone().multiplyScalar(1.16));
     m.seam = clay(color.clone().multiplyScalar(.72));
   }
-  if (appearance.hair === 'gray') Object.assign(m,{hair:clay('#827a7e'), lock:clay('#928890'), gleam:clay('#9d9296')});
-  loft(body, m.jacket, [[-.026,.180,.115],[-.004,.224,.132],[.124,.224,.145],[.299,.209,.135],[.440,.242,.132],[.485,.213,.116],[.535,.136,.092],[.546,.013,.012]]);
-  loft(body, m.knit, [[.022,.054,.043,.110],[.060,.104,.048,.109],[.255,.087,.051,.119],[.440,.080,.050,.104],[.508,.117,.047,.088],[.528,.062,.041,.072]]);
-  oval(body, m.skin, [.092,.109,.077], [0,.560,.006]);
-  for (const side of [-1, 1]) {
-    tube(body, m.lapel, [[side*.064,.504,.155],[side*.095,.447,.154],[side*.110,.371,.146],[side*.085,.281,.152],[side*.079,.052,.147]], .021);
-    block(body, m.cuff, [.081,.016,.017], [side*.150,.187,.129], .005).rotation.z = side * -.11;
-    tube(body, m.seam, [[side*.226,.440,.056],[side*.212,.288,.088],[side*.199,.096,.101]], .0035);
+  if (appearance.trousers) {
+    const color = new T.Color(appearance.trousers);
+    m.pants=clay(color);
+    m.seamPants=clay(color.clone().multiplyScalar(1.17));
   }
-  for (const y of [.124,.204,.291]) oval(body, m.metal, [.007,.007,.004], [.093,y,.16]);
+  const hairColors = { silver:['#c5c0bd','#d8d4cf','#e4e0d6'], perm:['#6c5046','#77594d','#84685b'],
+    long:['#504247','#5c494a','#685357'], bob:['#774f3c','#845a42','#956946'], parted:['#413d3d','#524747','#5b514f'] };
+  if (hairColors[appearance.hair]) {
+    [m.hair,m.lock,m.gleam]=hairColors[appearance.hair].map(color=>clay(color));
+  }
+  if (appearance.hair==='silver') m.brow=clay('#81746d');
+  const wide = appearance.hair==='perm' ? 1.08 : appearance.shape==='slim' ? .93 : 1;
+  loft(body, m.jacket, [[-.026,.180*wide,.115],[-.004,.224*wide,.132],[.124,.224*wide,.145],[.299,.209*wide,.135],[.440,.242*wide,.132],[.485,.213,.116],[.535,.136,.092],[.546,.013,.012]]);
+  oval(body, m.skin, [.092,.109,.077], [0,.560,.006]);
+  if (appearance.garment==='cardigan') loft(body,m.knit,[[.026,.029,.020,.136],[.342,.047,.036,.136],[.466,.090,.045,.113],[.505,.077,.020,.091]]);
+  const bag=appearance.garment ? addGarment(body,m,appearance) : playerJacket(body,m);
   const { head, eyes, mouth } = face(body, m, appearance);
   const arms = [-1, 1].map(side => arm(body, side, m));
-  const legs = [-1, 1].map(side => leg(root, side));
-  tube(body, m.bagFlap, [[.162,.522,.079],[.156,.486,.159],[.075,.357,.177],[-.052,.217,.176],[-.231,.080,.106]], .018, 10);
-  tube(body, m.bagFlap, [[.162,.522,.079],[.169,.520,-.027],[.090,.430,-.128],[-.063,.268,-.150],[-.225,.100,-.087],[-.240,.055,.010]], .018, 10);
-  const bag = group(body, -.239, .087, .066);
-  bag.rotation.z = -.14;
-  block(bag, m.bag, [.229,.229,.123], [-.038,-.032,.022], .032);
-  block(bag, m.bagFlap, [.227,.114,.049], [-.039,.017,.084], .026);
-  block(bag, m.thread, [.030,.044,.013], [-.043,-.028,.111], .009);
-  oval(bag, m.metal, [.009,.009,.006], [-.043,-.038,.120]);
+  const legs = [-1, 1].map(side => leg(root, side, m));
   let gait = 0, motion = 0;
   const measure = new T.Vector3();
 
@@ -191,7 +252,7 @@ export function createAvatar(parent, appearance = {}) {
     head.rotation.y = Math.sin(gait * .5) * .060 * motion;
     head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
     mouth.scale.y = speaking ? .008 + Math.abs(Math.sin(elapsed * 15)) * .011 : .004;
-    bag.rotation.x = -.15 + wave * .15 * motion;
+    if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
       shoulder.rotation.x = side * wave * .46 * motion - .025;

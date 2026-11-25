@@ -5,7 +5,8 @@ import { byPlace, places } from './town.mjs';
 const churchWhite = clay('#e0cbb8');
 const grayStone = clay('#b8a9a8');
 const ledge = clay('#c7b8b4');
-const lavenderRoof = clay('#a89fa7');
+const roofColors = { home:'#caaa9f', office:'#cbc8ae', faculty:'#b5c7c1', hall:'#aebca2', cafe:'#d4b59c', mart:'#b6c8c3' };
+const roofVent = clay('#7b8b86');
 const mortar = clay('#b0878e');
 const jade = clay('#727f69');
 const doorInset = clay('#607163');
@@ -59,17 +60,17 @@ export function contact(parent, width, depth, x, z, opacity = .8) {
 }
 
 function lights(scene, indoors) {
-  scene.add(new T.HemisphereLight('#f6edf2', indoors ? '#b8a194' : '#b7acb7', indoors ? 2.06 : 2.16));
-  const sun = new T.DirectionalLight(indoors ? '#fff3dd' : '#fff1df', indoors ? 1.35 : 2.0);
-  sun.position.set(-5, 10, 7);
+  scene.add(new T.HemisphereLight(indoors ? '#f6edf2' : '#fffbec', indoors ? '#b8a194' : '#bdac91', indoors ? 2.06 : 1.72));
+  const sun = new T.DirectionalLight(indoors ? '#fff3dd' : '#fff1d7', indoors ? 1.35 : 2.68);
+  sun.position.set(indoors ? -5 : -7, 10, 7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -12, right: 12, bottom: -12, top: 12, near: .5, far: 34 });
   sun.shadow.normalBias = .027;
   sun.shadow.bias = -.00012;
-  sun.shadow.radius = 3.6;
+  sun.shadow.radius = indoors ? 3.6 : 1.35;
   scene.add(sun);
-  const bounce = new T.DirectionalLight('#c6d4ec', indoors ? .31 : .40);
+  const bounce = new T.DirectionalLight(indoors ? '#c6d4ec' : '#e5f3ed', indoors ? .31 : .28);
   bounce.position.set(3, 4, -7);
   scene.add(bounce);
 }
@@ -116,12 +117,27 @@ function brickwork(parent, width, depth, h) {
   }
 }
 
-function rooftop(parent, w, d, top, pastel) {
-  block(parent, pastel || ledge, [w + .16, .18, d + .16], [0, top - .08, 0], .07);
-  block(parent, lavenderRoof, [w - .12, .061, d - .12], [0, top + .003, 0], .023);
+function rooftop(parent, { id,w,d,primary }, top) {
+  const trim=primary ? ledge : churchWhite;
+  block(parent, trim, [w + .16, .18, d + .16], [0, top - .08, 0], .07);
+  block(parent, clay(roofColors[id]), [w - .12, .061, d - .12], [0, top + .003, 0], .023);
   for (const side of [-1, 1]) {
-    block(parent, pastel || ledge, [w + .23, .21, .15], [0, top + .080, side * (d / 2 + .028)], .06);
-    block(parent, pastel || ledge, [.15, .21, d - .050], [side * (w / 2 + .031), top + .080, 0], .06);
+    block(parent, trim, [w + .23, .21, .15], [0, top + .080, side * (d / 2 + .028)], .06);
+    block(parent, trim, [.15, .21, d - .050], [side * (w / 2 + .031), top + .080, 0], .06);
+  }
+  if (id !== 'hall') {
+    const x=primary ? -w*.28 : w*.28;
+    const ac=group(parent,x,top+.031,-d*.25);
+    block(ac,churchWhite,[.57,.254,.365],[0,.176,0],.039);
+    for (const side of [-1,1]) block(ac,grayStone,[.105,.059,.365],[side*.164,.048,0],.015);
+    block(ac,roofVent,[.245,.143,.024],[-.111,.177,.184],.022);
+    for (let i=0;i<4;i++) block(ac,churchWhite,[.192,.009,.013],[-.112,.131+i*.028,.198],.003);
+  }
+  if (primary || id==='hall' || id==='cafe') {
+    const garden=group(parent,0,top+.03,0);
+    planter(garden,w*.25,d*.24,.43);
+    oval(garden,soil,[.105,.102,.105],[w*.21,.120,-d*.21]);
+    oval(garden,greens[1],[.095,.142,.080],[w*.21,.236,-d*.21]);
   }
 }
 
@@ -150,7 +166,7 @@ function building(parent, info) {
   block(house, primary ? mortar : clay(color, { bumpMap: grain, bumpScale: .013 }), [w, h, d], [0, h / 2 + .05, 0], .081);
   if (primary) brickwork(house, w, d, h);
   block(house, grayStone, [w + .11,.18,d + .11], [0,.10,0], .040);
-  rooftop(house, w, d, h + .10, !primary && churchWhite);
+  rooftop(house, info, h + .10);
   const front = d / 2 + .073;
   const top = primary ? h * .77 : h * .74;
   windowFrame(house, -w * .26, top, front, 1.06,.82);
@@ -185,14 +201,14 @@ function planter(parent, x, z, size = 1) {
 
 export function streetScene() {
   const scene = new T.Scene();
-  scene.background = new T.Color('#b9afb4');
-  scene.fog = new T.Fog('#c7bbbd', 15, 46);
+  scene.background = new T.Color('#dbe9e8');
+  scene.fog = new T.Fog('#e1ede8', 32, 59);
   lights(scene, false);
-  block(scene, clay('#9f949e', { bumpMap: grain, bumpScale: .023 }), [65,.25,44], [0,-.126,3], .035);
+  block(scene, clay('#ada5a0', { bumpMap: grain, bumpScale: .023 }), [65,.25,44], [0,-.126,3], .035);
   block(scene, grayStone, [35,.16,2.12], [1,.033,-.86], .04);
   const tiles = new T.InstancedMesh(rounded(.56,.045,.44,.018), clay('#ffffff', { bumpMap: grain, bumpScale: .013 }), 224);
   tiles.receiveShadow = true;
-  const tileColors = ['#bdadb0','#c3b4b5','#c2afb0','#b7a8ac','#c5b7b9'].map(value => new T.Color(value));
+  const tileColors = ['#c5b4a3','#cbbab0','#cbb5a7','#beafa4','#cebfaf'].map(value => new T.Color(value));
   for (let i = 0; i < tiles.count; i++) {
     const row = Math.floor(i / 56), col = i % 56;
     transform.position.set(-14.9 + col * .565 + (row % 2) * .287, .127, -1.56 + row * .447);

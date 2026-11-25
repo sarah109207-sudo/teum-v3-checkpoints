@@ -28,8 +28,9 @@ glow.position.y=1.43;
 targetLight.add(glow,ring);
 street.add(targetLight);
 const ambient = [
-  { model:createAvatar(street,{coat:'#b5a297',face:'basic'}), from:-7.8, to:5.95, z:2.02, speed:.87 },
-  { model:createAvatar(street,{coat:'#a9a2b7',hair:'tie'}), from:5.85, to:-6.15, z:-4.79, speed:.72 },
+  { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), from:-7.8, to:5.95, z:2.02, speed:.87 },
+  { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), from:5.85, to:-6.15, z:-4.79, speed:.72 },
+  { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), from:6.1, to:-7.1, z:2.65, speed:.68 },
 ];
 for (const [index, actor] of ambient.entries()) actor.model.root.scale.setScalar(index ? .83 : .87);
 
@@ -37,6 +38,7 @@ let game, renderer, player;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
+let keyTimer, freezeUntil=0, audioContext;
 const markerControls=new Map();
 
 function actor(id, scene) {
@@ -148,19 +150,37 @@ function paintMap() {
   rect(17,Z(-5.15),w-27,18,'#b2a4ae',0);
   rect(X(-1.97),Z(-5.15),15,Z(-.52)-Z(-5.15),'#b2a4ae',0);
   context.textAlign='center'; context.textBaseline='middle';
-  const named=places.toSorted((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z)).slice(0,3);
   for (const item of places) {
     const px=X(item.x),pz=Z(item.z);
-    rect(px-21,pz-11,42,22,item.color||'#90a79a');
-    if (named.includes(item)) {
-      context.font='800 16px Malgun Gothic, sans-serif';context.fillStyle='#33423b';context.fillText(item.short,px,pz,48);
-    }
+    rect(px-19,pz-10,38,20,item.color||'#90a79a');
   }
   if (path.length) {
     context.strokeStyle='#487166';context.lineWidth=4;context.setLineDash([5,5]);context.beginPath();context.moveTo(X(position.x),Z(position.z));
     for (const p of path) context.lineTo(X(p.x),Z(p.z));
     context.stroke();context.setLineDash([]);
   }
+  const unit = w / Math.max(1,map.clientWidth);
+  const textHeight = 16*unit;
+  const named = places.toSorted((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z));
+  const occupied = [{x:X(position.x)-11,y:Z(position.z)-11,width:22,height:22}];
+  if (target) occupied.push({x:X(target.x)-11,y:Z(target.z)-11,width:22,height:22});
+  context.font=`800 ${13*unit}px Malgun Gothic, sans-serif`;
+  let drawn=0;
+  for (const item of named) {
+    const boxWidth=context.measureText(item.short).width+8*unit;
+    const x=T.MathUtils.clamp(X(item.x)-boxWidth/2,4,w-boxWidth-4);
+    const options=[-1,-.5,.72,-1.72].map(offset=>({x,y:Z(item.z)+offset*textHeight,width:boxWidth,height:textHeight}));
+    const label=options.find(box=>box.y>2&&box.y+box.height<h-2&&!occupied.some(other=>
+      box.x<other.x+other.width+3&&box.x+box.width+3>other.x&&box.y<other.y+other.height+3&&box.y+box.height+3>other.y));
+    if (!label) continue;
+    rect(label.x,label.y,label.width,label.height,'#fbf2e3',6);
+    context.fillStyle='#253b34';
+    context.fillText(item.short,label.x+label.width/2,label.y+label.height*.54);
+    occupied.push(label);
+    if (++drawn===3) break;
+  }
+  map.dataset.labelCount=String(drawn);
+  map.dataset.labelCssPx=(13*unit*map.clientWidth/w).toFixed(1);
   if (target) {
     rect(X(target.x)-9,Z(target.z)-9,18,18,'#8c503d',5);
     context.fillStyle='#fff2d1';context.font='900 14px sans-serif';context.fillText(target.mark,X(target.x),Z(target.z)+1);
@@ -228,6 +248,8 @@ function placeMarkers() {
 }
 
 function setPanel(next) {
+  clearTimeout(keyTimer);
+  if (next?.kind!=='key') freezeUntil=0;
   const open=!!panel;
   if (!open && next) returnFocus=document.activeElement;
   panel=next;
@@ -236,6 +258,38 @@ function setPanel(next) {
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,panel,mapState())}</section>` : '';
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
+}
+
+function playKeySound() {
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if (!Audio) return;
+  try {
+    audioContext ||= new Audio();
+    audioContext.resume().catch(()=>{});
+    const now=audioContext.currentTime;
+    for (const [index,hz] of [523.25,659.25,880].entries()) {
+      const oscillator=audioContext.createOscillator(), gain=audioContext.createGain();
+      const at=now+index*.072;
+      oscillator.type='sine';
+      oscillator.frequency.value=hz;
+      gain.gain.setValueAtTime(.001,at);
+      gain.gain.exponentialRampToValueAtTime(.045,at+.012);
+      gain.gain.exponentialRampToValueAtTime(.001,at+.19);
+      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.start(at);
+      oscillator.stop(at+.21);
+    }
+  } catch { /* The visuals remain available when browser audio is disabled. */ }
+}
+
+function revealKey(id) {
+  setPanel({kind:'key',id});
+  freezeUntil=performance.now()+300;
+  playKeySound();
+  try { navigator.vibrate?.([28,48,36]); } catch { /* Haptics depend on the device. */ }
+  keyTimer=setTimeout(()=>{
+    if (panel?.kind==='key'&&panel.id===id) setPanel({kind:'card',id,found:true});
+  },1450);
 }
 
 function say(lines, finish, choices) {
@@ -280,8 +334,7 @@ function interactWith(id) {
     const prior=level(game);
     game=complete(game,q.id,id);guide='objective';
     pendingLevel=level(game)>prior;
-    save();hud();updateGuide();setPanel({kind:'key',id:q.card});
-    try { navigator.vibrate?.(25); } catch { /* Browser feedback is optional. */ }
+    save();hud();updateGuide();revealKey(q.card);
   });
 }
 
@@ -331,9 +384,10 @@ function faceCamera(delta) {
     aim.copy(position).addScaledVector(direction,4.38);aim.y=1.52;
     camera.fov=53;
   } else {
-    const z=position.z-3.32;
-    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,1.13,z);
-    eye.set(aim.x+Math.sin(yaw)*12.55,aim.y+12.50,aim.z+Math.cos(yaw)*12.55);
+    const z=position.z-2.67;
+    const distance=12.18, pitch=T.MathUtils.degToRad(45);
+    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.87,z);
+    eye.set(aim.x+Math.sin(yaw)*distance,aim.y+distance*Math.tan(pitch),aim.z+Math.cos(yaw)*distance);
     camera.fov=38;
   }
   const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*10);
@@ -375,9 +429,15 @@ function stride(delta) {
 }
 
 function tick(t) {
-  const elapsed=t/1000, delta=Math.min(.05,lastTime?(t-lastTime)/1000:.017);
+  const elapsed=t/1000, delta=Math.min(.25,lastTime?(t-lastTime)/1000:.017);
   lastTime=t;
-  const moving=stride(delta);
+  const frozen=t<freezeUntil;
+  root.toggleAttribute('data-frozen',frozen);
+  if (frozen) { requestAnimationFrame(tick); return; }
+  // Keep walking on time when rendering stalls, with short steps for wall collisions.
+  const steps=Math.max(1,Math.ceil(delta/.05));
+  let moving=false;
+  for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
   const scene=view==='inside'?sceneFor(place):street;

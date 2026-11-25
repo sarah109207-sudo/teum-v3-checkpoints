@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { cards } from './chapter.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT || 'playwright');
-const out=new URL('../reviews/chapter-1/',import.meta.url);
+const out=new URL('../reviews/chapter-1-friend-test/',import.meta.url);
 const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const errors=[];
@@ -31,17 +31,14 @@ async function speak(page,pick=0) {
   }
   assert.equal(await page.locator('.dialogue').count(),0);
 }
-async function guide(page,id,capture) {
+async function guide(page,id) {
   await page.locator('#map-button').tap();
   await action(page,'guide',id);
-  if(capture) {
-    assert(await panel(page).locator('polyline').count());
-    await shot(page,capture);
-  }
+  assert(await panel(page).locator('polyline').count());
   await action(page,'walk-guidance');
 }
-async function goIn(page,id,capture) {
-  await guide(page,id,capture);
+async function goIn(page,id) {
+  await guide(page,id);
   const door=page.locator(`[data-chapter="enter"][data-value="${id}"]`);
   await door.waitFor({timeout:26000});
   await door.tap();
@@ -52,9 +49,18 @@ async function leave(page) { await page.locator('#exit').tap(); }
 
 async function collect(page,id,recordKey=false) {
   await page.locator('.panel.key').waitFor();
-  if(recordKey)await shot(page,'07-reality-key');
-  await action(page,'reveal',id);
+  if(recordKey) {
+    assert.equal(await page.locator('.panel.key h2').innerText(),'현실 열쇠 발견');
+    assert(parseFloat(await page.locator('.panel.key h2').evaluate(el=>getComputedStyle(el).fontSize))>=30);
+    await page.waitForTimeout(400);
+    await page.screenshot({path:fileURLToPath(new URL('03-reality-key.png',out)),scale:'css'});
+    const feedback=await page.evaluate(()=>window.keyFeedback);
+    assert(feedback.froze);
+    assert.equal(feedback.tones,3);
+    assert.deepEqual(feedback.vibration,[28,48,36]);
+  }
   const paper=page.locator('.paper');
+  await paper.waitFor();
   const card=cards[id];
   assert.equal(await page.locator('.card h2').innerText(),card.t);
   assert((await paper.textContent()).includes(card.p));
@@ -70,10 +76,35 @@ async function collect(page,id,recordKey=false) {
   if(await page.locator('.panel.level').count())await action(page,'after-level');
 }
 
+async function readableHud(page) {
+  const fonts=await page.locator('.tracker b,.tracker small,.mini-title,.control:visible,.bottom button:visible').evaluateAll(nodes=>
+    nodes.map(node=>parseFloat(getComputedStyle(node).fontSize)));
+  assert(fonts.length&&fonts.every(size=>size>=13));
+  await page.waitForFunction(()=>Number(document.querySelector('#minimap').dataset.labelCssPx)>=13&&Number(document.querySelector('#minimap').dataset.labelCount)>=2);
+}
+
 try {
+  const cast=await browser.newPage({viewport:{width:900,height:902},deviceScaleFactor:1});
+  cast.on('pageerror',error=>errors.push(error.message));
+  await cast.goto(new URL('./dist/cast-review.html',import.meta.url).href);
+  await cast.locator('html[data-ready="true"]').waitFor();
+  assert.equal(await cast.locator('article[data-npc]').count(),6);
+  await cast.screenshot({path:fileURLToPath(new URL('02-npcs.png',out)),fullPage:true});
+  await cast.close();
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1.5,isMobile:true,hasTouch:true});
   page.setDefaultTimeout(14000);
   page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>{
+    window.keyFeedback={froze:false,tones:0,vibration:[]};
+    Object.defineProperty(navigator,'vibrate',{value:pattern=>{window.keyFeedback.vibration=pattern;return true;}});
+    const create=AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator=function() {window.keyFeedback.tones++;return create.call(this);};
+    document.addEventListener('DOMContentLoaded',()=>{
+      new MutationObserver(()=>{
+        if(document.querySelector('#preview').hasAttribute('data-frozen')) window.keyFeedback.froze=true;
+      }).observe(document.querySelector('#preview'),{attributes:true,attributeFilter:['data-frozen']});
+    },{once:true});
+  });
   const started=performance.now();
   await page.goto(address);
   await page.locator('[data-renderer="three-webgl"]').waitFor();
@@ -82,10 +113,9 @@ try {
   const firstSeconds=(performance.now()-started)/1000;
   assert(firstSeconds<30);
   assert.equal(await page.locator('.quest-pin').getAttribute('data-anchor'),'npc');
-  await shot(page,'01-start');
+  await readableHud(page);
   await target(page,'landlord');await speak(page,1);
   await page.locator('.panel.quest').waitFor();
-  await shot(page,'06-quest-window');
   await action(page,'defer','q1');
   assert.equal((await game(page)).status.q1,'deferred');
   await target(page,'landlord');await speak(page,0);await action(page,'accept','q1');
@@ -97,18 +127,15 @@ try {
   const avatarX=Number(await root(page).getAttribute('data-avatar-x'));
   assert(area<.25,`Shoulder avatar occupies ${area*100}%`);
   assert(avatarX>=.16&&avatarX<=.43,`Shoulder avatar center is ${avatarX*100}% from the left`);
-  await page.waitForTimeout(220);
-  await shot(page,'04-shoulder');
   await page.locator('#look').tap();
   await page.waitForFunction(()=>document.querySelector('#preview').dataset.view==='overhead');
-  await guide(page,'office','03-map');
+  await guide(page,'office');
   await page.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='overhead'&&document.querySelector('#preview').dataset.walking==='true' && Number(document.querySelector('#preview').dataset.meters)>.24);
   const size=Number(await root(page).getAttribute('data-avatar-height'));
   assert(size>=.15&&size<=.18,`Overhead avatar is ${(size*100).toFixed(1)}% of screen height`);
-  await shot(page,'02-walking');
+  await shot(page,'01-walking');
   await page.locator('[data-chapter="enter"][data-value="office"]').tap();
   await page.locator('.quest-pin[data-value="clerk"]').waitFor();
-  await shot(page,'05-interior');
   await target(page,'clerk');await speak(page);await collect(page,'jeonip',true);
   await speak(page);await action(page,'accept','q4');
   assert.equal((await game(page)).status.q4,'accepted');
@@ -127,11 +154,10 @@ try {
   await target(page,'minji');await speak(page);
   await target(page,'taeo');await speak(page);
   assert.deepEqual((await game(page)).party,['minji','taeo']);
-  await shot(page,'08-party');await action(page,'close');
+  await action(page,'close');
   await leave(page);await goIn(page,'hall');
   await target(page,'board');await speak(page);await collect(page,'supporters');
   assert.equal(await page.locator('.panel.clear h2').innerText(),'조치원에 자리를 잡았다');
-  await shot(page,'09-chapter-clear');
   await action(page,'phone-tab','future');
   assert(await page.locator('.future-room .room-art').isVisible());
   assert.match(await panel(page).innerText(),/예상 잔액/);
@@ -166,9 +192,10 @@ try {
     await page.setViewportSize({width,height:812});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     assert(await page.locator('#map-button').isVisible());
+    await readableHud(page);
   }
   assert.deepEqual(errors,[]);
-  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),quests:5,cards:5,party:complete.party,viewport:[390,844],captures:9};
+  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),quests:5,cards:5,party:complete.party,viewport:[390,844],captures:3,minimumHudFont:13,keyFeedback:['freeze','chime','vibration','automatic card']};
   await writeFile(new URL('browser-check.json',out),`${JSON.stringify(result,null,2)}\n`);
   console.log(JSON.stringify(result));
 } catch(error) {

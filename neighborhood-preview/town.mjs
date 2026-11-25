@@ -15,15 +15,15 @@ export const byPlace = Object.fromEntries(places.map(place => [place.id, place])
 export const insidePlaces = places.filter(place => place.w && !place.closed);
 export const worldBounds = { left: -9.3, right: 7.3, front: 4.08, back: -9.15 };
 export const points = {
-  landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39], coat: '#9d7b83', face: 'glasses', hair: 'tie' },
-  clerk: { place: 'office', type: 'npc', name: '민원 담당자', at: [.01, 0, -1.83], coat: '#7e9b95', face: 'glasses', hair: 'short' },
-  prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77], coat: '#ae977c', face: 'glasses', hair: 'gray' },
-  yuri: { place: 'street', type: 'npc', name: '유리', at: [-.80, 0, .78], coat: '#8f9e89', face: 'freckles', hair: 'tie' },
+  landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39], coat: '#a87581', hair: 'perm', shape: 'round', mature: true, garment: 'apron', apron: '#c9ac83', trousers: '#66564d' },
+  clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
+  prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77], coat: '#9e806e', face: 'glasses', hair: 'silver', shape: 'long', mature: true, garment: 'cardigan', trousers: '#6d6a63' },
+  yuri: { place: 'street', type: 'npc', name: '유리', at: [-.80, 0, .78], coat: '#e2cfab', face: 'freckles', hair: 'long', shape: 'slim', garment: 'apron', apron: '#56796c', trousers: '#71635b' },
   board: { place: 'hall', type: 'object', name: '학생회관 게시판', at: [-.86, 1.99, -1.80] },
   cboard: { place: 'hall', type: 'object', name: '동네 문화 게시판', at: [.86, 1.99, -1.80] },
   bus: { place: 'stop', type: 'object', name: '정류장 안내판', at: [-.60, 1.74, 3.07] },
-  minji: { place: 'cafe', type: 'npc', name: '민지', at: [-.61, 0, -1.16], coat: '#bc9690', face: 'freckles', hair: 'tie' },
-  taeo: { place: 'cafe', type: 'npc', name: '태오', at: [.68, 0, -1.33], coat: '#8b8ba7', hair: 'short' },
+  minji: { place: 'cafe', type: 'npc', name: '민지', at: [-.61, 0, -1.16], coat: '#a99abd', face: 'freckles', hair: 'bob', shape: 'round', garment: 'sweatshirt', gear: 'headphones', trousers: '#846e70' },
+  taeo: { place: 'cafe', type: 'npc', name: '태오', at: [.68, 0, -1.33], coat: '#aeb899', hair: 'parted', shape: 'long', garment: 'shirt', gear: 'camera', trousers: '#656270' },
 };
 
 const margin = .30;

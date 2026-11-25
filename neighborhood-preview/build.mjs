@@ -35,3 +35,13 @@ const script = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 await mkdir(resolve(root, 'dist'), { recursive: true });
 await writeFile(resolve(root, 'dist', 'index.html'), html.replace('<!-- styles -->', () => `<style>${legacyCss}\n${css}</style>`)
   .replace('<!-- scene -->', () => `<!-- Three.js · MIT\n${license.replaceAll('-->', '-- >')}\n--><script>${script}</script>`));
+
+if (process.argv.includes('--cast-review')) {
+  const [layout, cast] = await Promise.all([
+    readFile(resolve(root,'cast-review.html'),'utf8'),
+    build({ entryPoints:[resolve(root,'cast-review.mjs')], nodePaths:modules?[modules]:[], bundle:true, minify:true,
+      platform:'browser',target:'es2022',format:'esm',write:false,legalComments:'inline' }),
+  ]);
+  const module = cast.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
+  await writeFile(resolve(root,'dist','cast-review.html'),layout.replace('<!-- scene -->',()=>`<script type="module">${module}</script>`));
+}

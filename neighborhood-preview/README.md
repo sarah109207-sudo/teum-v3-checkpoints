@@ -6,7 +6,9 @@
 
 현실 카드의 본문, 고세종 판정과 근거, 다음 할 일, 출처는 [`chapter-source.json`](chapter-source.json)에서 렌더링한다. 문화패스의 입력 나이 조건은 본문 아래에 별도로 표시한다. 퀘스트 선택은 기존 시뮬레이션 엔진에 반영되며, 클리어 후 1년 뒤 폰이 이 상태로 미래를 계산한다. 원룸의 ‘내 방 보기’에서는 이전 방 일러스트에 챕터의 물건이 추가된다.
 
-`npm install` 후 `npm run build`로 `dist/index.html`을 만든다. 이 HTML 파일은 브라우저에서 바로 열 수 있다. PC·휴대폰을 같은 Wi-Fi에 연결해 시험할 때는 `node serve.mjs <PC의 Wi-Fi IPv4> 4393`으로 실행한다. Playwright를 쓸 수 있는 환경에서 `TEUM_PLAYWRIGHT`와 `TEUM_CHROME`을 지정하거나 Playwright Chromium을 설치한 뒤, `npm run check`로 [휴대폰 화면 캡처](../reviews/chapter-1)를 재현할 수 있다.
+`npm install` 후 `npm run build`로 `dist/index.html`을 만든다. 이 HTML 파일은 브라우저에서 바로 열 수 있다. PC·휴대폰을 같은 Wi-Fi에 연결해 시험할 때는 `node serve.mjs <PC의 Wi-Fi IPv4> 4394`로 실행한다.
+
+`npm run build -- --cast-review`는 비교용 NPC 화면도 빌드한다. Playwright를 쓸 수 있는 환경에서 `TEUM_PLAYWRIGHT`와 `TEUM_CHROME`을 지정하거나 Playwright Chromium을 설치한 뒤, `npm run check`로 [친구 테스트용 캡처](../reviews/chapter-1-friend-test)를 재현할 수 있다.
 
 ## 출처 및 라이선스
 
