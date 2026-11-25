@@ -50,7 +50,16 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
       break;
     }
   }
-  return JSON.stringify({face,portraits,model}).replaceAll('<','\\u003c');
+  const projectionRoot=resolve(root,'projection');
+  const outline=await asset(resolve(projectionRoot,'projection.json'));
+  let projection=null;
+  if(outline) {
+    const map=await asset(resolve(projectionRoot,'wrap.webp'),true);
+    const rear=await asset(resolve(projectionRoot,'teum-player-back.png'));
+    projection={...JSON.parse(outline),map:'data:image/webp;base64,'+map.toString('base64')};
+    if(rear)projection.rear='data:image/png;base64,'+rear.toString('base64');
+  }
+  return JSON.stringify({face,portraits,model,projection}).replaceAll('<','\\u003c');
 }
 
 export const characterSignature=json=>createHash('sha256').update(json).digest('hex');

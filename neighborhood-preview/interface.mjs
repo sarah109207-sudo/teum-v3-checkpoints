@@ -171,7 +171,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${button('내 옷차림','edit-outfit')}${state.mobility.hours?`<article>게임 시간 · ${state.mobility.hours}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${button('캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${state.mobility.hours}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
   else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -260,6 +260,9 @@ export function overlayContent(state, panel, map) {
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity();
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
+  if (kind === 'player-settings') return `${head('내 폰','캐릭터 설정')}<div class="transport-picks">
+    ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
+    ${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}</div>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);

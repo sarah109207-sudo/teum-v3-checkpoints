@@ -29,8 +29,11 @@ const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joysti
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const key = 'teum.chapter1.v1';
 const fpsKey='teum.dev.fps';
+const playerLookKey='teum.player.look';
 let fpsEnabled=false;
 try {fpsEnabled=localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
+let playerLook='projection';
+try {if(localStorage.getItem(playerLookKey)==='existing')playerLook='existing';} catch { /* Storage can be disabled. */ }
 const fpsReadout=$('#fps-readout');
 fpsReadout.hidden=!fpsEnabled;
 let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
@@ -125,7 +128,10 @@ function sceneFor(id) {
 function addPlayer(profile) {
   const rotation=player?.root.rotation.y??-.22;
   player?.dispose();
-  player=createPlayerVisual(street,profile);
+  const visual=createPlayerVisual(street,profile,{mode:playerLook});
+  player=visual;
+  root.dataset.playerModel='existing';
+  visual.ready.then(()=>{if(player===visual)root.dataset.playerModel=visual.root.userData.modelMode;});
   root.dataset.playerOutfit=profile.playerOutfit;
   playerScooter=scooter(player.root);
   playerScooter.position.z=.10;
@@ -508,7 +514,7 @@ function setPanel(next) {
     if (pendingMount) {pendingMount=null;hud();}
   }
   sheet.dataset.kind=panel?.kind||'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled},mapState())}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook},mapState())}</section>` : '';
   if(panel?.kind==='dialogue') {
     const [speaker,line]=panel.lines[panel.index];
     portraits.attach(sheet.querySelector('.dialogue-portrait'),game.personal,speaker,dialogueMood(line));
@@ -1149,6 +1155,16 @@ sheet.addEventListener('click',event=>{
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='toggle-fps') toggleFPS();
+  else if (name==='player-settings') setPanel({kind:'player-settings',back:{kind:'phone',tab:'messages'}});
+  else if (name==='player-look'&&['existing','projection'].includes(value)) {
+    if(playerLook!==value) {
+      playerLook=value;
+      try {localStorage.setItem(playerLookKey,value);} catch { /* The selection still applies to the current page. */ }
+      addPlayer(game.personal);
+    }
+    setPanel(panel);
+    sheet.querySelector('[data-action="player-look"][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='edit-outfit') setPanel({kind:'outfit'});
   else if (name==='rent-check') continueRentCheck();

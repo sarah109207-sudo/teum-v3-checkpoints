@@ -104,6 +104,18 @@ function hair(head) {
   return locks;
 }
 
+export function createPlayerHelmet(parent) {
+  const helmet=group(parent);
+  fabricShape(helmet,clay('#c5c9b1'),[
+    [.104,.231,.211,-.014],[.136,.300,.260,-.014],[.212,.311,.269,-.011],
+    [.306,.259,.221,-.018],[.350,.162,.138,-.012],[.372,.007,.006,-.015],
+  ]);
+  oval(helmet,clay('#60746b'),[.280,.024,.112],[0,.137,.164]);
+  for(const x of [-.106,0,.106])oval(helmet,clay('#59695e'),[.021,.011,.054],[x,.352-Math.abs(x)*.19,.050]);
+  helmet.visible=false;
+  return helmet;
+}
+
 function face(parent,option) {
   const head=group(parent,0,1.808,.018);head.name='PlayerHead';
   fabricShape(head,skin,headRings);
@@ -115,14 +127,7 @@ function face(parent,option) {
   oval(head,skin,[.019,.023,.020],[0,-.038,.192]);
   const decal=faceDecal(head);
   const locks=hair(head);
-  const helmet=group(head);
-  fabricShape(helmet,clay('#c5c9b1'),[
-    [.104,.231,.211,-.014],[.136,.300,.260,-.014],[.212,.311,.269,-.011],
-    [.306,.259,.221,-.018],[.350,.162,.138,-.012],[.372,.007,.006,-.015],
-  ]);
-  oval(helmet,clay('#60746b'),[.280,.024,.112],[0,.137,.164]);
-  for(const x of [-.106,0,.106])oval(helmet,clay('#59695e'),[.021,.011,.054],[x,.352-Math.abs(x)*.19,.050]);
-  helmet.visible=false;
+  const helmet=createPlayerHelmet(head);
   if(option==='glasses'){
     for(const s of [-1,1])tube(head,chestnut,[[s*.036,.060,.201],[s*.064,.081,.195],[s*.142,.080,.171],[s*.178,.049,.143],[s*.162,-.019,.154],[s*.085,-.019,.192],[s*.039,.011,.202],[s*.036,.060,.201]],.006);
     tube(head,chestnut,[[-.038,.048,.203],[0,.056,.217],[.038,.048,.203]],.005);

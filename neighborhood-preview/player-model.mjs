@@ -5,6 +5,7 @@ import assets from 'teum-character-assets';
 import { avatarBounds, createClayPlayer, playerHeight } from './clay-player.mjs';
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
+import { createProjectedPlayer } from './projected-player.mjs';
 
 const clipNames={
   idle:['idle','breath','breathing','stand','standing','대기'],
@@ -169,16 +170,17 @@ export async function loadPlayerModel(spec) {
   }};
 }
 
-export function createPlayerVisual(parent,profile) {
+export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   const root=group(parent);
   let actor=createClayPlayer(root,profile),disposed=false;
-  let ready=Promise.resolve();
-  if(assets.model) {
-    ready=loadPlayerModel(assets.model).then(imported=>{
+  root.userData.modelMode='existing';
+  const projected=mode==='projection'&&assets.projection;
+  const load=projected?createProjectedPlayer(new T.Group(),assets.projection):assets.model?loadPlayerModel(assets.model):null;
+  const ready=load ? load.then(imported=>{
       if(disposed){imported.dispose();return;}
       actor.dispose();actor=imported;root.add(actor.root);
-    }).catch(error=>console.warn('기본 캐릭터로 시작합니다.',error));
-  }
+      root.userData.modelMode=projected?'projection':'existing';
+    }).catch(error=>console.warn('기본 캐릭터로 시작합니다.',error)) : Promise.resolve();
   return {root,ready,animate:(...args)=>actor.animate(...args),projectedBounds:camera=>avatarBounds(actor.root,camera),
     dispose(){disposed=true;actor.dispose();root.removeFromParent();}};
 }
