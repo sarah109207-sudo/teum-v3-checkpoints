@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cards } from './chapter.mjs';
+import { cards, order } from './chapter.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT || 'playwright');
-const out=new URL('../reviews/chapter-1-friend-test/',import.meta.url);
+const out=new URL('../reviews/chapter-1-reinforcement/',import.meta.url);
 const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const errors=[];
@@ -52,8 +52,7 @@ async function collect(page,id,recordKey=false) {
   if(recordKey) {
     assert.equal(await page.locator('.panel.key h2').innerText(),'현실 열쇠 발견');
     assert(parseFloat(await page.locator('.panel.key h2').evaluate(el=>getComputedStyle(el).fontSize))>=30);
-    await page.waitForTimeout(400);
-    await page.screenshot({path:fileURLToPath(new URL('03-reality-key.png',out)),scale:'css'});
+    await page.waitForFunction(()=>window.keyFeedback.froze);
     const feedback=await page.evaluate(()=>window.keyFeedback);
     assert(feedback.froze);
     assert.equal(feedback.tones,3);
@@ -67,6 +66,8 @@ async function collect(page,id,recordKey=false) {
   assert((await paper.textContent()).includes(card.vr));
   assert((await paper.textContent()).includes(card.next));
   assert.equal(await paper.locator('.verdict b').innerText(),card.v);
+  if(id==='youth-rent') assert.equal(await paper.locator('a,small,.next').count(),0);
+  if(id==='scholar') assert.match(await paper.innerText(),/한 달 소득을 모르면/);
   for(const [text,url] of card.src) {
     const link=paper.getByText(text,{exact:true});
     assert.equal(await link.count(),1);
@@ -84,16 +85,11 @@ async function readableHud(page) {
 }
 
 try {
-  const cast=await browser.newPage({viewport:{width:900,height:902},deviceScaleFactor:1});
-  cast.on('pageerror',error=>errors.push(error.message));
-  await cast.goto(new URL('./dist/cast-review.html',import.meta.url).href);
-  await cast.locator('html[data-ready="true"]').waitFor();
-  assert.equal(await cast.locator('article[data-npc]').count(),6);
-  await cast.screenshot({path:fileURLToPath(new URL('02-npcs.png',out)),fullPage:true});
-  await cast.close();
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1.5,isMobile:true,hasTouch:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
   page.setDefaultTimeout(14000);
   page.on('pageerror',error=>errors.push(error.message));
+  const requests=[];
+  page.on('request',request=>requests.push([request.method(),request.url()]));
   await page.addInitScript(()=>{
     window.keyFeedback={froze:false,tones:0,vibration:[]};
     Object.defineProperty(navigator,'vibrate',{value:pattern=>{window.keyFeedback.vibration=pattern;return true;}});
@@ -108,6 +104,13 @@ try {
   const started=performance.now();
   await page.goto(address);
   await page.locator('[data-renderer="three-webgl"]').waitFor();
+  const income=page.getByLabel('한 달 소득 (원)',{exact:true});
+  const assets=page.getByLabel('자산 (원)',{exact:true});
+  assert.equal(await income.getAttribute('placeholder'),'모름');
+  assert.equal(await assets.getAttribute('placeholder'),'모름');
+  await shot(page,'01-profile-finances');
+  await income.fill('0');
+  await assets.fill('250000');
   await page.getByRole('button',{name:'원룸 복도에서 시작'}).tap();
   await page.locator('.quest-pin[data-value="landlord"]').waitFor();
   const firstSeconds=(performance.now()-started)/1000;
@@ -120,6 +123,26 @@ try {
   assert.equal((await game(page)).status.q1,'deferred');
   await target(page,'landlord');await speak(page,0);await action(page,'accept','q1');
   assert.equal((await game(page)).status.q1,'accepted');
+  const rent=page.locator('#actions [data-chapter="rent-quest"]');
+  await rent.tap();await speak(page);
+  assert.equal(await page.locator('.panel.quest h2').innerText(),'월세 부담을 줄일 길 찾기');
+  await shot(page,'02-rent-quest');
+  await action(page,'accept','rent');
+  await rent.tap();await speak(page);await collect(page,'youth-rent',true);
+  assert.equal((await game(page)).status.rent,'completed');
+  assert.equal((await game(page)).status.q1,'accepted');
+  await page.reload();
+  await page.locator('#tracker').waitFor();
+  await page.locator('#phone').tap();await action(page,'edit-finances');
+  assert.equal(await income.inputValue(),'0');
+  assert.equal(await assets.inputValue(),'250000');
+  await income.fill('');await assets.fill('');
+  await page.getByRole('button',{name:'저장',exact:true}).tap();
+  assert.equal((await game(page)).personal.monthlyIncome,null);
+  assert.equal((await game(page)).personal.assets,null);
+  await action(page,'phone-tab','dex');
+  await page.getByRole('button',{name:'청년월세 지원 · 확인 필요'}).waitFor();
+  await action(page,'close');
   await leave(page);
   await page.locator('#look').tap();
   await page.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='shoulder');
@@ -133,10 +156,11 @@ try {
   await page.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='overhead'&&document.querySelector('#preview').dataset.walking==='true' && Number(document.querySelector('#preview').dataset.meters)>.24);
   const size=Number(await root(page).getAttribute('data-avatar-height'));
   assert(size>=.15&&size<=.18,`Overhead avatar is ${(size*100).toFixed(1)}% of screen height`);
-  await shot(page,'01-walking');
+  await shot(page,'03-street-camera');
+  console.log('Finished profile, rent quest, and street captures. Checking main chapter progression.');
   await page.locator('[data-chapter="enter"][data-value="office"]').tap();
   await page.locator('.quest-pin[data-value="clerk"]').waitFor();
-  await target(page,'clerk');await speak(page);await collect(page,'jeonip',true);
+  await target(page,'clerk');await speak(page);await collect(page,'jeonip');
   await speak(page);await action(page,'accept','q4');
   assert.equal((await game(page)).status.q4,'accepted');
 
@@ -164,11 +188,11 @@ try {
   await action(page,'phone-tab','guild');
   assert.match(await panel(page).innerText(),/친구 초대 자리/);
   const complete=await game(page);
-  assert.deepEqual(Object.values(complete.status),Array(5).fill('completed'));
-  assert.equal(complete.cards.length,5);
+  assert(order.every(id=>complete.status[id]==='completed'));
+  assert.equal(complete.cards.length,6);
   await page.reload();
   await page.locator('#tracker').waitFor();
-  assert.equal((await game(page)).exp,215);
+  assert.equal((await game(page)).exp,225);
   await leave(page);await goIn(page,'home');
   await page.getByRole('button',{name:'내 방 보기'}).tap();
   assert(await page.locator('.old-room .room-art').isVisible());
@@ -195,7 +219,8 @@ try {
     await readableHud(page);
   }
   assert.deepEqual(errors,[]);
-  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),quests:5,cards:5,party:complete.party,viewport:[390,844],captures:3,minimumHudFont:13,keyFeedback:['freeze','chime','vibration','automatic card']};
+  assert(requests.every(([method,url])=>method==='GET'&&new URL(url).origin===new URL(address).origin));
+  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),mainQuests:5,sideQuests:1,cards:6,party:complete.party,viewport:[390,844],captures:3,minimumHudFont:13,financialInput:['zero','unknown','reload','local only'],keyFeedback:['freeze','chime','vibration','automatic card']};
   await writeFile(new URL('browser-check.json',out),`${JSON.stringify(result,null,2)}\n`);
   console.log(JSON.stringify(result));
 } catch(error) {

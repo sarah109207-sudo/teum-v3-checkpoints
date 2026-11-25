@@ -1,4 +1,4 @@
-import { ageVerdict, alternateRoute, cards, defaultProfile, futureOf, level, npcName, quests, roomOf } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, npcName, order, quests, roomOf } from './chapter.mjs';
 import { byPlace, places } from './town.mjs';
 import { drawRoom } from 'teum-existing-room';
 
@@ -19,16 +19,21 @@ export function dialogueLines(source, personal) {
   });
 }
 
+function finances(profile) {
+  const field = (key,label) => `<label>${label} (원)<input name="${key}" type="number" inputmode="numeric" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" placeholder="모름" value="${esc(profile[key])}" autocomplete="off" aria-describedby="finances-help"></label>`;
+  return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${field('monthlyIncome','한 달 소득')}${field('assets','자산')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
+}
+
 function identity() {
   const sample = defaultProfile();
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
   const list = (...values) => values.map(value => [value,value]);
-  return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity"><div class="fields">
+  return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity" autocomplete="off"><div class="fields">
     ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list('고려대 세종캠퍼스','다른 학교','모름'))}
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="23"></label><label>이름<input name="name" maxlength="12" value="고세종" placeholder="이름"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${select('coat','옷',[['sage','청록'],['lilac','연보라'],['oat','크림'],['blue','회청색']])}</div>
-    <p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button><small>프로필과 진행은 이 기기에 저장돼요.</small></form>`;
+    ${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
 }
 
 function questPanel(q) {
@@ -42,12 +47,14 @@ function questPanel(q) {
 function cardPanel(state, panel) {
   const card = cards[panel.id];
   const personal = ageVerdict(state,panel.id);
+  const verdict = cardVerdict(state,panel.id);
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${Array.from(card.p).length > 75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`}
-    <div class="verdict"><span>고세종 · 조건 확인</span><b class="${outcomeClass(card.v)}">${esc(card.v)}</b></div><p class="reason">${esc(card.vr)}</p>
+    <div class="verdict"><span>${card.src.length ? '고세종 · 조건 확인' : '조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>${card.vr ? `<p class="reason">${esc(card.vr)}</p>` : ''}
+    ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
-    <p class="next"><strong>현실에서 다음 할 일</strong>${esc(card.next)}</p><small>기준일 ${esc(card.asof)}</small>
-    <details class="details"><summary>더보기 · 출처</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details></article>
+    ${card.next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(card.next)}</p>` : ''}${card.asof ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
+    ${card.src.length ? `<details class="details"><summary>더보기 · 출처</summary>${card.src.map(([title,url])=>url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>` : `<span>${esc(title)}</span>`).join('')}</details>` : ''}</article>
     ${footer(button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
 }
 
@@ -71,8 +78,8 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}</div>`;
-  else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>state.cards.includes(id) ? button(`${card.t} · ${card.v}`,'view-card',id) : '<article class="fog">아직 찾지 못한 현실 카드</article>').join('')}</div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${button('내 소득·자산','edit-finances')}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}</div>`;
+  else if (tab === 'dex') content = `<div class="phone-list">${Object.entries(cards).map(([id,card])=>state.cards.includes(id) ? button(`${card.t} · ${cardVerdict(state,id).outcome}`,'view-card',id) : '<article class="fog">아직 찾지 못한 현실 카드</article>').join('')}</div>`;
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     const next = futureOf(state);
@@ -85,6 +92,7 @@ export function overlayContent(state, panel, map) {
   if (!panel) return '';
   const { kind } = panel;
   if (kind === 'identity') return identity();
+  if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
   if (kind === 'card') return cardPanel(state,panel);
@@ -97,7 +105,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'key') return `<div class="key-spark" aria-hidden="true"><svg viewBox="0 0 96 74" width="96" height="74" fill="none"><path d="M30 43a14 14 0 1 1 12 7l-9 9-7-1-1 6-11 1 1-11 16-14" fill="#e3a365" stroke="#814e39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="45" cy="35" r="5" fill="#ffe9bc" stroke="#814e39" stroke-width="2"/><path d="M68 12v13m-6-6h12M75 40v9m-4.5-4.5h9M21 15v9m-4.5-4.5h9M55 56l4 4" stroke="#ac693f" stroke-width="2.5" stroke-linecap="round"/></svg></div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;
   if (kind === 'party') return `${head('파티 결성','조치원 영상팟',false)}<div class="party-members">${[[state.personal.name,'영상'],['민지','디자인'],['태오','촬영']].map(([name,role])=>`<div><b>${esc(name)}</b><small>${role}</small></div>`).join('')}</div><p>학생회관 게시판으로 돌아가자.</p>${footer(button('확인','close','',true))}`;
-  if (kind === 'clear') return `${head('1장 클리어 · 자취 시작','조치원에 자리를 잡았다')}<div class="clear-stats"><b>${state.cards.length}/5</b><span>현실 열쇠</span><strong>${state.titles.map(esc).join(' · ')}</strong></div><div class="phone-list">${state.cards.map(id=>`<article><b>${esc(cards[id].t)}</b><small>${esc(cards[id].v)}</small></article>`).join('')}</div>${footer(button('1년 뒤 폰 엿보기','phone-tab','future',true))}`;
+  if (kind === 'clear') return `${head('1장 클리어 · 자취 시작','조치원에 자리를 잡았다')}<div class="clear-stats"><b>${order.filter(id=>state.status[id]==='completed').length}/${order.length}</b><span>주요 현실 열쇠</span><strong>${state.titles.map(esc).join(' · ')}</strong></div><div class="phone-list">${state.cards.map(id=>`<article><b>${esc(cards[id].t)}</b><small>${esc(cardVerdict(state,id).outcome)}</small></article>`).join('')}</div>${footer(button('1년 뒤 폰 엿보기','phone-tab','future',true))}`;
   if (kind === 'phone') return phone(state,panel);
   if (kind === 'room') return `${head('내 원룸','내 방')}<figure class="old-room">${drawRoom(state.brain,roomOf(state))}</figure><div class="keepsakes">${[...roomOf(state).objects].length ? roomOf(state).objects.map(id=>button(({notice:'월세 고지서',prints:'시험 촬영 사진',frame:'유리와 찍은 사진',sticker:'작업실 스티커'})[id]||'내 기록','memento',id)).join('') : '<p>하루의 흔적이 방에 하나씩 남아요.</p>'}</div>${panel.memory ? `<p>${esc(panel.memory)}</p>` : ''}`;
   return '';
@@ -105,7 +113,11 @@ export function overlayContent(state, panel, map) {
 
 export function readProfile(form) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...data, age:data.age ? Number(data.age) : null };
+  return { ...data, age:data.age ? Number(data.age) : null, ...readFinances(form) };
+}
+
+export function readFinances(form) {
+  return { monthlyIncome:form.elements.monthlyIncome.valueAsNumber, assets:form.elements.assets.valueAsNumber };
 }
 
 export function refreshIdentity(form) { form.querySelector('#fallback').hidden = !alternateRoute(readProfile(form)); }

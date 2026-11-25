@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ageVerdict, alternateRoute, chooseJob, cleared, complete, defaultProfile, futureOf, level, objective, questDecision, readSave,
-  recruit, roomOf, startChapter, writeSave } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardVerdict, chooseJob, cleared, complete, defaultProfile, futureOf, level, objective, questDecision, readSave,
+  recruit, rentQuestAvailable, roomOf, startChapter, writeSave } from './chapter.mjs';
 import { isWalkable, pathBetween, places } from './town.mjs';
 
 function run(profile = {}, option = 0) {
@@ -49,6 +49,48 @@ test('culture card age and alternate route use declared input',()=>{
     const state=startChapter({profile:{age},seed:42,date:'2026-11-25'});
     assert.equal(ageVerdict(state,'culture').outcome,verdict);
   }
+});
+
+test('local finances preserve zero, handle unknown values, and do not alter the simulated budget',()=>{
+  const date='2026-11-25';
+  const blank=startChapter({profile:{monthlyIncome:NaN,assets:-1},seed:42,date});
+  const entered=startChapter({profile:{monthlyIncome:0,assets:250000},seed:42,date});
+  assert.equal(blank.personal.monthlyIncome,null);
+  assert.equal(blank.personal.assets,null);
+  assert.deepEqual(readSave(writeSave(entered)).personal,entered.personal);
+  assert.equal(entered.personal.monthlyIncome,0);
+  assert.equal(entered.personal.assets,250000);
+  assert.deepEqual(blank.brain,entered.brain);
+  assert.deepEqual(cardVerdict(blank,'scholar'),{outcome:'확인 필요',incomeMissing:true});
+  assert.deepEqual(cardVerdict(entered,'scholar'),{outcome:'확인 필요',incomeMissing:false});
+  assert.equal(cardVerdict(entered,'youth-rent').outcome,'확인 필요');
+  assert.equal(cardVerdict(blank,'jeonip').outcome,'맞음');
+});
+
+test('existing chapter saves can discover the rent placeholder without reopening the main story',()=>{
+  const stored=JSON.parse(writeSave(run()));
+  delete stored.status.rent;
+  delete stored.personal.monthlyIncome;
+  delete stored.personal.assets;
+  let state=readSave(JSON.stringify(stored));
+  assert(cleared(state));
+  assert.equal(state.personal.monthlyIncome,null);
+  assert.equal(state.personal.assets,null);
+  assert(rentQuestAvailable(state));
+  assert.equal(objective(state,'rent').target,'landlord');
+  assert.strictEqual(complete(state,'rent','landlord'),state);
+  state=questDecision(state,'rent','deferred');
+  assert.equal(state.status.rent,'deferred');
+  state=questDecision(state,'rent','accepted');
+  assert.strictEqual(complete(state,'rent','clerk'),state);
+  state=complete(state,'rent','landlord');
+  assert.equal(state.status.rent,'completed');
+  assert(cleared(state));
+  assert.equal(state.cards.at(-1),'youth-rent');
+  assert.deepEqual(cards['youth-rent'].src,[]);
+  assert.equal(cards['youth-rent'].asof,'');
+  assert.equal(cards['youth-rent'].p,'[현실 카드 필요: 청년월세]');
+  assert.strictEqual(complete(readSave(writeSave(state)),'rent','landlord').exp,225);
 });
 
 test('navigation can reach every pair of doorways without crossing buildings',()=>{

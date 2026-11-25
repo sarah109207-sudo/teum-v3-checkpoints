@@ -1,0 +1,30 @@
+{
+  "firstSeconds": 3.86,
+  "avatarHeightPct": 16.4,
+  "shoulderAvatarAreaPct": 21.1,
+  "mainQuests": 5,
+  "sideQuests": 1,
+  "cards": 6,
+  "party": [
+    "minji",
+    "taeo"
+  ],
+  "viewport": [
+    390,
+    844
+  ],
+  "captures": 3,
+  "minimumHudFont": 13,
+  "financialInput": [
+    "zero",
+    "unknown",
+    "reload",
+    "local only"
+  ],
+  "keyFeedback": [
+    "freeze",
+    "chime",
+    "vibration",
+    "automatic card"
+  ]
+}

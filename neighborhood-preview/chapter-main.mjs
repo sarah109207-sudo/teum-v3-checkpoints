@@ -3,8 +3,8 @@ import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact, streetScene } from './scenes.mjs';
 import { byPlace, insidePlaces, isWalkable, pathBetween, places, points, worldBounds } from './town.mjs';
 import { cards, choiceDialogue, chooseJob, cleared, coats, complete, currentQuest, defaultProfile, level, npcName, objective,
-  questDecision, readSave, recruit, startChapter, writeSave } from './chapter.mjs';
-import { dialogueLines, esc, overlayContent, readProfile, refreshIdentity } from './interface.mjs';
+  normalizeProfile, questDecision, readSave, recruit, rentQuestAvailable, startChapter, writeSave } from './chapter.mjs';
+import { dialogueLines, esc, overlayContent, readFinances, readProfile, refreshIdentity } from './interface.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -122,9 +122,9 @@ function destinationFor(target) {
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
 const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>Math.hypot(item.doorX-position.x,item.doorZ-position.z)<.87);
 
-function closeTarget() {
+function closeTarget(questId) {
   if (!game) return null;
-  const goal=objective(game);
+  const goal=objective(game,questId);
   if (!goal?.point) return null;
   if (view==='inside') return goal.point.place===place ? goal : null;
   const point=goal.point;
@@ -221,7 +221,13 @@ function hud() {
   if (game) tracker.innerHTML=quest ? `<b>${esc(quest.q.title)}</b><small>${quest.member ? `${esc(npcName(quest.member))} · 파티원 ${game.party.length}/2` : esc(quest.point?.name || '학과 공지')} · Lv ${level(game)}</small>` : `<b>1장 클리어</b><small>1년 뒤 폰 · Lv ${level(game)}</small>`;
   $('#actions').innerHTML=near ? button(near.point.type==='npc'?`${npcName(near.target)}${near.target==='landlord'?'에게 말 걸기':''}`:`${near.point.name} 보기`,'target',near.target)
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
-  if (indoor && place==='home') $('#actions').insertAdjacentHTML('beforeend',button('내 방 보기','room'));
+  if (indoor && place==='home') {
+    if (game && rentQuestAvailable(game)) {
+      const label=game.status.rent==='accepted' ? '월세 지원 물어보기' : '월세 이야기 듣기';
+      $('#actions').insertAdjacentHTML('beforeend',button(label,'rent-quest'));
+    }
+    $('#actions').insertAdjacentHTML('beforeend',button('내 방 보기','room'));
+  }
   const routeMark=quest?.point && (indoor ? quest.point.place===place : ['street','stop'].includes(quest.point.place));
   const markerKey=routeMark ? `${quest.target}/${quest.mark}` : '';
   if (markerKey!==previousMarker) {
@@ -313,10 +319,10 @@ function afterReward() {
   else setPanel(null);
 }
 
-function interactWith(id) {
-  const goal=objective(game);
+function interactWith(id, questId) {
+  const goal=objective(game,questId);
   if (goal?.target!==id) return;
-  const close=closeTarget();
+  const close=closeTarget(questId);
   if (!close) {
     if (view!=='inside') beginWalk(destinationFor(id));
     return;
@@ -332,7 +338,8 @@ function interactWith(id) {
   }
   say(choiceDialogue(game,q),()=>{
     const prior=level(game);
-    game=complete(game,q.id,id);guide='objective';
+    game=complete(game,q.id,id);
+    if (q.id!=='rent') guide='objective';
     pendingLevel=level(game)>prior;
     save();hud();updateGuide();revealKey(q.card);
   });
@@ -384,11 +391,11 @@ function faceCamera(delta) {
     aim.copy(position).addScaledVector(direction,4.38);aim.y=1.52;
     camera.fov=53;
   } else {
-    const z=position.z-2.67;
-    const distance=12.18, pitch=T.MathUtils.degToRad(45);
-    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.87,z);
+    const z=position.z-1.86;
+    const distance=13.6, pitch=T.MathUtils.degToRad(36);
+    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.93,z);
     eye.set(aim.x+Math.sin(yaw)*distance,aim.y+distance*Math.tan(pitch),aim.z+Math.cos(yaw)*distance);
-    camera.fov=38;
+    camera.fov=41;
   }
   const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*10);
   camera.position.lerp(eye,ease);focus.lerp(aim,ease);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
@@ -490,6 +497,7 @@ root.addEventListener('click',event=>{
   const {chapter,value}=button.dataset;
   if (chapter==='enter') enter(value);
   else if (chapter==='target') interactWith(value);
+  else if (chapter==='rent-quest'&&view==='inside'&&place==='home') interactWith('landlord','rent');
   else if (chapter==='room') setPanel({kind:'room'});
 });
 
@@ -502,13 +510,16 @@ sheet.addEventListener('click',event=>{
     else panel.finish?.();
   } else if (name==='choice') panel.finish?.(Number(value));
   else if (name==='accept'||name==='defer') {
-    game=questDecision(game,value,name==='accept'?'accepted':'deferred');guide='objective';save();hud();updateGuide();setPanel(null);
+    game=questDecision(game,value,name==='accept'?'accepted':'deferred');
+    if (value!=='rent') guide='objective';
+    save();hud();updateGuide();setPanel(null);
   } else if (name==='guide') {guide=value;updateGuide();setPanel({kind:'map'});}
   else if (name==='walk-guidance') {const spot=mapState().selected;setPanel(null);beginWalk(spot);}
   else if (name==='reveal') setPanel({kind:'card',id:value,found:true});
   else if (name==='finish-card') finishCard();
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
+  else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='view-card') setPanel({kind:'card',id:value});
   else if (name==='memento') setPanel({kind:'room',memory:({notice:'입주할 때 챙기던 종이가 남았다.',prints:'상담을 마치고 다시 꺼내 본 시험 촬영 사진.',frame:'영화 약속을 하던 날의 웃음.',sticker:'셋이서 다음 기수를 기다리기로 했다.'})[value]});
 });
@@ -520,6 +531,11 @@ function finishCard() {
 
 sheet.addEventListener('input',event=>{if(event.target.form?.id==='identity')refreshIdentity(event.target.form);});
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='edit-finances') {
+    event.preventDefault();
+    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target)})};
+    save();setPanel({kind:'phone',tab:'messages'});return;
+  }
   if(event.target.id!=='identity')return;
   event.preventDefault();
   const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format();
