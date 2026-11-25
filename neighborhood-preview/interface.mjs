@@ -16,6 +16,7 @@ import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
+import { diaryPhone } from './diary-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -209,8 +210,7 @@ function phone(state, panel) {
   }).join('')}</div>`;
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
-    const futureTabs=[['lock','잠금화면'],['memo','메모'],['gallery','사진첩'],['calendar','캘린더']];
-    content=`<div class="future-nav">${futureTabs.map(([id,label])=>button(label,'future-tab',id,(panel.section??'lock')===id)).join('')}</div>${futurePanel(state,panel.section)}`;
+    content=diaryPhone(state,panel,{esc,button});
   }
   return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id==='messages'||id==='future'||(id==='dex'?available(state,'side'):available(state,'friends'))).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
 }

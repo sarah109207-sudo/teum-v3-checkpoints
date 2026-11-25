@@ -1,0 +1,84 @@
+{
+  "_설명": "3년 뒤 내 폰의 일기·검색 기록·미래 렌즈 데이터(1·2장). dday_game은 장 시작 기준 게임 일차, {…날짜}는 그 일차의 실제 달력 날짜로 바꿔 표시. teum-story-spine.md와 같이 사용. 말투: 미래의 나, 담담하고 조금 웃김. {name}=플레이어 이름, {friend}=해당 친구.",
+  "diary": [
+    {
+      "id": "d1_yuri_deposit", "chapter": 1, "main": true, "dday_game": 3,
+      "locked_preview": "20■■.■■.■■ 유■가 울면서 전화■ ■■",
+      "before": "유리가 방 빼면서 보증금 반도 못 받았대. 집주인이 '전입신고 안 했잖아~' 하고 웃었다고. 그때 계약하는 날 내가 옆에 있었는데. 전입신고, 확정일자, 그 두 단어만 알았어도.",
+      "after": "유리가 보증금 다 받고 이사했다. 계약하던 날 내가 '확정일자 받았어?' 물어본 걸 아직도 얘기한다. 별것 아닌 한마디였는데.",
+      "quest": "유리 계약일에 같이 가기", "cards": ["jeonip"], "meter": "people"
+    },
+    {
+      "id": "d2_loan", "chapter": 1, "main": true, "dday_game": 5,
+      "locked_preview": "■■ 연체 3■차. 문■가 ■■■",
+      "before": "학자금 연체 문자가 또 왔다. 1학년 겨울에 국가장학금 신청만 했어도 이렇게까진 아니었을 텐데. 교내장학금도 국가장학금 신청한 사람만 된다는 걸 4학년 때 알았다.",
+      "after": "학자금 잔액이 생각보다 적다. 1학년 겨울의 나, 마감 전에 신청 버튼 누른 거 칭찬해.",
+      "quest": "국가장학금 마감 전에 신청하기", "cards": ["national_scholarship", "kus_dream", "kus_mirae"], "meter": "money"
+    },
+    {
+      "id": "d3_career", "chapter": 1, "main": true, "dday_game": 7,
+      "locked_preview": "교■■ ■담 ■■ 갔■■■",
+      "before": "취업 지원서 경력란이 비어 있다. 1학년 때 교수님 면담이라도 가 볼걸. '다음에 가지' 하다가 졸업했다.",
+      "after_by_route": {
+        "취업": "교수님이 추천해 준 현장실습이 첫 경력이 됐다. 면접관이 그 얘기만 물어봤다.",
+        "대학원": "연구실 첫 출근. 1학년 때 면담에서 '학부연구생 해 볼래?' 그 한마디가 여기까지 왔다.",
+        "아직 모름": "아직도 뭘 할지 모르지만, 적어도 이것저것 해 봤다. 그게 생각보다 큰 차이였다."
+      },
+      "quest": "지도교수 면담 가기", "cards": [], "meter": "school"
+    },
+    {
+      "id": "d4_transport", "chapter": 1, "main": false,
+      "locked_preview": "교통■ 한 달 7■ ■",
+      "before": "교통비만 한 달 7만 원. 패스 같은 거 다 귀찮아서 안 했다. 은행 앱 보니까 1년이면 노트북 한 대 값.",
+      "after": "교통비 환급 알림이 매달 온다. 작은 돈인데 기분이 좋다.",
+      "quest": "교통비 줄이는 법 알아보기", "cards": ["kpass", "ieung_pass"], "meter": "money"
+    },
+    {
+      "id": "d6_taeo_wage", "chapter": 2, "main": true, "dday_game": 10,
+      "locked_preview": "■오가 ■■■ ■ 달째 ■■",
+      "before": "태오가 석 달째 알바비를 못 받았다. 계약서도 없어서 증거가 없대. 그때 같이 일하던 내가 '계약서 써 달라고 하자' 한마디만 했으면.",
+      "after": "태오가 밀린 알바비를 다 받았다. 계약서 사진이 증거가 됐다고. 그 편의점 사장님은 요즘 계약서부터 내민다더라.",
+      "quest": "첫 월급날 전에 준비하기", "cards": ["labor_contract", "min_wage"], "meter": "people"
+    },
+    {
+      "id": "d7_accident", "chapter": 2, "main": true, "dday_game": 12,
+      "locked_preview": "■■ 아침 ■보드 ■■■ ■■",
+      "before": "12월의 그날 아침, 늦어서 킥보드를 탔다. 면허도 헬멧도 없이. 한 학기를 병원과 재활로 보냈고, 산재도 안 됐다. 사진첩이 그때부터 비어 있다.",
+      "after_avoided": "그날 아침 그냥 버스를 탔다. 지각했지만, 그 학기 사진이 사진첩에 다 남아 있다.",
+      "after_hurt_but_covered": "그날 다치긴 했다. 그래도 어디에 뭘 청구해야 하는지 알아서, 한 달 만에 학교로 돌아갔다.",
+      "quest": "그날 아침을 다르게 보내기", "cards": ["pm", "commute_injury", "sejong_citizen_insurance"], "meter": "school"
+    },
+    {
+      "id": "d8_vacation", "chapter": 2, "main": true, "dday_game": 14,
+      "locked_preview": "방■을 ■■ 날■■",
+      "before": "1학년 겨울방학은 기억이 없다. 그냥 누워 있었다. 남들은 그때 뭔가 시작했더라.",
+      "after_by_route": {
+        "취업": "1학년 겨울 일경험 프로그램 공고를 챙겨 본 게 시작이었다.",
+        "대학원": "방학 동안 연구실에서 논문 읽는 법을 배웠다. 어렵지만 재밌었다.",
+        "아직 모름": "방학에 경력개발센터 상담을 받았다. 처음으로 '뭘 좋아하는지'를 적어 봤다."
+      },
+      "quest": "방학 계획 세우기", "cards": ["work_experience", "kus_fieldwork"], "meter": "school"
+    }
+  ],
+  "search_history": [
+    {"text": "전입신고 안 하면 보증금", "hint_card": "jeonip", "unlock_with": "d1_yuri_deposit"},
+    {"text": "국가장학금 마감 지나면", "hint_card": "national_scholarship", "unlock_with": "d2_loan"},
+    {"text": "교내장학금 국가장학금 신청 안 했는데", "hint_card": "kus_mirae", "unlock_with": "d2_loan"},
+    {"text": "알바 월급 안 줌 신고", "hint_card": "labor_contract", "unlock_with": "d6_taeo_wage"},
+    {"text": "주휴수당 15시간", "hint_card": "min_wage", "unlock_with": "d6_taeo_wage"},
+    {"text": "킥보드 무면허 사고 산재", "hint_card": "commute_injury", "unlock_with": "d7_accident"},
+    {"text": "시급 13000 신분증 사진 알바", "hint_card": "scam_job", "unlock_with": "d8_vacation"}
+  ],
+  "future_lens": [
+    {"place": "서창리 골목 원룸(유리 집)", "future_view": "창문에 '임대 문의' 현수막, 우편함에 법원 등기", "clue_for": "d1_yuri_deposit"},
+    {"place": "학교 앞 편의점", "future_view": "셔터에 '임금체불 사업장' 대자보 흔적", "clue_for": "d6_taeo_wage"},
+    {"place": "큰길 횡단보도", "future_view": "부서진 공유 킥보드와 사고 목격자 찾는 현수막", "clue_for": "d7_accident"},
+    {"place": "학생회관 게시판", "future_view": "3년 뒤 게시판: '국가장학금 신청 마감' 종이가 찢겨 있음", "clue_for": "d2_loan"},
+    {"place": "조치원역", "future_view": "서울행 기차 시간표에 동그라미(3장 떡밥)", "clue_for": "chapter3"}
+  ],
+  "final_page_fragments": [
+    {"chapter_end": 1, "text": "고마워. 근데 {d6_taeo_wage 날짜}… 태오가"},
+    {"chapter_end": 2, "text": "이제 서울이야. 민지가… 그리고 이 폰 말인데,"},
+    {"chapter_end": 3, "text_A": "이 폰을 받은 너는 이미 내가 아니야. 넌 다르게 살았으니까. 이제 이 폰은 필요 없어. 다음 사람에게 넘겨 줘.", "hidden_C": "사실 나도 3년 전에 이 폰을 받았었어. 그때 난 무시했지."}
+  ]
+}
