@@ -4,11 +4,11 @@ import { osm, distance, walkPoint } from './osm-navigation.mjs';
 import { byPlace, places, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
 import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
-import { decorAlongRoads, traffic } from './osm-street-decor.mjs';
+import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
 
 const tileSize=16;
 const materials={
-  land:clay('#bdc5a1'), cream:clay('#e3d1b8'), stucco:clay('#c9b3a1'), glass:clay('#78938d'),
+  land:clay('#b6bf9b'), cream:clay('#e3d1b8'), stucco:clay('#c9b3a1'), glass:clay('#78938d'),
   green:clay('#81957a'), straw:clay('#a1aa7e'), apricot:clay('#dba778'), roof:clay('#a89483'), post:clay('#79837d'),
 };
 const railHeight=z=>.17+2.9*Math.max(0,Math.min(1,(32-Math.abs(z-51))/15));
@@ -99,9 +99,9 @@ function crossingModel(scene) {
 
 export function osmStreetScene() {
   const scene=new T.Scene(), tiles=new Map();
-  scene.background=new T.Color('#e0ece9');scene.fog=new T.Fog('#e4ebe1',34,62);
-  scene.add(new T.HemisphereLight('#fffbf0','#a1a891',2.02));
-  const sun=new T.DirectionalLight('#fff0d8',2.28);
+  scene.background=new T.Color('#e5eee7');scene.fog=new T.Fog('#e9ede0',34,62);
+  scene.add(new T.HemisphereLight('#fffaf0','#a7a385',1.75));
+  const sun=new T.DirectionalLight('#ffe7c5',2.68);
   sun.castShadow=true;
   sun.shadow.mapSize.set(1024,1024);
   Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:50});
@@ -113,7 +113,7 @@ export function osmStreetScene() {
   const fade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.23,depthWrite:false});
   fade.forceSinglePass=true;
   const exteriorMaterials=[mat,fade];
-  const contactMaterial=new T.MeshBasicMaterial({color:'#65594b',transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide});
+  const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
   function tileAt([x,z]) {
@@ -144,10 +144,24 @@ export function osmStreetScene() {
     pieces(line,(batch,a,b)=>{
       if(!pedestrian)ribbon(batch,a,b,width+(arterial ? .93 : .60),y-.019,y-.019,'#ddcdb2',.18);
       ribbon(batch,a,b,width,y,y,pedestrian?(grade<0?'#cdbd9d':'#d7ccb1'):(arterial?'#a49d9a':'#b8ada6'),.14);
-      if(!arterial)return;
       const len=distance(a,b);
       if(len<.018)return;
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
+      const campus=Math.hypot(a[0]-byPlace.campus.doorX,a[1]-byPlace.campus.doorZ)<42;
+      if(grade===0&&(arterial||(campus&&pedestrian))) {
+        const p=(t,offset)=>[a[0]+dx*t-dz*offset,a[1]+dz*t+dx*offset];
+        const shoulders=pedestrian?[0]:[-width/2-.26,width/2+.26];
+        for(const offset of shoulders) {
+          const base=pedestrian?y+.001:y-.017;
+          const wide=pedestrian?width*.84:.37;
+          ribbon(batch,p(.025,offset),p(len-.025,offset),wide,base,base,campus?'#ddcbb2':'#decbb2',0);
+          for(let t=.47;t<len-.13;t+=.64) {
+            ribbon(batch,p(t,offset-wide*.47),p(t,offset+wide*.47),.028,base+.002,base+.002,'#beb29b',0);
+          }
+          if (pedestrian&&wide>1.04) ribbon(batch,p(.02,.12),p(len-.02,.12),.025,base+.002,base+.002,'#c2b29d',0);
+        }
+      }
+      if(!arterial)return;
       for(const side of [-1,1]) {
         const offset=(width/2+.04)*side;
         ribbon(batch,[a[0]-dz*offset,a[1]+dx*offset],[b[0]-dz*offset,b[1]+dx*offset],.069,y+.007,y+.007,'#e2d2b9',.08);
@@ -201,6 +215,7 @@ export function osmStreetScene() {
   }
   const open=p=>!(footprints.get(Math.floor(p[0]/8)+'/'+Math.floor(p[1]/8))||[]).some(outline=>contains(p,outline));
   decorAlongRoads(tileAt,open);
+  greenVerge(tileAt,open);
   for(const id of ['station','stationBack','stop']) {
     const place=byPlace[id];
     tileAt(place.visualDoor).details.push(g=>{

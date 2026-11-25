@@ -4,6 +4,9 @@ import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, routeMeasure } from './osm-street-decor.mjs';
 import { drawBase } from './osm-map.mjs';
+import { createMobilityProps, scooter } from './mobility-scene.mjs';
+import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, busSpeed, busStops, collectHelmet, encounterPatrol,
+  hireScooter, leaveScooter, patrolRange, pmVerdict, scooterRacks, scooterSpeedMultiplier, setLicense } from './mobility.mjs';
 import { byPlace, districtOf, groundHeight, insidePlaces, isWalkable, pathBetween, places, points, walkPoint, walkSpeed, worldBounds } from './town.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
@@ -24,6 +27,7 @@ let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,65);
 const street = osmStreetScene(), interiors = new Map();
+const mobilityProps=createMobilityProps(street);
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
 const position = new T.Vector3(byPlace.home.doorX,0,byPlace.home.doorZ);
@@ -41,23 +45,41 @@ const ambient = [
   { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
   { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), place:byPlace.office, offset:[2,10], speed:.94 },
   { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), place:byPlace.station, offset:[9,4], speed:.89 },
-  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, offset:[-5,11], speed:.88 },
+  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, start:[-8,-6], offset:[-4,-8], speed:.88 },
   { model:createAvatar(street,{coat:'#c8ad92',hair:'perm',shape:'round',mature:true,garment:'cardigan',trousers:'#7e7768'}), place:byPlace.office, offset:[-9,4], speed:.81 },
   { model:createAvatar(street,{coat:'#a9b798',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#767982'}), place:byPlace.hall, offset:[7,10], speed:1.16 },
   { model:createAvatar(street,{coat:'#b5a7b6',hair:'silver',shape:'round',mature:true,garment:'cardigan',trousers:'#706e67'}), place:byPlace.home, offset:[12,6], speed:.70 },
+  { model:createAvatar(street,{coat:'#d4b47b',hair:'long',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#67787e'}), place:byPlace.campus, start:[-2,-6], offset:[-5,-7], speed:1.05 },
+  { model:createAvatar(street,{coat:'#92aabd',hair:'parted',shape:'long',garment:'sweatshirt',trousers:'#686982'}), place:byPlace.campus, offset:[-3,-4], speed:.96 },
+  { model:createAvatar(street,{coat:'#bb9586',hair:'long',garment:'cardigan',trousers:'#758588'}), place:byPlace.campus, start:[4,5], offset:[-8,3], speed:.84 },
+  { model:createAvatar(street,{coat:'#c6a29b',hair:'bob',shape:'round',garment:'cardigan',trousers:'#6b7a6d'}), place:byPlace.station, offset:[-14,5], speed:.85 },
+  { model:createAvatar(street,{coat:'#b2bd91',hair:'long',garment:'shirt',gear:'backpack',trousers:'#727787'}), place:byPlace.home, offset:[1,-10], speed:1.09 },
+  { model:createAvatar(street,{coat:'#c7b098',hair:'silver',mature:true,garment:'shirt',trousers:'#747b76'}), place:byPlace.office, offset:[-5,7], speed:.82 },
+  { model:createAvatar(street,{coat:'#baa298',hair:'bob',garment:'sweatshirt',trousers:'#728282'}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
+  { model:createAvatar(street,{coat:'#94a29d',hair:'parted',garment:'shirt',gear:'backpack'}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
+  { model:createAvatar(street,{coat:'#bca88d',hair:'long',garment:'cardigan',trousers:'#687883'}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
 ];
 for (const [index, actor] of ambient.entries()) {
-  const start={x:actor.place.doorX,z:actor.place.doorZ};
-  const end=walkPoint(start.x+actor.offset[0],start.z+actor.offset[1]);
+  const {doorX,doorZ}=actor.place;
+  const start=actor.start ? walkPoint(doorX+actor.start[0],doorZ+actor.start[1]) : {x:doorX,z:doorZ};
+  const end=walkPoint(doorX+actor.offset[0],doorZ+actor.offset[1]);
   actor.route=routeMeasure([start,...(end ? pathBetween(start,end) : [])].map(({x,z})=>[x,z]));
   actor.model.root.scale.setScalar(index ? .83 : .87);
+  actor.model.root.traverse(part=>{if(part.isMesh)part.castShadow=false;});
 }
+const patrols=scooterRacks.map((rack,index)=>{
+  const end=walkPoint(rack.x+[6,4,-7,3][index],rack.z+[9,-9,10,-12][index]);
+  const route=routeMeasure([[rack.x,rack.z],...pathBetween(rack,end||rack).map(p=>[p.x,p.z])]);
+  const model=createAvatar(street,{coat:'#678497',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#445666'});
+  model.root.scale.setScalar(.9);
+  return {id:rack.id,route,model,at:{x:rack.x,z:rack.z}};
+});
 
-let game, renderer, player;
+let game, renderer, player, playerScooter, busTrip;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
-let keyTimer, freezeUntil=0, audioContext;
+let keyTimer, freezeUntil=0, audioContext, patrolClock=0, nextRideSave=0;
 let routeCache, fpsAverage=17, qualityRadius=51, reducedDetail=false, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
@@ -84,7 +106,10 @@ function sceneFor(id) {
 
 function addPlayer(profile) {
   if (player) street.remove(player.root);
-  player=createAvatar(street,{face:profile.face,coat:coats[profile.coat]});
+  player=createAvatar(street,{face:profile.face,coat:coats[profile.coat],rideReady:true});
+  playerScooter=scooter(player.root);
+  playerScooter.position.z=.10;
+  playerScooter.visible=false;
   player.root.rotation.y=-.22;
   player.root.position.copy(position);
 }
@@ -98,6 +123,7 @@ if (game) {
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
   view=place?'inside':'overhead';
   meters=Number(game.meters)||0;
+  if (game.mobility.ride?.type==='bus') setBusTrip(game.mobility.ride);
 }
 addPlayer(game?.personal || defaultProfile());
 sceneFor(place || 'home');
@@ -162,9 +188,11 @@ function destinationFor(target) {
 
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
 const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>Math.hypot(item.doorX-position.x,item.doorZ-position.z)<1.1);
+const rideType=()=>game?.mobility.ride?.type;
+const nearSite=sites=>view==='inside' ? null : sites.find(site=>where(site,position.x,position.z)<1.87);
 
 function closeTarget(questId) {
-  if (!game) return null;
+  if (!game||rideType()) return null;
   const goal=objective(game,questId);
   if (!goal?.point) return null;
   if (view==='inside') return goal.point.place===place ? goal : null;
@@ -177,11 +205,14 @@ function closeTarget(questId) {
 function mapState(refresh=false) {
   const goal=game&&trackedObjective(game);
   const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark} : null;
-  const selected=guide==='objective' ? target : guide ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null;
+  const [kind,id]=guide.split(':');
+  const transit=(kind==='bus'?busStops:kind==='rack'?scooterRacks:[]).find(site=>site.id===id);
+  const selected=guide==='objective' ? target : transit ?? (byPlace[guide] ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null);
   if(selected&&(refresh||!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||Math.hypot(routeCache.fromX-position.x,routeCache.fromZ-position.z)>10)) {
     routeCache={...selected,fromX:position.x,fromZ:position.z,path:pathBetween(position,selected)};
   }
-  return {position,guide,target,selected,walkEnabled:view!=='inside',path:selected ? routeCache.path : []};
+  return {position,guide,target,selected,title:transit?.label,walkEnabled:view!=='inside'&&rideType()!=='bus',
+    scooter:rideType()==='scooter',path:selected ? routeCache.path : []};
 }
 
 function paintMap() {
@@ -243,20 +274,37 @@ function updateGuide() {
 
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
 
+function statusLine() {
+  const ride=game?.mobility.ride;
+  if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':'가는 중'}`;
+  if (ride?.type==='scooter') return ride.helmet ? '킥보드 · 헬멧 착용' : '킥보드 · 안전 확인 필요';
+  return `걸은 거리 ${Math.floor(meters)}m`;
+}
+
 function hud() {
   const indoor=view==='inside', quest=game&&trackedObjective(game), door=nearbyDoor(), near=closeTarget();
   root.dataset.view=view;root.dataset.place=place||'street';root.dataset.quest=quest?.q.id||'';
+  root.dataset.transport=rideType()||'walk';
   $('#district').textContent='세종 · 조치원';
   $('#place').textContent=indoor ? byPlace[place].title : districtOf(position.x,position.z);
   $('#look').hidden=indoor;$('#look').setAttribute('aria-pressed',String(view==='shoulder'));
-  $('#exit').hidden=!indoor;joystick.hidden=indoor;
-  $('#mode').textContent=indoor?'1인칭':view==='shoulder'?'어깨 너머':'위에서 보기';
+  $('#exit').hidden=!indoor;joystick.hidden=indoor||rideType()==='bus';
+  $('#mode').textContent=indoor?'1인칭':rideType()==='bus'?'버스 탑승 중':view==='shoulder'?'어깨 너머':'위에서 보기';
   $('#hint').hidden=indoor;
-  if (!indoor) $('#hint').textContent=`걸은 거리 ${Math.floor(meters)}m`;
+  if (!indoor) $('#hint').textContent=statusLine();
   const tracker=$('#tracker');tracker.hidden=!game;
   if (game) tracker.innerHTML=quest ? `<b>${esc(quest.q.title)}</b><small>${game.status[quest.q.id]==='accepted'?'진행 중':'다음'} · ${quest.member ? `${esc(npcName(quest.member))} (${game.party.length}/2)` : esc(quest.point?.name || '학과 공지')} · Lv ${level(game)}</small>` : `<b>1장 클리어</b><small>1년 뒤 폰 · Lv ${level(game)}</small>`;
   $('#actions').innerHTML=near ? button(near.point.type==='npc'?`${npcName(near.target)}${near.target==='landlord'?'에게 말 걸기':''}`:`${near.point.name} 보기`,'target',near.target)
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
+  if (!indoor) {
+    const rack=nearSite(scooterRacks),stop=nearSite(busStops);
+    if (rideType()==='scooter') $('#actions').innerHTML=button('킥보드 내리기','leave-scooter');
+    else if (rideType()==='bus') $('#actions').innerHTML=busArrived() ? button('버스 내리기','alight-bus') : '';
+    else {
+      if (stop) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
+      if (rack) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
+    }
+  }
   if (indoor && place==='home') {
     if (game && rentQuestAvailable(game)) {
       const label=game.status.rent==='accepted' ? '월세 지원 물어보기' : '월세 이야기 듣기';
@@ -276,6 +324,70 @@ function hud() {
       markerLayer.append(action);markerControls.set(quest.target,action);
     }
   }
+}
+
+function setBusTrip(ride) {
+  busTrip=routeMeasure(busRoute(ride.from,ride.to).map(p=>[p.x,p.z]));
+  if (busTrip.length) return;
+  game=alightBus(game);
+  busTrip=null;
+}
+
+function busArrived() {
+  return !!busTrip&&game.mobility.ride?.distance>=busTrip.length;
+}
+
+function openScooter(id) {
+  const m=game.mobility;
+  const needsAnswer=game.personal.license==='모름'&&!m.licenseAsked;
+  setPanel({kind:needsAnswer?'pm-license':'scooter',id});
+}
+
+function startScooter(helmet) {
+  if (nearSite(scooterRacks)?.id!==panel.id) return;
+  const next=hireScooter(game,helmet);
+  if (next===game) return;
+  game=next;save();setPanel(null);hud();
+}
+
+function startBus(to) {
+  const from=panel.id;
+  if (nearSite(busStops)?.id!==from) return;
+  const next=boardBus(game,from,to);
+  if (next===game) return;
+  game=next;setBusTrip(game.mobility.ride);
+  angleSnap=true;save();setPanel(null);hud();
+}
+
+function advanceBus(delta) {
+  const ride=game.mobility.ride;
+  if (!busTrip?.length) return;
+  const arrived=busArrived();
+  if (!panel&&!document.hidden) ride.distance=Math.min(busTrip.length,ride.distance+delta*busSpeed);
+  const at=followRoute(busTrip,ride.distance);
+  const side=.37;
+  const x=at.x+at.dz*side,z=at.z-at.dx*side;
+  const facing=Math.atan2(at.dx,at.dz);
+  position.set(x,groundHeight(x,z),z);
+  mobilityProps.bus.position.copy(position);
+  mobilityProps.bus.rotation.y=facing;
+  if (view==='shoulder') shoulder+=Math.atan2(Math.sin(facing-shoulder),Math.cos(facing-shoulder))*Math.min(delta*3,1);
+  if (!arrived&&busArrived()) {hud();save();}
+}
+
+function finishRide(type) {
+  if (type==='bus') {
+    if (!busArrived()) return;
+    const stop=busStops.find(item=>item.id===game.mobility.ride.to);
+    game=alightBus(game);busTrip=null;
+    position.set(stop.x,groundHeight(stop.x,stop.z),stop.z);
+    angleSnap=true;priorNear='';
+  } else {
+    const exp=game.exp;
+    game=leaveScooter(game);
+    if (exp<game.exp) setPanel({kind:'safe-ride'});
+  }
+  save();hud();updateGuide();
 }
 
 function placeMarkers() {
@@ -425,7 +537,7 @@ function interactWith(id, questId) {
 }
 
 function enter(id) {
-  if (nearbyDoor()?.id!==id) return;
+  if (rideType()||nearbyDoor()?.id!==id) return;
   outsideView=view;view='inside';place=id;walkPath=[];keyboard.clear();
   position.set(byPlace[id].doorX,0,byPlace[id].doorZ);
   sceneFor(id);angleSnap=true;priorNear='';save();hud();updateGuide();
@@ -455,7 +567,7 @@ function toggleLook() {
 }
 
 function beginWalk(to) {
-  if (view==='inside'||!to) return;
+  if (view==='inside'||rideType()==='bus'||!to) return;
   walkPath=pathBetween(position,to);
 }
 
@@ -483,7 +595,7 @@ function faceCamera(delta) {
 }
 
 function stride(delta) {
-  if (view==='inside'||panel) return false;
+  if (view==='inside'||panel||rideType()==='bus') return false;
   let dx=Number(keyboard.has('d')||keyboard.has('arrowright'))-Number(keyboard.has('a')||keyboard.has('arrowleft'));
   let dz=Number(keyboard.has('s')||keyboard.has('arrowdown'))-Number(keyboard.has('w')||keyboard.has('arrowup'));
   const angle=view==='shoulder' ? shoulder+Math.PI : yaw;
@@ -491,7 +603,8 @@ function stride(delta) {
     dx+=stick.x*Math.cos(angle)+stick.y*Math.sin(angle);
     dz+=stick.y*Math.cos(angle)-stick.x*Math.sin(angle);
   }
-  const speed=walkSpeed*delta;
+  const riding=rideType()==='scooter';
+  const speed=walkSpeed*delta*(riding?scooterSpeedMultiplier:1);
   if (dx||dz) {
     walkPath=[];
     const magnitude=Math.max(Math.hypot(dx,dz),1);dx*=speed/magnitude;dz*=speed/magnitude;
@@ -513,11 +626,58 @@ function stride(delta) {
     const previous=player.root.rotation.y;
     player.root.rotation.y=previous+Math.atan2(Math.sin(facing-previous),Math.cos(facing-previous))*Math.min(delta*14,1);
     if (view==='shoulder') shoulder+=Math.atan2(Math.sin(facing-shoulder),Math.cos(facing-shoulder))*Math.min(delta*2.8,1);
-    position.set(x,groundHeight(x,z),z);meters+=moved;
+    position.set(x,groundHeight(x,z),z);
+    if (riding) game.mobility.ride.distance+=moved;
+    else meters+=moved;
   }
-  const spot=closeTarget()?.target || nearbyDoor()?.id || '';
+  const spot=[closeTarget()?.target,nearbyDoor()?.id,nearSite(scooterRacks)?.id,nearSite(busStops)?.id].join('/');
   if (spot!==priorNear) {priorNear=spot;hud();}
   return moved>.0001;
+}
+
+function animateResidents(delta,elapsed) {
+  const visible=[];
+  for (const [index,person] of ambient.entries()) {
+    const {length}=person.route;
+    person.model.root.visible=false;
+    if (!length||Math.hypot(person.place.doorX-position.x,person.place.doorZ-position.z)>31) continue;
+    const phase=(elapsed*person.speed+index*3.79)%(2*length),back=phase>length;
+    const at=followRoute(person.route,back?2*length-phase:phase);
+    const y=groundHeight(at.x,at.z);
+    projected.set(at.x,y+1.05,at.z).project(camera);
+    if (Math.abs(projected.x)>.95||Math.abs(projected.y)>.93||projected.z< -1||projected.z>1||where(at,position.x,position.z)<.8) continue;
+    visible.push({model:person.model,at,y,back,priority:Math.hypot(projected.x,projected.y)});
+  }
+  visible.sort((a,b)=>a.priority-b.priority);
+  const people=visible.slice(0,reducedDetail?3:4);
+  for (const {model,at,y,back} of people) {
+    model.root.visible=true;
+    model.root.position.set(at.x,y,at.z);
+    model.root.rotation.y=Math.atan2(at.dx,at.dz)+(back?Math.PI:0);
+    model.animate(delta,elapsed,true);
+  }
+  root.dataset.ambient=String(people.length);
+}
+
+function patrolStreet(delta,elapsed,moving) {
+  if (!panel&&!document.hidden) patrolClock+=delta;
+  for (const patrol of patrols) {
+    const {length}=patrol.route, phase=(patrolClock*1.07)%(2*length);
+    const reverse=phase>length;
+    if (length>0) patrol.at=followRoute(patrol.route,reverse?2*length-phase:phase);
+    const {x,z,dx=0,dz=1}=patrol.at,dist=where(patrol.at,position.x,position.z);
+    patrol.model.root.visible=dist<25;
+    if (patrol.model.root.visible) {
+      patrol.model.root.position.set(x,groundHeight(x,z),z);
+      patrol.model.root.rotation.y=Math.atan2(dx,dz)+(reverse?Math.PI:0);
+      patrol.model.animate(delta,elapsed,!panel);
+    }
+    if (panel||!moving||dist>=patrolRange||rideType()!=='scooter') continue;
+    const next=encounterPatrol(game,patrol.id);
+    if (next===game) continue;
+    game=next;save();
+    if (game.mobility.notice) {hud();setPanel({kind:'patrol'});}
+  }
 }
 
 function tick(t) {
@@ -537,10 +697,12 @@ function tick(t) {
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const steps=Math.max(1,Math.ceil(delta/.05));
   let moving=false;
-  for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
+  if (rideType()==='bus') advanceBus(delta);
+  else for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
   const scene=view==='inside'?sceneFor(place):street;
+  faceCamera(delta);
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
@@ -554,28 +716,27 @@ function tick(t) {
       nextQuality=t+1500;
     }
     street.userData.update(position.x,position.z,qualityRadius,elapsed);
+    mobilityProps.nearby(position.x,position.z);
+    patrolStreet(delta,elapsed,moving);
+    const mounted=rideType()==='scooter';
+    const ridingBus=rideType()==='bus';
+    player.root.visible=!ridingBus;
+    playerScooter.visible=mounted;
+    mobilityProps.bus.visible=ridingBus;
     player.root.position.copy(position);
+    if (mounted) player.root.position.y+=.155;
+    playerShadow.visible=!ridingBus;
     playerShadow.position.set(position.x,position.y+.019,position.z);
-    player.animate(delta,elapsed,moving);
-    let shown=0;
-    for (const [index,person] of ambient.entries()) {
-      const {length}=person.route;
-      person.model.root.visible=length>0&&shown<(reducedDetail?2:3)&&where({x:person.place.doorX,z:person.place.doorZ},position.x,position.z)<26;
-      if(!person.model.root.visible)continue;
-      const phase=(elapsed*person.speed+index*4.1)%(2*length),back=phase>length;
-      const at=followRoute(person.route,back?2*length-phase:phase);
-      person.model.root.position.set(at.x,groundHeight(at.x,at.z),at.z);
-      person.model.root.rotation.y=Math.atan2(at.dx,at.dz)+(back?Math.PI:0);
-      person.model.animate(delta,elapsed,true);shown++;
-    }
-    root.dataset.ambient=String(shown);
+    playerScooter.position.y=-.155;
+    player.animate(delta,elapsed,moving,false,mounted?game.mobility.ride:null);
+    animateResidents(delta,elapsed);
+    if ((mounted||ridingBus)&&t>nextRideSave) {save();nextRideSave=t+1700;}
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
   }
   for (const [id, model] of avatars) if (points[id].place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
-  faceCamera(delta);
   if(view!=='inside') {
     const visible=street.userData.occlusion(camera,position,view,t);
     if(visible) {
@@ -585,7 +746,7 @@ function tick(t) {
     }
   }
   renderer.render(scene,camera);placeMarkers();
-  if (view!=='inside'&&t>nextMeasure) {
+  if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
     root.dataset.avatarX=bounds.x.toFixed(3);
@@ -593,7 +754,7 @@ function tick(t) {
     root.dataset.measuredView=view;
     nextMeasure=t+135;
   }
-  if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=`걸은 거리 ${Math.floor(meters)}m`;$('#place').textContent=districtOf(position.x,position.z);}nextMap=t+210; }
+  if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=statusLine();$('#place').textContent=districtOf(position.x,position.z);}nextMap=t+210; }
   root.dataset.walking=String(moving);root.dataset.position=`${position.x.toFixed(2)},${position.z.toFixed(2)}`;
   root.dataset.meters=meters.toFixed(2);
   root.dataset.frameMs=fpsAverage.toFixed(1);
@@ -620,12 +781,22 @@ root.addEventListener('click',event=>{
   else if (chapter==='target') interactWith(value);
   else if (chapter==='rent-quest'&&view==='inside'&&place==='home') interactWith('landlord','rent');
   else if (chapter==='room') setPanel({kind:'room'});
+  else if (chapter==='rent-scooter'&&nearSite(scooterRacks)?.id===value) openScooter(value);
+  else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value});
+  else if (chapter==='leave-scooter'||chapter==='alight-bus') finishRide(chapter==='alight-bus'?'bus':'scooter');
 });
+
+function closePanel() {
+  if (panel.kind==='pm-license'||panel.kind==='patrol') return;
+  if (panel.kind==='card'&&panel.found) finishCard();
+  else if (panel.kind==='level') afterReward();
+  else setPanel(panel.retry?.card ?? panel.back ?? null);
+}
 
 sheet.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]');if(!action||!panel) return;
   const {action:name,value}=action.dataset;
-  if (name==='close') { if (panel.kind==='card'&&panel.found) finishCard();else setPanel(panel.retry?.card ?? null); }
+  if (name==='close') closePanel();
   else if (name==='next-line') {
     if (panel.index+1<panel.lines.length) setPanel({...panel,index:panel.index+1});
     else panel.finish?.();
@@ -645,6 +816,27 @@ sheet.addEventListener('click',event=>{
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
   else if (name==='rent-answer') answerRent(['age','monthlyIncome'].includes(panel.field) ? null : value);
+  else if (name==='transport-map') setPanel({kind:'transport-map',back:{kind:'map'}});
+  else if (name==='board-bus') startBus(value);
+  else if (name==='pm-license') {game=setLicense(game,value);save();openScooter(panel.id);}
+  else if (name==='scooter-panel') openScooter(value);
+  else if (name==='helmet-task') {
+    const accepted=game.mobility.helmetTask;
+    game=acceptHelmetTask(game);save();
+    setPanel({kind:accepted?'helmet-read':'helmet-task',id:value,back:{kind:'scooter',id:value}});
+  } else if (name==='helmet-read') {
+    setPanel({kind:'helmet-read',id:value,back:{kind:'scooter',id:value}});
+  } else if (name==='helmet-get') {
+    game=collectHelmet(game);save();openScooter(value);
+  } else if (name==='unsafe-intro') {
+    setPanel({kind:'unsafe-intro',id:value,back:{kind:'scooter',id:value}});
+  } else if (name==='ride-helmet'||name==='ride-unsafe') startScooter(name==='ride-helmet');
+  else if (name==='patrol-read') {
+    game=acknowledgePatrol(game);save();setPanel({kind:'card',id:'pm'});
+  } else if (name==='scooter-rules') {
+    if (!game.cards.includes('pm')) {game={...game,cards:[...game.cards,'pm']};save();}
+    setPanel({kind:'card',id:'pm',back:{kind:'scooter',id:panel.id}});
+  }
   else if (name==='view-card') {
     if (value!==quests.rent.card) setPanel({kind:'card',id:value});
     else if (game.rentCheck.noticeRead) continueRentCheck();
@@ -674,7 +866,8 @@ sheet.addEventListener('submit',event=>{
   }
   if(event.target.id==='edit-finances') {
     event.preventDefault();
-    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal)})};
+    const license=rideType() ? game.personal.license : event.target.elements.license.value;
+    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal),license})};
     save();setPanel({kind:'phone',tab:'messages'});return;
   }
   if(event.target.id!=='identity')return;
@@ -718,7 +911,7 @@ window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const id=event.key.toLowerCase();
   if(panel){
-    if(id==='escape'&&panel.kind!=='identity') { if(panel.kind==='card'&&panel.found)finishCard();else if(panel.kind==='level')afterReward();else if(panel.kind!=='key')setPanel(panel.retry?.card ?? null); }
+    if(id==='escape'&&panel.kind!=='identity'&&panel.kind!=='key') closePanel();
     if(id==='tab') {
       const focusable=[...sheet.querySelectorAll('button,select,input,summary,a')].filter(item=>item.getClientRects().length);
       const edge=event.shiftKey?focusable[0]:focusable.at(-1);
@@ -728,7 +921,17 @@ window.addEventListener('keydown',event=>{
   }
   if(event.target instanceof HTMLButtonElement&&(id===' '||id==='enter'))return;
   if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(id)){if(view!=='inside')keyboard.add(id);}
-  else if(id===' '||id==='enter'){const close=closeTarget();if(close)interactWith(close.target);else {const door=nearbyDoor();if(door)enter(door.id);}}
+  else if(id===' '||id==='enter'){
+    if (rideType()==='bus') finishRide('bus');
+    else if (rideType()==='scooter') finishRide('scooter');
+    else {
+      const close=closeTarget(),door=nearbyDoor(),rack=nearSite(scooterRacks),stop=nearSite(busStops);
+      if (close) interactWith(close.target);
+      else if (door) enter(door.id);
+      else if (stop) setPanel({kind:'bus-stop',id:stop.id});
+      else if (rack) openScooter(rack.id);
+    }
+  }
   else if(id==='escape'&&view==='inside')leave();else return;
   event.preventDefault();
 });
@@ -741,6 +944,7 @@ if (renderer) {
   if (!game) setPanel({kind:'identity'});
   else {
     if(view!=='inside')showMapIntro();
-    if(currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
+    if(game.mobility.notice) setPanel({kind:'patrol'});
+    else if(!rideType()&&currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
   }
 }

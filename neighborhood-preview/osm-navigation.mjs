@@ -10,16 +10,33 @@ const grid=new Map();
 const key=(x,z)=>x+'/'+z;
 const cell=value=>Math.floor(value/gridSize);
 const neighbors=osm.nodes.map(()=>[]);
+const vehicleNeighbors=osm.nodes.map(()=>[]);
+const vehicleGrid=new Map();
+const roadLinks=new Set();
+const edgeKey=(a,b,grade)=>[String(a),String(b)].sort().join('/')+'/'+grade;
+for (const [kind,,grade,line] of osm.roads) {
+  if (!['trunk','primary','secondary','tertiary','residential','unclassified','service','living_street'].includes(kind)) continue;
+  for (let i=1;i<line.length;i++) roadLinks.add(edgeKey(line[i-1],line[i],grade));
+}
 for(const [i,j,width,grade] of osm.edges) {
   const a=osm.nodes[i], b=osm.nodes[j], length=distance(a,b);
   const cost=length*(width>=3.35?1.08:1);
   const edge={i,j,a,b,width,grade,cost};
   neighbors[i].push([j,cost]);neighbors[j].push([i,cost]);
+  const vehicle=roadLinks.has(edgeKey(a,b,grade));
+  if (vehicle) {
+    vehicleNeighbors[i].push([j,length]);
+    vehicleNeighbors[j].push([i,length]);
+  }
   for(let x=cell(Math.min(a[0],b[0])-2);x<=cell(Math.max(a[0],b[0])+2);x++) {
     for(let z=cell(Math.min(a[1],b[1])-2);z<=cell(Math.max(a[1],b[1])+2);z++) {
       const id=key(x,z);
       if(!grid.has(id)) grid.set(id,[]);
       grid.get(id).push(edge);
+        if (vehicle) {
+          if (!vehicleGrid.has(id)) vehicleGrid.set(id,[]);
+          vehicleGrid.get(id).push(edge);
+        }
     }
   }
 }
@@ -30,12 +47,12 @@ export function onSegment(p,a,b) {
   return {point:[a[0]+dx*t,a[1]+dz*t],t};
 }
 
-function nearestEdge(p,radius) {
+function nearestEdge(p,radius,edges=grid) {
   let best=null, bestDistance=radius;
   const span=Math.ceil(radius/gridSize);
   const seen=new Set();
   for(let x=cell(p[0])-span;x<=cell(p[0])+span;x++) for(let z=cell(p[1])-span;z<=cell(p[1])+span;z++) {
-    for(const edge of grid.get(key(x,z))||[]) {
+    for(const edge of edges.get(key(x,z))||[]) {
       if(seen.has(edge))continue;
       seen.add(edge);
       const {point,t}=onSegment(p,edge.a,edge.b),d=distance(point,p);
@@ -81,9 +98,15 @@ function dequeue(queue) {
   return first;
 }
 
-export function pathBetween(start,end) {
-  const from=nearestEdge([start.x,start.z],12), to=nearestEdge([end.x,end.z],12);
-  if(!from||!to||!isWalkable(end.x,end.z))return [];
+export function vehiclePoint(x,z) {
+  const stop=nearestEdge([x,z],6,vehicleGrid);
+  return stop ? {x:stop.point[0],z:stop.point[1]} : null;
+}
+
+export function pathBetween(start,end,{vehicle=false}={}) {
+  const edges=vehicle ? vehicleGrid : grid, links=vehicle ? vehicleNeighbors : neighbors;
+  const from=nearestEdge([start.x,start.z],12,edges),to=nearestEdge([end.x,end.z],12,edges);
+  if(!from||!to||(!vehicle&&!isWalkable(end.x,end.z)))return [];
   if(from.edge===to.edge) return [{x:from.point[0],z:from.point[1]},{x:to.point[0],z:to.point[1]},end];
   const goal=osm.nodes.length;
   const lengths=new Float64Array(goal+1).fill(Infinity);
@@ -107,7 +130,7 @@ export function pathBetween(start,end) {
       return points.reverse().map(([x,z])=>({x,z})).concat(end);
     }
     if(costs.has(id))invite(goal,cost+costs.get(id),id);
-    for(const [adj,len] of neighbors[id])invite(adj,cost+len,id);
+    for(const [adj,len] of links[id])invite(adj,cost+len,id);
   }
   return [];
 }

@@ -4,13 +4,14 @@ import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
 import { byPlace, points } from './town.mjs';
+import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent };
+export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard };
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
 export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스템';
-const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', monthlyIncome: null, assets: null };
+const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', monthlyIncome: null, assets: null, license:'모름' };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
 const newRentCheck = () => ({ noticeRead:false, answers:{} });
 const mapVersion='jochiwon-osm-1';
@@ -36,7 +37,7 @@ export function normalizeProfile(input) {
   return { ...values, age, ageProvided,
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
     face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
-    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets) };
+    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
 }
 
 const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
@@ -49,7 +50,7 @@ export function startChapter({ profile, seed, date }) {
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample });
   return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
+    mobility:newMobility(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
 }
 
 export function readSave(text) {
@@ -60,7 +61,7 @@ export function readSave(text) {
   const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
   const position=state.mapVersion===mapVersion ? state.position : spawnAt(state.place);
   return { ...state, mapVersion, position, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
-    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), brain:deserialize(state.brain) };
+    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), mobility:restoreMobility(state.mobility),brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
@@ -182,6 +183,7 @@ export function complete(state, id, target) {
 
 export function cardVerdict(state, id) {
   if (id === 'youth-rent') return rentVerdict(state);
+  if (id === 'pm') return pmVerdict(state);
   const card = cards[id];
   if (id === 'scholar' && state.personal.monthlyIncome === null) {
     return {outcome:'확인 필요',incomeMissing:true};

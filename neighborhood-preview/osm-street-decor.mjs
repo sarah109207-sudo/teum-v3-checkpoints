@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { block, clay, group, oval } from './model.mjs';
 import { distance, isWalkable, onSegment, osm } from './osm-navigation.mjs';
-import { box, ellipsoid, midpoint, ribbon, worldPoint } from './clay-mesh.mjs';
+import { box, ellipsoid, midpoint, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
@@ -40,6 +40,36 @@ function rack(buffer,x,z,nx,nz) {
     box(buffer,at,i*.195,.25,-.12,.045,.45,.061,dark);
     box(buffer,at,i*.195,.25,.12,.045,.45,.061,dark);
     box(buffer,at,i*.195,.472,0,.048,.06,.27,dark);
+  }
+}
+
+export function greenVerge(tileAt,clear) {
+  const zones=[
+    [byPlace.campus,24,2.1],[byPlace.home,12,2.5],[byPlace.office,14,2.7],
+    [byPlace.station,13,2.8],
+  ];
+  const greens=['#9fb57d','#a9be87','#abc08b','#91ab79'];
+  for (const [place,radius,step] of zones) {
+    let seed=0;
+    for (let dz=-radius;dz<=radius;dz+=step) for (let dx=-radius;dx<=radius;dx+=step) {
+      const i=++seed;
+      if (Math.hypot(dx,dz)>radius||i%7===2) continue;
+      const x=place.doorX+dx+Math.sin(i*11)*.63,z=place.doorZ+dz+Math.sin(i*19)*.57;
+      if (Math.hypot(x-place.doorX,z-place.doorZ)<1.95) continue;
+      const rw=.8+(i%5)*.18,rd=.67+(i%4)*.19;
+      const ring=Array.from({length:7},(_,j)=>{
+        const a=j/7*Math.PI*2+i, scale=1+Math.sin(j*3+i)*.16;
+        return [x+Math.cos(a)*rw*scale,z+Math.sin(a)*rd*scale];
+      });
+      if ([[x,z],...ring].some(p=>!clear(p)||isWalkable(...p))) continue;
+      const tile=tileAt([x,z]);
+      polygon(tile.ground,ring,-.010,greens[i%greens.length]);
+      if (i%13===3) flowerbed(tile.streetDecor,x,z,0,1,i);
+      else if (i%5<2) {
+        ellipsoid(tile.streetDecor,x,.15,z,.29,.23,.26,greens[(i+1)%greens.length],true);
+        ellipsoid(tile.streetDecor,x+.24,.10,z-.13,.21,.17,.18,greens[i%greens.length],true);
+      }
+    }
   }
 }
 
@@ -105,7 +135,7 @@ export function decorAlongRoads(tileAt,clear) {
 }
 
 const tire=clay('#625d59'), frame=clay('#d7c6b2'), glass=clay('#7d9292'), lampGlass=clay('#edd7a5');
-function vehicle(scene,paint,isBus) {
+export function vehicle(scene,paint,isBus) {
   const rig=group(scene), length=isBus?2.36:1.55, width=isBus ? .85 : .72;
   block(rig,paint,[width,.38,length],[0,.29,0],.084);
   block(rig,isBus?frame:paint,[width*.88,isBus ? .34 : .28,length*.69],[0,isBus ? .60 : .52,-length*.055],.075);

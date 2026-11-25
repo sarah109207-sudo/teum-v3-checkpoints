@@ -221,6 +221,20 @@ export function createAvatar(parent, appearance = {}) {
   if (appearance.garment==='cardigan') loft(body,m.knit,[[.026,.029,.020,.136],[.342,.047,.036,.136],[.466,.090,.045,.113],[.505,.077,.020,.091]]);
   const bag=appearance.garment ? addGarment(body,m,appearance) : playerJacket(body,m);
   const { head, eyes, mouth } = face(body, m, appearance);
+  const helmet=appearance.rideReady ? group(head) : null;
+  if (helmet) {
+    oval(helmet,clay('#859993'),[.317,.146,.307],[0,.230,-.008]);
+    oval(helmet,clay('#e3d1ac'),[.303,.037,.293],[0,.169,-.007]);
+    const webbing=clay('#706656');
+    for (const side of [-1,1]) tube(helmet,webbing,[[side*.246,.152,.116],[side*.240,-.035,.115],[side*.150,-.182,.160],[side*.075,-.213,.137]],.012);
+    helmet.visible=false;
+  }
+  if (appearance.gear==='patrol') {
+    const navy=clay('#4a5f76'), silver=clay('#d5dfd6');
+    oval(head,navy,[.277,.092,.259],[0,.233,-.009]);
+    oval(head,navy,[.182,.026,.116],[0,.198,.184]);
+    oval(head,silver,[.038,.037,.018],[0,.246,.230]);
+  }
   const arms = [-1, 1].map(side => arm(body, side, m));
   const legs = [-1, 1].map(side => leg(root, side, m));
   let gait = 0, motion = 0;
@@ -229,7 +243,7 @@ export function createAvatar(parent, appearance = {}) {
   function projectedBounds(camera) {
     let left=1, right=-1, bottom=1, top=-1;
     root.updateWorldMatrix(true,true);
-    root.traverse(mesh => {
+    root.traverseVisible(mesh => {
       if (!mesh.isMesh || !mesh.visible) return;
       if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
       const { min,max }=mesh.geometry.boundingBox;
@@ -242,8 +256,9 @@ export function createAvatar(parent, appearance = {}) {
     return { x:(left+right+2)/4, width:(Math.min(right,1)-Math.max(left,-1))/2, height:(Math.min(top,1)-Math.max(bottom,-1))/2 };
   }
 
-  function animate(delta, elapsed, moving, speaking = false) {
-    motion = T.MathUtils.damp(motion, moving ? 1 : 0, 10, delta);
+  function animate(delta, elapsed, moving, speaking = false, riding = null) {
+    if (helmet) helmet.visible=!!riding?.helmet;
+    motion = T.MathUtils.damp(motion, moving&&!riding ? 1 : 0, 10, delta);
     gait += delta * 9.7 * motion;
     const wave = Math.sin(gait);
     body.position.y = .776 + Math.sin(elapsed * 2.5) * .006 * (1 - motion) + Math.abs(wave) * .022 * motion;
@@ -264,6 +279,12 @@ export function createAvatar(parent, appearance = {}) {
       knee.rotation.x = Math.max(0, -side * Math.cos(gait)) * .66 * motion;
       shoe.rotation.x = -.25 * knee.rotation.x;
     });
+    if (riding) {
+      body.position.y=.762;
+      body.rotation.x=.10;
+      arms.forEach(({shoulder,elbow})=>{shoulder.rotation.x=-.80;elbow.rotation.x=-.16;});
+      legs.forEach(({hip,knee,shoe},i)=>{hip.rotation.x=i ? .27 : -.13;knee.rotation.x=.18;shoe.rotation.x=-.12;});
+    }
     const blink = elapsed % 4.25;
     for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : 1;
   }

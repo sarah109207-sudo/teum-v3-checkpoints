@@ -2,6 +2,7 @@ import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureO
 import { byPlace, places } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
+import { busFare, busRoute, busStops, licenseOptions, safeRideExp, scooterRacks } from './mobility.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -48,6 +49,10 @@ function finances(profile) {
   return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${fields.join('')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
 }
 
+function licenseField(license,disabled=false) {
+  return `<label class="license-field">운전면허<select name="license" ${disabled?'disabled':''}>${licenseOptions.map(value=>`<option ${license===value?'selected':''}>${value}</option>`).join('')}</select></label>`;
+}
+
 function identity() {
   const sample = defaultProfile();
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
@@ -57,7 +62,7 @@ function identity() {
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${select('coat','옷',[['sage','청록'],['lilac','연보라'],['oat','크림'],['blue','회청색']])}</div>
-    ${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
+    ${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
 }
 
 function questPanel(q) {
@@ -73,13 +78,14 @@ function cardPanel(state, panel) {
   const personal = ageVerdict(state,panel.id);
   const verdict = cardVerdict(state,panel.id);
   const rent=panel.id==='youth-rent';
-  const reason=rent ? verdict.line : card.vr;
+  const pm=panel.id==='pm';
+  const reason=rent||pm ? verdict.line : card.vr;
   const next=rent ? verdict.next : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
-  const support=Array.from(card.p).length>75 ? `<details class="details"><summary>지원 내용 읽기</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`;
+  const support=Array.from(card.p).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':'지원 내용 읽기'}</summary><p>${esc(card.p)}</p></details>` : `<p>${esc(card.p)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${rent ? '' : support}
-    <div class="verdict"><span>${rent ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    <div class="verdict"><span>${rent||pm ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${verdict.note ? `<small class="verdict-note">${esc(verdict.note)}</small>` : ''}
     ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
@@ -124,7 +130,7 @@ function mapPanel(map) {
     const [tx,tz]=mapPoint(map.target.x,map.target.z);
     return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
   })() : '';
-  const title=map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title;
+  const title=map.title || (map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title);
   const keyPlaces=['campus','office','underpass','footbridge','station','stationBack','stop'];
   const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
   return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
@@ -132,7 +138,8 @@ function mapPanel(map) {
     ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
-    ${map.selected&&map.walkEnabled ? footer(button('길 따라 걷기','walk-guidance','',true)) : ''}
+    ${map.selected&&map.walkEnabled ? footer(button(map.scooter?'길 따라 달리기':'길 따라 걷기','walk-guidance','',true)) : ''}
+    <div class="mobility-map">${button('정류장 · 거치대','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
 }
@@ -156,11 +163,54 @@ function phone(state, panel) {
   return `${head('내 폰',tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
 }
 
+function mobilityPanel(state,panel) {
+  const {kind,id}=panel;
+  const m=state.mobility;
+  if (kind==='transport-map') return `${head('동네 지도','정류장 · 거치대')}
+    <div class="transport-picks"><strong>이용할 정류장</strong>${busStops.map(stop=>button(stop.label,'guide','bus:'+stop.id)).join('')}
+    <strong>공유 킥보드 거치대</strong>${scooterRacks.map(rack=>button(rack.label,'guide','rack:'+rack.id)).join('')}</div>`;
+  if (kind==='bus-stop') {
+    const here=busStops.find(stop=>stop.id===id);
+    const balance=state.brain.money.balance, enough=balance>=busFare;
+    return `${head('정류장 · 체험 노선',here.label)}<div class="ride-fare"><span>게임 교통비 <b>${won(busFare)}</b></span><span>잔액 <b>${won(balance)}</b></span></div>
+      ${enough ? '<p>어디에서 내릴까요?</p>' : '<p>교통비가 부족해요. 걸어서 갈 수 있어요.</p>'}
+      <div class="transport-picks">${busStops.filter(stop=>busRoute(id,stop.id).length).map(stop=>enough ? button(stop.label+'행 타기','board-bus',stop.id,true) : '').join('')}</div>
+      ${footer(button('걸어가기','close'))}`;
+  }
+  if (kind==='pm-license') return `${head('공유 킥보드','면허 있어?',false)}<p>운전면허를 고르면 바로 확인할게요.</p>
+    <div class="map-options">${licenseOptions.map(value=>button(value,'pm-license',value)).join('')}</div>`;
+  if (kind==='scooter') {
+    const verdict=cardVerdict(state,'pm');
+    const allowed=verdict.outcome==='맞음';
+    return `${head('거치대 · 1인 탑승','헬멧을 챙길까요?')}<div class="ride-license"><strong class="${outcomeClass(verdict.outcome)}">${verdict.outcome}</strong><span>${esc(verdict.line)}</span></div>
+      <div class="transport-picks">
+        ${!m.helmet ? button(m.helmetTask?'안전 안내 읽기':'헬멧 퀘스트 받기','helmet-task',id,allowed) : ''}
+        ${allowed&&m.helmet ? button('헬멧 쓰고 타기','ride-helmet',id,true) : ''}
+        ${verdict.outcome!=='확인 필요' ? button(allowed?'그냥 타기':'규칙 위반 체험','unsafe-intro',id) : ''}
+        ${button('걸어가기','close','',!allowed)}
+        ${button('킥보드 이용 규칙 보기','scooter-rules',id)}
+      </div>`;
+  }
+  if (kind==='helmet-task') return `${head('퀘스트 발생','헬멧을 챙기는 습관')}<p>거치대의 안전 안내를 읽으면 헬멧을 받아요.</p>
+    <div class="game-reward"><small>게임 보상</small><b>킥보드 헬멧</b></div>${footer(button('안내 읽기','helmet-read',id,true))}`;
+  if (kind==='helmet-read') return `${head('거치대 · 안전 안내','출발 전에 턱끈 확인')}<p>헬멧을 쓰고, 턱끈이 풀리지 않았는지 확인해요.</p><p>면허를 확인하고 한 사람만 타요.</p>${footer(button('헬멧 받기','helmet-get',id,true))}`;
+  if (kind==='unsafe-intro') return `${head('규칙 위반 · 게임 속 체험','이 상태로 출발할까요?')}<p>면허와 헬멧을 갖추고 타요. 위반 상태로 순찰을 만나면 게임 잔액에서 범칙금이 나갈 수 있어요.</p>
+    <div class="transport-picks">${button('안전한 선택으로 돌아가기','scooter-panel',id,true)}
+      ${m.helmet&&state.personal.license==='없음' ? button('헬멧 쓰고 위반 체험','ride-helmet',id) : ''}
+      ${button('그냥 타기 · 위반 체험','ride-unsafe',id)}</div>`;
+  if (kind==='patrol') return `${head('시스템 · 단속','잠깐, 안전 확인할게요',false)}
+    <div class="patrol-ledger">${m.notice.items.map(item=>`<div><span>${esc(item.label)}</span><b>−${won(item.amount)}</b></div>`).join('')}
+    <div class="patrol-total"><span>게임 잔액</span><b>${won(state.brain.money.balance)}</b></div></div>
+    ${footer(button('개인형 이동장치 카드 보기','patrol-read','',true))}`;
+  if (kind==='safe-ride') return `${head('안전하게 도착','헬멧까지 챙겼어요')}<p>생활 경험치 +${safeRideExp}</p>${footer(button('확인','close','',true))}`;
+  return '';
+}
+
 export function overlayContent(state, panel, map) {
   if (!panel) return '';
   const { kind } = panel;
   if (kind === 'identity') return identity();
-  if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
+  if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
   if (kind === 'card') return cardPanel(state,panel);
@@ -178,7 +228,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'clear') return `${head('1장 클리어 · 자취 시작','조치원에 자리를 잡았다')}<div class="clear-stats"><b>${order.filter(id=>state.status[id]==='completed').length}/${order.length}</b><span>주요 현실 열쇠</span><strong>${state.titles.map(esc).join(' · ')}</strong></div><div class="phone-list">${state.cards.map(id=>`<article><b>${esc(cards[id].t)}</b><small>${esc(cardVerdict(state,id).outcome)}</small></article>`).join('')}</div>${footer(button('1년 뒤 폰 엿보기','phone-tab','future',true))}`;
   if (kind === 'phone') return phone(state,panel);
   if (kind === 'room') return `${head('내 원룸','내 방')}<figure class="old-room">${drawRoom(state.brain,roomOf(state))}</figure><div class="keepsakes">${[...roomOf(state).objects].length ? roomOf(state).objects.map(id=>button(({notice:'월세 고지서',prints:'시험 촬영 사진',frame:'유리와 찍은 사진',sticker:'작업실 스티커'})[id]||'내 기록','memento',id)).join('') : '<p>하루의 흔적이 방에 하나씩 남아요.</p>'}</div>${panel.memory ? `<p>${esc(panel.memory)}</p>` : ''}`;
-  return '';
+  return mobilityPanel(state,panel);
 }
 
 export function readProfile(form) {

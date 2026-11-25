@@ -2,7 +2,7 @@
   "name": "teum-neighborhood-preview",
   "private": true,
   "type": "module",
-  "scripts": { "build": "node build.mjs", "check": "node capture.mjs", "check:clay": "node capture-clay.mjs" },
+  "scripts": { "build": "node build.mjs", "check": "node capture.mjs", "check:clay": "node capture-clay.mjs", "check:mobility": "node capture-mobility.mjs" },
   "dependencies": { "three": "0.187.0" },
   "devDependencies": { "esbuild": "0.25.12" }
 }

@@ -158,3 +158,28 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .keepsakes button { font-size:13px; }
 @media(max-width:350px) { .mini{width:132px;right:10px} .heading{width:calc(100% - 159px);left:9px} #look-actions{right:8px} #joystick{left:8px} }
 @media(prefers-reduced-motion:reduce) { .panel.key,.key-spark,#overlays[data-kind='key']::before{animation:none} }
+
+.identity .license-field { margin-top:9px; }
+.mobility-map { margin:0 0 7px; }
+.mobility-map .soft { width:100%; background:#e3eadb; }
+.transport-picks { display:grid; gap:7px; }
+.transport-picks > strong { padding:7px 2px 0; color:#526756; }
+.transport-picks button { text-align:left; padding-inline:13px; }
+.ride-fare,.ride-license { display:flex; gap:9px; border-radius:12px; padding:10px; background:#e8eadb; }
+.ride-fare { justify-content:space-between; }
+.ride-fare span { display:grid; gap:4px; color:#435648; }
+.ride-fare b { font-size:18px; font-variant-numeric:tabular-nums; }
+.ride-license { align-items:center; margin-bottom:10px; }
+.ride-license strong { flex:0 0 auto; padding:5px 8px; color:#33574e; background:#d6e4d3; border-radius:16px; }
+.ride-license .ineligible { color:#703e34; background:#f4d7c7; }
+.ride-license .review { color:#465969; background:#e0e8eb; }
+.ride-license span { line-height:1.46; word-break:keep-all; }
+.panel.helmet-task,.panel.patrol { background:#293744; color:#fff1de; border-color:#c9a38e; }
+.panel.helmet-task .panel-head p { color:#c4e3d6; }
+.panel.patrol .panel-head p { color:#ffd1b4; font-size:14px; }
+.patrol-ledger { background:#394554; padding:8px 11px; border:1px solid #cc9b8477; border-radius:12px; }
+.patrol-ledger > div { display:flex; justify-content:space-between; gap:6px; padding:6px 0; }
+.patrol-ledger b { color:#ffd1b4; font-variant-numeric:tabular-nums; }
+.patrol-ledger .patrol-total { border-top:1px solid #cbab936b; margin-top:3px; }
+.patrol-total b { color:#fff1de; }
+[data-transport='bus'] #hint,[data-transport='scooter'] #hint { color:#f7f4e2; background:#3d6358ec; text-align:center; }
