@@ -183,3 +183,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .patrol-ledger .patrol-total { border-top:1px solid #cbab936b; margin-top:3px; }
 .patrol-total b { color:#fff1de; }
 [data-transport='bus'] #hint,[data-transport='scooter'] #hint { color:#f7f4e2; background:#3d6358ec; text-align:center; }
+#road-edge { position:absolute; inset:0; z-index:6; pointer-events:none; opacity:0; box-shadow:inset 0 0 20px 3px #ba46484a,inset 0 0 0 3px #b945468f; transition:opacity 180ms ease; }
+[data-road-warning] #road-edge { opacity:1; }
+.street-notice { position:absolute; z-index:7; left:50%; bottom:calc(142px + env(safe-area-inset-bottom)); transform:translateX(-50%); width:max-content; max-width:calc(100% - 30px); margin:0; padding:7px 12px; border:1px solid #f6e2cc; border-radius:12px; background:#f4dfce; color:#66372e; font-size:13px; font-weight:800; text-align:center; word-break:keep-all; box-shadow:0 5px 17px #43362c33; pointer-events:none; }
+.street-notice[data-type='scooter'] { background:#e9eee0; color:#32594e; border-color:#f4f1de; }
+@media(prefers-reduced-motion:reduce) { #road-edge { transition:none; } }

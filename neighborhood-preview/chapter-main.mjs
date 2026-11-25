@@ -3,11 +3,12 @@ import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, routeMeasure } from './osm-street-decor.mjs';
+import { checkScooterStep, clearWalking, pedestrianRun, rightLane, scooterLaunch, scooterRoute, streetAt, walkingRoute } from './street-access.mjs';
 import { drawBase } from './osm-map.mjs';
 import { createMobilityProps, scooter } from './mobility-scene.mjs';
 import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, busSpeed, busStops, collectHelmet, encounterPatrol,
   hireScooter, leaveScooter, patrolRange, pmVerdict, scooterRacks, scooterSpeedMultiplier, setLicense } from './mobility.mjs';
-import { byPlace, districtOf, groundHeight, insidePlaces, isWalkable, pathBetween, places, points, walkPoint, walkSpeed, worldBounds } from './town.mjs';
+import { byPlace, districtOf, groundHeight, insidePlaces, places, points, walkPoint, walkSpeed, worldBounds } from './town.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
@@ -61,25 +62,26 @@ const ambient = [
 ];
 for (const [index, actor] of ambient.entries()) {
   const {doorX,doorZ}=actor.place;
-  const start=actor.start ? walkPoint(doorX+actor.start[0],doorZ+actor.start[1]) : {x:doorX,z:doorZ};
-  const end=walkPoint(doorX+actor.offset[0],doorZ+actor.offset[1]);
-  actor.route=routeMeasure([start,...(end ? pathBetween(start,end) : [])].map(({x,z})=>[x,z]));
+  const [dx,dz]=actor.start??[0,0];
+  actor.route=routeMeasure(pedestrianRun([doorX+dx,doorZ+dz],[doorX+actor.offset[0],doorZ+actor.offset[1]]));
   actor.model.root.scale.setScalar(index ? .83 : .87);
   actor.model.root.traverse(part=>{if(part.isMesh)part.castShadow=false;});
 }
 const patrols=scooterRacks.map((rack,index)=>{
-  const end=walkPoint(rack.x+[6,4,-7,3][index],rack.z+[9,-9,10,-12][index]);
-  const route=routeMeasure([[rack.x,rack.z],...pathBetween(rack,end||rack).map(p=>[p.x,p.z])]);
+  const route=routeMeasure(pedestrianRun([rack.x,rack.z],[rack.x+[6,4,-7,3][index],rack.z+[9,-9,10,-12][index]]));
   const model=createAvatar(street,{coat:'#678497',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#445666'});
   model.root.scale.setScalar(.9);
   return {id:rack.id,route,model,at:{x:rack.x,z:rack.z}};
 });
 
-let game, renderer, player, playerScooter, busTrip;
+let game, renderer, player, playerScooter, busTrip, pendingMount;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let keyTimer, freezeUntil=0, audioContext, patrolClock=0, nextRideSave=0;
+let roadEntry=false, hornAt=-Infinity, gaveHorn=false, hornCount=0, streetMessageTimer;
+const streetNotice=$('#street-notice');
+const scooterAdvice='킥보드는 차도 오른쪽이나 자전거도로로';
 let routeCache, fpsAverage=17, qualityRadius=51, reducedDetail=false, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
@@ -124,6 +126,10 @@ if (game) {
   view=place?'inside':'overhead';
   meters=Number(game.meters)||0;
   if (game.mobility.ride?.type==='bus') setBusTrip(game.mobility.ride);
+  if (game.mobility.ride?.type==='scooter'&&!streetAt(position.x,position.z).ride) {
+    game={...game,mobility:{...game.mobility,ride:null}};
+    save();
+  }
 }
 addPlayer(game?.personal || defaultProfile());
 sceneFor(place || 'home');
@@ -209,7 +215,7 @@ function mapState(refresh=false) {
   const transit=(kind==='bus'?busStops:kind==='rack'?scooterRacks:[]).find(site=>site.id===id);
   const selected=guide==='objective' ? target : transit ?? (byPlace[guide] ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null);
   if(selected&&(refresh||!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||Math.hypot(routeCache.fromX-position.x,routeCache.fromZ-position.z)>10)) {
-    routeCache={...selected,fromX:position.x,fromZ:position.z,path:pathBetween(position,selected)};
+    routeCache={...selected,fromX:position.x,fromZ:position.z,path:routeTo(selected)};
   }
   return {position,guide,target,selected,title:transit?.label,walkEnabled:view!=='inside'&&rideType()!=='bus',
     scooter:rideType()==='scooter',path:selected ? routeCache.path : []};
@@ -275,6 +281,7 @@ function updateGuide() {
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
 
 function statusLine() {
+  if (pendingMount) return '킥보드를 차도 가장자리로 옮기는 중';
   const ride=game?.mobility.ride;
   if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':'가는 중'}`;
   if (ride?.type==='scooter') return ride.helmet ? '킥보드 · 헬멧 착용' : '킥보드 · 안전 확인 필요';
@@ -298,7 +305,8 @@ function hud() {
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
   if (!indoor) {
     const rack=nearSite(scooterRacks),stop=nearSite(busStops);
-    if (rideType()==='scooter') $('#actions').innerHTML=button('킥보드 내리기','leave-scooter');
+    if (pendingMount) $('#actions').innerHTML=button('대여 취소','cancel-mount');
+    else if (rideType()==='scooter') $('#actions').innerHTML=button('킥보드 내리기','leave-scooter');
     else if (rideType()==='bus') $('#actions').innerHTML=busArrived() ? button('버스 내리기','alight-bus') : '';
     else {
       if (stop) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
@@ -345,9 +353,22 @@ function openScooter(id) {
 
 function startScooter(helmet) {
   if (nearSite(scooterRacks)?.id!==panel.id) return;
+  const launch=scooterLaunch(position.x,position.z);
+  if (!launch) {setPanel(null);showStreetNotice(scooterAdvice,'scooter');return;}
+  if (where(launch,position.x,position.z)>.11) {
+    const path=walkingRoute(position,launch);
+    if (!path.length) {setPanel(null);showStreetNotice(scooterAdvice,'scooter');return;}
+    setPanel(null);pendingMount={helmet};walkPath=path;hud();
+    return;
+  }
+  mountScooter(helmet);
+}
+
+function mountScooter(helmet) {
   const next=hireScooter(game,helmet);
   if (next===game) return;
-  game=next;save();setPanel(null);hud();
+  pendingMount=null;
+  game=next;save();setPanel(null);hud();updateGuide();
 }
 
 function startBus(to) {
@@ -365,8 +386,7 @@ function advanceBus(delta) {
   const arrived=busArrived();
   if (!panel&&!document.hidden) ride.distance=Math.min(busTrip.length,ride.distance+delta*busSpeed);
   const at=followRoute(busTrip,ride.distance);
-  const side=.37;
-  const x=at.x+at.dz*side,z=at.z-at.dx*side;
+  const {x,z}=rightLane(at,.44,1,.57)??at;
   const facing=Math.atan2(at.dx,at.dz);
   position.set(x,groundHeight(x,z),z);
   mobilityProps.bus.position.copy(position);
@@ -407,33 +427,86 @@ function setPanel(next) {
   const open=!!panel;
   if (!open && next) returnFocus=document.activeElement;
   panel=next;
-  if (panel) { keyboard.clear();stick.set(0,0);walkPath=[]; }
+  if (panel) {
+    keyboard.clear();stick.set(0,0);walkPath=[];
+    if (pendingMount) {pendingMount=null;hud();}
+  }
   sheet.dataset.kind=panel?.kind||'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled},mapState())}</section>` : '';
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
 }
 
-function playKeySound() {
+function worldAudio() {
   const Audio=window.AudioContext||window.webkitAudioContext;
-  if (!Audio) return;
+  if (!Audio) return null;
+  audioContext ||= new Audio();
+  if (audioContext.state==='suspended') audioContext.resume().catch(()=>{});
+  return audioContext;
+}
+
+function playKeySound() {
   try {
-    audioContext ||= new Audio();
-    audioContext.resume().catch(()=>{});
-    const now=audioContext.currentTime;
+    const audio=worldAudio();
+    if (!audio) return;
+    const now=audio.currentTime;
     for (const [index,hz] of [523.25,659.25,880].entries()) {
-      const oscillator=audioContext.createOscillator(), gain=audioContext.createGain();
+      const oscillator=audio.createOscillator(), gain=audio.createGain();
       const at=now+index*.072;
       oscillator.type='sine';
       oscillator.frequency.value=hz;
       gain.gain.setValueAtTime(.001,at);
       gain.gain.exponentialRampToValueAtTime(.045,at+.012);
       gain.gain.exponentialRampToValueAtTime(.001,at+.19);
-      oscillator.connect(gain).connect(audioContext.destination);
+      oscillator.connect(gain).connect(audio.destination);
       oscillator.start(at);
       oscillator.stop(at+.21);
     }
   } catch { /* The visuals remain available when browser audio is disabled. */ }
+}
+
+function soundHorn() {
+  try {
+    const audio=worldAudio();
+    if (audio?.state!=='running') return false;
+    const now=audio.currentTime;
+    for (const hz of [345,415]) {
+      const oscillator=audio.createOscillator(),gain=audio.createGain();
+      oscillator.type='triangle';oscillator.frequency.value=hz;
+      gain.gain.setValueAtTime(.001,now);
+      gain.gain.linearRampToValueAtTime(.065,now+.030);
+      gain.gain.exponentialRampToValueAtTime(.001,now+.26);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start(now);oscillator.stop(now+.27);
+    }
+    return true;
+  } catch {return false;}
+}
+
+function showStreetNotice(line,type,duration=1900) {
+  if (!streetNotice.hidden&&streetNotice.textContent===line) return;
+  clearTimeout(streetMessageTimer);
+  streetNotice.dataset.type=type;
+  streetNotice.textContent=line;streetNotice.hidden=false;
+  streetMessageTimer=setTimeout(()=>{streetNotice.hidden=true;},duration);
+}
+
+function watchRoad(near,t) {
+  const street=view==='inside'?null:streetAt(position.x,position.z);
+  const walking=!!street&&!rideType()&&!street.pedestrian&&street.carriageway;
+  root.dataset.streetSurface=street?.type??'inside';
+  root.toggleAttribute('data-road-warning',walking);
+  if (walking&&!roadEntry) {
+    gaveHorn=false;
+    showStreetNotice('차도예요. 가까운 인도로 이동해요.','road');
+  }
+  if (walking&&!gaveHorn&&near&&street.roadGrade===near.grade&&t-hornAt>3400&&soundHorn()) {
+    gaveHorn=true;hornAt=t;
+    root.dataset.hornCount=String(++hornCount);
+    showStreetNotice('빵! 가까운 차가 지나가요.','road');
+  }
+  if (!walking&&roadEntry&&streetNotice.dataset.type==='road') streetNotice.hidden=true;
+  roadEntry=walking;
 }
 
 function revealKey(id) {
@@ -568,7 +641,18 @@ function toggleLook() {
 
 function beginWalk(to) {
   if (view==='inside'||rideType()==='bus'||!to) return;
-  walkPath=pathBetween(position,to);
+  cancelMount();
+  walkPath=routeTo(to);
+  if (rideType()==='scooter'&&!walkPath.length) showStreetNotice(scooterAdvice,'scooter');
+}
+
+function routeTo(to) {
+  return rideType()==='scooter' ? scooterRoute(position,to) : walkingRoute(position,to);
+}
+
+function cancelMount() {
+  if (!pendingMount) return;
+  pendingMount=null;walkPath=[];hud();
 }
 
 function faceCamera(delta) {
@@ -606,6 +690,7 @@ function stride(delta) {
   const riding=rideType()==='scooter';
   const speed=walkSpeed*delta*(riding?scooterSpeedMultiplier:1);
   if (dx||dz) {
+    cancelMount();
     walkPath=[];
     const magnitude=Math.max(Math.hypot(dx,dz),1);dx*=speed/magnitude;dz*=speed/magnitude;
   } else if (walkPath.length) {
@@ -616,16 +701,30 @@ function stride(delta) {
     }
   }
   let x=position.x+dx,z=position.z+dz;
-  if(!isWalkable(x,z)) {
-    x=isWalkable(x,position.z)?x:position.x;
-    z=isWalkable(x,z)?z:position.z;
+  if (riding&&(dx||dz)) {
+    const step=checkScooterStep(position,{x,z});
+    ({x,z}=step.position);
+    if (step.blocked) walkPath=[];
+    if (step.blocked==='sidewalk') showStreetNotice(scooterAdvice,'scooter');
+  } else if (!riding&&!clearWalking(x,z)) {
+    x=clearWalking(x,position.z)?x:position.x;
+    z=clearWalking(x,z)?z:position.z;
+  }
+  if (pendingMount&&!walkPath.length) {
+    if (streetAt(position.x,position.z).ride) mountScooter(pendingMount.helmet);
+    else {
+      cancelMount();
+      showStreetNotice(scooterAdvice,'scooter');
+    }
   }
   const moved=Math.hypot(x-position.x,z-position.z);
-  if (moved>.0001) {
-    const facing=Math.atan2(x-position.x,z-position.z);
+  if (moved>.0001||(riding&&(dx||dz))) {
+    const facing=riding ? Math.atan2(dx,dz) : Math.atan2(x-position.x,z-position.z);
     const previous=player.root.rotation.y;
     player.root.rotation.y=previous+Math.atan2(Math.sin(facing-previous),Math.cos(facing-previous))*Math.min(delta*14,1);
     if (view==='shoulder') shoulder+=Math.atan2(Math.sin(facing-shoulder),Math.cos(facing-shoulder))*Math.min(delta*2.8,1);
+  }
+  if (moved>.0001) {
     position.set(x,groundHeight(x,z),z);
     if (riding) game.mobility.ride.distance+=moved;
     else meters+=moved;
@@ -643,6 +742,7 @@ function animateResidents(delta,elapsed) {
     if (!length||Math.hypot(person.place.doorX-position.x,person.place.doorZ-position.z)>31) continue;
     const phase=(elapsed*person.speed+index*3.79)%(2*length),back=phase>length;
     const at=followRoute(person.route,back?2*length-phase:phase);
+    if (!streetAt(at.x,at.z).pedestrian) continue;
     const y=groundHeight(at.x,at.z);
     projected.set(at.x,y+1.05,at.z).project(camera);
     if (Math.abs(projected.x)>.95||Math.abs(projected.y)>.93||projected.z< -1||projected.z>1||where(at,position.x,position.z)<.8) continue;
@@ -666,13 +766,14 @@ function patrolStreet(delta,elapsed,moving) {
     const reverse=phase>length;
     if (length>0) patrol.at=followRoute(patrol.route,reverse?2*length-phase:phase);
     const {x,z,dx=0,dz=1}=patrol.at,dist=where(patrol.at,position.x,position.z);
-    patrol.model.root.visible=dist<25;
+    const onFoot=length>0&&streetAt(x,z).pedestrian;
+    patrol.model.root.visible=onFoot&&dist<25;
     if (patrol.model.root.visible) {
       patrol.model.root.position.set(x,groundHeight(x,z),z);
       patrol.model.root.rotation.y=Math.atan2(dx,dz)+(reverse?Math.PI:0);
       patrol.model.animate(delta,elapsed,!panel);
     }
-    if (panel||!moving||dist>=patrolRange||rideType()!=='scooter') continue;
+    if (!onFoot||panel||!moving||dist>=patrolRange||rideType()!=='scooter') continue;
     const next=encounterPatrol(game,patrol.id);
     if (next===game) continue;
     game=next;save();
@@ -703,6 +804,7 @@ function tick(t) {
   isMoving=moving;
   const scene=view==='inside'?sceneFor(place):street;
   faceCamera(delta);
+  let trafficNear;
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
@@ -715,7 +817,7 @@ function tick(t) {
       qualityRadius=reducedDetail?34:48;
       nextQuality=t+1500;
     }
-    street.userData.update(position.x,position.z,qualityRadius,elapsed);
+    trafficNear=street.userData.update(position.x,position.z,qualityRadius,elapsed);
     mobilityProps.nearby(position.x,position.z);
     patrolStreet(delta,elapsed,moving);
     const mounted=rideType()==='scooter';
@@ -733,6 +835,7 @@ function tick(t) {
     if ((mounted||ridingBus)&&t>nextRideSave) {save();nextRideSave=t+1700;}
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
   }
+  watchRoad(trafficNear,t);
   for (const [id, model] of avatars) if (points[id].place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
@@ -783,6 +886,7 @@ root.addEventListener('click',event=>{
   else if (chapter==='room') setPanel({kind:'room'});
   else if (chapter==='rent-scooter'&&nearSite(scooterRacks)?.id===value) openScooter(value);
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value});
+  else if (chapter==='cancel-mount') cancelMount();
   else if (chapter==='leave-scooter'||chapter==='alight-bus') finishRide(chapter==='alight-bus'?'bus':'scooter');
 });
 
@@ -894,7 +998,11 @@ surface.addEventListener('pointerup',event=>{
   const clicked=ray.ray.intersectPlane(floor,new T.Vector3());
   if(clicked){
     clicked.x=T.MathUtils.clamp(clicked.x,worldBounds.left,worldBounds.right);clicked.z=T.MathUtils.clamp(clicked.z,worldBounds.back,worldBounds.front);
-    const to=walkPoint(clicked.x,clicked.z,9);
+    const location=streetAt(clicked.x,clicked.z);
+    if (rideType()==='scooter'&&!location.ride&&(location.sidewalk||location.pedestrian)) {
+      walkPath=[];showStreetNotice(scooterAdvice,'scooter');return;
+    }
+    const to=location.type==='outside'?walkPoint(clicked.x,clicked.z,9):{x:clicked.x,z:clicked.z};
     if(to)beginWalk(to);
   }
 });
@@ -906,6 +1014,10 @@ function setStick(event) {
 joystick.addEventListener('pointerdown',event=>{if(panel||view==='inside'||stickId!==undefined)return;stickId=event.pointerId;joystick.setPointerCapture(stickId);setStick(event);});
 joystick.addEventListener('pointermove',event=>{if(event.pointerId===stickId)setStick(event);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,event=>{if(event.pointerId===stickId){stickId=undefined;stick.set(0,0);joystick.firstElementChild.style.transform='';}});
+
+const enableWorldAudio=()=>{ try { worldAudio(); } catch { /* Audio is optional. */ } };
+root.addEventListener('pointerdown',enableWorldAudio,{once:true});
+window.addEventListener('keydown',enableWorldAudio,{once:true});
 
 window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;

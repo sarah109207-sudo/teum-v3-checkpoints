@@ -1,4 +1,5 @@
 import osm from './osm-data/jochiwon.json' with {type:'json'};
+import { vehicleKind } from './street-layout.mjs';
 
 export {osm};
 export const worldBounds={left:osm.bounds[0],back:osm.bounds[1],right:osm.bounds[2],front:osm.bounds[3]};
@@ -12,31 +13,44 @@ const cell=value=>Math.floor(value/gridSize);
 const neighbors=osm.nodes.map(()=>[]);
 const vehicleNeighbors=osm.nodes.map(()=>[]);
 const vehicleGrid=new Map();
-const roadLinks=new Set();
+const footNeighbors=osm.nodes.map(()=>[]),footGrid=new Map();
+const scooterNeighbors=osm.nodes.map(()=>[]),scooterGrid=new Map();
+const streetLinks=new Map();
 const edgeKey=(a,b,grade)=>[String(a),String(b)].sort().join('/')+'/'+grade;
-for (const [kind,,grade,line] of osm.roads) {
-  if (!['trunk','primary','secondary','tertiary','residential','unclassified','service','living_street'].includes(kind)) continue;
-  for (let i=1;i<line.length;i++) roadLinks.add(edgeKey(line[i-1],line[i],grade));
+for (const [kind,,grade,line,use] of osm.roads) {
+  for (let i=1;i<line.length;i++) {
+    const k=edgeKey(line[i-1],line[i],grade);
+    const modes=streetLinks.get(k)??{vehicle:false,walk:false,ride:false};
+    modes.vehicle ||= vehicleKind(kind);
+    modes.walk ||= use.walk;
+    modes.ride ||= use.ride;
+    streetLinks.set(k,modes);
+  }
+}
+function insert(map,id,value) {
+  if (!map.has(id)) map.set(id,[]);
+  map.get(id).push(value);
 }
 for(const [i,j,width,grade] of osm.edges) {
   const a=osm.nodes[i], b=osm.nodes[j], length=distance(a,b);
   const cost=length*(width>=3.35?1.08:1);
   const edge={i,j,a,b,width,grade,cost};
   neighbors[i].push([j,cost]);neighbors[j].push([i,cost]);
-  const vehicle=roadLinks.has(edgeKey(a,b,grade));
-  if (vehicle) {
-    vehicleNeighbors[i].push([j,length]);
-    vehicleNeighbors[j].push([i,length]);
+  const modes=streetLinks.get(edgeKey(a,b,grade));
+  const supported=[
+    [modes?.vehicle,vehicleNeighbors,vehicleGrid,length],
+    [modes?.walk,footNeighbors,footGrid,length],
+    [modes?.ride,scooterNeighbors,scooterGrid,length*(modes.vehicle?1.13:1)],
+  ].filter(([allowed])=>allowed);
+  for (const [,links,,weight] of supported) {
+    links[i].push([j,weight]);
+    links[j].push([i,weight]);
   }
   for(let x=cell(Math.min(a[0],b[0])-2);x<=cell(Math.max(a[0],b[0])+2);x++) {
     for(let z=cell(Math.min(a[1],b[1])-2);z<=cell(Math.max(a[1],b[1])+2);z++) {
       const id=key(x,z);
-      if(!grid.has(id)) grid.set(id,[]);
-      grid.get(id).push(edge);
-        if (vehicle) {
-          if (!vehicleGrid.has(id)) vehicleGrid.set(id,[]);
-          vehicleGrid.get(id).push(edge);
-        }
+      insert(grid,id,edge);
+      for (const [,,modeGrid] of supported) insert(modeGrid,id,edge);
     }
   }
 }
@@ -103,10 +117,11 @@ export function vehiclePoint(x,z) {
   return stop ? {x:stop.point[0],z:stop.point[1]} : null;
 }
 
-export function pathBetween(start,end,{vehicle=false}={}) {
-  const edges=vehicle ? vehicleGrid : grid, links=vehicle ? vehicleNeighbors : neighbors;
-  const from=nearestEdge([start.x,start.z],12,edges),to=nearestEdge([end.x,end.z],12,edges);
-  if(!from||!to||(!vehicle&&!isWalkable(end.x,end.z)))return [];
+export function pathBetween(start,end,{vehicle=false,mode='all',radius=12}={}) {
+  const [edges,links]=vehicle ? [vehicleGrid,vehicleNeighbors]
+    : mode==='foot' ? [footGrid,footNeighbors] : mode==='scooter' ? [scooterGrid,scooterNeighbors] : [grid,neighbors];
+  const from=nearestEdge([start.x,start.z],radius,edges),to=nearestEdge([end.x,end.z],radius,edges);
+  if(!from||!to||(mode==='all'&&!vehicle&&!isWalkable(end.x,end.z)))return [];
   if(from.edge===to.edge) return [{x:from.point[0],z:from.point[1]},{x:to.point[0],z:to.point[1]},end];
   const goal=osm.nodes.length;
   const lengths=new Float64Array(goal+1).fill(Infinity);

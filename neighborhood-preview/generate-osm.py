@@ -74,6 +74,42 @@ def width_and_type(attrs):
         return FOOT[kind], kind
     return 0, ''
 
+def street_tags(kind, attrs):
+    """Retain surface and access metadata used by the game scene."""
+    foot = attrs.get('foot')
+    bicycle = attrs.get('bicycle')
+    cross = attrs.get('footway') == 'crossing' or attrs.get('cycleway') == 'crossing'
+    if cross:
+        surface = 'crossing'
+    elif kind == 'cycleway':
+        surface = 'cycle'
+    elif kind == 'footway' and attrs.get('footway') == 'sidewalk':
+        surface = 'sidewalk'
+    else:
+        surface = 'road' if kind in ROAD else 'footpath'
+    walk = surface != 'road' and foot not in ('no','private') and (surface != 'cycle' or foot in ('yes','designated','permissive'))
+    ride = (surface == 'road' or kind == 'cycleway' or bicycle == 'designated' and cross) and bicycle not in ('no','private','dismount')
+    data = {'surface':surface,'walk':walk,'ride':ride}
+    if surface == 'cycle' and attrs.get('segregated') == 'yes':
+        data['segregated'] = True
+    if cross:
+        markings = attrs.get('crossing:markings')
+        data['marked'] = markings != 'no' and (markings is not None or attrs.get('crossing') in ('marked','zebra'))
+        data['walk'] = foot not in ('no','private')
+    if surface == 'road':
+        sidewalk = attrs.get('sidewalk')
+        cycle = attrs.get('cycleway')
+        sides = ((-1,'left'),(1,'right'))
+        data['sidewalks'] = [i for i,side in sides
+                             if attrs.get('sidewalk:'+side,attrs.get('sidewalk:both','yes' if sidewalk in (side,'both') else '')) == 'yes']
+        data['cycles'] = [i for i,side in sides
+                          if attrs.get('cycleway:'+side,attrs.get('cycleway:both',cycle)) in ('lane','track')]
+        data['oneway'] = -1 if attrs.get('oneway') == '-1' else int(attrs.get('oneway') in ('yes','1','true'))
+    if attrs.get('access') in ('no','private'):
+        data['walk'] = data['walk'] and foot in ('yes','designated','permissive')
+        data['ride'] = data['ride'] and bicycle in ('yes','designated','permissive')
+    return data
+
 def parse(path):
     root = ET.parse(path).getroot()
     nodes = {n.get('id'): (project(float(n.get('lat')),float(n.get('lon'))),tags(n))
@@ -143,19 +179,20 @@ def emit(source, output):
             continue
         way_points=points(refs)
         grade=-1 if t.get('tunnel') in ('yes','building_passage') else 1 if t.get('bridge') not in (None,'no') or i=='1275211370' else 0
+        travel=street_tags(kind,t)
         visible=[refs[0]]
         for a,b in zip(refs,refs[1:]):
             if grade_is_clear(a,b,grade):
                 visible.append(b)
             else:
                 if len(visible)>1:
-                    roads.append([kind,width,grade,points(visible)])
+                    roads.append([kind,width,grade,points(visible),travel])
                 visible=[b]
         if len(visible)>1:
-            roads.append([kind,width,grade,points(visible)])
+            roads.append([kind,width,grade,points(visible),travel])
         if i in RAIL_WAYS:
             crossing.append([i,RAIL_WAYS[i],grade,kind,way_points])
-        if t.get('footway')=='crossing' and grade==0 and distance(way_points[0],way_points[-1])>.34:
+        if travel['surface']=='crossing' and travel['walk'] and travel['marked'] and grade==0 and distance(way_points[0],way_points[-1])>.34:
             crosswalks.append(way_points)
         if t.get('foot') in ('no','private') or (t.get('access') in ('no','private') and t.get('foot') not in ('yes','designated','permissive')):
             continue

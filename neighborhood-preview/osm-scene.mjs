@@ -5,6 +5,7 @@ import { byPlace, places, tunnelLine, bridgeLine, raisedPaths, raisedHeight } fr
 import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
 import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
+import { streetLayout } from './street-layout.mjs';
 
 const tileSize=16;
 const materials={
@@ -137,28 +138,33 @@ export function osmStreetScene() {
     scene.add(makeMesh(base,mat,false));
   }
   for(const line of osm.waters)pieces(line,(batch,a,b)=>ribbon(batch,a,b,1.35,-.006,-.006,'#89aaa8',.10));
-  for(const [kind,width,grade,line] of osm.roads) {
+  for(const {kind,width,grade,line,surface} of streetLayout) {
     const arterial=['primary','secondary','tertiary'].includes(kind);
-    const pedestrian=['footway','pedestrian','path','steps','cycleway','bridleway'].includes(kind);
-    const y=grade>0 ? .13 : pedestrian ? .067 : .052;
+    const road=surface==='road';
+    const bike=surface==='cycle'||surface==='edge-cycle';
+    const pavement=surface==='sidewalk'||surface==='footpath';
+    const y=grade>0 ? .13 : road ? .052 : surface==='crossing' ? .054 : bike ? .063 : .073;
     pieces(line,(batch,a,b)=>{
-      if(!pedestrian)ribbon(batch,a,b,width+(arterial ? .93 : .60),y-.019,y-.019,'#ddcdb2',.18);
-      ribbon(batch,a,b,width,y,y,pedestrian?(grade<0?'#cdbd9d':'#d7ccb1'):(arterial?'#a49d9a':'#b8ada6'),.14);
+      const roadColor=arterial?'#969592':'#aba29c';
+      if(road)ribbon(batch,a,b,width+.13,y-.019,y-.019,'#aaa297',.10);
+      if(pavement)ribbon(batch,a,b,width+.14,y-.009,y-.009,'#c0ad91',.10);
+      if(surface!=='crossing') ribbon(batch,a,b,width,y,y,
+        bike?'#8da995':pavement?'#e3d0b4':roadColor,.10);
+      // Line widths are scaled for play. At mapped overlaps the central
+      // carriageway is visible above the edges of parallel paths.
+      if(road&&grade===0) ribbon(batch,a,b,width*.80,.077,.077,roadColor,.09);
       const len=distance(a,b);
       if(len<.018)return;
       const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
       const campus=Math.hypot(a[0]-byPlace.campus.doorX,a[1]-byPlace.campus.doorZ)<42;
-      if(grade===0&&(arterial||(campus&&pedestrian))) {
+      if(grade===0&&(surface==='sidewalk'||(campus&&pavement)||bike)) {
         const p=(t,offset)=>[a[0]+dx*t-dz*offset,a[1]+dz*t+dx*offset];
-        const shoulders=pedestrian?[0]:[-width/2-.26,width/2+.26];
-        for(const offset of shoulders) {
-          const base=pedestrian?y+.001:y-.017;
-          const wide=pedestrian?width*.84:.37;
-          ribbon(batch,p(.025,offset),p(len-.025,offset),wide,base,base,campus?'#ddcbb2':'#decbb2',0);
-          for(let t=.47;t<len-.13;t+=.64) {
-            ribbon(batch,p(t,offset-wide*.47),p(t,offset+wide*.47),.028,base+.002,base+.002,'#beb29b',0);
-          }
-          if (pedestrian&&wide>1.04) ribbon(batch,p(.02,.12),p(len-.02,.12),.025,base+.002,base+.002,'#c2b29d',0);
+        if(bike) {
+          for(const side of [-1,1]) ribbon(batch,p(0,width*.44*side),p(len,width*.44*side),
+            .035,y+.002,y+.002,'#c7d3aa',0);
+        } else {
+          for(let t=.4;t<len-.12;t+=.63) ribbon(batch,p(t,-width*.48),p(t,width*.48),.03,y+.002,y+.002,'#bea98e',0);
+          if (width>1.04) ribbon(batch,p(0,.12),p(len,.12),.025,y+.002,y+.002,'#c2ae91',0);
         }
       }
       if(!arterial)return;
@@ -166,9 +172,10 @@ export function osmStreetScene() {
         const offset=(width/2+.04)*side;
         ribbon(batch,[a[0]-dz*offset,a[1]+dx*offset],[b[0]-dz*offset,b[1]+dx*offset],.069,y+.007,y+.007,'#e2d2b9',.08);
       }
-      for(let p=.31;p<len-.08;p+=1.65) {
+      for(let p=.50;p<len-.45;p+=1.65) {
         const q=Math.min(len,p+.93);
-        ribbon(batch,[a[0]+dx*p,a[1]+dz*p],[a[0]+dx*q,a[1]+dz*q],.043,y+.006,y+.006,'#dcbd87',.01);
+        const height=grade===0?.079:y+.006;
+        ribbon(batch,[a[0]+dx*p,a[1]+dz*p],[a[0]+dx*q,a[1]+dz*q],.040,height,height,'#dcbd87',.01);
       }
     });
   }
@@ -348,8 +355,9 @@ export function osmStreetScene() {
         }
       }
     }
-    moveTraffic(x,z,elapsed);
+    const trafficNear=moveTraffic(x,z,elapsed);
     sun.position.set(x-10,18,z+12);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();
+    return trafficNear;
   };
   return scene;
 }

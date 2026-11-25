@@ -1,4 +1,5 @@
 import {osm,worldBounds} from './osm-navigation.mjs';
+import { streetLayout } from './street-layout.mjs';
 
 export const mapWidth=360,mapHeight=352;
 const extentX=worldBounds.right-worldBounds.left,extentZ=worldBounds.front-worldBounds.back;
@@ -9,15 +10,15 @@ export function projection(width,height) {
 }
 export const mapPoint=projection(mapWidth,mapHeight);
 const arterial=new Set(['primary','secondary','tertiary']);
-const foot=new Set(['footway','pedestrian','path','steps','cycleway','bridleway']);
 const layers=[
   {rings:[osm.landmarks.campus.outline],fill:'#ccd7ba'},
   {rings:osm.waterAreas,fill:'#b2ced1'},
   {lines:osm.waters,stroke:'#9fbdc0',width:.65},
   {rings:osm.buildings.map(b=>b[3]),fill:'#c8aa96'},
-  {lines:osm.roads.filter(a=>foot.has(a[0])).map(a=>a[3]),stroke:'#97ab9b',width:.28},
-  {lines:osm.roads.filter(a=>!foot.has(a[0])&&!arterial.has(a[0])).map(a=>a[3]),stroke:'#aca49a',width:.52},
+  {lines:streetLayout.filter(a=>a.walk).map(a=>a.line),stroke:'#ab9e84',width:.30},
+  {lines:streetLayout.filter(a=>a.surface==='road'&&!arterial.has(a.kind)).map(a=>a.line),stroke:'#aca49a',width:.52},
   {lines:osm.roads.filter(a=>arterial.has(a[0])).map(a=>a[3]),stroke:'#958e86',width:1.1},
+  {lines:streetLayout.filter(a=>['cycle','edge-cycle'].includes(a.surface)).map(a=>a.line),stroke:'#689783',width:.33},
   {lines:osm.rails,stroke:'#5b6c73',width:.84},
   {lines:osm.crossings.filter(a=>a[2]===-1).map(a=>a[4]),stroke:'#b58155',width:1.24},
 ];

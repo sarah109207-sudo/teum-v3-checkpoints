@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { block, clay, group, oval } from './model.mjs';
-import { distance, isWalkable, onSegment, osm } from './osm-navigation.mjs';
+import { distance, onSegment, osm } from './osm-navigation.mjs';
 import { box, ellipsoid, midpoint, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
+import { clearWalking, rightLane } from './street-access.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
 const canopy=['#8ca575','#93ac7c','#a5b37d','#819f77','#a5aa70'];
@@ -61,7 +62,7 @@ export function greenVerge(tileAt,clear) {
         const a=j/7*Math.PI*2+i, scale=1+Math.sin(j*3+i)*.16;
         return [x+Math.cos(a)*rw*scale,z+Math.sin(a)*rd*scale];
       });
-      if ([[x,z],...ring].some(p=>!clear(p)||isWalkable(...p))) continue;
+      if ([[x,z],...ring].some(p=>!clear(p)||clearWalking(...p))) continue;
       const tile=tileAt([x,z]);
       polygon(tile.ground,ring,-.010,greens[i%greens.length]);
       if (i%13===3) flowerbed(tile.streetDecor,x,z,0,1,i);
@@ -100,7 +101,7 @@ export function decorAlongRoads(tileAt,clear) {
       for(const side of [-1,1]) {
         const nx=-dz*side,nz=dx*side, offset=width/2+.76;
         const at=[x+nx*offset,z+nz*offset];
-        if(isWalkable(...at)||!clear(at))continue;
+        if(clearWalking(...at)||!clear(at))continue;
         const key=Math.floor(at[0]/3.2)+'/'+Math.floor(at[1]/3.2);
         if(occupied.has(key))continue;
         const tile=tileAt(at);
@@ -124,7 +125,7 @@ export function decorAlongRoads(tileAt,clear) {
     const buffer=tileAt(mid).ground,dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
     for(let t=.17;t<length-.12;t+=.35) {
       const p=[a[0]+t*dx,a[1]+t*dz];
-      ribbon(buffer,[p[0]-dz*.31,p[1]+dx*.31],[p[0]+dz*.31,p[1]-dx*.31],.16,.078,.078,'#eee3cc',.018);
+      ribbon(buffer,[p[0]-dz*.39,p[1]+dx*.39],[p[0]+dz*.39,p[1]-dx*.39],.16,.081,.081,'#f4ebd7',.018);
     }
   }
   for(const id of ['campus','station','hall']) {
@@ -156,7 +157,8 @@ export function traffic(scene) {
     ['station','#8fa78c',true,1.15],
     ['underpass','#c9aa83',false,1.55],
   ];
-  const roads=supported.map(([kind,width,grade,line])=>({route:routeMeasure(line),width,line,kind}));
+  const roads=osm.roads.filter(([kind,,grade])=>bigKinds.has(kind)&&grade<=0)
+    .map(([kind,width,grade,line])=>({route:routeMeasure(line),width,grade}));
   const used=new Set();
   const vehicles=[];
   for(const [id,shade,bus,speed] of presets) {
@@ -169,17 +171,22 @@ export function traffic(scene) {
     }
     if(!best||score>32)continue;
     used.add(best);
-    vehicles.push({rig:vehicle(scene,clay(shade),bus),road:best,speed,phase:Math.max(0,phase-4.8)});
+    vehicles.push({rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth:bus ? .40 : .34,phase:Math.max(0,phase-4.8)});
   }
   return (x,z,elapsed)=>{
-    for(const {rig,road,speed,phase} of vehicles) {
+    let near=null;
+    for(const {rig,road,speed,phase,halfWidth} of vehicles) {
       const l=road.route.length,advance=(elapsed*speed+phase)%(l*2),sign=advance>l?-1:1;
       const at=sign<0?l*2-advance:advance;
       const p=followRoute(road.route,at);
-      rig.visible=Math.hypot(x-p.x,z-p.z)<29;
-      const lane=.28*road.width*sign;
-      rig.position.set(p.x-p.dz*lane,.058,p.z+p.dx*lane);
+      const car=rightLane(p,.27*road.width,sign,halfWidth);
+      if (!car) {rig.visible=false;continue;}
+      const separation=Math.hypot(x-car.x,z-car.z);
+      rig.visible=separation<29;
+      rig.position.set(car.x,.058,car.z);
       rig.rotation.y=Math.atan2(p.dx*sign,p.dz*sign);
+      if (separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade};
     }
+    return near;
   };
 }
