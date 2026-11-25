@@ -28,7 +28,7 @@ export const roomFurniture={
 export const roomAt=housingPlace;
 export const roomLabel=profile=>({home:'서창리 원룸 · 내 방',kusDorm:'호연학사 · 체험 방',hongikDorm:'새로암기숙사 · 내 방',
   hongikHome:'신안리 원룸 · 내 방',familyHome:'본가 · 내 방'}[roomAt(profile)]);
-export const newDepth=()=>({day:1,time:0,energy:100, room:{wall:'cream',floor:'oak',lamp:'warm',poster:null,
+export const newDepth=()=>({day:1,time:0,travelTicks:0,energy:100, room:{wall:'cream',floor:'oak',lamp:'warm',poster:null,
   items:[{id:'chair',cell:0,rotation:0},{id:'plant',cell:10,rotation:0}],stock:['rug']},internet:[],
   route:null, side:null, trust:{yuri:0,taeo:0,minji:0}, clues:{}, decisions:{}, hidden:[], friendDone:[],
   failures:[], national:'unknown', papers:null, presented:{}, acts:[], morning:null, study:0, volunteer:0});
@@ -42,8 +42,8 @@ function roomPatch(state,patch){return depthPatch(state,{room:{...depthOf(state)
 
 export function advanceRoom(state,action,value,selected) {
   const d=depthOf(state),room=d.room;
-  if(action==='sleep')return depthPatch(state,{day:d.day+1,time:0,energy:100,acts:[]});
-  if(action==='rest'&&d.time<4)return depthPatch(state,{time:d.time+1,energy:Math.min(100,d.energy+18)});
+  if(action==='sleep')return depthPatch(state,{day:d.day+1,time:0,travelTicks:0,energy:100,acts:[]});
+  if(action==='rest'&&d.time<4&&!(d.time===3&&d.travelTicks))return depthPatch(state,{time:d.time+1,energy:Math.min(100,d.energy+18)});
   if(Object.hasOwn(roomFinishes,action)&&roomFinishes[action].some(([id])=>id===value))return roomPatch(state,{[action]:value});
   if(action==='poster'&&(value===''||state.cards.includes(value)))return roomPatch(state,{poster:value||null});
   if(action==='buy'&&Object.hasOwn(roomFurniture,value)&&!room.stock.includes(value)&&!room.items.some(item=>item.id===value)) {
@@ -75,7 +75,7 @@ export function noteFailure(state,line) {
 }
 export function spendTime(state,id,energy=10) {
   const d=depthOf(state);
-  if(d.time>=4||d.energy<energy||d.acts.includes(id))return state;
+  if(d.time>=4||d.time===3&&d.travelTicks||d.energy<energy||d.acts.includes(id))return state;
   return depthPatch(state,{time:d.time+1,energy:d.energy-energy,acts:[...d.acts,id]});
 }
 export function strengthen(state,id,points=1) {

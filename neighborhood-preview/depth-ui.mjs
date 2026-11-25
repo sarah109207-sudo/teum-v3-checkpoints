@@ -55,7 +55,11 @@ export function depthOverlay(state,panel,ui) {
       if(stageTwo)body+=row('갈라진 미래 기록','종강 전에 기억해야 할 한 장','seek-main','');
       if(depths.route)body+=row('내 진로',careerRoutes[depths.route].name,'route', 'change');
     } else if(tab==='side') {
-      body=['rent','q2','q3','q5'].map(task).join('');
+      body=['rent','q3','q5'].map(task).join('');
+      body+=`<section class="transit-quest-group"><h3>교통 · 모두의 카드</h3>
+        ${task('q2')}${row('이응패스 조건 확인','전입신고 기록으로 세종 주소를 확인해요.','transport-card','ieung_pass',false,['card'])}
+        ${row('교통 통합안에 한 표','이응패스와 모두의 카드, 어떻게 생각해?','transport-card','ieung_debate',false,['card'])}
+        ${row('어울링 대여소 찾기','일일권이나 이응패스로 자전거를 빌려요.','transport-card','eoulling',false,['card'])}</section>`;
       body+=row('문화패스 소문 확인',hooks.culture,'investigate','culture',false,['card']);
       body+=row('청년월세 모집 조사',hooks.rentCheck,'investigate','rent',false,['card']);
       if(stageTwo)body+=row('태오의 편의점 알바',hooks.job,'seek-main','',false,['card','future']);
@@ -123,7 +127,7 @@ export function depthOverlay(state,panel,ui) {
     return roomTray({...panel,room},cards,ui);
   }
   if(panel.kind==='depth-day')return `${head(roomLabel(state.personal),`${day}일차 · ${dayParts[Math.min(3,time)]}`)}
-    <div class="depth-clock">${dayParts.map((part,i)=>`<span data-current="${time===i}">${part}</span>`).join('')}</div>
+    <div class="depth-clock">${dayParts.map((part,i)=>`<span data-current="${time===i}" data-spent="${time>i}" style="--travel:${time===i?(depths.travelTicks??0)*25:0}%">${part}</span>`).join('')}</div>
     <label class="depth-energy"><span>체력</span><progress value="${energy}" max="100">${energy}</progress></label>
     ${footer(action('잠깐 쉬기','rest'),action('침대에서 하루 끝내기','sleep','',true))}`;
   if(panel.kind==='depth-internet') {

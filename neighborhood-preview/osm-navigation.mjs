@@ -158,8 +158,8 @@ export function localGroundPath(start,end,obstruction) {
   return [];
 }
 
-export function vehiclePoint(x,z) {
-  const stop=nearestEdge([x,z],6,vehicleGrid);
+export function vehiclePoint(x,z,permit) {
+  const stop=nearestEdge([x,z],permit?12:6,vehicleGrid,permit);
   return stop ? {x:stop.point[0],z:stop.point[1]} : null;
 }
 

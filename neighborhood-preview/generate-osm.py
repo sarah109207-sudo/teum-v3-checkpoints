@@ -299,6 +299,19 @@ def emit(source, output):
                            and (t.get('office')=='government' or t.get('amenity') in civic_tags)]
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
+    def rental(attrs):
+        return attrs.get('amenity')=='bicycle_rental' or any('어울링' in attrs.get(key,'')
+                                                            for key in ('operator','network'))
+    stops = [[i,t.get('name') or display_name(t),p] for i,(p,t) in nodes.items()
+             if inside(p) and t.get('highway')=='bus_stop']
+    bikes = [[i,t.get('name') or display_name(t),p] for i,(p,t) in nodes.items() if inside(p) and rental(t)]
+    for i,(refs,t) in ways.items():
+        if rental(t):
+            point=center(points(refs[:-1] if refs[0]==refs[-1] else refs))
+            if inside(point):
+                bikes.append([i,t.get('name') or display_name(t),point])
+    output.with_name('transport.json').write_text(
+        json.dumps({'stops':stops,'bikes':bikes},ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
     print(f'{len(buildings)} buildings, {len(roads)} road ways, {len(pos)} connected navigation nodes, {len(edges)} edges, {len(crossing)} crossing ways')
 
 if __name__=='__main__':

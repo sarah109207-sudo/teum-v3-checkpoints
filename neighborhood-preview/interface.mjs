@@ -2,7 +2,7 @@ import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfil
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
-import { busFare, busRoute, busStops, licenseOptions, scooterRacks, settlementCost } from './mobility.mjs';
+import { licenseOptions, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, futurePanel, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { nameEnding } from '../simulation/forecast.mjs';
@@ -14,6 +14,8 @@ import { cardFreshness, schoolCards, schoolChoice } from './school-cards.mjs';
 import { campusOverlay } from './campus-life-ui.mjs';
 import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
+import { transportCards } from './transit-map.mjs';
+import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -106,9 +108,10 @@ function cardPanel(state, panel) {
   const scholarship=panel.id==='national_scholarship';
   const second=Object.hasOwn(chapterTwoCards,panel.id);
   const school=Object.hasOwn(schoolCards,panel.id);
+  const transit=Object.hasOwn(transportCards,panel.id), debate=card.status==='debate';
   const freshness=cardFreshness(panel.id,card);
   const current=scholarship&&scholarshipOpen();
-  const reason=rent||pm||scholarship||second||school ? verdict.line : card.vr;
+  const reason=rent||pm||scholarship||second||school||transit&&!debate ? verdict.line : card.vr;
   const next=rent ? verdict.next : scholarship&&!current ? '다음 모집 공지를 확인해요.' : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
@@ -117,11 +120,12 @@ function cardPanel(state, panel) {
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
     ${freshness.ended?'<p class="card-timing">올해 끝남</p>':''}
-    ${second&&card.status==='debate'?voteStatus(esc(card.asof),today()):''}
+    ${(second||transit)&&debate?voteStatus(esc(card.asof),today()):''}
+    ${panel.id==='ieung_pass'?verdict.ended?'<p class="card-timing">폐지됨(시의회 결과 확인 필요)</p>':'<p class="now-badge">지금 · 이응패스</p>':''}
     ${second&&card.status==='closed'?'<p class="card-timing">현재 모집 종료</p>':''}
     ${scholarship ? `<p class="now-badge">${current?story.quest_links.national_scholarship.real_world_badge.replace(' (카드의 기간 안일 때만)',''):'신청 기간을 확인해요'}</p>` : ''}
     ${rent ? '' : support}
-    ${second&&card.status==='debate'?'':`<div class="verdict"><span>${rent||pm||scholarship||second ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${(second||transit)&&debate?'':`<div class="verdict"><span>${rent||pm||scholarship||second||transit ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${verdict.note ? `<small class="verdict-note">${esc(verdict.note)}</small>` : ''}
     ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
@@ -129,6 +133,7 @@ function cardPanel(state, panel) {
     ${rent ? support : ''}
     ${panel.id==='min_wage'?'<p class="reason">사회보험은 보험별 가입 기준과 예외가 있어요. 고용보험은 근무 기간도 확인해요.</p>':''}
     ${second&&card.vr ? `<small class="verdict-note">${esc(card.vr)}</small>` : ''}
+    ${transit?transitCardControls(state,panel.id,verdict,button):''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
     ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처')}</article>
     ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
@@ -160,13 +165,15 @@ function mapPanel(map) {
   const focus=campusBuildings.find(item=>item.id===map.guide)??campusBuildings
     .map(item=>({item,distance:Math.hypot(item.x-map.position.x,item.z-map.position.z)}))
     .filter(row=>row.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.item;
-  const labels=[focus?.id??'campus','office','station','underpass'].map(id=>{
+  const labelPositions=[focus?.id??'campus','hongikCampus','office','station','underpass'].map(id=>{
     const place=byPlace[id],[px,pz]=mapPoint(place.x,place.z);
     const name=id==='station'?'조치원역':place.short;
     const left=id==='underpass', labelWidth=name.length*16+12;
     const start=left ? px-labelWidth-7 : px+7;
-    return `<g><circle cx="${px}" cy="${pz}" r="4" fill="#59766a" stroke="#fff4e5"/><rect x="${start}" y="${pz-13}" width="${labelWidth}" height="25" rx="7" fill="#faf0df" stroke="#fffaf2"/><text x="${start+labelWidth/2}" y="${pz+5}" text-anchor="middle">${esc(name)}</text></g>`;
-  }).join('');
+    return {name,px,pz,x:start,y:pz-13,w:labelWidth,h:25};
+  });
+  const labels=labelPositions.map(({name,px,pz,x,y,w,h})=>
+    `<g><circle cx="${px}" cy="${pz}" r="4" fill="#59766a" stroke="#fff4e5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#faf0df" stroke="#fffaf2"/><text x="${x+w/2}" y="${pz+5}" text-anchor="middle">${esc(name)}</text></g>`).join('');
   const target=map.target ? (()=>{
     const [tx,tz]=mapPoint(map.target.x,map.target.z);
     return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
@@ -174,13 +181,13 @@ function mapPanel(map) {
   const title=map.title || (map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title);
   const keyPlaces=['campus','newGate','hongikCampus','office','underpass','footbridge','station','stationBack','stop'];
   const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
-  return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
+  return `${head('조치원','동네 지도')}${travelFilters(map.layers)}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
     ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="2.8" stroke-dasharray="4 3"/>` : ''}
-    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
+    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
     ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 걷기':map.scooter?'길 따라 달리기':'길 따라 걷기','walk-guidance','',true)) : ''}
-    <div class="mobility-map">${button('정류장 · 거치대','transport-map')}</div>
+    <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
@@ -211,17 +218,6 @@ function phone(state, panel) {
 function mobilityPanel(state,panel) {
   const {kind,id}=panel;
   const m=state.mobility;
-  if (kind==='transport-map') return `${head('동네 지도','정류장 · 거치대')}
-    <div class="transport-picks"><strong>이용할 정류장</strong>${busStops.map(stop=>button(stop.label,'guide','bus:'+stop.id)).join('')}
-    <strong>공유 킥보드 거치대</strong>${scooterRacks.map(rack=>button(rack.label,'guide','rack:'+rack.id)).join('')}</div>`;
-  if (kind==='bus-stop') {
-    const here=busStops.find(stop=>stop.id===id);
-    const balance=state.brain.money.balance, enough=balance>=busFare;
-    return `${head('정류장 · 체험 노선',here.label)}<div class="ride-fare"><span>게임 교통비 <b>${won(busFare)}</b></span><span>잔액 <b>${won(balance)}</b></span></div>
-      ${enough ? '<p>어디에서 내릴까요?</p>' : '<p>교통비가 부족해요. 걸어서 갈 수 있어요.</p>'}
-      <div class="transport-picks">${busStops.filter(stop=>busRoute(id,stop.id).length).map(stop=>enough ? button(stop.label+'행 타기','board-bus',stop.id,true) : '').join('')}</div>
-      ${footer(button('걸어가기','close'))}`;
-  }
   if (kind==='pm-license') return `${head('공유 킥보드','면허 있어?',false)}<p>운전면허를 고르면 바로 확인할게요.</p>
     <div class="map-options">${licenseOptions.map(value=>button(value,'pm-license',value)).join('')}</div>`;
   if (kind==='scooter') {
@@ -255,6 +251,8 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))
+    return transitOverlay(state,panel,map,{head,button,footer,esc});
   if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});
   if(panel.kind.startsWith('campus-'))return campusOverlay(state,panel,{head,button,footer,esc});
   if(panel.kind.startsWith('c2-')) {

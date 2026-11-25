@@ -1,13 +1,13 @@
 import source from './teum-card-pm.json' with {type:'json'};
-import { distance, osm, pathBetween, vehiclePoint, walkPoint } from './osm-navigation.mjs';
-import { byPlace } from './town.mjs';
 import { chance } from '../simulation/rules.mjs';
 import { observingPatrol } from './patrol.mjs';
 import { encounterRisk } from './incident-motion.mjs';
+import { busFare, busRoute, busStops, busWaitMinutes, scooterRacks } from './transit-map.mjs';
+import { spendTravel } from './transit-state.mjs';
 
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
-export const busFare=1200; // Fictional game fare.
+export { busFare, busRoute, busStops, scooterRacks };
 export const busSpeed=18;
 export const scooterSpeedMultiplier=2;
 export const safeRideExp=8;
@@ -25,43 +25,9 @@ export function pmVerdict(state) {
   return {outcome,line};
 }
 
-const positionOf=point=>({x:point.doorX,z:point.doorZ});
-function site(id,label,anchor,orientation=0) {
-  const {x,z}=anchor;
-  return {id,label,x,z,orientation};
-}
-
-export const scooterRacks=[
-  site('home','원룸 골목 거치대',positionOf(byPlace.home),byPlace.home.angle),
-  site('campus','캠퍼스 앞 거치대',positionOf(byPlace.campus),byPlace.campus.angle),
-  site('office','행정복지센터 거치대',positionOf(byPlace.office),byPlace.office.angle),
-  site('station','조치원역 거치대',positionOf(byPlace.station),byPlace.station.angle),
-];
-
-function busSite(id,label,name,near) {
-  const anchor=osm.busStops.filter(([title])=>title===name)
-    .map(([,point])=>point)
-    .sort((a,b)=>distance(a,near)-distance(b,near))[0];
-  const stop=site(id,label,walkPoint(...anchor,6));
-  return {...stop,road:vehiclePoint(...anchor)};
-}
-
-export const busStops=[
-  busSite('campus','고려대학교','고려대학교',byPlace.campus.visualDoor),
-  busSite('town','세종중학교','세종중학교',byPlace.office.visualDoor),
-  {...site('station','조치원역 정류장',positionOf(byPlace.stop)),road:vehiclePoint(...byPlace.stop.visualDoor)},
-];
-
-export function busRoute(from,to) {
-  const start=busStops.find(stop=>stop.id===from),end=busStops.find(stop=>stop.id===to);
-  if (!start?.road||!end?.road||from===to) return [];
-  const path=pathBetween(start.road,end.road,{vehicle:true});
-  return path.length ? [start.road,...path] : [];
-}
-
 export const newMobility=()=>({helmet:false,helmetTask:false,licenseAsked:false,safeRewarded:false,safeStreak:0,
   ride:null,notice:null,patrol:null,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0,
-  accidentHistory:[]});
+  accidentHistory:[],transit:{}});
 export const restoreMobility=saved=>({...newMobility(),...saved});
 const withMobility=(state,patch)=>({...state,mobility:{...state.mobility,...patch}});
 
@@ -106,11 +72,14 @@ export function leaveScooter(state) {
 
 export function boardBus(state,from,to) {
   if (state.mobility.ride||state.mobility.notice||state.brain.money.balance<busFare||!busRoute(from,to).length) return state;
-  return withMobility(pay(state,busFare),{ride:{type:'bus',from,to,distance:0}});
+  const next=spendTravel(state,'bus');
+  if(next===state)return state;
+  return withMobility(pay(next,busFare),{ride:{type:'bus',from,to,distance:0},hours:next.mobility.hours+busWaitMinutes/60});
 }
 
-export function alightBus(state) {
-  return state.mobility.ride?.type==='bus' ? withMobility(state,{ride:null}) : state;
+export function alightBus(state,arrived=true) {
+  if(state.mobility.ride?.type!=='bus')return state;
+  return withMobility(state,{ride:null,transit:{...state.mobility.transit,...(arrived?{busUsed:true}:{})}});
 }
 
 export function encounterPatrol(state,patrols,target,surface='road') {
@@ -146,7 +115,7 @@ export function roadAccident(state,recovery,severity='minor') {
   const scooter=ride?.type==='scooter';
   const stay=severity==='severe'?720:scooter&&!ride.helmet ? 24 : 12;
   const cost=treatmentCost*(severity==='severe'?3:1);
-  const record=accidentRecord(state,scooter?'scooter-traffic':'walking-traffic',stay);
+  const record=accidentRecord(state,scooter?'scooter-traffic':ride?.type==='bike'?'bicycle-traffic':'walking-traffic',stay);
   if(severity==='severe')record.severity='severe';
   return withMobility(pay(state,cost),{ride:null,hours:hours+stay,crashes:crashes+1,
     safeStreak:scooter?0:state.mobility.safeStreak,

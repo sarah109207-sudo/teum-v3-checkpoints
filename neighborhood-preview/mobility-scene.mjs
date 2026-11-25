@@ -1,12 +1,36 @@
 import * as T from 'three';
-import { block, clay, group, object, oval } from './model.mjs';
+import { block, clay, group, object, oval, tube } from './model.mjs';
 import { scooterRacks } from './mobility.mjs';
+import { bicycleStations } from './transit-map.mjs';
 import { groundHeight, isWalkable } from './town.mjs';
 import { vehicle } from './osm-street-decor.mjs';
 
 const mint=clay('#769e91'), cream=clay('#e9dbbe'), graphite=clay('#535c5a'), coral=clay('#c0876f');
 const wheelGeometry=new T.CylinderGeometry(.125,.125,.081,16);
 wheelGeometry.rotateZ(Math.PI/2);
+const ochre=clay('#d8a840'),spoke=clay('#d9cabc');
+const tire=new T.TorusGeometry(.265,.037,8,32),rim=new T.TorusGeometry(.233,.019,6,30);
+tire.rotateY(Math.PI/2);rim.rotateY(Math.PI/2);
+
+export function bicycle(parent) {
+  const frame=group(parent);
+  for(const z of [-.54,.53]) {
+    object(frame,tire,graphite,0,.303,z);
+    object(frame,rim,spoke,0,.303,z);
+    for(let i=0;i<4;i++) {
+      const bar=block(frame,spoke,[.018,.445,.014],[0,.303,z],.005);
+      bar.rotation.x=i*Math.PI/4;
+    }
+  }
+  tube(frame,ochre,[[0,.30,-.54],[0,.68,-.33],[0,.46,-.05],[0,.72,.35],[0,.30,.53]],.038);
+  tube(frame,ochre,[[0,.29,-.54],[0,.32,-.05],[0,.46,-.05]],.024);
+  tube(frame,graphite,[[0,.70,.35],[0,.89,.26],[0,1.08,.24]],.023);
+  block(frame,graphite,[.37,.05,.064],[0,1.079,.235],.022);
+  block(frame,graphite,[.18,.055,.19],[0,.735,-.36],.031);
+  block(frame,ochre,[.25,.13,.21],[0,.89,.43],.023);
+  block(frame,graphite,[.225,.052,.069],[0,.34,-.06],.012);
+  return frame;
+}
 
 export function scooter(parent,paint=mint) {
   const frame=group(parent);
@@ -43,6 +67,21 @@ export function createMobilityProps(street) {
     }
     return stand;
   });
+  const bikeDocks=bicycleStations.map((dock,index)=>{
+    const stand=group(street,dock.mapX,groundHeight(dock.mapX,dock.mapZ),dock.mapZ);
+    stand.rotation.y=index%2?.30:-.48;
+    block(stand,ochre,[.080,1.02,.080],[.40,.51,0],.018);
+    const sign=block(stand,ochre,[.43,.29,.055],[.40,1.12,0],.04);
+    const panel=document.createElement('canvas');panel.width=150;panel.height=88;
+    const ctx=panel.getContext('2d');
+    ctx.fillStyle='#f0c667';ctx.fillRect(0,0,150,88);
+    ctx.font='800 27px sans-serif';ctx.textAlign='center';ctx.fillStyle='#473723';ctx.fillText('어울링',75,54);
+    const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
+    object(stand,new T.PlaneGeometry(.38,.24),new T.MeshBasicMaterial({map}),.40,1.12,.03).castShadow=false;
+    sign.castShadow=false;
+    bicycle(stand).position.x=-.17;
+    return stand;
+  });
   const bus=vehicle(street,clay('#7e9e83'),true);
   for (const side of [-1,1]) {
     const face=side*.425;
@@ -58,6 +97,7 @@ export function createMobilityProps(street) {
     bus,
     nearby(x,z) {
       for (const rack of parked) rack.visible=Math.hypot(rack.position.x-x,rack.position.z-z)<22;
+      for (const dock of bikeDocks) dock.visible=Math.hypot(dock.position.x-x,dock.position.z-z)<22;
     }
   };
 }

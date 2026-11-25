@@ -9,9 +9,11 @@ import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } fro
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
 import { restoreDepth, newDepth } from './depth-state.mjs';
 import { schoolCardIds, schoolCards, schoolVerdict } from './school-cards.mjs';
+import { transportCards } from './transit-map.mjs';
+import { transitVerdict } from './transit-state.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard };
+export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
 export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
@@ -213,6 +215,7 @@ export function complete(state, id, target) {
 }
 
 export function cardVerdict(state, id) {
+  if(Object.hasOwn(transportCards,id))return transitVerdict(state,id);
   if(Object.hasOwn(schoolCards,id))return schoolVerdict(state,id);
   if(Object.hasOwn(chapterTwoCards,id))return chapterTwoVerdict(state,id);
   if (id === 'youth-rent') return rentVerdict(state);
