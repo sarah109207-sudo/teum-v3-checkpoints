@@ -1,5 +1,6 @@
 import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places } from './town.mjs';
+import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
@@ -109,19 +110,30 @@ function rentQuestion(panel) {
   return `${heading}<form class="identity" id="rent-age"><input name="age" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="나이" aria-labelledby="rent-question-line">${answerButtons}</form>`;
 }
 
-export function mapPoint(x,z){return [(x+9.9)*18.4+4,(z+9.6)*18.8+5];}
-
 function mapPanel(map) {
-  const [x,z] = mapPoint(map.position.x,map.position.z);
-  const points = [map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
-  return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 330 271" role="img" aria-label="동네의 길, 퀘스트와 내 위치"><rect width="330" height="271" rx="14" fill="#d9ccbf"/>
-    <path d="M1 187H329M86 94h204M165 94v93M70 111v76" stroke="#a69da5" stroke-width="21" fill="none"/><path d="M1 187H329" stroke="#ded2c6" stroke-width="1.4" stroke-dasharray="6 7"/>
-    ${places.map(place=>{const [px,pz]=mapPoint(place.x,place.z);const labelWidth=place.short.length*17+5;return `<g><rect x="${px-labelWidth/2}" y="${pz-12}" width="${labelWidth}" height="24" rx="6" fill="${place.color || '#91a79c'}" stroke="#fcf5e8"/><text x="${px}" y="${pz+5}" text-anchor="middle">${esc(place.short)}</text></g>`}).join('')}
-    ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="3" stroke-dasharray="5 5"/>` : ''}
-    ${map.target ? (()=>{const [tx,tz]=mapPoint(map.target.x,map.target.z); return `<circle cx="${tx}" cy="${tz}" r="9" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" fill="#fff4df" class="map-alert">${map.target.mark}</text>`})() : ''}
-    <circle cx="${x}" cy="${z}" r="6" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
-    <div class="map-status">${map.selected ? `${map.guide==='objective' ? '퀘스트 목적지' : esc(byPlace[map.guide].title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
-    <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${places.map(place=>button(place.title,'guide',place.id,map.guide===place.id)).join('')}</div>${map.selected && map.walkEnabled ? footer(button('길 따라 걷기','walk-guidance','',true)) : ''}`;
+  const [x,z]=mapPoint(map.position.x,map.position.z);
+  const points=[map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
+  const labels=['campus','office','station','underpass'].map(id=>{
+    const place=byPlace[id],[px,pz]=mapPoint(place.x,place.z);
+    const name=id==='station'?'조치원역':place.short;
+    const left=id==='underpass', labelWidth=name.length*16+12;
+    const start=left ? px-labelWidth-7 : px+7;
+    return `<g><circle cx="${px}" cy="${pz}" r="4" fill="#59766a" stroke="#fff4e5"/><rect x="${start}" y="${pz-13}" width="${labelWidth}" height="25" rx="7" fill="#faf0df" stroke="#fffaf2"/><text x="${start+labelWidth/2}" y="${pz+5}" text-anchor="middle">${esc(name)}</text></g>`;
+  }).join('');
+  const target=map.target ? (()=>{
+    const [tx,tz]=mapPoint(map.target.x,map.target.z);
+    return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
+  })() : '';
+  const title=map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title;
+  const keyPlaces=['campus','office','underpass','footbridge','station','stationBack','stop'];
+  const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
+  return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
+    ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="2.8" stroke-dasharray="4 3"/>` : ''}
+    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg></div>
+    <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
+    ${map.selected&&map.walkEnabled ? footer(button('길 따라 걷기','walk-guidance','',true)) : ''}
+    <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
+    <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
 }
 
 const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['future','1년 뒤']];

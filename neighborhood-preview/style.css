@@ -47,7 +47,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .bottom { right: 80px; left: 82px; bottom: calc(20px + env(safe-area-inset-bottom)); }
 .bottom .primary { padding-inline: 13px; font-size: 13px; }
 #actions { display: grid; justify-items: center; gap: 6px; }
-#joystick { position: absolute; bottom: calc(23px + env(safe-area-inset-bottom)); left: 14px; width: 67px; height: 67px; border-radius: 50%; background: #493d4a52; border: 1px solid #ffefe1bd; display: grid; place-items: center; touch-action: none; }
+.map-disclosure { margin:0; padding:4px 7px; border-radius:9px; background:#faf4e9ed; color:#415951; font-size:12px; font-weight:750; word-break:keep-all; }
+.osm-credit { position:absolute; z-index:10; right:9px; bottom:calc(2px + env(safe-area-inset-bottom)); padding:3px 6px; border-radius:6px; background:#f9f3e9f5; color:#334d46; font-size:11px; font-weight:750; line-height:1.2; text-underline-offset:2px; }
+#look-actions,.bottom { bottom:calc(34px + env(safe-area-inset-bottom)); }
+#joystick { position: absolute; bottom: calc(35px + env(safe-area-inset-bottom)); left: 14px; width: 67px; height: 67px; border-radius: 50%; background: #493d4a52; border: 1px solid #ffefe1bd; display: grid; place-items: center; touch-action: none; }
 #joystick i { display: block; width: 28px; height: 28px; border-radius: 50%; background: #fbf0dfd9; border: 1px solid #fff8ec; box-shadow: 0 4px 9px #382a3555; pointer-events: none; }
 #markers { position: absolute; inset: 0; pointer-events: none; }
 .quest-pin { pointer-events: auto; min-height: 37px; cursor: pointer; }
@@ -127,11 +130,15 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .clear-stats b { color:#d6f0db; font-size:20px; }
 .clear .phone-list article { background:#3a4b60; }
 .map-shell svg { display:block; width:100%; }
+.map-shell { overflow:hidden; border-radius:12px; border:1px solid #d0bdab; }
 .map-shell text { font-family:inherit; font-weight:800; fill:#363736; font-size:clamp(14.5px,calc(30px - 3.9vw),18px); }
 .map-shell text.map-alert { fill:#fff3ce; font-size:12px; }
 .map-status { padding:8px 2px; font-size:12px; font-weight:750; }
 .map-options { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
-.map-options button { font-size:13px; }
+.map-options button { font-size:13px; word-break:keep-all; }
+.panel.map .panel-buttons { margin:4px 0 8px; }
+.map-more { margin-top:7px; }
+.map-more summary { min-height:37px; cursor:pointer; padding:8px 0 4px; font-weight:730; }
 .phone-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-bottom:9px; }
 .phone-tabs button { padding-inline:2px; font-size:13px; }
 .phone-list { display:grid; gap:7px; }

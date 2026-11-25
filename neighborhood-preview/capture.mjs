@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { cards, cardVerdict, order } from './chapter.mjs';
+import { cards, cardVerdict, order, startChapter, writeSave } from './chapter.mjs';
+import { byPlace, walkPoint } from './town.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT || 'playwright');
-const out=new URL('../reviews/chapter-1-reinforcement/',import.meta.url);
+const out=new URL('../reviews/chapter-1-osm/',import.meta.url);
 const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const errors=[];
@@ -14,13 +15,15 @@ const shot=(page,name)=>page.screenshot({path:fileURLToPath(new URL(`${name}.png
 const panel=page=>page.locator('.panel');
 const root=page=>page.locator('#preview');
 const game=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.v1')));
+const travel={};
+const phoneViewport={viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true};
 
 async function action(page,id,value) {
   const target=page.locator(`[data-action="${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first();
   await target.tap();
 }
 async function target(page,id) {
-  await page.locator(`#actions [data-chapter="target"][data-value="${id}"]`).waitFor({timeout:30000});
+  await page.locator(`#actions [data-chapter="target"][data-value="${id}"]`).waitFor({timeout:60000});
   await page.locator(`#actions [data-chapter="target"][data-value="${id}"]`).tap();
 }
 async function speak(page,pick=0) {
@@ -31,16 +34,23 @@ async function speak(page,pick=0) {
   }
   assert.equal(await page.locator('.dialogue').count(),0);
 }
-async function guide(page,id) {
+async function chooseGuide(page,id) {
   await page.locator('#map-button').tap();
+  if(!await page.locator(`[data-action="guide"][data-value="${id}"]`).isVisible())await page.locator('.map-more summary').tap();
   await action(page,'guide',id);
   assert(await panel(page).locator('polyline').count());
+}
+async function guide(page,id) {
+  await chooseGuide(page,id);
   await action(page,'walk-guidance');
+  return performance.now();
 }
 async function goIn(page,id) {
-  await guide(page,id);
+  const start=await guide(page,id);
   const door=page.locator(`[data-chapter="enter"][data-value="${id}"]`);
-  await door.waitFor({timeout:26000});
+  await door.waitFor({timeout:60000});
+  travel[id]=Math.max(travel[id]||0,(performance.now()-start)/1000);
+  console.log(id+' reached in '+travel[id].toFixed(2)+'s');
   await door.tap();
   assert.equal(await root(page).getAttribute('data-place'),id);
   assert.equal(await root(page).getAttribute('data-view'),'inside');
@@ -90,7 +100,7 @@ async function readableHud(page) {
 }
 
 try {
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+  const page=await browser.newPage(phoneViewport);
   page.setDefaultTimeout(14000);
   page.on('pageerror',error=>errors.push(error.message));
   const requests=[];
@@ -118,7 +128,6 @@ try {
   await income.fill('1,000');
   assert.equal(await page.locator('#monthlyIncome-preview').textContent(),'1,000만 원');
   assert(await page.locator('#monthlyIncome-warning').isVisible());
-  await shot(page,'01-profile-finances');
   await income.fill('0');
   await assets.fill('25');
   await page.getByRole('button',{name:'원룸 복도에서 시작'}).tap();
@@ -140,7 +149,6 @@ try {
   const rent=page.locator('#actions [data-chapter="rent-quest"]');
   await rent.tap();await speak(page);
   assert.equal(await page.locator('.panel.quest h2').innerText(),'월세 부담을 줄일 길 찾기');
-  await shot(page,'02-rent-quest');
   await action(page,'accept','rent');
   await rent.tap();await speak(page);
   await action(page,'rent-check');
@@ -172,13 +180,18 @@ try {
   assert(avatarX>=.16&&avatarX<=.43,`Shoulder avatar center is ${avatarX*100}% from the left`);
   await page.locator('#look').tap();
   await page.waitForFunction(()=>document.querySelector('#preview').dataset.view==='overhead');
-  await guide(page,'office');
-  await page.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='overhead'&&document.querySelector('#preview').dataset.walking==='true' && Number(document.querySelector('#preview').dataset.meters)>.24);
+  await chooseGuide(page,'office');
+  await shot(page,'03-full-map');
+  const departed=performance.now();
+  await action(page,'walk-guidance');
+  await page.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='overhead'&&document.querySelector('#preview').dataset.walking==='true' && Number(document.querySelector('#preview').dataset.meters)>1);
   const size=Number(await root(page).getAttribute('data-avatar-height'));
   assert(size>=.15&&size<=.18,`Overhead avatar is ${(size*100).toFixed(1)}% of screen height`);
-  await shot(page,'03-street-camera');
-  console.log('Finished profile, rent quest, and street captures. Checking main chapter progression.');
-  await page.locator('[data-chapter="enter"][data-value="office"]').tap();
+  await shot(page,'01-walking');
+  const frameMs=Number(await root(page).getAttribute('data-frame-ms'));
+  await page.locator('[data-chapter="enter"][data-value="office"]').tap({timeout:60000});
+  travel.homeToOffice=(performance.now()-departed)/1000;
+  console.log('Home to office '+travel.homeToOffice.toFixed(2)+'s');
   await page.locator('.quest-pin[data-value="clerk"]').waitFor();
   await target(page,'clerk');await speak(page);await collect(page,'jeonip');
   await speak(page);await action(page,'accept','q4');
@@ -186,8 +199,10 @@ try {
 
   await leave(page);await goIn(page,'faculty');
   await target(page,'prof');await speak(page);await collect(page,'scholar');
-  await leave(page);await guide(page,'objective');
-  await target(page,'yuri');await speak(page,0);await action(page,'accept','q2');
+  await leave(page);const toYuri=await guide(page,'objective');
+  await target(page,'yuri');travel.facultyToYuri=(performance.now()-toYuri)/1000;
+  console.log('Faculty to Yuri '+travel.facultyToYuri.toFixed(2)+'s');
+  await speak(page,0);await action(page,'accept','q2');
   await guide(page,'stop');await target(page,'bus');
   assert.equal(await page.locator('.quest-pin').getAttribute('data-anchor'),'object');
   await speak(page);await collect(page,'kpass');
@@ -213,34 +228,42 @@ try {
   await page.reload();
   await page.locator('#tracker').waitFor();
   assert.equal((await game(page)).exp,225);
-  await leave(page);await goIn(page,'home');
-  await page.getByRole('button',{name:'내 방 보기'}).tap();
-  assert(await page.locator('.old-room .room-art').isVisible());
-  assert(await page.getByRole('button',{name:'시험 촬영 사진'}).isVisible());
-  await action(page,'close');
-  await leave(page);
-  const distance=Number((await game(page)).meters);
-  const joy=await page.locator('#joystick').boundingBox();
-  await page.mouse.move(joy.x+joy.width*.88,joy.y+joy.height*.50);
-  await page.mouse.down();
-  await page.waitForFunction(value=>Number(document.querySelector('#preview').dataset.meters)>value+.18,distance);
-  await page.mouse.up();
-  const fromKeyboard=Number(await root(page).getAttribute('data-meters'));
-  await page.keyboard.down('d');
-  await page.waitForFunction(value=>Number(document.querySelector('#preview').dataset.meters)>value+.18,fromKeyboard);
-  await page.keyboard.up('d');
-  const fromTap=Number(await root(page).getAttribute('data-meters'));
-  await page.touchscreen.tap(212,676);
-  await page.waitForFunction(value=>Number(document.querySelector('#preview').dataset.meters)>value+.08,fromTap);
   for(const width of [320,360,430]) {
     await page.setViewportSize({width,height:812});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
     assert(await page.locator('#map-button').isVisible());
     await readableHud(page);
   }
+  await page.close();
+
+  const rail=await browser.newPage(phoneViewport);
+  rail.on('pageerror',error=>errors.push(error.message));
+  const entry=walkPoint(74,48.6,8);
+  const state=startChapter({profile:{},seed:42,date:'2026-11-25'});
+  await rail.addInitScript(save=>localStorage.setItem('teum.chapter1.v1',save),writeSave({...state,place:'street',position:[entry.x,entry.z]}));
+  await rail.goto(address);
+  await chooseGuide(rail,'underpass');
+  await action(rail,'close');await rail.locator('#look').tap();
+  await rail.waitForFunction(()=>document.querySelector('#preview').dataset.measuredView==='shoulder');
+  await shot(rail,'02-rail-crossing');
+  const credit=rail.getByRole('link',{name:'© OpenStreetMap contributors'});
+  assert.equal(await credit.getAttribute('href'),'https://www.openstreetmap.org/copyright');
+  assert(await credit.isVisible());
+  await rail.close();
+
+  const city=await browser.newPage(phoneViewport);
+  city.on('pageerror',error=>errors.push(error.message));
+  await city.addInitScript(save=>localStorage.setItem('teum.chapter1.v1',save),writeSave({...state,place:'street',position:[byPlace.campus.doorX,byPlace.campus.doorZ]}));
+  await city.goto(address);
+  await goIn(city,'office');
+  assert(travel.office<60);
+  await leave(city);await goIn(city,'station');
+  await leave(city);await goIn(city,'stationBack');
+  assert(Object.values(travel).every(seconds=>seconds<60));
+  await city.close();
   assert.deepEqual(errors,[]);
   assert(requests.every(([method,url])=>method==='GET'&&new URL(url).origin===new URL(address).origin));
-  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),mainQuests:5,sideQuests:1,cards:6,party:complete.party,viewport:[390,844],captures:3,minimumHudFont:13,financialInput:['zero','unknown','reload','local only'],keyFeedback:['freeze','chime','vibration','automatic card']};
+  const result={firstSeconds:Number(firstSeconds.toFixed(2)),avatarHeightPct:Number((size*100).toFixed(1)),shoulderAvatarAreaPct:Number((area*100).toFixed(1)),mainQuests:5,sideQuests:1,cards:6,party:complete.party,viewport:[390,844],walkingFrameMs:frameMs,travelSeconds:travel};
   await writeFile(new URL('browser-check.json',out),`${JSON.stringify(result,null,2)}\n`);
   console.log(JSON.stringify(result));
 } catch(error) {

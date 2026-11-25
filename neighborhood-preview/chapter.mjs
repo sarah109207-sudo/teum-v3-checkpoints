@@ -13,6 +13,11 @@ export const npcName = id => source.NPCS[id]?.n || points[id]?.name || '시스�
 const base = { name: '고세종', region: '세종', school: '고려대 세종캠퍼스', age: 23, status: '대학생·알바', housing: '월세', face: 'basic', coat: 'sage', monthlyIncome: null, assets: null };
 const initial = { ...Object.fromEntries(order.map((id, index) => [id, index ? 'locked' : 'found'])), rent:'found' };
 const newRentCheck = () => ({ noticeRead:false, answers:{} });
+const mapVersion='jochiwon-osm-1';
+function spawnAt(place) {
+  const entry=byPlace[place]||byPlace.home;
+  return [entry.doorX,entry.doorZ];
+}
 export const coats = { sage: '#638582', lilac: '#92829d', oat: '#ba9d85', blue: '#72929f' };
 export const faces = { basic:'기본', glasses:'안경', freckles:'주근깨' };
 
@@ -43,8 +48,8 @@ export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample });
-  return { version:1, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:[byPlace.home.doorX, .68], meters:0 };
+  return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
+    messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
 }
 
 export function readSave(text) {
@@ -53,7 +58,8 @@ export function readSave(text) {
   // Older saves stored the sample age even when the player left the field blank.
   const ageProvided=state.personal.ageProvided ?? (state.personal.age!==base.age);
   const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
-  return { ...state, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
+  const position=state.mapVersion===mapVersion ? state.position : spawnAt(state.place);
+  return { ...state, mapVersion, position, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
     acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });

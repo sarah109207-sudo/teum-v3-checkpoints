@@ -1,7 +1,9 @@
 import * as T from 'three';
 import { createAvatar } from './avatar.mjs';
-import { chapterInterior, contact, streetScene } from './scenes.mjs';
-import { byPlace, insidePlaces, isWalkable, pathBetween, places, points, worldBounds } from './town.mjs';
+import { chapterInterior, contact } from './scenes.mjs';
+import { osmStreetScene } from './osm-scene.mjs';
+import { drawBase } from './osm-map.mjs';
+import { byPlace, districtOf, groundHeight, insidePlaces, isWalkable, pathBetween, places, points, walkPoint, walkSpeed, worldBounds } from './town.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, coats, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
@@ -14,10 +16,10 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const key = 'teum.chapter1.v1';
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,65);
-const street = streetScene(), interiors = new Map();
+const street = osmStreetScene(), interiors = new Map();
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
-const position = new T.Vector3(byPlace.home.doorX,0,.68);
+const position = new T.Vector3(byPlace.home.doorX,0,byPlace.home.doorZ);
 const direction = new T.Vector3(), ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0,1,0),0);
 const eye = new T.Vector3(), aim = new T.Vector3(), focus = new T.Vector3(), projected = new T.Vector3();
 const routeMaterial = new T.LineDashedMaterial({ color:'#b2ede0',dashSize:.21,gapSize:.13,transparent:true,opacity:.95,depthTest:false });
@@ -29,18 +31,26 @@ glow.position.y=1.43;
 targetLight.add(glow,ring);
 street.add(targetLight);
 const ambient = [
-  { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), from:-7.8, to:5.95, z:2.02, speed:.87 },
-  { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), from:5.85, to:-6.15, z:-4.79, speed:.72 },
-  { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), from:6.1, to:-7.1, z:2.65, speed:.68 },
+  { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
+  { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), place:byPlace.office, offset:[2,10], speed:.94 },
+  { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), place:byPlace.station, offset:[9,4], speed:.89 },
 ];
-for (const [index, actor] of ambient.entries()) actor.model.root.scale.setScalar(index ? .83 : .87);
+for (const [index, actor] of ambient.entries()) {
+  const start={x:actor.place.doorX,z:actor.place.doorZ};
+  const end=walkPoint(start.x+actor.offset[0],start.z+actor.offset[1]);
+  actor.path=[start,...(end ? pathBetween(start,end) : [])];
+  actor.model.root.scale.setScalar(index ? .83 : .87);
+}
 
 let game, renderer, player;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let keyTimer, freezeUntil=0, audioContext;
+let routeCache, fpsAverage=17, qualityRadius=51, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
+const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
+const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height);
 
 function actor(id, scene) {
   const point=points[id];
@@ -73,7 +83,7 @@ try {
   if (raw) game=readSave(raw);
 } catch { /* Unreadable or disabled storage can start a new session. */ }
 if (game) {
-  position.set(game.position[0],0,game.position[1]);
+  position.set(game.position[0],groundHeight(...game.position),game.position[1]);
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
   view=place?'inside':'overhead';
   meters=Number(game.meters)||0;
@@ -88,6 +98,7 @@ try {
   renderer.toneMappingExposure=.98;
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=T.PCFShadowMap;
+  renderer.shadowMap.autoUpdate=false;
   renderer.domElement.setAttribute('aria-hidden','true');
   surface.append(renderer.domElement);
   root.dataset.renderer='three-webgl';
@@ -101,7 +112,7 @@ function resize() {
   width=rect.width; height=rect.height;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
-  renderer?.setPixelRatio(Math.min(devicePixelRatio || 1,1.50));
+  renderer?.setPixelRatio(Math.min(devicePixelRatio || 1,1.28));
   renderer?.setSize(width,height,false);
   angleSnap=true;
 }
@@ -115,13 +126,13 @@ function save() {
 function destinationFor(target) {
   const point=points[target];
   if (!point) return null;
-  if (point.place==='street') return {x:point.at[0],z:point.at[2]+.46};
+  if (point.place==='street') return {x:point.at[0],z:point.at[2]};
   const named=byPlace[point.place];
   return {x:named.doorX,z:named.doorZ};
 }
 
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
-const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>Math.hypot(item.doorX-position.x,item.doorZ-position.z)<.87);
+const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>Math.hypot(item.doorX-position.x,item.doorZ-position.z)<1.1);
 
 function closeTarget(questId) {
   if (!game) return null;
@@ -134,27 +145,22 @@ function closeTarget(questId) {
   return where(spot,position.x,position.z)<1.08 ? goal : null;
 }
 
-function mapState() {
+function mapState(refresh=false) {
   const goal=game&&trackedObjective(game);
   const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark} : null;
   const selected=guide==='objective' ? target : guide ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null;
-  return {position,guide,target,selected,walkEnabled:view!=='inside',path:selected ? pathBetween(position,selected) : []};
+  if(selected&&(refresh||!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||Math.hypot(routeCache.fromX-position.x,routeCache.fromZ-position.z)>10)) {
+    routeCache={...selected,fromX:position.x,fromZ:position.z,path:pathBetween(position,selected)};
+  }
+  return {position,guide,target,selected,walkEnabled:view!=='inside',path:selected ? routeCache.path : []};
 }
 
 function paintMap() {
   const {target,path}=mapState(), w=map.width,h=map.height;
-  const X=x=>(x+9.3)*w/16.9, Z=z=>(z+9.54)*h/13.9;
+  const X=x=>minimapPoint(x,0)[0], Z=z=>minimapPoint(0,z)[1];
   const rect=(x,y,wide,high,color,r=6)=>{context.fillStyle=color;context.beginPath();context.roundRect(x,y,wide,high,r);context.fill();};
-  context.clearRect(0,0,w,h);
-  rect(0,0,w,h,'#e2d5c9',0);
-  rect(0,Z(-.54),w,49,'#b2a4ae',0);
-  rect(17,Z(-5.15),w-27,18,'#b2a4ae',0);
-  rect(X(-1.97),Z(-5.15),15,Z(-.52)-Z(-5.15),'#b2a4ae',0);
+  context.drawImage(mapBase,0,0);
   context.textAlign='center'; context.textBaseline='middle';
-  for (const item of places) {
-    const px=X(item.x),pz=Z(item.z);
-    rect(px-19,pz-10,38,20,item.color||'#90a79a');
-  }
   if (path.length) {
     context.strokeStyle='#487166';context.lineWidth=4;context.setLineDash([5,5]);context.beginPath();context.moveTo(X(position.x),Z(position.z));
     for (const p of path) context.lineTo(X(p.x),Z(p.z));
@@ -194,12 +200,12 @@ function paintMap() {
 
 function updateGuide() {
   if (routeLine) { street.remove(routeLine);routeLine.geometry.dispose();routeLine=null; }
-  const map=mapState();
+  const map=mapState(true);
   const target=map.selected || map.target;
   targetLight.visible=!!target;
-  if (target) targetLight.position.set(target.x,.17,target.z);
+  if (target) targetLight.position.set(target.x,groundHeight(target.x,target.z)+.06,target.z);
   if (map.path.length) {
-    const nodes=[position,...map.path].map(p=>new T.Vector3(p.x,.172,p.z));
+    const nodes=[position,...map.path].map(p=>new T.Vector3(p.x,groundHeight(p.x,p.z)+.055,p.z));
     routeLine=new T.Line(new T.BufferGeometry().setFromPoints(nodes),routeMaterial);
     routeLine.renderOrder=4;routeLine.computeLineDistances();street.add(routeLine);
   }
@@ -212,7 +218,7 @@ function hud() {
   const indoor=view==='inside', quest=game&&trackedObjective(game), door=nearbyDoor(), near=closeTarget();
   root.dataset.view=view;root.dataset.place=place||'street';root.dataset.quest=quest?.q.id||'';
   $('#district').textContent='세종 · 조치원';
-  $('#place').textContent=indoor ? byPlace[place].title : '원룸 골목';
+  $('#place').textContent=indoor ? byPlace[place].title : districtOf(position.x,position.z);
   $('#look').hidden=indoor;$('#look').setAttribute('aria-pressed',String(view==='shoulder'));
   $('#exit').hidden=!indoor;joystick.hidden=indoor;
   $('#mode').textContent=indoor?'1인칭':view==='shoulder'?'어깨 너머':'위에서 보기';
@@ -392,14 +398,15 @@ function interactWith(id, questId) {
 function enter(id) {
   if (nearbyDoor()?.id!==id) return;
   outsideView=view;view='inside';place=id;walkPath=[];keyboard.clear();
+  position.set(byPlace[id].doorX,0,byPlace[id].doorZ);
   sceneFor(id);angleSnap=true;priorNear='';save();hud();updateGuide();
 }
 
 function leave() {
   if (view!=='inside') return;
   const origin=byPlace[place];
-  position.set(origin.doorX,0,origin.doorZ+.36);
-  if (!isWalkable(position.x,position.z)) position.set(origin.doorX,0,origin.doorZ);
+  position.set(origin.doorX,groundHeight(origin.doorX,origin.doorZ),origin.doorZ);
+  player.root.rotation.y=origin.angle;
   place='';view=outsideView;angleSnap=true;priorNear='';
   if (view==='shoulder') shoulder=Math.PI;
   save();hud();updateGuide();
@@ -409,7 +416,7 @@ function toggleLook() {
   if (view==='inside') return;
   view=view==='shoulder'?'overhead':'shoulder';angleSnap=true;
   if (view==='shoulder') {
-    const target=mapState().target;
+    const state=mapState(),target=state.selected||state.target;
     const point=target && where(target,position.x,position.z)>1.5 ? target : {x:position.x+3,z:position.z-.48};
     shoulder=Math.atan2(point.x-position.x,point.z-position.z);
     player.root.rotation.y=shoulder;
@@ -431,13 +438,13 @@ function faceCamera(delta) {
   } else if (view==='shoulder') {
     direction.set(Math.sin(shoulder),0,Math.cos(shoulder));
     eye.copy(position).addScaledVector(direction,-3.98);
-    eye.x-=direction.z*.76;eye.z+=direction.x*.76;eye.y=1.76;
-    aim.copy(position).addScaledVector(direction,4.38);aim.y=1.52;
+    eye.x-=direction.z*.76;eye.z+=direction.x*.76;eye.y=1.68+position.y;
+    aim.copy(position).addScaledVector(direction,4.38);aim.y=1.44+position.y;
     camera.fov=53;
   } else {
     const z=position.z-1.86;
     const distance=13.6, pitch=T.MathUtils.degToRad(36);
-    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.93,z);
+    aim.set(position.x-Math.tan(yaw)*(position.z-z)+.13,.85+position.y,z);
     eye.set(aim.x+Math.sin(yaw)*distance,aim.y+distance*Math.tan(pitch),aim.z+Math.cos(yaw)*distance);
     camera.fov=41;
   }
@@ -454,25 +461,29 @@ function stride(delta) {
     dx+=stick.x*Math.cos(angle)+stick.y*Math.sin(angle);
     dz+=stick.y*Math.cos(angle)-stick.x*Math.sin(angle);
   }
-  const speed=2.70*delta;
+  const speed=walkSpeed*delta;
   if (dx||dz) {
     walkPath=[];
     const magnitude=Math.max(Math.hypot(dx,dz),1);dx*=speed/magnitude;dz*=speed/magnitude;
   } else if (walkPath.length) {
-    const next=walkPath[0];dx=next.x-position.x;dz=next.z-position.z;
-    const remaining=Math.hypot(dx,dz);
-    if (remaining<.072) walkPath.shift();
-    else { const scale=Math.min(1,speed/remaining);dx*=scale;dz*=scale; }
+    while(walkPath.length&&where(walkPath[0],position.x,position.z)<.08)walkPath.shift();
+    if(walkPath.length) {
+      const next=walkPath[0];dx=next.x-position.x;dz=next.z-position.z;
+      const scale=Math.min(1,speed/Math.hypot(dx,dz));dx*=scale;dz*=scale;
+    }
   }
-  const x=isWalkable(position.x+dx,position.z)?position.x+dx:position.x;
-  const z=isWalkable(x,position.z+dz)?position.z+dz:position.z;
+  let x=position.x+dx,z=position.z+dz;
+  if(!isWalkable(x,z)) {
+    x=isWalkable(x,position.z)?x:position.x;
+    z=isWalkable(x,z)?z:position.z;
+  }
   const moved=Math.hypot(x-position.x,z-position.z);
   if (moved>.0001) {
     const facing=Math.atan2(x-position.x,z-position.z);
     const previous=player.root.rotation.y;
     player.root.rotation.y=previous+Math.atan2(Math.sin(facing-previous),Math.cos(facing-previous))*Math.min(delta*14,1);
     if (view==='shoulder') shoulder+=Math.atan2(Math.sin(facing-shoulder),Math.cos(facing-shoulder))*Math.min(delta*2.8,1);
-    position.set(x,z<.19&&z> -1.87?.133:.006,z);meters+=moved;
+    position.set(x,groundHeight(x,z),z);meters+=moved;
   }
   const spot=closeTarget()?.target || nearbyDoor()?.id || '';
   if (spot!==priorNear) {priorNear=spot;hud();}
@@ -480,7 +491,7 @@ function stride(delta) {
 }
 
 function tick(t) {
-  const elapsed=t/1000, delta=Math.min(.25,lastTime?(t-lastTime)/1000:.017);
+  const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
@@ -493,21 +504,31 @@ function tick(t) {
   isMoving=moving;
   const scene=view==='inside'?sceneFor(place):street;
   if (view!=='inside') {
+    fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
+    if(t>nextQuality) {
+      qualityRadius=fpsAverage>43 ? 39 : 51;
+      nextQuality=t+1500;
+    }
+    street.userData.update(position.x,position.z,qualityRadius);
     player.root.position.copy(position);
     playerShadow.position.set(position.x,position.y+.019,position.z);
     player.animate(delta,elapsed,moving);
     for (const [index, person] of ambient.entries()) {
-      const width=person.to-person.from, walk=((elapsed*person.speed+index*3.88)% (Math.abs(width)*2))/Math.abs(width);
-      person.model.root.position.set(person.from+width*(walk>1?2-walk:walk),.125,person.z);
-      person.model.root.rotation.y=Math.sign(width)*(walk>1?-1:1)*Math.PI/2;
+      person.model.root.visible=where({x:person.place.doorX,z:person.place.doorZ},position.x,position.z)<31;
+      if(!person.model.root.visible||person.path.length<2)continue;
+      const max=person.path.length-1, phase=(elapsed*person.speed+index*4.1)%(2*max);
+      const step=phase>max?2*max-phase:phase, k=Math.min(max-1,Math.floor(step)), mix=step-k;
+      const a=person.path[k],b=person.path[k+1];
+      person.model.root.position.set(T.MathUtils.lerp(a.x,b.x,mix),.083,T.MathUtils.lerp(a.z,b.z,mix));
+      person.model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z)+(phase>max?Math.PI:0);
       person.model.animate(delta,elapsed,true);
     }
-    street.userData.bus.position.x=(elapsed*2.10+12)%38-19;
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
   }
   for (const [id, model] of avatars) if (points[id].place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
+  if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
   faceCamera(delta);renderer.render(scene,camera);placeMarkers();
   if (view!=='inside'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
@@ -517,9 +538,10 @@ function tick(t) {
     root.dataset.measuredView=view;
     nextMeasure=t+135;
   }
-  if (t>nextMap) { paintMap(); if (view!=='inside') $('#hint').textContent=`걸은 거리 ${Math.floor(meters)}m`;nextMap=t+160; }
+  if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=`걸은 거리 ${Math.floor(meters)}m`;$('#place').textContent=districtOf(position.x,position.z);}nextMap=t+210; }
   root.dataset.walking=String(moving);root.dataset.position=`${position.x.toFixed(2)},${position.z.toFixed(2)}`;
   root.dataset.meters=meters.toFixed(2);
+  root.dataset.frameMs=fpsAverage.toFixed(1);
   requestAnimationFrame(tick);
 }
 
@@ -623,8 +645,8 @@ surface.addEventListener('pointerup',event=>{
   const clicked=ray.ray.intersectPlane(floor,new T.Vector3());
   if(clicked){
     clicked.x=T.MathUtils.clamp(clicked.x,worldBounds.left,worldBounds.right);clicked.z=T.MathUtils.clamp(clicked.z,worldBounds.back,worldBounds.front);
-    if (isWalkable(clicked.x,clicked.z))beginWalk(clicked);
-    else {const near=insidePlaces.toSorted((a,b)=>where(a,clicked.x,clicked.z)-where(b,clicked.x,clicked.z))[0];if(near)beginWalk({x:near.doorX,z:near.doorZ});}
+    const to=walkPoint(clicked.x,clicked.z,9);
+    if(to)beginWalk(to);
   }
 });
 surface.addEventListener('pointercancel',()=>{gesture=null;});

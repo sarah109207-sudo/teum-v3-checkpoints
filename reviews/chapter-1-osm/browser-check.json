@@ -1,0 +1,27 @@
+{
+  "firstSeconds": 1.83,
+  "avatarHeightPct": 15.9,
+  "shoulderAvatarAreaPct": 21.1,
+  "mainQuests": 5,
+  "sideQuests": 1,
+  "cards": 6,
+  "party": [
+    "minji",
+    "taeo"
+  ],
+  "viewport": [
+    390,
+    844
+  ],
+  "walkingFrameMs": 44,
+  "travelSeconds": {
+    "homeToOffice": 37.0587906,
+    "faculty": 39.0934169,
+    "facultyToYuri": 40.7842396,
+    "hall": 39.52130989999999,
+    "cafe": 8.080743500000011,
+    "office": 28.70339970000001,
+    "station": 13.701460800000001,
+    "stationBack": 3.4261795000000275
+  }
+}

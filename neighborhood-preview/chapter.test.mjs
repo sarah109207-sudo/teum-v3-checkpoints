@@ -3,7 +3,8 @@ import test from 'node:test';
 import { ageVerdict, alternateRoute, answerRentQuestion, cards, cardVerdict, chooseJob, cleared, complete, confirmRentNotice, defaultProfile, futureOf, level,
   nextRentQuestion, objective, questDecision, readSave, recruit, rentQuestAvailable, rentRetryFields, retryRentAnswer, roomOf, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
-import { isWalkable, pathBetween, places } from './town.mjs';
+import { byPlace, groundHeight, isWalkable, pathBetween, places, points, walkSpeed } from './town.mjs';
+import { osm } from './osm-navigation.mjs';
 
 function run(profile = {}, option = 0) {
   let state = startChapter({ profile, seed:42, date:'2026-11-25' });
@@ -191,4 +192,33 @@ test('navigation can reach every pair of doorways without crossing buildings',()
       prior=next;
     }
   }
+});
+
+test('OSM chapter walking routes use the mapped railway underpass and fit within one minute',()=>{
+  const entry=id=>id==='yuri'?{x:points.yuri.at[0],z:points.yuri.at[2]}:{x:byPlace[id].doorX,z:byPlace[id].doorZ};
+  assert.equal(osm.scale,.2);
+  assert.deepEqual(byPlace.station.visualDoor,osm.landmarks.station.point);
+  assert.deepEqual(byPlace.stationBack.visualDoor,osm.landmarks.stationBack.point);
+  assert(groundHeight(byPlace.footbridge.doorX,byPlace.footbridge.doorZ)>2.5);
+  for(const [from,to] of [['campus','office'],['home','office'],['office','faculty'],['faculty','yuri'],['yuri','stop'],['stop','yuri'],['yuri','hall'],['hall','cafe'],['cafe','hall'],['office','station'],['station','stationBack']]) {
+    const start=entry(from),end=entry(to),route=pathBetween(start,end);
+    let length=0,previous=start;
+    for(const point of route) { length+=Math.hypot(point.x-previous.x,point.z-previous.z);previous=point; }
+    assert.deepEqual(route.at(-1),end);
+    assert(length/walkSpeed<60,from+' → '+to);
+    if(from==='campus'&&to==='office') {
+      assert(route.some(p=>Math.hypot(p.x-49.29,p.z-52.29)<.4),'expected the OSM underpass opening');
+      assert(!route.some(p=>Math.hypot(p.x-47.60,p.z+16.96)<.3),'excluded the untagged rail crossing');
+    }
+  }
+});
+
+test('older chapter progress is preserved when remapping its fictional coordinates',()=>{
+  const stored=JSON.parse(writeSave(run()));
+  delete stored.mapVersion;
+  stored.place='office';stored.position=[.63,2];
+  const state=readSave(JSON.stringify(stored));
+  assert.deepEqual(state.position,[byPlace.office.doorX,byPlace.office.doorZ]);
+  assert(cleared(state));
+  assert.equal(state.exp,215);
 });

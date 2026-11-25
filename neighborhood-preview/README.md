@@ -6,13 +6,15 @@
 
 카드 본문과 출처는 [`teum-card-rent.json`](teum-card-rent.json), 대화와 판정 기준은 [`chapter-rent.json`](chapter-rent.json)에 있다. 새 현실 카드도 게임 안에서 입력을 확인하고, 판정과 접수 시기를 나누며, 공식 링크는 접힌 출처에 둔다. ‘다음 할 일’에는 실제로 갈 수 있는 게임 퀘스트나 현실에서 할 수 있는 행동을 적는다.
 
-지도는 원본 흐름에 맞춘 조치원 체험 구역이다. 실내는 내 원룸, 행정복지센터, 교수 연구동, 학생회관, 카페를 제공한다. 다른 지역·학교·상태·집을 입력한 경우 이 구역의 고세종 루트를 체험한다. ‘나 확인하기’의 한 달 소득과 자산은 비워 둘 수 있다. 입력값과 진행은 브라우저에 저장되며, 폰의 ‘내 소득·자산’에서 바꿀 수 있다.
+지도는 고려대 세종캠퍼스, 조치원읍 행정복지센터와 조치원역 주변의 OSM 데이터를 사용한다. 지하차도와 보행육교로 철도를 건널 수 있다. 수평 거리는 0.2배로 압축했다. [가공 지도 데이터와 출처](osm-data/README.md)
+
+원룸, 행정복지센터, 행정관, 학생회관, 카페와 역에서 실내로 들어갈 수 있다. 다른 지역·학교·상태·집을 입력한 경우 이 구역의 고세종 루트를 체험한다. ‘나 확인하기’의 한 달 소득과 자산은 비워 둘 수 있다. 입력값과 진행은 브라우저에 저장되며, 폰의 ‘내 소득·자산’에서 바꿀 수 있다.
 
 현실 카드의 본문, 고세종 판정과 근거, 다음 할 일, 출처는 [`chapter-source.json`](chapter-source.json)에서 렌더링한다. 문화패스의 입력 나이 조건은 본문 아래에 별도로 표시한다. 퀘스트 선택은 기존 시뮬레이션 엔진에 반영되며, 클리어 후 1년 뒤 폰이 이 상태로 미래를 계산한다. 원룸의 ‘내 방 보기’에서는 이전 방 일러스트에 챕터의 물건이 추가된다.
 
-`npm install` 후 `npm run build`로 `dist/index.html`을 만든다. 이 HTML 파일은 브라우저에서 바로 열 수 있다. PC·휴대폰을 같은 Wi-Fi에 연결해 시험할 때는 `node serve.mjs <PC의 Wi-Fi IPv4> 4395`로 실행한다.
+`npm install` 후 `npm run build`로 `dist/index.html`을 만든다. 이 HTML 파일은 브라우저에서 바로 열 수 있다. PC·휴대폰을 같은 Wi-Fi에 연결해 시험할 때는 `node serve.mjs <PC의 Wi-Fi IPv4> 4396`으로 실행한다.
 
-`npm run build -- --cast-review`는 비교용 NPC 화면도 빌드한다. Playwright를 쓸 수 있는 환경에서 `TEUM_PLAYWRIGHT`와 `TEUM_CHROME`을 지정하거나 Playwright Chromium을 설치한 뒤, `npm run check`로 [1장 보강 캡처](../reviews/chapter-1-reinforcement)를 재현할 수 있다.
+`npm run build -- --cast-review`는 비교용 NPC 화면도 빌드한다. Playwright를 쓸 수 있는 환경에서 `TEUM_PLAYWRIGHT`와 `TEUM_CHROME`을 지정하거나 Playwright Chromium을 설치한 뒤, `npm run check`로 [OSM 지도 캡처와 동선 검사](../reviews/chapter-1-osm)를 재현할 수 있다.
 
 ## 출처 및 라이선스
 

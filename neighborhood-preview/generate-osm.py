@@ -1,0 +1,213 @@
+"""Build the chapter's ODbL scene data from an OpenStreetMap XML extract."""
+
+import argparse
+from collections import defaultdict, deque
+import json
+from math import cos, hypot, radians
+from pathlib import Path
+import re
+from xml.etree import ElementTree as ET
+
+ORIGIN = (36.606, 127.292)
+SCALE = 0.2
+LAT = 111190 * SCALE
+LON = 111190 * cos(radians(ORIGIN[0])) * SCALE
+BOUNDS = (-166, -164, 190, 184)
+ROAD = {'primary': 3.8, 'secondary': 3.35, 'tertiary': 2.85, 'residential': 1.7,
+        'living_street': 1.45, 'unclassified': 1.65, 'service': 1.25, 'track': .7}
+FOOT = {'pedestrian': 1.5, 'footway': .9, 'path': .65, 'steps': .85, 'cycleway': 1.05, 'bridleway': .65}
+DEFAULT_HEIGHT = {'university': 12, 'school': 9, 'train_station': 8, 'house': 5.8,
+                  'commercial': 8, 'retail': 6, 'residential': 8, 'apartments': 15,
+                  'dormitory': 13, 'parking': 5.5, 'industrial': 7, 'shed': 3, 'garage': 3}
+BUILDINGS_OF_INTEREST = {
+    'home': ('1075575118', '모과빛 원룸'),
+    'office': ('475087350', None),
+    'faculty': ('235622752', None),
+    'hall': ('434856622', None),
+    'cafe': ('1075575119', '잔물결 카페'),
+    'mart': ('1075575111', '모퉁이 마트'),
+}
+ANCHOR_NODES = {'stop': '4656657989', 'station': '11840754033', 'stationBack': '11840754029'}
+RAIL_WAYS = {'475819977': '조치원지하차도', '1035030796': '조치원지하차도', '783648119': '조치원지하차도',
+             '182813808': '조치원지하차도', '326332450': '조치원교', '802414270': '조치원교',
+             '802414281': '조치원교', '1381349297': '철도 보행육교', '1275211370': '조치원역 연결통로'}
+
+def tags(element):
+    return {tag.get('k'): tag.get('v') for tag in element.findall('tag')}
+
+def project(lat, lon):
+    return round((lon - ORIGIN[1]) * LON, 2), round((ORIGIN[0] - lat) * LAT, 2)
+
+def inside(point, margin=0):
+    x, z = point
+    left, back, right, front = BOUNDS
+    return left-margin <= x <= right+margin and back-margin <= z <= front+margin
+
+def center(points):
+    return [round(sum(axis)/len(axis), 2) for axis in zip(*points)]
+
+def distance(a, b):
+    return hypot(b[0]-a[0], b[1]-a[1])
+
+def crosses(a,b,c,d):
+    if max(a[0],b[0])<min(c[0],d[0]) or max(c[0],d[0])<min(a[0],b[0]) or max(a[1],b[1])<min(c[1],d[1]) or max(c[1],d[1])<min(a[1],b[1]):
+        return False
+    def side(p,q,r):
+        return (q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0])
+    return side(a,b,c)*side(a,b,d)<0 and side(c,d,a)*side(c,d,b)<0
+
+def height(attrs):
+    raw = attrs.get('height', '').strip()
+    match = re.fullmatch(r'(\d+(?:\.\d+)?)\s*m?', raw)
+    if match and float(match.group(1)) > 0:
+        return [float(match.group(1)), 'height']
+    raw = attrs.get('building:levels', '').strip()
+    if re.fullmatch(r'\d+(?:\.\d+)?', raw) and float(raw)>0:
+        return [round(float(raw)*3.1,2), 'levels']
+    return [DEFAULT_HEIGHT.get(attrs.get('building'), 6.5), 'default']
+
+def width_and_type(attrs):
+    kind = attrs.get('highway', '').removesuffix('_link')
+    if kind in ROAD:
+        return ROAD[kind], kind
+    if kind in FOOT:
+        return FOOT[kind], kind
+    return 0, ''
+
+def parse(path):
+    root = ET.parse(path).getroot()
+    nodes = {n.get('id'): (project(float(n.get('lat')),float(n.get('lon'))),tags(n))
+             for n in root.findall('node')}
+    ways = {w.get('id'): ([n.get('ref') for n in w.findall('nd')],tags(w))
+            for w in root.findall('way')}
+    return root, nodes, ways
+
+def outer_rings(relation, ways):
+    fragments = [ways[m.get('ref')][0][:] for m in relation.findall('member')
+                 if m.get('type')=='way' and m.get('role')=='outer' and m.get('ref') in ways]
+    rings = []
+    while fragments:
+        ring = fragments.pop()
+        while ring and ring[0] != ring[-1]:
+            match = next((i for i, refs in enumerate(fragments) if ring[-1] in (refs[0],refs[-1])), None)
+            if match is None:
+                break
+            refs = fragments.pop(match)
+            if ring[-1]==refs[-1]:
+                refs.reverse()
+            ring.extend(refs[1:])
+        if len(ring)>3 and ring[0]==ring[-1]:
+            rings.append(ring)
+    return rings
+
+def emit(source, output):
+    root, nodes, ways = parse(source)
+    def points(refs):
+        return [nodes[ref][0] for ref in refs if ref in nodes]
+    def display_name(attrs):
+        return attrs.get('name:ko') or attrs.get('name') or ''
+    def visible_refs(refs):
+        return all(ref in nodes for ref in refs) and any(inside(nodes[ref][0],12) for ref in refs)
+    buildings, roads, rails, waters, crossing, islands = [], [], [], [], [], []
+    by_id = {}
+    graph = defaultdict(list)
+    rail_segments=[(a,b) for refs,t in ways.values() if t.get('railway')=='rail' and visible_refs(refs)
+                   for a,b in zip(points(refs),points(refs)[1:])]
+    def grade_is_clear(a,b,grade):
+        if grade or any(nodes[ref][1].get('railway') in ('level_crossing','crossing') for ref in (a,b)):
+            return True
+        return not any(crosses(nodes[a][0],nodes[b][0],p,q) for p,q in rail_segments)
+    for i,(refs,t) in ways.items():
+        if not refs or not visible_refs(refs):
+            continue
+        ring = refs[0]==refs[-1] and len(refs)>3
+        if ring and t.get('building') not in (None,'no'):
+            shape=points(refs[:-1])
+            if len(set(shape))>=3:
+                building=[i,*height(t),shape,t.get('building')]
+                buildings.append(building)
+                by_id[i]=building
+        if t.get('railway')=='rail':
+            rails.append(points(refs))
+        if t.get('waterway') in ('river','stream','canal'):
+            waters.append(points(refs))
+        if ring and t.get('natural')=='water':
+            islands.append(points(refs[:-1]))
+        width, kind = width_and_type(t)
+        if not width:
+            continue
+        way_points=points(refs)
+        grade=-1 if t.get('tunnel') in ('yes','building_passage') else 1 if t.get('bridge') not in (None,'no') or i=='1275211370' else 0
+        visible=[refs[0]]
+        for a,b in zip(refs,refs[1:]):
+            if grade_is_clear(a,b,grade):
+                visible.append(b)
+            else:
+                if len(visible)>1:
+                    roads.append([kind,width,grade,points(visible)])
+                visible=[b]
+        if len(visible)>1:
+            roads.append([kind,width,grade,points(visible)])
+        if i in RAIL_WAYS:
+            crossing.append([i,RAIL_WAYS[i],grade,kind,way_points])
+        if t.get('foot') in ('no','private') or (t.get('access') in ('no','private') and t.get('foot') not in ('yes','designated','permissive')):
+            continue
+        for a,b in zip(refs,refs[1:]):
+            if nodes[a][0]==nodes[b][0] or not (inside(nodes[a][0]) and inside(nodes[b][0])) or not grade_is_clear(a,b,grade):
+                continue
+            graph[a].append((b,width,grade))
+            graph[b].append((a,width,grade))
+    for relation in root.findall('relation'):
+        t=tags(relation)
+        if t.get('type')!='multipolygon' or t.get('building') in (None,'no'):
+            continue
+        for index,refs in enumerate(outer_rings(relation,ways)):
+            if visible_refs(refs):
+                buildings.append([relation.get('id')+'r'+str(index),*height(t),points(refs[:-1]),t.get('building')])
+
+    # Retain disconnected pedestrian segments for rendering. Routing uses the
+    # connected component which contains the signed railway-station entrance.
+    seed=ANCHOR_NODES['station']
+    if seed not in graph:
+        seed=min(graph,key=lambda ref:distance(nodes[ref][0],nodes[ANCHOR_NODES['station']][0]))
+    connected = {seed}
+    queue = deque([seed])
+    while queue:
+        for b,_,_ in graph[queue.popleft()]:
+            if b not in connected:
+                connected.add(b)
+                queue.append(b)
+    ordered = sorted(connected,key=int)
+    pos = [nodes[ref][0] for ref in ordered]
+    index = {ref:idx for idx,ref in enumerate(ordered)}
+    edges = [[index[a],index[b],width,grade] for a in ordered for b,width,grade in graph[a] if index[a]<index[b]]
+
+    campus_id='227115256'
+    landmarks = {
+        key:{'id':way,'title':alias or display_name(ways[way][1]),'outline':by_id[way][3]}
+        for key,(way,alias) in BUILDINGS_OF_INTEREST.items()
+    }
+    for key,n in ANCHOR_NODES.items():
+        raw=nodes[n][1]
+        landmarks[key]={'id':n,'title':display_name(raw),'point':nodes[n][0]}
+    landmarks['stop']['title'] += ' 정류장'
+    landmarks['campus']={'id':campus_id,'title':display_name(ways[campus_id][1]),'outline':points(ways[campus_id][0][:-1])}
+    official = {obj['id'] for obj in landmarks.values()}
+    labels = [[display_name(t),center(points(refs[:-1]))] for i,(refs,t) in ways.items()
+              if i in by_id and i not in official and display_name(t) and
+              (t.get('building')=='university' or t.get('office')=='government')]
+    bus_stops = [[display_name(t),p] for p,t in nodes.values()
+                 if inside(p) and t.get('highway')=='bus_stop' and display_name(t)]
+    data={'origin':ORIGIN,'scale':SCALE,'metersPerDegree':[LAT,LON],'bounds':BOUNDS,'landmarks':landmarks,
+          'buildings':buildings,'roads':roads,'rails':rails,'waters':waters,'waterAreas':islands,'crossings':crossing,
+          'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops}
+    output.parent.mkdir(parents=True,exist_ok=True)
+    output.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
+    print(f'{len(buildings)} buildings, {len(roads)} road ways, {len(pos)} connected navigation nodes, {len(edges)} edges, {len(crossing)} crossing ways')
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('source',type=Path)
+    parser.add_argument('--output',type=Path,default=Path(__file__).parent/'osm-data'/'jochiwon.json')
+    args=parser.parse_args()
+    emit(args.source,args.output)

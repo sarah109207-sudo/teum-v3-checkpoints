@@ -1,0 +1,113 @@
+import osm from './osm-data/jochiwon.json' with {type:'json'};
+
+export {osm};
+export const worldBounds={left:osm.bounds[0],back:osm.bounds[1],right:osm.bounds[2],front:osm.bounds[3]};
+export const walkSpeed=8.2;
+export const geoPoint=(lat,lon)=>[(lon-osm.origin[1])*osm.metersPerDegree[1],(osm.origin[0]-lat)*osm.metersPerDegree[0]];
+export const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
+const gridSize=9;
+const grid=new Map();
+const key=(x,z)=>x+'/'+z;
+const cell=value=>Math.floor(value/gridSize);
+const neighbors=osm.nodes.map(()=>[]);
+for(const [i,j,width,grade] of osm.edges) {
+  const a=osm.nodes[i], b=osm.nodes[j], length=distance(a,b);
+  const cost=length*(width>=3.35?1.08:1);
+  const edge={i,j,a,b,width,grade,cost};
+  neighbors[i].push([j,cost]);neighbors[j].push([i,cost]);
+  for(let x=cell(Math.min(a[0],b[0])-2);x<=cell(Math.max(a[0],b[0])+2);x++) {
+    for(let z=cell(Math.min(a[1],b[1])-2);z<=cell(Math.max(a[1],b[1])+2);z++) {
+      const id=key(x,z);
+      if(!grid.has(id)) grid.set(id,[]);
+      grid.get(id).push(edge);
+    }
+  }
+}
+
+export function onSegment(p,a,b) {
+  const dx=b[0]-a[0], dz=b[1]-a[1];
+  const t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/(dx*dx+dz*dz||1)));
+  return {point:[a[0]+dx*t,a[1]+dz*t],t};
+}
+
+function nearestEdge(p,radius) {
+  let best=null, bestDistance=radius;
+  const span=Math.ceil(radius/gridSize);
+  const seen=new Set();
+  for(let x=cell(p[0])-span;x<=cell(p[0])+span;x++) for(let z=cell(p[1])-span;z<=cell(p[1])+span;z++) {
+    for(const edge of grid.get(key(x,z))||[]) {
+      if(seen.has(edge))continue;
+      seen.add(edge);
+      const {point,t}=onSegment(p,edge.a,edge.b),d=distance(point,p);
+      if(d<bestDistance){bestDistance=d;best={edge,point,t};}
+    }
+  }
+  return best;
+}
+
+export function walkPoint(x,z,radius=20) {
+  const result=nearestEdge([x,z],radius);
+  return result ? {x:result.point[0],z:result.point[1]} : null;
+}
+
+export function isWalkable(x,z) {
+  if(x<worldBounds.left||x>worldBounds.right||z<worldBounds.back||z>worldBounds.front) return false;
+  const p=[x,z];
+  return (grid.get(key(cell(x),cell(z)))||[]).some(edge=>
+    distance(p,onSegment(p,edge.a,edge.b).point)<=Math.max(.55,edge.width/2+.21));
+}
+
+function enqueue(queue,item) {
+  let i=queue.length;
+  queue.push(item);
+  while(i>0) {
+    const parent=Math.floor((i-1)/2);
+    if(queue[parent][0]<=item[0])break;
+    queue[i]=queue[parent];i=parent;
+  }
+  queue[i]=item;
+}
+
+function dequeue(queue) {
+  const first=queue[0], last=queue.pop();
+  if(!queue.length)return first;
+  let i=0;
+  for(let child=1;child<queue.length;child=i*2+1) {
+    if(child+1<queue.length&&queue[child+1][0]<queue[child][0])child++;
+    if(queue[child][0]>=last[0])break;
+    queue[i]=queue[child];i=child;
+  }
+  queue[i]=last;
+  return first;
+}
+
+export function pathBetween(start,end) {
+  const from=nearestEdge([start.x,start.z],12), to=nearestEdge([end.x,end.z],12);
+  if(!from||!to||!isWalkable(end.x,end.z))return [];
+  if(from.edge===to.edge) return [{x:from.point[0],z:from.point[1]},{x:to.point[0],z:to.point[1]},end];
+  const goal=osm.nodes.length;
+  const lengths=new Float64Array(goal+1).fill(Infinity);
+  const prior=new Int32Array(goal+1).fill(-1);
+  const costs=new Map([[to.edge.i,to.t*to.edge.cost],[to.edge.j,(1-to.t)*to.edge.cost]]);
+  const queue=[];
+  const invite=(id,cost,parent)=>{
+    if(cost>=lengths[id])return;
+    lengths[id]=cost;prior[id]=parent;
+    enqueue(queue,[cost+(id===goal?0:distance(osm.nodes[id],to.point)),id,cost]);
+  };
+  invite(from.edge.i,from.t*from.edge.cost,-1);
+  invite(from.edge.j,(1-from.t)*from.edge.cost,-1);
+  while(queue.length) {
+    const [,id,cost]=dequeue(queue);
+    if(cost!==lengths[id])continue;
+    if(id===goal) {
+      const points=[to.point];
+      for(let n=prior[goal];n!==-1;n=prior[n])points.push(osm.nodes[n]);
+      points.push(from.point);
+      return points.reverse().map(([x,z])=>({x,z})).concat(end);
+    }
+    if(costs.has(id))invite(goal,cost+costs.get(id),id);
+    for(const [adj,len] of neighbors[id])invite(adj,cost+len,id);
+  }
+  return [];
+}
