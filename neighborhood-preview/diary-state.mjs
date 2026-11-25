@@ -60,6 +60,12 @@ export function awardDiaryBattery(state,id) {
   return diaryPatch(state,{capacity:d.capacity+1,charge:Math.min(5,d.charge+1),batteries:[...(d.batteries??[]),id]});
 }
 
+export function focusDiaryLens(state,place,forEntry) {
+  const d=diaryOf(state);
+  if(d.lens[place]||!d.charge)return state;
+  return diaryPatch(state,{charge:d.charge-1,lens:{...d.lens,[place]:forEntry}});
+}
+
 export const cluesNeeded=['person','board','search'];
 export function diaryStage(state,id) {
   const page=diaryPage(state,id);

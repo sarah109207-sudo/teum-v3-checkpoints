@@ -39,10 +39,11 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, returnBike, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry,
+import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
   prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
+import { lensLocation, lensScene } from './diary-lens.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -421,13 +422,13 @@ function mapState(refresh=false) {
   const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark} : null;
   const [kind,id]=guide.split(':');
   const transit=transitSite(guide)??(kind==='rack'?scooterRacks:[]).find(site=>site.id===id);
-  const lead=kind==='diary'?diaryLocation(id,guide.split(':')[2]):null;
+  const lead=kind==='diary'?diaryLocation(id,guide.split(':')[2]):kind==='lens'?lensLocation(game,id):null;
   const selected=guide==='objective' ? target : lead??transit ?? (byPlace[guide] ? {x:byPlace[guide].doorX,z:byPlace[guide].doorZ} : null);
   if(selected&&(refresh||!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||Math.hypot(routeCache.fromX-position.x,routeCache.fromZ-position.z)>10)) {
     routeCache={...selected,fromX:position.x,fromZ:position.z,path:routeTo(selected)};
   }
   return {position,guide,target,selected,title:lead?.label??transit?.label,walkEnabled:view!=='inside'&&rideType()!=='bus',
-    exitAndWalk:!!game&&view==='inside'&&(!roomOpen||kind==='diary'),
+    exitAndWalk:!!game&&view==='inside'&&(!roomOpen||['diary','lens'].includes(kind)),
     layers:shownTransit,scooter:rideType()==='scooter',path:selected ? routeCache.path : []};
 }
 
@@ -632,6 +633,7 @@ function hud() {
   }
   const [leadKind,leadId,leadStep]=guide.split(':');
   if(leadKind==='diary'&&nearDiaryScene(leadId,leadStep))$('#actions').insertAdjacentHTML('afterbegin',button(diaryActionName(leadStep),'diary-scene',leadId+':'+leadStep));
+  if(leadKind==='lens'&&nearDiaryLens(leadId))$('#actions').insertAdjacentHTML('afterbegin',button('미래 렌즈 열기','diary-lens',leadId));
   const situational=[...$('#actions').querySelectorAll('button')];
   const mainAction=situational.find(action=>['target','enter','diary-scene'].includes(action.dataset.chapter))??situational[0];
   if(mainAction) {
@@ -955,6 +957,23 @@ function showDiaryRewrite(id,finish=()=>setPanel({kind:'phone',tab:'future',sect
 
 function diaryActionName(step) {
   return {rumor:'소문 듣기',person:'단서 물어보기',board:'게시판 단서 확인',final:'결정적 순간 시작'}[step]??'내 방 보기';
+}
+
+function nearDiaryLens(id) {
+  const site=lensLocation(game,id);
+  if(!site)return false;
+  if(id==='desk')return roomOpen&&roomNear==='desk';
+  if(site.indoor)return view==='inside'&&place===site.place&&!roomOpen;
+  return view!=='inside'&&!rideType()&&where(site,position.x,position.z)<10;
+}
+
+function openDiaryLens(id) {
+  if(!lensScene(id)||lensScene(id).chapter>diaryChapter(game))return;
+  const back={kind:'phone',tab:'future',section:'lens'};
+  if(nearDiaryLens(id)) {
+    angleSnap=true;setPanel({kind:'diary-lens',id,back});return;
+  }
+  guide='lens:'+id;updateGuide();setPanel({kind:'map',back});hud();
 }
 
 function diaryLocation(id,step) {
@@ -1628,7 +1647,13 @@ function faceCamera(delta) {
     if(view==='shoulder')shoulder=normalizeAngle(next.turn);else yaw=normalizeAngle(next.turn);
     orbitVelocity=next.velocity;
   }
-  if(tableActive()) {
+  const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
+  if(lens?.anchor&&!lens.indoor&&view!=='inside') {
+    const [x,z]=lens.anchor;
+    eye.set(x+Math.sin(lens.angle)*5.4+.15,2.10,z+Math.cos(lens.angle)*5.4);
+    aim.set(x,1.72,z);
+    camera.fov=50;
+  } else if(tableActive()) {
     eye.set(.29,3.84,5.68);
     aim.set(0,.83,1.00);
     camera.fov=Math.max(54,Math.min(75,61*.47/camera.aspect));
@@ -1748,7 +1773,7 @@ function stride(delta) {
   }
   const [leadKind,leadId,leadStep]=guide.split(':');
   const spot=[closeTarget()?.target,nearbyDoor()?.id,nearSite(scooterRacks)?.id,nearSite(busStops)?.id,nearSite(bicycleStations)?.id,
-    leadKind==='diary'&&nearDiaryScene(leadId,leadStep)].join('/');
+    leadKind==='diary'&&nearDiaryScene(leadId,leadStep),leadKind==='lens'&&nearDiaryLens(leadId)].join('/');
   if (spot!==priorNear) {priorNear=spot;hud();}
   return moved>.0001;
 }
@@ -2026,6 +2051,7 @@ root.addEventListener('click',event=>{
   if (chapter==='enter') enter(value);
   else if (chapter==='target') interactWith(value);
   else if(chapter==='diary-scene')playDiaryScene(...value.split(':'));
+  else if(chapter==='diary-lens')openDiaryLens(value);
   else if(chapter==='depth-room')enterPersonalRoom();
   else if(chapter.startsWith('depth-')) depthAction(chapter.slice(6),value);
   else if(chapter.startsWith('campus-'))campusAction(chapter.slice(7),value);
@@ -2078,6 +2104,14 @@ sheet.addEventListener('click',event=>{
     game=next;save();setPanel({kind:'phone',tab:'future',section:'diary',restored:value});
   }
   else if(name==='diary-quest')openDiaryQuest(value);
+  else if(name==='diary-lens')openDiaryLens(value);
+  else if(name==='diary-focus'&&panel.kind==='diary-lens'&&panel.id===value&&nearDiaryLens(value)) {
+    const item=lensScene(value);
+    const next=focusDiaryLens(game,value,item.clue_for);
+    if(next!==game||diaryOf(game).lens[value]) {
+      game=next;save();playKeySound();setPanel({...panel,revealed:true});
+    }
+  }
   else if(name==='diary-visit'&&panel.kind==='diary-quest')visitDiary(panel.id,value);
   else if(name==='diary-gaps'&&panel.diaryBoard===value)playDiaryScene(value,'board');
   else if(name==='diary-search'&&diarySearch[Number(value)]) {

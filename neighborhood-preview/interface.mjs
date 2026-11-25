@@ -17,6 +17,8 @@ import { available } from './tutorial.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
 import { diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
+import { diaryOf } from './diary-state.mjs';
+import { lensOverlay, lensScene } from './diary-lens.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -251,6 +253,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind==='diary-lens')return lensOverlay(state,panel,lensScene(panel.id),diaryOf(state).lens[panel.id],diaryOf(state).charge,{esc,button});
   if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head});
   if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
   if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))

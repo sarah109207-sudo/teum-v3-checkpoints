@@ -1,10 +1,11 @@
 import { predict } from '../simulation/forecast.mjs';
 import { futurePanel } from './story-ui.mjs';
 import { futureStory, threeYearsLater } from './story-state.mjs';
-import { cluesNeeded, daysUntil, deadlineLabel, diaryDate, diaryDeadline, diaryEntry, diaryOf, diaryPage, diarySearch, diaryStage, diaryText, visibleDiary } from './diary-state.mjs';
+import { cluesNeeded, daysUntil, deadlineLabel, diaryChapter, diaryDate, diaryDeadline, diaryEntry, diaryOf, diaryPage, diarySearch, diaryStage, diaryText, visibleDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { careerRoutes, depthOf } from './depth-state.mjs';
 import { cardsFor } from './chapter.mjs';
+import { lensScenes } from './diary-lens.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -78,7 +79,8 @@ export function diaryPhone(state,panel,{esc,button}) {
       <div class="spine-app-list">${forecast.ledger.slice(-3).reverse().map(row=>`<article><b>${esc(row.month)}</b><p>${won(row.balance)}</p></article>`).join('')}</div>`;
       break;
     }
-    case 'lens':content='<p class="spine-empty">카메라가 3년 뒤의 장소를 비춰요.</p>';break;
+    case 'lens':content=`<p class="spine-empty">장소 근처에서 카메라의 초점을 맞춰요.</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
+      `<article><b>${esc(scene.place)}</b>${diary.lens[scene.id]?`<p>${esc(scene.future_view)}</p>`:''}${button('렌즈 들기','diary-lens',scene.id)}</article>`).join('')}</div>`;break;
     default:content=futurePanel(state,screen);break;
   }
   return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${content}`;
@@ -142,9 +144,10 @@ export function diaryJourney(state,panel,{head,footer,esc,button}) {
     else if(dday===null||dday===0)details+=footer(lead('final',scene.choice));
   }
   const clue=`<p class="spine-quest-date">${dday===null?'기한 없음':`${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')} · ${label}`}</p>`;
+  const lens=lensScenes.filter(scene=>diaryOf(state).lens[scene.id]===row.id).map(scene=>`<p class="spine-search-reply">렌즈 단서 · ${esc(scene.future_view)}</p>`).join('');
   return `${head(row.main?'★ 메인 · 미래 일기':'☆ 자율 · 미래 일기',row.quest)}${clue}
     ${panel.message?`<p class="depth-paper-note" role="status">${esc(panel.message)}</p>`:''}
     ${stage!=='settled'?`<ol class="spine-steps" aria-label="진행 순서">${['예고','소문','조사','카드','결정','기록'].map((step,i)=>
       `<li data-done="${i<['broken','rumor','clues','cards','ready','settled'].indexOf(stage)}">${step}</li>`).join('')}</ol>`:''}
-    ${details}<div class="spine-quest-back">${back}</div>`;
+    ${lens}${details}<div class="spine-quest-back">${back}</div>`;
 }
