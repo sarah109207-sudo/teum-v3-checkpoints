@@ -39,6 +39,7 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, returnBike, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
+import { restoreDiaryPage } from './diary-state.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -1925,6 +1926,11 @@ sheet.addEventListener('click',event=>{
     save();hud();showStreetNotice(story.opening.after.joke.replace(/^.*'(.+)'$/,'$1'),'story',3000);
     setPanel({kind:'phone',tab:'future'});
   } else if (name==='future-tab') setPanel({kind:'phone',tab:'future',section:value});
+  else if(name==='diary-restore') {
+    const next=restoreDiaryPage(game,value);
+    if(next===game){showStreetNotice('배터리가 없어요. 내 방에서 자면 충전돼요.','story',2500);return;}
+    game=next;save();setPanel({kind:'phone',tab:'future',section:'diary',restored:value});
+  }
   else if (name==='ending-next') {
     const beat=Math.min(story.chapter_end.beats.length-1,(panel.beat??0)+1);
     const endingBeat=Math.max(game.story.endingBeat,beat);

@@ -1,7 +1,7 @@
 import { predict } from '../simulation/forecast.mjs';
 import { futurePanel } from './story-ui.mjs';
 import { futureStory, threeYearsLater } from './story-state.mjs';
-import { diaryOf, diaryPage, visibleDiary } from './diary-state.mjs';
+import { daysUntil, deadlineLabel, diaryDate, diaryDeadline, diaryEntry, diaryOf, diaryPage, diaryText, visibleDiary } from './diary-state.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -30,10 +30,29 @@ export function diaryPhone(state,panel,{esc,button}) {
   const title=apps[screen]?.[0]??(screen==='memo'?'메모':'잠금화면');
   let content;
   switch(screen) {
-    case 'diary':
-      content=`<div class="spine-diary-list">${visibleDiary(state).map(row=>`<article class="spine-diary-row" data-locked="${!diaryPage(state,row.id).open}">
-      <small>${row.main?'★ 메인':'☆ 자율'}</small><p>${esc(diaryPage(state,row.id).open?row.before:row.locked_preview)}</p></article>`).join('')}</div>`;
+    case 'diary': {
+      const visible=visibleDiary(state);
+      const current=panel.entry?visible.filter(row=>row.id===panel.entry):visible;
+      content=`<div class="spine-diary-list">${current.map((row)=>{
+        const page=diaryPage(state,row.id),open=!!page.open, dday=daysUntil(state,row);
+        return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
+          <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
+          ${open?`<h3>${esc(row.quest)}</h3>`:''}
+          ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true">${esc(row.locked_preview)}</p>`:''}
+          <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
+          ${open?'':button('복구 · 배터리 1','diary-restore',row.id)}
+          ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
+      }).join('')}</div>`;
       break;
+    }
+    case 'calendar': {
+      const entries=visibleDiary(state).filter(row=>row.dday_game&&diaryPage(state,row.id).open);
+      content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
+        <div class="spine-app-list">${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
+          <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
+          <b>${esc(row.quest)}</b></div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
+      break;
+    }
     case 'search':content='<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>';break;
     case 'messages': {
       const notices=diary.messages.length?diary.messages:futureStory(state).notifications;
@@ -50,4 +69,11 @@ export function diaryPhone(state,panel,{esc,button}) {
     default:content=futurePanel(state,screen);break;
   }
   return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${content}`;
+}
+
+export function diaryRewriteView(state,id,{esc,head}) {
+  const row=diaryEntry(id),text=diaryText(state,row);
+  return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
+    <small>${esc(row.quest)}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(row.before)}</p>
+    <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>`;
 }

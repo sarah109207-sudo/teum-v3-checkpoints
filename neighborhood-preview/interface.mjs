@@ -16,7 +16,7 @@ import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
-import { diaryPhone } from './diary-ui.mjs';
+import { diaryPhone, diaryRewriteView } from './diary-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -251,6 +251,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head});
   if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))
     return transitOverlay(state,panel,map,{head,button,footer,esc});
   if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});

@@ -10,3 +10,65 @@ export const diaryOf=state=>({...newDiary(),...depthOf(state).diary});
 export const diaryPatch=(state,patch)=>depthPatch(state,{diary:{...diaryOf(state),...patch}});
 export const diaryPage=(state,id)=>diaryOf(state).rows[id]??{};
 export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
+const routeNames={job:'취업',grad:'대학원',undecided:'아직 모름'};
+const writers={d1_yuri_deposit:'유리',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
+  d6_taeo_wage:'태오',d7_accident:'유리',d8_vacation:'민지'};
+const resultMessages={
+  d1_yuri_deposit:'보증금 받았어. 그날 같이 가 줘서 고마워.',
+  d2_loan:'그 겨울의 나, 마감 전에 눌렀더라.',
+  d3_career:'그때 면담에서 한 얘기가 시작이었네요.',
+  d4_transport:'교통비 환급 들어왔어? 나도 확인해야지.',
+  d6_taeo_wage:'월급 들어왔어. 계약서 사진, 아직도 있어.',
+  d7_accident:'늦었어도 같이 버스 탄 건 잘했다.',
+  d8_vacation:'방학에 시작한 거, 아직도 이어 가?',
+};
+const oneDay=86400000;
+export function diaryDate(state,day=depthOf(state).day) {
+  return new Date(Date.parse(state.brain.date+'T00:00:00Z')+(day-1)*oneDay).toISOString().slice(0,10);
+}
+export function diaryDeadline(state,row) {
+  if(!row?.dday_game)return null;
+  return (diaryOf(state).chapterDays[row.chapter]??(row.chapter===1?1:8))+row.dday_game-1;
+}
+export const daysUntil=(state,row)=>diaryDeadline(state,row)===null?null:diaryDeadline(state,row)-depthOf(state).day;
+export const deadlineLabel=days=>days===0?'D-day':days>0?'D−'+days:'D+'+(-days);
+
+function writePage(state,id,page,patch={}) {
+  const d=diaryOf(state);
+  return diaryPatch(state,{...patch,rows:{...d.rows,[id]:{...d.rows[id],...page}}});
+}
+
+export function restoreDiaryPage(state,id,{practice=false}={}) {
+  const row=diaryEntry(id),d=diaryOf(state);
+  if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open||!d.charge)return state;
+  return writePage(state,id,{open:true,clues:[]},{charge:d.charge-Number(!practice)});
+}
+
+export function diaryText(state,row) {
+  const {result,route}=diaryPage(state,row.id);
+  if(result==='avoided')return row.after_avoided??row.before;
+  if(result==='covered')return row.after_hurt_but_covered??row.before;
+  if(result==='partial')return row.partial??'조금은 바뀌었다. 다음엔 한 번 더 챙겨 보자.';
+  if(result==='after')return row.after_by_route?.[routeNames[route]??'아직 모름']??row.after??row.before;
+  return row.before;
+}
+
+export function rewriteDiary(state,id,result='after') {
+  const row=diaryEntry(id),page=diaryPage(state,id),d=diaryOf(state);
+  if(!row||row.chapter>diaryChapter(state)||page.result)return state;
+  const message={id,from:writers[id]??'미래의 나',
+    text:result==='missed'?'그날 기록은 그대로 남아 있다. 다음 날은 아직 남았어.':
+      result==='covered'?'학교로 돌아오면 그때 같이 밥 먹자.':
+      result==='partial'?'그래도 챙겨 둔 게 있어서 하나는 건졌어.':resultMessages[id]??'기록이 달라졌다.'};
+  return writePage(state,id,{open:true,result,route:depthOf(state).route},{messages:[...d.messages,message]});
+}
+
+export function diaryMeters(state,base) {
+  const meters={...base};
+  for(const row of visibleDiary(state)) {
+    const result=diaryPage(state,row.id).result;
+    if(result==='after'||result==='avoided')meters[row.meter]=Math.max(meters[row.meter]??0,2);
+    else if(result==='partial'||result==='covered')meters[row.meter]=Math.max(meters[row.meter]??0,1);
+  }
+  return meters;
+}
