@@ -5,7 +5,8 @@ import { advanceRoom, depthPatch } from './depth-state.mjs';
 import { advanceChapterTwo, chooseDiaryCommute, startChapterTwo } from './chapter-two.mjs';
 import { busFare } from './transit-map.mjs';
 import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryDate, diaryDeadline, diaryOf, diaryPage, diaryStage, diaryText,
-  diaryEntry, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
+  diaryEntry, diaryFragment, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, recoverDiaryFragment, restoreDiaryPage,
+  rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
 import { futureStory } from './story-state.mjs';
 
 const start=()=>activateDiary(startChapter({seed:37,date:'2026-11-26'}));
@@ -103,4 +104,19 @@ test('the same D-day has distinct avoided, covered and unchanged accident record
   assert.equal(diaryText(covered,diaryEntry(id)),diaryEntry(id).after_hurt_but_covered);
   const missed=advanceChapterTwo(advanceChapterTwo(hurt,'accident-card','none'),'submit-accident');
   assert.equal(diaryText(missed,diaryEntry(id)),diaryEntry(id).before);
+});
+
+test('one ending fragment unlocks per completed chapter and the third page stays hidden',()=>{
+  const early=start();
+  assert.equal(recoverDiaryFragment(early,1),early);
+  let game=expireDiary(depthPatch(early,{day:8}));
+  game=recoverDiaryFragment(game,1);
+  assert.match(diaryFragment(game,1),/12월 13일… 태오가/);
+  assert.equal(recoverDiaryFragment(game,1),game);
+  game=startChapterTwo({...game,story:{...game.story,chapter2:true}},futureStory(game).meters);
+  game=expireDiary(depthPatch(game,{day:25}));
+  game=recoverDiaryFragment(game,2);
+  assert.match(diaryFragment(reload(game),2),/이제 서울이야/);
+  assert.equal(recoverDiaryFragment(game,3),game);
+  assert.equal(diaryFragment(game,3),'');
 });

@@ -39,9 +39,9 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, returnBike, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry, focusDiaryLens,
+import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
-  prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
+  prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene } from './diary-lens.mjs';
 
@@ -1037,7 +1037,6 @@ function playDiaryScene(id,step) {
     if(!chapterFlow.tracker())chapterFlow.interact('boss');
     return;
   }
-  if(id==='d9_opinion'&&game.chapterTwo) {setPanel({kind:'card',id:'ieung_debate',back});return;}
   setPanel({kind:'diary-choice',id,picked:[],back});
 }
 
@@ -2033,13 +2032,7 @@ $('#tracker').addEventListener('click',()=>{
     const goal=recommendedDiary(game);
     if(goal&&diaryPage(game,goal.id).open)openDiaryQuest(goal.id);
     else if(goal)setPanel({kind:'phone',tab:'future',section:'diary'});
-    else if(diaryChapter(game)===1)setPanel({kind:'clear',beat:game.story.endingBeat});
-    else {
-      if(!['party','vote-result','ending','complete'].includes(game.chapterTwo.phase)) {
-        game={...game,chapterTwo:{...game.chapterTwo,phase:'party'}};save();
-      }
-      setPanel({kind:'depth-finishing'});
-    }
+    else setPanel({kind:'diary-end'});
     return;
   }
   if(game.chapterTwo?.phase==='job'&&game.depth?.route){setPanel({kind:'depth-semester'});return;}
@@ -2112,6 +2105,15 @@ sheet.addEventListener('click',event=>{
     game=next;save();setPanel({kind:'phone',tab:'future',section:'diary',restored:value});
   }
   else if(name==='diary-quest')openDiaryQuest(value);
+  else if(name==='diary-last-page')setPanel({kind:'diary-end'});
+  else if(name==='diary-fragment'&&panel.kind==='diary-end') {
+    const next=recoverDiaryFragment(game,Number(value));
+    if(next!==game){game=next;save();playKeySound();setPanel({...panel,recovered:true});}
+  }
+  else if(name==='diary-start-chapter'&&panel.kind==='diary-end'&&diaryChapter(game)===1&&diaryFragment(game,1)) {
+    game={...game,story:{...game.story,chapter2:true,endingBeat:3}};
+    save();chapterFlow.start();
+  }
   else if(name==='diary-lens')openDiaryLens(value);
   else if(name==='diary-focus'&&panel.kind==='diary-lens'&&panel.id===value&&nearDiaryLens(value)) {
     const item=lensScene(value);
@@ -2223,6 +2225,11 @@ sheet.addEventListener('click',event=>{
   else if (name==='ieung-vote'&&panel.kind==='card'&&panel.id==='ieung_debate') {
     game=voteOnIeung(game,value);
     if(panel.back?.id==='d9_opinion')finishDiaryScene('d9_opinion');
+    else {save();setPanel(panel);}
+  }
+  else if(name==='diary-pm-vote'&&panel.kind==='card'&&panel.id==='pm_law_vote'&&panel.back?.id==='d9_opinion') {
+    game={...game,chapterTwo:{...game.chapterTwo,vote:value}};
+    if(diaryByDeadline(game,'d9_opinion'))finishDiaryScene('d9_opinion');
     else {save();setPanel(panel);}
   }
   else if (name==='ieung-subscriber'&&panel.kind==='card'&&panel.id==='ieung_pass') {

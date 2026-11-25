@@ -212,6 +212,11 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .spine-restored-album>small { font-size:13px; color:#466e62; font-weight:800; }
 .spine-photo-index { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; margin:8px 0 10px; }
 .spine-photo-index span { padding:7px; font-size:12px; border-radius:7px; background:#dce9d9; color:#355f53; word-break:keep-all; }
+.spine-last-page { margin-top:9px; padding:12px; border:1px solid #d5bd9c; border-radius:12px; background:#f5e6d2; }
+.spine-last-page small { color:#644d39; font-weight:800; }
+.spine-last-page p { overflow-wrap:break-word; word-break:keep-all; }
+.spine-last-page .spine-last-hand { color:#67554d; font-style:italic; font-size:13px; }
+.spine-chapter-lock { padding:8px; border:1px dashed #8a8c74; border-radius:8px; color:#4c5246; background:#e7e8d7; font-weight:800; }
 .spine-charge-note { padding:7px 8px; border-radius:8px; color:#655442; background:#f0e2c8; font-size:13px; }
 #overlays[data-kind=diary-lens] { padding:0; background:transparent; }
 .panel.diary-lens { width:100%; max-width:none; max-height:none; height:100%; position:relative; padding:0; border:0;

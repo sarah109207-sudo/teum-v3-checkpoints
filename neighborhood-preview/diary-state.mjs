@@ -113,6 +113,21 @@ export function diaryChapterSettled(state,chapter=diaryChapter(state)) {
   return diaryEntries.filter(row=>row.chapter===chapter&&row.main).every(row=>diaryPage(state,row.id).result);
 }
 
+export function recoverDiaryFragment(state,chapter) {
+  const recovered=diaryOf(state).fragments;
+  if(![1,2].includes(chapter)||chapter!==diaryChapter(state)||!diaryChapterSettled(state,chapter)||recovered.includes(chapter))return state;
+  const anchored=chapter===1?markDiaryChapter(state,2):state;
+  return diaryPatch(anchored,{fragments:[...recovered,chapter]});
+}
+
+export function diaryFragment(state,chapter) {
+  if(!diaryOf(state).fragments.includes(chapter)||chapter>2)return '';
+  const item=source.final_page_fragments.find(row=>row.chapter_end===chapter);
+  const date=diaryDate(state,diaryDeadline(state,diaryEntry('d6_taeo_wage')));
+  const [,month,day]=date.split('-').map(Number);
+  return item.text.replace('{d6_taeo_wage 날짜}',month+'월 '+day+'일');
+}
+
 export function recommendedDiary(state) {
   const rows=diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&!diaryPage(state,row.id).result);
   return rows.find(row=>daysUntil(state,row)===0)??rows.find(row=>!diaryPage(state,row.id).open)??rows[0];

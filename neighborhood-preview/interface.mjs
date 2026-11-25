@@ -16,8 +16,8 @@ import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
-import { diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
-import { diaryOf } from './diary-state.mjs';
+import { diaryEndView, diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
+import { diaryEnabled, diaryOf } from './diary-state.mjs';
 import { lensOverlay, lensScene } from './diary-lens.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
@@ -137,6 +137,8 @@ function cardPanel(state, panel) {
     ${panel.id==='min_wage'?'<p class="reason">사회보험은 보험별 가입 기준과 예외가 있어요. 고용보험은 근무 기간도 확인해요.</p>':''}
     ${second&&card.vr ? `<small class="verdict-note">${esc(card.vr)}</small>` : ''}
     ${transit?transitCardControls(state,panel.id,verdict,button):''}
+    ${panel.id==='pm_law_vote'&&diaryEnabled(state)&&panel.back?.id==='d9_opinion'?
+      `<div class="transit-vote">${button('찬성','diary-pm-vote','yes',state.chapterTwo.vote==='yes')}${button('반대','diary-pm-vote','no',state.chapterTwo.vote==='no')}</div>`:''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
     ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처')}</article>
     ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
@@ -253,6 +255,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer});
   if(panel.kind==='diary-lens')return lensOverlay(state,panel,lensScene(panel.id),diaryOf(state).lens[panel.id],diaryOf(state).charge,{esc,button});
   if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head});
   if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
