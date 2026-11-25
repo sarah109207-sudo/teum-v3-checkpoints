@@ -2,6 +2,7 @@ import { advanceChapterStreet, advanceChapterTwo, advanceCommute, answerChapterS
   chapterTwo, startChapterTwo, startCommuteAccident, streetEvents } from './chapter-two.mjs';
 import { chapterTwoScenes } from './chapter-two-ui.mjs';
 import { futureStory } from './story-state.mjs';
+import { addCard, strengthen } from './depth-state.mjs';
 
 const [job,contract,payslip,commute,party]=chapterTwo.quests;
 const mandatoryPanels=new Set(['c2-opening','c2-accident','c2-accident-result','c2-mystery','c2-vote-result']);
@@ -124,6 +125,7 @@ export function createChapterTwoFlow(world) {
         break;
       case 'contract':
         if(!change('contract',value))break;
+        if(value==='tell')commit(strengthen(state(),'taeo',2));
         if(value==='ask')say([['boss',contract.choices[1].boss_line]],view('c2-contract'));
         else glitch({id:contract.id},view(value==='skip'?'c2-contract-feedback':'c2-payslip'));
         break;
@@ -133,6 +135,7 @@ export function createChapterTwoFlow(world) {
         show('card',{id:value,back:currentPanel});break;
       case 'slip': {
         const found=change('slip',value);
+        if(found&&current().found.length===2)commit(addCard(state(),'min_wage'));
         show('c2-payslip',found||current().found.includes(value)?{}:{message:'이 줄은 맞아요. 다른 줄을 확인해요.'});
         world.focus('slip',value);
         break;
@@ -153,6 +156,10 @@ export function createChapterTwoFlow(world) {
           show('c2-commute');
         }
         break;
+      case 'school-commute':
+        if(change('school-commute',value)){world.startCommuteDay();show('c2-commute');}break;
+      case 'skip-vote':
+        if(change('skip-vote'))show('c2-ending');break;
       case 'method':
         change('commute-mode',value);world.guideCommute(value);break;
       case 'accident-card':

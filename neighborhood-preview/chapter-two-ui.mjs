@@ -49,7 +49,8 @@ export function chapterTwoOverlay(state,panel,ui) {
     }
     case 'c2-job':
       return `${head(openingTitle,job.title)}${sub('모퉁이 편의점')}${note(job.boss_line)}
-        ${footer(action('생각해 볼게요','job','wait'),action('할게요','job','accept',true))}`;
+        ${footer(action('생각해 볼게요','job','wait'),action('할게요','job','accept',true))}
+        ${state.personal.school.includes('고려')?footer(button('학교 안 근로 비교','depth-college')):''}`;
     case 'c2-contract': {
       const signed=data.phase==='contract-friend';
       const options=contract.choices.map((choice,i)=>{
@@ -58,7 +59,7 @@ export function chapterTwoOverlay(state,panel,ui) {
           `<button type="button" class="soft" disabled>${esc(choice.label)}<small>${signed?'계약서를 받았어요':i===2?'계약서가 필요해요':''}</small></button>`;
       }).join('');
       return `${head(openingTitle,contract.title)}<div class="c2-reversal"><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p>
-        ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):''}</div>
+        ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):button('카드 내밀기','depth-offer-card','boss')}</div>
         <div class="c2-options">${options}</div>${signed?next('내 계약서만 챙긴다','contract','continue'):''}`;
     }
     case 'c2-contract-feedback':
@@ -74,7 +75,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         <div class="c2-slip-lines">${lines.map(([label,money,key])=>`<button type="button" data-action="c2-slip" data-value="${key}" aria-pressed="${data.found.includes(key)}"><span>${label}</span><b>${money}</b></button>`).join('')}</div>
         <small>게임 예시 · 정해진 날은 모두 출근했어요.</small>
         </div>${note(panel.message??(data.found.length?'잡아낸 줄 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
-        ${data.found.length===2?next('차액 확인하기','review-slip'):''}`;
+        ${data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),action('차액 확인하기','review-slip','',true)):''}`;
     }
     case 'c2-evidence':
       return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없는데?”')}
@@ -88,14 +89,16 @@ export function chapterTwoOverlay(state,panel,ui) {
         <div><dt>받아야 할 차액</dt><dd>${won(result.shortage)}</dd></div><div><dt>이번 추가 입금</dt><dd>${won(data.paid)}</dd></div></dl></div>
         ${note(payslip.tip_line)}${footer(action('현실 카드 읽기','card',payslip.card),action('다음 출근길','leave-wage','',true))}`;
     }
-    case 'c2-commute':
-      return `${head(openingTitle,'어떻게 출근할까?')}${note(data.method?`선택한 이동 · ${methodNames[data.method]}`:'동네에서 실제로 이동하면 출근길이 시작돼요.')}
-        <div class="c2-options">${[['walk','걸어서 출근'],['bus','버스로 출근'],['scooter','킥보드로 출근']].map(([id,label])=>action(label,'method',id,data.method===id)).join('')}</div>`;
+    case 'c2-commute': {
+      const trip=data.purpose==='school'?'등교':'출근';
+      return `${head(openingTitle,`어떻게 ${trip}할까?`)}${note(data.method?`선택한 이동 · ${methodNames[data.method]}`:`동네에서 실제로 이동하면 ${trip}길이 시작돼요.`)}
+        <div class="c2-options">${[['walk','걸어서'],['bus','버스로'],['scooter','킥보드로']].map(([id,label])=>action(`${label} ${trip}`,'method',id,data.method===id)).join('')}</div>`;
+    }
     case 'c2-contract-photo':
       return `${head('내 폰 · 사진첩','근로계약서 사진')}${contractPhoto()}`;
     case 'c2-accident': {
       const record=data.accident;
-      return `${head('병실 · 출근길 기록','내 치료비는 누가?',false)}
+      return `${head(`병실 · ${record.school?'등교':'출근'}길 기록`,'내 치료비는 누가?',false)}
         <div class="c2-accident-summary" data-variant="${record.variant}">${wardView()}<div>${accidentDescription(record).map(text=>`<p>${esc(text)}</p>`).join('')}<small>게임 치료비 ${won(treatmentCost)} · 입원 ${record.hours}시간</small></div></div>
         ${note('확인할 카드를 골라요. 여러 장을 고를 수 있어요.')}
         <div class="c2-insurance-options">${[...insuranceIds,'none'].map(id=>`<button type="button" data-action="c2-accident-card" data-value="${id}" aria-pressed="${record.picked.includes(id)}">

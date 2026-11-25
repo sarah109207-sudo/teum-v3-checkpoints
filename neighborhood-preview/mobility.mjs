@@ -3,6 +3,7 @@ import { distance, osm, pathBetween, vehiclePoint, walkPoint } from './osm-navig
 import { byPlace } from './town.mjs';
 import { chance } from '../simulation/rules.mjs';
 import { observingPatrol } from './patrol.mjs';
+import { encounterRisk } from './incident-motion.mjs';
 
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
@@ -132,22 +133,24 @@ export function encounterPatrol(state,patrols,target,surface='road') {
 
 export const acknowledgePatrol=state=>withMobility(state,{notice:null});
 
-export function checkRoadRisk(state,seconds,major) {
+export function checkRoadRisk(state,seconds,major,ticket=null) {
   if (state.mobility.hospital||seconds<2) return {state,accident:false};
-  const draw=state.mobility.riskChecks;
-  const probability=major ? Math.min(.72,.16+(seconds-2)*.065) : Math.min(.045,.003+(seconds-2)*.003);
-  return {state:withMobility(state,{riskChecks:draw+1}),accident:chance(state.brain.seed,'accident/'+draw)<probability};
+  const draw=ticket??state.mobility.riskChecks, probability=encounterRisk(seconds,major);
+  const next=ticket===null?withMobility(state,{riskChecks:draw+1}):state;
+  return {state:next,ticket:draw,accident:chance(state.brain.seed,'accident/'+draw)<probability};
 }
 
-export function roadAccident(state,recovery) {
+export function roadAccident(state,recovery,severity='minor') {
   if (state.mobility.hospital) return state;
   const {hours,crashes,ride}=state.mobility;
   const scooter=ride?.type==='scooter';
-  const stay=scooter&&!ride.helmet ? 24 : 12;
+  const stay=severity==='severe'?720:scooter&&!ride.helmet ? 24 : 12;
+  const cost=treatmentCost*(severity==='severe'?3:1);
   const record=accidentRecord(state,scooter?'scooter-traffic':'walking-traffic',stay);
-  return withMobility(pay(state,treatmentCost),{ride:null,hours:hours+stay,crashes:crashes+1,
+  if(severity==='severe')record.severity='severe';
+  return withMobility(pay(state,cost),{ride:null,hours:hours+stay,crashes:crashes+1,
     safeStreak:scooter?0:state.mobility.safeStreak,
-    accidentHistory:[...state.mobility.accidentHistory,record],hospital:{recovery,cost:treatmentCost,hours:stay}});
+    accidentHistory:[...state.mobility.accidentHistory,record],hospital:{recovery,cost,hours:stay}});
 }
 export const leaveHospital=state=>withMobility(state,{hospital:null});
 

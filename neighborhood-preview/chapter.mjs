@@ -7,12 +7,14 @@ import { byPlace, departments, points, professorPlace } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
-import { newDepth, restoreDepth } from './depth-state.mjs';
+import { restoreDepth, newDepth } from './depth-state.mjs';
+import { schoolCardIds, schoolCards, schoolVerdict } from './school-cards.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard };
 const allCards={...cards,...chapterTwoCards};
-export const cardsFor=state=>state.chapterTwo?allCards:cards;
+export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+  ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
 export const npcName = id => id==='boss' ? points.boss.name : source.NPCS[id]?.n || points[id]?.name || '시스템';
@@ -85,7 +87,9 @@ export function chapterTwoPreview(date) {
     mobility:{...state.mobility,helmet:true,licenseAsked:true}};
 }
 export const currentQuest = state => quests[order.find(id => state.status[id] !== 'completed')];
-export const cleared = state => order.every(id => state.status[id] === 'completed');
+export const mainCleared = state => ['q1','q4'].every(id=>state.status[id]==='completed');
+export const cleared = state => order.every(id => state.status[id] === 'completed')||
+  !!state.depth?.route&&mainCleared(state);
 export const level = state => 1 + [60, 140, 240].filter(threshold => state.exp >= threshold).length;
 export const futureOf = state => cleared(state) ? predict({...state.brain,config:{...state.brain.config,forecastMonths:36}}) : null;
 export const rentQuestAvailable = state => ['accepted','completed'].includes(state.status.q1) && state.status.rent !== 'completed';
@@ -138,6 +142,7 @@ export function retryRentAnswer(state, field, value) {
 
 function questForInteraction(state, id) {
   if (id === 'rent') return rentQuestAvailable(state) ? quests.rent : null;
+  if(id&&id===state.depth?.side&&['q2','q3','q5'].includes(id)&&state.status[id]!=='completed')return quests[id];
   return currentQuest(state);
 }
 
@@ -153,12 +158,14 @@ export function objective(state, id) {
 }
 
 export function trackedObjective(state) {
+  if(state.depth?.side&&state.status[state.depth.side]!=='completed')return objective(state,state.depth.side);
+  if(state.depth?.route&&mainCleared(state))return null;
   const newest=state.acceptedQuests.findLast(id=>state.status[id]==='accepted');
   return objective(state,newest);
 }
 
 export function chooseJob(state, id, index) {
-  const q = currentQuest(state);
+  const q = questForInteraction(state,id);
   return q?.id === id && q.choices?.[index] ? { ...state, choices:{ ...state.choices, [id]:index } } : state;
 }
 
@@ -169,7 +176,7 @@ export function questDecision(state, id, decision) {
 }
 
 export function recruit(state, id) {
-  const q = currentQuest(state);
+  const q = questForInteraction(state,state.depth?.side);
   if (!q?.party?.includes(id) || state.status[q.id] !== 'accepted' || state.party.includes(id)) return state;
   return { ...state, party:[...state.party,id] };
 }
@@ -196,14 +203,16 @@ export function complete(state, id, target) {
   const { practice = false, add, ...effects } = outcomes[id][state.choices[id] || 0];
   const brain = rewardQuest(state.brain, { title:q.title, effects, add, actionCost:0 }, { id:`chapter1:${id}`, practice });
   const position = order.indexOf(id);
-  const next = position >= 0 ? order[position + 1] : undefined;
+  const nextId = position >= 0 ? order[position + 1] : undefined;
+  const next=state.status[nextId]==='locked'?nextId:undefined;
   const variant=id==='rent'&&rentVerdict(state).outcome!=='맞음' ? 'if_not_eligible' : 'after';
   return { ...state, brain, story:storyUpdate(state.story,questStoryId(id),variant), acceptedQuests:state.acceptedQuests.filter(accepted=>accepted!==id), status:{ ...state.status, [id]:'completed', ...(next && {[next]: 'found'}) },
-    cards:[...state.cards,q.card], messages:[...state.messages,received[id]], exp:state.exp + q.exp,
+    cards:[...new Set([...state.cards,q.card])], messages:[...state.messages,received[id]], exp:state.exp + q.exp,
     titles:q.titleGet ? [...state.titles,q.titleGet] : state.titles };
 }
 
 export function cardVerdict(state, id) {
+  if(Object.hasOwn(schoolCards,id))return schoolVerdict(state,id);
   if(Object.hasOwn(chapterTwoCards,id))return chapterTwoVerdict(state,id);
   if (id === 'youth-rent') return rentVerdict(state);
   if (id === 'pm') return pmVerdict(state);

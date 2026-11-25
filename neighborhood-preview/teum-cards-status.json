@@ -1,0 +1,95 @@
+{
+  "_설명": "카드 신선도 장부. Claude가 대화 때마다 recheck 날짜가 지난 카드를 다시 확인하고 이 파일과 카드 파일을 갱신. 게임은 asof가 6개월 지나면 '최신 상황 확인 필요' 배지.",
+  "updated": "2026-11-25",
+  "cards": [
+    {
+      "id": "national_scholarship",
+      "file": "teum-cards-ch2-safety.json",
+      "status": "now",
+      "asof": "2026-11-25",
+      "recheck": "2027-01-07 마감 후 → 2차 신청 공고"
+    },
+    {
+      "id": "rent",
+      "file": "teum-card-rent.json",
+      "status": "closed",
+      "asof": "2026-11-25",
+      "recheck": "2027년 청년월세 모집 공고(예년 3월)"
+    },
+    {
+      "id": "min_wage",
+      "file": "teum-cards-ch2-safety.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "2027-01-01 (10,700원 적용 시작 → 카드 문구 전환)"
+    },
+    {
+      "id": "labor_contract",
+      "file": "teum-cards-ch2-safety.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "6개월마다"
+    },
+    {
+      "id": "work_experience",
+      "file": "teum-cards-ch2-safety.json",
+      "status": "closed",
+      "asof": "2026-11-25",
+      "recheck": "2027년 미래내일 일경험 공고"
+    },
+    {
+      "id": "safety_cards(4)",
+      "file": "teum-cards-ch2-safety.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "세종 시민안심보험은 2027-04-28 계약 종료 → 재계약 확인"
+    },
+    {
+      "id": "pm",
+      "file": "teum-card-pm.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "PM법 통과 시 범칙금·속도 기준 재확인"
+    },
+    {
+      "id": "pm_law_vote",
+      "file": "teum-card-pm.json",
+      "status": "debate",
+      "asof": "2026-11-25",
+      "recheck": "국회 본회의 진행 시(2026-11 기준 계류 중)"
+    },
+    {
+      "id": "kus_teaching",
+      "file": "teum-cards-kus.json",
+      "status": "now",
+      "asof": "2026-11-25",
+      "recheck": "2026-12-04 마감 후 / 포털 최종 공지"
+    },
+    {
+      "id": "kus_* 장학금",
+      "file": "teum-cards-kus.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "2027-1학기 교내장학금 공지"
+    },
+    {
+      "id": "kus_fieldwork",
+      "file": "teum-cards-kus.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "2027년 모집(금액이 최저임금에 연동)"
+    },
+    {
+      "id": "hongik_grade",
+      "file": "teum-cards-hongik.json",
+      "status": "always",
+      "asof": "2026-11-25",
+      "recheck": "세종캠퍼스 적용 여부 확인"
+    }
+  ],
+  "needed_from_user": [
+    "고려대 세종 지금 활동 중인 중앙동아리·학회 이름 몇 개(나무위키 목록은 오래돼서)",
+    "홍익대 세종 학생에게 물어볼 수 있으면: 교내장학금이 서울과 같은지",
+    "신정문 위치(지도에서 표시) + 위치 확인 필요 건물 5곳"
+  ]
+}

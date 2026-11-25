@@ -1,16 +1,85 @@
-import { depthOf, dayParts, roomFinishes, roomFurniture, roomLabel } from './depth-state.mjs';
+import { careerRoutes, depthOf, dayParts, hiddenQuests, investigationKeys, investigationLabels, investigations,
+  namedFriends, roomFinishes, roomFurniture, roomLabel } from './depth-state.mjs';
 import { chapterTwo, chapterTwoCards } from './chapter-two.mjs';
 import { story } from './story-state.mjs';
-import { cardsFor, rentCheckContent } from './chapter.mjs';
+import { cardsFor, quests, rentCheckContent } from './chapter.mjs';
+import { cardFreshness, schoolCardIds } from './school-cards.mjs';
+import { roadRiskRows } from './incident-motion.mjs';
 
 const apps=[['gaps','틈새','◇'],['work','오늘알바','◫'],['market','이웃장터','⌑'],['news','정책 뉴스','▤'],['chat','단톡방','◎']];
 const label=Object.fromEntries(apps.map(([id,name])=>[id,name]));
 
 export function depthOverlay(state,panel,ui) {
   const {head,button,footer,esc,sources}=ui;
-  const {room,day,time,energy}=depthOf(state);
+  const depths=depthOf(state), {room,day,time,energy}=depths;
   const action=(text,id,value='',primary=false)=>button(text,'depth-'+id,value,primary);
   const cardList=cardsFor(state);
+  if(panel.kind==='depth-log') {
+    const tab=panel.tab??'main';
+    const row=(name,info,cmd='',value='',recommend=false)=>`<article class="depth-quest-row"><div><b>${esc(name)}</b>${recommend?'<span>지금 추천</span>':''}</div><p>${esc(info)}</p>${cmd?action('열기',cmd,value):''}</article>`;
+    const stageTwo=!!state.chapterTwo;
+    const task=id=>row(quests[id].title,state.status[id]==='completed'?'완료':'장소와 목표 보기',state.status[id]==='completed'?'':'side',id);
+    let body='';
+    if(tab==='main') {
+      body=stageTwo ? row('학기 마무리 · 방학 계획',careerRoutes[depths.route]?.talk??careerRoutes.undecided.talk,'semester','',true) :
+        ['q1','q4'].map((id,i)=>row(quests[id].title,state.status[id]==='completed'?'완료':i?'지도교수와 진로 이야기':'집주인에게 말 걸기',
+          state.status[id]==='completed'?'':'seek-main',id,i===0&&state.status[id]!=='completed'||i===1&&state.status.q1==='completed'&&state.status[id]!=='completed')).join('');
+      if(stageTwo)body+=row('갈라진 미래 기록','종강 전에 기억해야 할 한 장','seek-main','');
+      if(depths.route)body+=row('내 진로',careerRoutes[depths.route].name,'route', 'change');
+    } else if(tab==='side') {
+      body=['rent','q2','q3','q5'].map(task).join('');
+      body+=row('문화패스 소문 확인','사람·게시판·틈새에서 단서 찾기','investigate','culture');
+      body+=row('청년월세 모집 조사','사람·게시판·틈새에서 단서 찾기','investigate','rent');
+      if(stageTwo)body+=row('태오의 편의점 알바','면접 · 계약서 · 첫 월급','seek-main','');
+      body+=['national_scholarship',...schoolCardIds(state.personal)].filter(id=>id!=='kus_special'||depths.hidden.includes('shop')).map(id=>{
+        const card=cardList[id],fresh=cardFreshness(id,card);
+        return row(card.t,fresh.ended?'올해 끝남':fresh.active?'지금 신청할 수 있어요.':'현실 카드','school-card',id,fresh.active);
+      }).join('');
+      body+=Object.entries(hiddenQuests).filter(([id,entry])=>entry.condition(depths)||depths.hidden.includes(id)).map(([id,entry])=>
+        row(entry.title,depths.hidden.includes(id)?'완료':'동네에서 마주칠 수 있어요.')).join('');
+    } else {
+      body=Object.entries(namedFriends).map(([id,name])=>row(name,
+        depths.friendDone.includes(id)?'함께한 기억':depths.trust[id]>=4?'개인 퀘스트 열림':'신뢰 '+depths.trust[id]+' / 5',
+        depths.trust[id]>=4&&!depths.friendDone.includes(id)?'friend':'',id)).join('');
+    }
+    return `${head('내 폰','퀘스트 목록')}<nav class="depth-web-nav">${[['main','메인'],['side','자율'],['friends','친구']].map(([id,name])=>
+      action(name,'log-tab',id,tab===id)).join('')}</nav><div class="depth-quest-list" data-log-tab="${tab}">${body}</div>`;
+  }
+  if(panel.kind==='depth-route')return `${head('지도교수 상담','지금 어떤 길이 끌려?')}
+    <div class="depth-quest-list">${Object.entries(careerRoutes).map(([id,item])=>`<article class="depth-quest-row">${action(item.name,'pick-route',id,depths.route===id)}<p>${esc(item.talk)}</p></article>`).join('')}</div>`;
+  if(panel.kind==='depth-present')return `${head('대화 · 현실 열쇠','카드 내밀기')}
+    <div class="depth-paper-note">${esc(panel.npc==='landlord'?'전입신고 없이 그냥 지내자는 제안을 받았어요.':'계약서 없이 근무하자는 제안을 받았어요.')}</div>
+    <div class="depth-quest-list">${state.cards.filter(id=>cardList[id]).map(id=>action(cardList[id].t,'present',id)).join('')}</div>
+    ${state.cards.length?'':'<p>게시판이나 틈새에서 카드를 찾아봐요.</p>'}
+    ${footer(action('그냥 대화하기','present','skip'))}`;
+  if(panel.kind==='depth-papers')return `${head('민원 창구 · 게임 서류','가져온 것을 골라요')}
+    <div class="depth-quest-list">${[['id','신분증'],['ticket','공연 입장권'],['lease','임대차계약서'],['catalog','동아리 홍보지']].map(([id,name])=>
+      action(name,'paper',id,panel.picked?.includes(id))).join('')}</div>
+    ${footer(action('창구에 내밀기','submit-papers','',true))}`;
+  if(panel.kind==='depth-investigate') {
+    const id=panel.investigation, task=investigations[id], clues=depths.clues[id]??[], verdict=depths.decisions[id];
+    return `${head('단서 수첩',task.title)}<p>${esc(task.claim)}</p><div class="depth-quest-list">${investigationKeys.map(key=>
+      `<article class="depth-quest-row"><b>${investigationLabels[key]}</b><p>${clues.includes(key)?'단서 기록됨':'직접 찾아서 확인해요.'}</p></article>`).join('')}</div>
+      ${verdict?`<p>${verdict==='rumor'?'확인했어요. 소문이었어요.':'현실 카드에서 조건을 다시 확인했어요.'}</p>${footer(action('찾은 현실 카드','school-card',id==='rent'?'youth-rent':'culture'))}`:
+       clues.length===3?footer(action('진짜','decide-rumor','true'),action('소문','decide-rumor','rumor',true)):'<p>유리, 학생회관, 틈새를 차례로 찾아봐요.</p>'}`;
+  }
+  if(panel.kind==='depth-semester')return `${head('2장 · 메인','학기 마무리와 방학 계획')}
+    <p>${esc((careerRoutes[depths.route]??careerRoutes.undecided).talk)}</p>
+    ${footer(action('태오 알바 이야기 보기','seek-main',''),action('등교길부터 이어가기','school-commute','',true))}`;
+  if(panel.kind==='depth-note')return `${head(panel.label??'생활 기록',panel.title)}<p>${esc(panel.line)}</p>`;
+  if(panel.kind==='depth-board'||panel.kind==='depth-talk') {
+    return `${head(panel.kind==='depth-talk'?'대화 · 유리':'학생회관','생활 단서')}${Object.entries(investigations).map(([id,task])=>
+      action(task.title,'clue',`${id}:${panel.kind==='depth-talk'?'talk':'board'}`)).join('')}`;
+  }
+  if(panel.kind==='depth-college')return `${head('2장 · 방학 일','학교 안 근로와 편의점')}
+    <div class="depth-paper-note">${esc(cardList.kus_work?.p)}</div>${footer(action('현실 카드 읽기','school-card','kus_work'),action('학교 근로 알아보기','college-commute','',true))}`;
+  if(panel.kind==='depth-finishing')return `${head('2장 · 종강','마지막 기록을 남길까?')}${footer(action('찬반 이야기 듣기','seek-main'),action('2장 마무리','skip-vote','',true))}`;
+  if(panel.kind==='depth-risk')return `${head('개발 기록 · 게임 확률','차도 사고 확률')}
+    <table class="depth-risk-table"><thead><tr><th>노출</th><th>이전 0.8초 재추첨</th><th>새 노출당</th></tr></thead><tbody>${roadRiskRows.map(row=>`<tr>${row.map(item=>`<td>${item}</td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p>대부분은 급정거·경적. 충돌 뒤 경상·중상·드문 최악 결과로 나뉘어요.</p>
+    <p>게임용 수치예요. 같은 노출에서는 한 번 뽑은 값을 써요.</p>`;
+  if(panel.kind==='depth-death')return `${head('3년 뒤 내 폰','기록의 끝',false)}<div class="depth-phone-out" aria-hidden="true"></div>
+    <p>화면이 꺼졌어요. 오늘 아침으로 돌아갈 수 있어요.</p>${footer(action('오늘 아침으로','rewind','',true))}`;
   if(panel.kind==='depth-decor') {
     const selected=panel.selected??'', picked=room.items.find(item=>item.id===selected);
     const grid=Array.from({length:15},(_,cell)=>{
@@ -28,7 +97,7 @@ export function depthOverlay(state,panel,ui) {
       <div class="room-tools">${Object.entries(roomFurniture).map(([id,row])=>action(`${row.label} · ${row.cost.toLocaleString('ko-KR')}원`,'buy',id)).join('')}</div></details>
       <p class="depth-feedback" role="status">${esc(panel.message??(selected?'가구를 놓을 칸을 골라요.':'가구나 빈 칸을 눌러 배치해요.'))}</p>`;
   }
-  if(panel.kind==='depth-day')return `${head(roomLabel(state.personal),`${day}일차 · ${dayParts[time]}`)}
+  if(panel.kind==='depth-day')return `${head(roomLabel(state.personal),`${day}일차 · ${dayParts[Math.min(3,time)]}`)}
     <div class="depth-clock">${dayParts.map((part,i)=>`<span data-current="${time===i}">${part}</span>`).join('')}</div>
     <label class="depth-energy">체력 <progress value="${energy}" max="100">${energy}</progress></label>
     ${footer(action('잠깐 쉬기','rest'),action('침대에서 하루 끝내기','sleep','',true))}`;
@@ -37,8 +106,9 @@ export function depthOverlay(state,panel,ui) {
     const q=chapterTwo.quests;
     const storyLine=(name,line)=>`<article><b>${esc(name)}</b><p>${esc(line)}</p></article>`;
     const topics={
-      gaps:()=>[storyLine('익명 · 캠퍼스',q[1].twist.rumor),
-        storyLine('익명 · 자취',rentCheckContent.reversal.rumor[1]),
+      gaps:()=>[storyLine('익명 · 캠퍼스',q[1].twist.rumor)+(state.chapterTwo?action('근로계약서 현실 카드','school-card','labor_contract'):''),
+        storyLine('익명 · 자취',rentCheckContent.reversal.rumor[1])+action('청년월세 글을 단서로','clue','rent:internet'),
+        storyLine('익명 · 문화 생활','나이는 상관없다는 댓글을 봤어요.')+action('문화패스 글을 단서로','clue','culture:internet'),
         storyLine('새 답글',story.mystery.calendar_hint)].join(''),
       work:()=>[storyLine('모퉁이 편의점',q[0].boss_line),storyLine('주운 전단 · 확인 필요',chapterTwo.street_events.list[0].text)].join(''),
       market:()=>`<div class="room-tools">${Object.entries(roomFurniture).map(([id,row])=>action(row.label,'market-buy',id)).join('')}</div>`,

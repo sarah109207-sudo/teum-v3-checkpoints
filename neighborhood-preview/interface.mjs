@@ -10,6 +10,7 @@ import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { today } from './story-state.mjs';
 import { depthOverlay } from './depth-ui.mjs';
+import { cardFreshness, schoolCards } from './school-cards.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -31,7 +32,7 @@ function readManWon(value) {
   const digits=value.replaceAll(',','');
   return digits ? BigInt(digits) : null;
 }
-const outcomeClass = result => result === '맞음' ? 'eligible' : result === '지금은 아님' ? 'ineligible' : 'review';
+const outcomeClass = result => result === '맞음' ? 'eligible' : ['지금은 아님','이번 학기 불가','올해 끝남'].includes(result) ? 'ineligible' : 'review';
 
 export function dialogueLines(source, personal) {
   return source.flatMap(([id, value]) => {
@@ -101,13 +102,18 @@ function cardPanel(state, panel) {
   const pm=panel.id==='pm';
   const scholarship=panel.id==='national_scholarship';
   const second=Object.hasOwn(chapterTwoCards,panel.id);
+  const school=Object.hasOwn(schoolCards,panel.id);
+  const freshness=cardFreshness(panel.id,card);
   const current=scholarship&&scholarshipOpen();
-  const reason=rent||pm||scholarship||second ? verdict.line : card.vr;
+  const reason=rent||pm||scholarship||second||school ? verdict.line : card.vr;
   const next=rent ? verdict.next : scholarship&&!current ? '다음 모집 공지를 확인해요.' : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
   const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
+    ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
+    ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
+    ${freshness.ended?'<p class="card-timing">올해 끝남</p>':''}
     ${second&&card.status==='debate'?voteStatus(esc(card.asof),today()):''}
     ${second&&card.status==='closed'?'<p class="card-timing">현재 모집 종료</p>':''}
     ${scholarship ? `<p class="now-badge">${current?story.quest_links.national_scholarship.real_world_badge.replace(' (카드의 기간 안일 때만)',''):'신청 기간을 확인해요'}</p>` : ''}
@@ -183,7 +189,7 @@ function phone(state, panel) {
   const tab = panel.tab;
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
-  if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${button('평행우주 인터넷','depth-internet')}${button('하루 4칸','depth-day')}`);
+  if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${button('퀘스트 목록','depth-log')}${button('평행우주 인터넷','depth-internet')}${button('하루 4칸','depth-day')}${button('개발용 사고 확률','depth-risk')}`);
   else if (tab === 'dex') content = `<div class="phone-list">${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -255,12 +261,13 @@ export function overlayContent(state, panel, map) {
   if (kind==='glitch') return glitchView(state,panel.event);
   if (kind==='blackout') return '<h2 id="panel-title" class="sr-only">잠시 후</h2>';
   if (kind==='hospital') return `${head('사고 이후 · 게임 기록','병원 침대에서 깨어났다',false)}
-    ${wardView()}<div class="patrol-ledger ward-ledger"><div><span>흐른 게임 시간</span><b>${state.mobility.hospital.hours===24?'하루':'반나절'}</b></div><div><span>게임 치료비</span><b>−${won(state.mobility.hospital.cost)}</b></div></div>
+    ${wardView()}<div class="patrol-ledger ward-ledger"><div><span>흐른 게임 시간</span><b>${state.mobility.hospital.hours===720?'한 달':state.mobility.hospital.hours===24?'하루':'반나절'}</b></div><div><span>게임 치료비</span><b>−${won(state.mobility.hospital.cost)}</b></div></div>
     ${footer(button('3년 뒤 기록 확인','leave-hospital','',true))}`;
   if (kind==='incident') return `${head('인도 주행 · 부딪힘','내가 가해자',false)}<p>킥보드를 세우고 넘어진 주민에게 다가갔다.</p><div class="transport-picks">${button('사과하고 다친 곳 확인','settle-incident','apology',true)}${button('사과하고 합의하기 · '+won(settlementCost),'settle-incident','agreement')}</div>`;
   if (kind==='incident-result') return `${head('방금 일어난 일',panel.agreement?'사과하고 합의했다':'사과하고 상태를 살폈다')}<p>${panel.agreement?'게임 잔액에서 합의금이 나갔다.':'주민의 상태를 확인하고, 길가에서 함께 잠시 쉬었다.'}</p>${footer(button('걸어서 돌아가기','close','',true))}`;
   if (kind==='scholarship') return `${head('학생회관 게시판','다음 학기에도 학교 다녀?')}<p>재학 여부를 확인하고 국가장학금 공지를 도감에 담아요.</p>
-    <div class="transport-picks">${button('다녀요','scholarship-answer','yes',true)}${button('휴학 예정이에요','scholarship-answer','leave')}${button('아직 몰라요','scholarship-answer','unknown')}</div>`;
+    <div class="transport-picks">${button('다녀요','scholarship-answer','yes',true)}${button('휴학 예정이에요','scholarship-answer','leave')}${button('아직 몰라요','scholarship-answer','unknown')}</div>
+    ${footer(button('1차 신청했어요','depth-national','applied'),button('신청 놓쳤어요','depth-national','missed'))}`;
   if (kind==='department') return `${head('행정관 앞','내 단과대가 어디였지?')}<div class="map-options">
     ${departments.map(([id,label])=>button(id==='모름'?'모름 · 행정관에서 묻기':label,'department',id)).join('')}</div>`;
   if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>

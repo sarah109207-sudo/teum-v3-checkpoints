@@ -88,6 +88,7 @@ export function futurePanel(state,section='lock') {
   const chapter=state.chapterTwo;
   if(section==='memo')return `<article class="future-paper"><b>${story.opening.memo.title}</b><p>${story.opening.memo.text}</p>${state.story.endingBeat>=1?`<p>${story.chapter_end.beats[1].text.split("'")[1]}</p>`:''}
     ${chapter?.photo?`<p>${chapterTwo.quests[3].mystery_reveal.beats[1].text}</p>`:''}
+    ${(state.depth?.failures??[]).map(line=>`<p>원래 기록 · ${line}</p>`).join('')}
     ${chapter?.ending>=2?`<p>${chapterTwo.chapter_end.beats[2].text.split("'")[1]}</p>`:''}</article>`;
   if(section==='gallery')return `<article class="future-paper"><b>${chapter?.photo==='trip'?'다시 채워진 계절':'기록이 없는 계절'}</b>
     ${chapter?.photo==='trip'?mysteryPhoto(true):`<p>${story.mystery.gallery_gap}</p><div class="blank-pictures"><i>2027 여름</i><i>2027 겨울</i><i>2028 봄</i></div>`}

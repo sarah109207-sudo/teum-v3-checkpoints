@@ -74,6 +74,9 @@ export function advanceChapterTwo(state,action,value) {
     case 'job':
       if(data.phase!=='job'||value!=='accept')return state;
       return progress(state,'contract-rumor',{latest:job.id,day:1});
+    case 'school-commute':
+      if(data.phase!=='job')return state;
+      return progress(state,'commute',{day:3,purpose:value==='work'?'work':'school',method:null});
     case 'rumor':
       return data.phase==='contract-rumor' ? progress(state,'contract') : state;
     case 'contract':
@@ -122,6 +125,8 @@ export function advanceChapterTwo(state,action,value) {
           progress(state,'complete',{chapter3:true,ending:narrative.chapter_end.beats.length-1}) : withTwo(state,{ending});
       }
       return state;
+    case 'skip-vote':
+      return data.phase==='party' ? progress(state,'ending',{ending:0}) : state;
     case 'work':
       return data.workExp ? state : withTwo(discover(state,'work_experience'),{workExp:true});
     default:return state;
@@ -145,13 +150,18 @@ export function startCommuteAccident(state,method,road=false) {
   const variant=commuteVariant(state,method,road), license=scooter?state.personal.license:null;
   const helmet=scooter?!!mobility.ride.helmet:null, unlicensed=scooter&&!validLicense(license);
   const registered=sejongAddress(state);
+  const school=state.chapterTwo.purpose==='school';
   const required={
     bus:['commute_injury',...(registered?['sejong_citizen_insurance']:[])],
     walk_road:['pedestrian'],walk_hitrun:['gov_guarantee'],scooter_ok:['commute_injury'],
     scooter_bad:unlicensed?['none']:['commute_injury'],
   }[variant];
+  if(school&&required.includes('commute_injury')) {
+    required.splice(required.indexOf('commute_injury'),1);
+    if(!required.length)required.push('none');
+  }
   const stay=scooter&&!helmet?24:12;
-  const accident={variant,method,helmet,license,unlicensed,registered,required,picked:[],hours:stay,paid:null,correct:null};
+  const accident={variant,method,helmet,license,unlicensed,registered,required,picked:[],hours:stay,paid:null,correct:null,school};
   const updated=cash(state,-treatmentCost);
   const recorded={...updated,mobility:{...mobility,ride:null,crashes:mobility.crashes+1,hours:mobility.hours+stay,
     safeStreak:scooter?0:mobility.safeStreak,
@@ -172,7 +182,7 @@ function finishAccident(state) {
   const correct=accident.required.length===accident.picked.length&&accident.required.every(id=>accident.picked.includes(id));
   // Game balance only. The citizen plan is a findable condition, not a source
   // of reimbursement for a wrist injury in the bus example.
-  const paid=!correct||accident.required.includes('none') ? 0 :
+  const paid=!correct||accident.required.includes('none')||accident.school&&accident.variant==='bus' ? 0 :
     accident.variant==='walk_road' ? Math.floor(treatmentCost/2) : treatmentCost;
   const photo=safeHistory(state)?'trip':'gap';
   return progress(discover(cash(state,paid),...insuranceIds),'mystery',{
@@ -249,7 +259,7 @@ export function chapterTwoVerdict(state,id) {
   if(id==='sejong_citizen_insurance')return (accident?.registered??sejongAddress(state))?
     match('세종 주민등록 확인. 보장 항목은 아래에서 확인해요.'):miss('세종 주민등록 기록이 없어요.');
   if(!accident)return unknown('사고 상황을 알면 확인할 수 있어요.');
-  if(id==='commute_injury')return accident.unlicensed?miss('이 게임 장면은 무면허 운전이 사고 원인이에요.'):
+  if(id==='commute_injury')return accident.school?miss('이 장면의 이동은 등교예요.'):accident.unlicensed?miss('이 게임 장면은 무면허 운전이 사고 원인이에요.'):
     match('알바로 출근하던 길이에요. 실제 보상은 공단 심사에서 정해져요.');
   if(id==='pedestrian')return accident.variant==='walk_road'?match('상대 차량이 확인됐어요. 차도 보행 과실을 반영해요.'):miss('확인된 상대 차량에 부딪힌 장면이 아니에요.');
   return accident.variant==='walk_hitrun'?match('차가 사람을 치고 현장을 떠났어요.'):miss('뺑소니나 무보험 차량이 등장하는 장면이 아니에요.');
