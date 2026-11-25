@@ -340,7 +340,7 @@ export function osmStreetScene() {
     return {faded:obscured.size,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
-  scene.userData.update=(x,z,radius,delta,occupied,pedestrian)=>{
+  scene.userData.update=(x,z,radius,delta,occupied,pedestrian,rider)=>{
     if(Math.max(Math.abs(land.position.x-x),Math.abs(land.position.z-z))>240)land.position.set(x,-.047,z);
     if(Math.hypot(x-lastX,z-lastZ)>5||radius!==lastRadius) {
       lastX=x;lastZ=z;lastRadius=radius;
@@ -386,7 +386,7 @@ export function osmStreetScene() {
         }
       }
     }
-    const trafficState=moveTraffic(x,z,delta,occupied,pedestrian);
+    const trafficState=moveTraffic(x,z,delta,occupied,pedestrian,rider);
     sun.position.set(x-10,18,z+12);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();
     return trafficState;
   };

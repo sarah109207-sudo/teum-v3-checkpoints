@@ -5,7 +5,7 @@ import { byPlace } from './town.mjs';
 import { onStreetNetwork, rightLane } from './street-access.mjs';
 import { registerFlowerbed } from './terrain.mjs';
 import { crossings, crossingGates, yieldDistance } from './crossings.mjs';
-import { followRoute, routeMeasure } from './street-motion.mjs';
+import { followRoute, routeMeasure, trafficContact } from './street-motion.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
 const canopy=['#8ca575','#93ac7c','#a5b37d','#819f77','#a5aa70'];
@@ -168,8 +168,8 @@ export function traffic(scene) {
     vehicles.push({id,rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth,halfLength:bus ? 1.19 : .80,
       distance:Math.max(0,start),direction:1,laneGates});
   }
-  return (x,z,delta,occupied,pedestrian)=>{
-    let near=null;
+  return (x,z,delta,occupied,pedestrian,rider)=>{
+    let near=null,riderHit=null;
     const yielding=[];
     for(const vehicle of vehicles) {
       const {id,rig,road,speed,halfWidth,halfLength,laneGates}=vehicle;
@@ -195,7 +195,9 @@ export function traffic(scene) {
       rig.rotation.x=braking ? .045 : 0;
       if (rig.visible&&waiting) yielding.push(id);
       if ((!waiting||braking)&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade,braking};
+      if(rider&&rider.grade===road.grade&&separation<5&&!riderHit&&
+        trafficContact(rider,lane,{...car,dx:p.dx,dz:p.dz},halfWidth,halfLength))riderHit=id;
     }
-    return {near,yielding};
+    return {near,yielding,riderHit};
   };
 }

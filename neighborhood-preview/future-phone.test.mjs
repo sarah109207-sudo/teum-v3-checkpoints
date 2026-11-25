@@ -5,7 +5,6 @@ import { acceptHelmetTask, checkRoadRisk, collectHelmet, encounterPatrol, hireSc
   roadAccident, scooterContact, settleIncident, settlementCost, treatmentCost } from './mobility.mjs';
 import { futureStory, recordScholarship, scholarshipOpen, scholarshipVerdict, threeYearsLater } from './story-state.mjs';
 import { campusBuildings, campusLocations, professorPlace } from './town.mjs';
-import { chance } from '../simulation/rules.mjs';
 import { crossings } from './crossings.mjs';
 import { scooterSurface, streetAt } from './street-access.mjs';
 
@@ -38,15 +37,16 @@ test('scholarship discoverability separates the verified application window from
 });
 
 test('a licensed, helmeted rider can still be assessed 30,000 on either pedestrian surface',()=>{
+  const camera=[{pose:{id:'home',kind:'foot',x:4,z:-96,y:.083,grade:0,dx:1,dz:0}}];
+  const target={x:10,z:-96,y:.083,grade:0};
   for (const surface of ['sidewalk','crossing']) {
-    const seed=Array.from({length:80},(_,i)=>i).find(i=>chance(i,'patrol/home/'+surface+'/0')<.38);
-    const state=hireScooter(collectHelmet(acceptHelmetTask(start(seed,{license:'원동기'}))),true);
-    assert.equal(encounterPatrol(state,'home','road'),state);
-    const stopped=passed(encounterPatrol(state,'home',surface));
+    const state=hireScooter(collectHelmet(acceptHelmetTask(start(2,{license:'원동기'}))),true);
+    assert.equal(encounterPatrol(state,camera,target,'road'),state);
+    const stopped=passed(encounterPatrol(state,camera,target,surface));
     assert.equal(stopped.mobility.notice.total,30000);
     assert.equal(stopped.mobility.notice.zone,surface);
     assert.equal(stopped.brain.money.balance,state.brain.money.balance-30000);
-    assert.equal(encounterPatrol(stopped,'home',surface),stopped);
+    assert.equal(encounterPatrol(stopped,camera,target,surface),stopped);
   }
 });
 

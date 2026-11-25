@@ -84,13 +84,13 @@ try {
   }
   results.namedBuildings=['학술정보원','석원경상관']; console.log('Campus names checked on scene and map');
 
-  const equipped=collectHelmet(acceptHelmetTask(state('street',[-33.95,-51.674761783],1,{license:'원동기'})));
+  const equipped=collectHelmet(acceptHelmetTask(state('street',[19.25,-90.75],21,{license:'원동기'})));
   const patrol=await open(hireScooter(equipped,true));
   await cityReady(patrol);
   assert.equal(await patrol.locator('#preview').getAttribute('data-street-surface'),'road');
-  await patrol.keyboard.down('ArrowRight');
+  await patrol.keyboard.down('ArrowLeft');
   await patrol.locator('#overlays[data-kind="patrol"]').waitFor();
-  await patrol.keyboard.up('ArrowRight');
+  await patrol.keyboard.up('ArrowLeft');
   const stopped=await saved(patrol);
   assert.equal(stopped.mobility.notice.total,30000);
   assert.equal(stopped.mobility.notice.zone,'sidewalk');

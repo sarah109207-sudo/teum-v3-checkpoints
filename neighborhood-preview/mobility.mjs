@@ -2,6 +2,7 @@ import source from './teum-card-pm.json' with {type:'json'};
 import { distance, osm, pathBetween, vehiclePoint, walkPoint } from './osm-navigation.mjs';
 import { byPlace } from './town.mjs';
 import { chance } from '../simulation/rules.mjs';
+import { observingPatrol } from './patrol.mjs';
 
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
@@ -9,11 +10,10 @@ export const busFare=1200; // Fictional game fare.
 export const busSpeed=18;
 export const scooterSpeedMultiplier=2;
 export const safeRideExp=8;
-export const patrolRange=5.6;
+export const safeStreakRides=3, safeStreakExp=12;
 export const pavementFine=30000;
 export const treatmentCost=28000;
 export const settlementCost=18000;
-const patrolChance=.38;
 const feeNames={무면허:'무면허',안전모_미착용:'안전모 미착용'};
 export const normalizeLicense=value=>licenseOptions.includes(value) ? value : '모름';
 
@@ -58,8 +58,9 @@ export function busRoute(from,to) {
   return path.length ? [start.road,...path] : [];
 }
 
-export const newMobility=()=>({helmet:false,helmetTask:false,licenseAsked:false,safeRewarded:false,
-  ride:null,notice:null,encounters:0,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0});
+export const newMobility=()=>({helmet:false,helmetTask:false,licenseAsked:false,safeRewarded:false,safeStreak:0,
+  ride:null,notice:null,patrol:null,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0,
+  accidentHistory:[]});
 export const restoreMobility=saved=>({...newMobility(),...saved});
 const withMobility=(state,patch)=>({...state,mobility:{...state.mobility,...patch}});
 
@@ -85,16 +86,21 @@ export function collectHelmet(state) {
 export function hireScooter(state,helmet) {
   const m=state.mobility;
   if (m.ride||m.notice||normalizeLicense(state.personal.license)==='모름'||(helmet&&!m.helmet)) return state;
-  return {...withMobility(state,{ride:{type:'scooter',helmet,seen:[],distance:0,unsafe:false},
+  return {...withMobility(state,{ride:{type:'scooter',helmet,distance:0,unsafe:false},
     helmetHook:!helmet&&state.mobility.helmetHook===null ? 'pending' : state.mobility.helmetHook}),
     cards:state.cards.includes('pm') ? state.cards : [...state.cards,'pm']};
 }
 
 export function leaveScooter(state) {
-  const {ride,safeRewarded}=state.mobility;
+  const {ride,safeRewarded,safeStreak}=state.mobility;
   if (ride?.type!=='scooter') return state;
-  const reward=!safeRewarded&&!ride.unsafe&&ride.helmet&&pmVerdict(state).outcome==='맞음'&&ride.distance>=8;
-  return withMobility({...state,exp:state.exp+(reward?safeRideExp:0)},{ride:null,safeRewarded:safeRewarded||reward});
+  const safe=!ride.unsafe&&ride.helmet&&pmVerdict(state).outcome==='맞음';
+  const counted=safe&&ride.distance>=8;
+  const streak=safe ? safeStreak+Number(counted) : 0;
+  const first=counted&&!safeRewarded;
+  const bonus=counted&&streak%safeStreakRides===0 ? safeStreakExp : 0;
+  return withMobility({...state,exp:state.exp+(first?safeRideExp:0)+bonus},
+    {ride:null,safeRewarded:safeRewarded||first,safeStreak:streak});
 }
 
 export function boardBus(state,from,to) {
@@ -106,23 +112,22 @@ export function alightBus(state) {
   return state.mobility.ride?.type==='bus' ? withMobility(state,{ride:null}) : state;
 }
 
-// Each patrol checks the equipment and the surface violations once per ride.
-export function encounterPatrol(state,patrolId,surface='road') {
-  const {ride,encounters}=state.mobility;
+export function encounterPatrol(state,patrols,target,surface='road') {
+  const {ride}=state.mobility;
   if (ride?.type!=='scooter') return state;
   const zone=surface==='sidewalk'||surface==='crossing' ? surface : '';
-  const pass=zone ? `${patrolId}/${zone}` : patrolId;
-  if (ride.seen.includes(pass)) return state;
+  if(ride.helmet&&!zone)return state;
+  const officer=observingPatrol(patrols,target);
+  if(!officer)return state;
   const failures=[];
-  if (state.personal.license==='없음') failures.push('무면허');
   if (!ride.helmet) failures.push('안전모_미착용');
-  if (!failures.length&&!zone) return state;
-  const next=withMobility(state,{ride:{...ride,seen:[...ride.seen,pass]},encounters:encounters+1});
-  if (chance(state.brain.seed,`patrol/${pass}/${encounters}`)>=patrolChance) return next;
   const items=failures.map(id=>({label:feeNames[id],amount:source.단속_범칙금[id]}));
   if (zone) items.push({label:zone==='crossing'?'횡단보도 탑승 주행':'보도 주행',amount:pavementFine});
+  const license=normalizeLicense(state.personal.license);
+  if(license==='없음')items.push({label:feeNames.무면허,amount:source.단속_범칙금.무면허});
   const total=items.reduce((sum,item)=>sum+item.amount,0);
-  return withMobility(pay(next,total),{ride:null,notice:{items,total,zone}});
+  return withMobility(pay(state,total),{ride:null,safeStreak:0,
+    notice:{items,total,zone,license,officer:{id:officer.id,kind:officer.kind}}});
 }
 
 export const acknowledgePatrol=state=>withMobility(state,{notice:null});
@@ -136,14 +141,26 @@ export function checkRoadRisk(state,seconds,major) {
 
 export function roadAccident(state,recovery) {
   if (state.mobility.hospital) return state;
-  const {hours,crashes}=state.mobility;
-  return withMobility(pay(state,treatmentCost),{ride:null,hours:hours+12,crashes:crashes+1,hospital:{recovery,cost:treatmentCost}});
+  const {hours,crashes,ride}=state.mobility;
+  const scooter=ride?.type==='scooter';
+  const stay=scooter&&!ride.helmet ? 24 : 12;
+  const record=accidentRecord(state,scooter?'scooter-traffic':'walking-traffic',stay);
+  return withMobility(pay(state,treatmentCost),{ride:null,hours:hours+stay,crashes:crashes+1,
+    safeStreak:scooter?0:state.mobility.safeStreak,
+    accidentHistory:[...state.mobility.accidentHistory,record],hospital:{recovery,cost:treatmentCost,hours:stay}});
 }
 export const leaveHospital=state=>withMobility(state,{hospital:null});
 
+function accidentRecord(state,kind,stay) {
+  const ride=state.mobility.ride, mounted=ride?.type==='scooter';
+  return {kind,helmet:mounted ? ride.helmet : null,license:mounted ? state.personal.license : null,
+    unlicensed:mounted&&state.personal.license==='없음',hours:stay,atHour:state.mobility.hours};
+}
+
 export function scooterContact(state) {
   if (state.mobility.ride?.type!=='scooter'||state.mobility.incident) return state;
-  return withMobility(state,{ride:null,incident:{kind:'pedestrian'}});
+  return withMobility(state,{ride:null,incident:{kind:'pedestrian'},safeStreak:0,
+    accidentHistory:[...state.mobility.accidentHistory,accidentRecord(state,'scooter-pedestrian',0)]});
 }
 export function settleIncident(state,agreement) {
   if (!state.mobility.incident) return state;

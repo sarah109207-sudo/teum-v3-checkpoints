@@ -20,6 +20,23 @@ export function followRoute(route,travel) {
   return {x:from[0]+(to[0]-from[0])*q,z:from[1]+(to[1]-from[1])*q,dx,dz};
 }
 
+// Relative movement through the vehicle's footprint detects contact between frames.
+export function trafficContact(rider,previous,current,halfWidth,halfLength) {
+  let enter=0,exit=1;
+  for(const [dx,dz,radius] of [[current.dx,current.dz,halfLength+.17],[current.dz,-current.dx,halfWidth+.16]]){
+    const a=(rider.from.x-previous.x)*dx+(rider.from.z-previous.z)*dz;
+    const b=(rider.x-current.x)*dx+(rider.z-current.z)*dz, step=b-a;
+    if(Math.abs(step)<1e-8) {
+      if(Math.abs(a)>radius)return false;
+      continue;
+    }
+    const low=(-radius-a)/step,high=(radius-a)/step;
+    enter=Math.max(enter,Math.min(low,high));exit=Math.min(exit,Math.max(low,high));
+    if(enter>exit)return false;
+  }
+  return true;
+}
+
 export const personGap=.70;
 const point=({x,z})=>[x,z];
 const allowed=(x,z)=>streetAt(x,z).pedestrian;

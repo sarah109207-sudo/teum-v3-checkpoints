@@ -13,7 +13,9 @@ import { onSegment } from './osm-navigation.mjs';
 import { drawBase } from './osm-map.mjs';
 import { createMobilityProps, scooter } from './mobility-scene.mjs';
 import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, busSpeed, busStops, checkRoadRisk, collectHelmet, encounterPatrol,
-  hireScooter, leaveHospital, leaveScooter, patrolRange, roadAccident, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
+  hireScooter, leaveHospital, leaveScooter, roadAccident, safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
+import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
+import { distantSiren, patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, groundHeight, insidePlaces, places, points, professorPlace, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { answerRentQuestion, cards, choiceDialogue, chooseJob, cleared, complete, confirmRentNotice, currentQuest, defaultProfile, level,
@@ -80,15 +82,8 @@ for (const [index, actor] of ambient.entries()) {
   actor.model.root.scale.setScalar(index ? .83 : .87);
   actor.model.root.traverse(part=>{if(part.isMesh)part.castShadow=false;});
 }
-const patrols=scooterRacks.map((rack,index)=>{
-  const route=routeMeasure(pedestrianRun([rack.x,rack.z],[rack.x+[-4,4,-7,3][index],rack.z+[-2,-9,10,-12][index]]));
-  const model=createAvatar(street,{coat:'#678497',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#445666'});
-  model.root.scale.setScalar(.9);
-  const patrol={id:rack.id,route,model,anchor:rack,speed:1.07};
-  patrol.track=initializeWalker(patrol,index);
-  return patrol;
-});
-const walkers=[...patrols,...ambient];
+let patrols=[],policeModels;
+const siren=distantSiren();
 const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
 let game, renderer, player, playerScooter, busTrip, pendingMount, busYielding=false;
@@ -144,6 +139,7 @@ try {
   if (raw) game=readSave(raw);
 } catch { /* Unreadable or disabled storage can start a new session. */ }
 if (game) {
+  initializePatrols();
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
   view=place?'inside':'overhead';
   const [x,z]=game.position;
@@ -201,7 +197,8 @@ function toggleFPS() {
 
 function save() {
   if (!game) return;
-  game={...game,place:place || 'street',position:[position.x,position.z],meters};
+  game={...game,place:place || 'street',position:[position.x,position.z],meters,
+    mobility:{...game.mobility,patrol:patrolSnapshot(patrols)}};
   try { localStorage.setItem(key,writeSave(game)); } catch { /* Privacy modes may disallow storage. */ }
 }
 
@@ -460,7 +457,8 @@ function finishRide(type) {
   } else {
     const exp=game.exp;
     game=leaveScooter(game);
-    if (exp<game.exp) setPanel({kind:'safe-ride'});
+    const gained=game.exp-exp;
+    if (gained) setPanel({kind:'safe-ride',gained,streak:gained>=safeStreakExp?game.mobility.safeStreak:0});
   }
   save();hud();updateGuide();
 }
@@ -632,13 +630,15 @@ function watchRoad(near,t) {
     nextRisk=t+800;
     const outcome=checkRoadRisk(game,roadSeconds,['primary','secondary','tertiary'].includes(street.roadKind));
     game=outcome.state;save();
-    if(outcome.accident) {
-      const safe=sidewalkPoint(position.x,position.z,12,true)??{x:byPlace.home.doorX,z:byPlace.home.doorZ};
-      game=roadAccident(game,[safe.x,safe.z]);save();
-      setPanel({kind:'blackout'});
-      openingTimer=setTimeout(()=>setPanel({kind:'hospital'}),1000);
-    }
+    if(outcome.accident)startTrafficAccident();
   }
+}
+
+function startTrafficAccident() {
+  const safe=sidewalkPoint(position.x,position.z,12,true)??{x:byPlace.home.doorX,z:byPlace.home.doorZ};
+  game=roadAccident(game,[safe.x,safe.z]);save();
+  setPanel({kind:'blackout'});
+  openingTimer=setTimeout(()=>setPanel({kind:'hospital'}),1000);
 }
 
 function revealKey(id) {
@@ -881,16 +881,16 @@ function stride(delta) {
 }
 
 function pedestrianTraffic(delta) {
-  const fixed=permanentStreet;
-  for (const person of walkers) {
-    person.visible=where(person.anchor,position.x,position.z)<35;
-    person.paused=!!panel&&patrols.includes(person);
-  }
-  moveWalkers(walkers,delta,fixed);
+  const officers=patrols.filter(patrol=>patrol.spec.kind==='foot').map(patrol=>patrol.pose);
+  const fixed=[...permanentStreet,...officers];
+  for (const person of ambient) person.visible=where(person.anchor,position.x,position.z)<35;
+  moveWalkers(ambient,delta,fixed);
   const pedestrians=[...fixed];
   if (!rideType()) pedestrians.push(position);
-  for (const person of walkers) if (person.visible&&person.track?.pose) pedestrians.push(person.track.pose);
-  return occupiedCrossings(pedestrians.map(p=>({x:p.x,z:p.z,grade:groundHeight(p.x,p.z)>.36 ? 1 : 0})));
+  for (const person of ambient) if (person.visible&&person.track?.pose) pedestrians.push(person.track.pose);
+  const occupied=occupiedCrossings(pedestrians.map(p=>({x:p.x,z:p.z,grade:groundHeight(p.x,p.z)>.36 ? 1 : 0})));
+  if(!panel&&!document.hidden)advancePatrols(patrols,delta,occupied,pedestrians.filter(person=>!officers.includes(person)));
+  return occupied;
 }
 
 function residentContact(a,b) {
@@ -926,31 +926,31 @@ function animateResidents(delta,elapsed) {
 }
 
 function checkPatrol(type) {
-  for (const patrol of patrols) {
-    const at=patrol.track?.pose;
-    if(!at||where(at,position.x,position.z)>=patrolRange)continue;
-    const next=encounterPatrol(game,patrol.id,type);
-    if(next===game)continue;
-    game=next;save();
-    if(game.mobility.notice) {
-      hud();setPanel({kind:'patrol'});
-      return;
-    }
-  }
+  const target={x:position.x,z:position.z,y:position.y,grade:streetAt(position.x,position.z).roadGrade};
+  const next=encounterPatrol(game,patrols,target,type);
+  if(next===game)return;
+  game=next;save();hud();setPanel({kind:'patrol'});
+}
+
+function initializePatrols() {
+  patrols=createPatrols(game.brain.seed,game.mobility.patrol);
+  policeModels??=patrolModels(street,patrols);
 }
 
 function animatePatrol(delta,elapsed) {
+  let closest=Infinity;
   for (const patrol of patrols) {
-    const at=patrol.track?.pose;
-    const dist=at ? where(at,position.x,position.z) : Infinity;
-    patrol.model.root.visible=dist<25;
-    if (patrol.model.root.visible) {
-      const {x,z,dx,dz}=at;
-      patrol.model.root.position.set(x,groundHeight(x,z),z);
-      patrol.model.root.rotation.y=Math.atan2(dx,dz);
-      patrol.model.animate(delta,elapsed,patrol.track.moving);
+    const at=patrol.pose, model=policeModels.get(at.id);
+    const dist=where(at,position.x,position.z);
+    if(at.kind==='car')closest=Math.min(closest,dist);
+    model.root.visible=dist<29;
+    if (model.root.visible) {
+      model.root.position.set(at.x,at.y,at.z);
+      model.root.rotation.y=Math.atan2(at.dx,at.dz);
+      model.animate?.(delta,elapsed,at.moving);
     }
   }
+  siren.update(audioContext,document.hidden?Infinity:closest,elapsed*1000);
 }
 
 function tick(t) {
@@ -969,6 +969,7 @@ function tick(t) {
   if (frozen) { requestAnimationFrame(tick); return; }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const steps=Math.max(1,Math.ceil(delta/.05));
+  const before={x:position.x,z:position.z};
   moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
@@ -993,8 +994,11 @@ function tick(t) {
       qualityRadius=reducedDetail?34:48;
       nextQuality=t+1500;
     }
+    const rider=rideType()==='scooter'&&!panel ? {from:before,x:position.x,z:position.z,grade:streetAt(position.x,position.z).roadGrade} : null;
     const traffic=street.userData.update(position.x,position.z,qualityRadius,delta,occupied,
-      roadOccupant?.type==='road' ? {x:position.x,z:position.z,grade:roadOccupant.roadGrade,seconds:roadSeconds} : null);
+      roadOccupant?.type==='road' ? {x:position.x,z:position.z,grade:roadOccupant.roadGrade,seconds:roadSeconds} : null,rider);
+    if(traffic.riderHit&&t>recoveryUntil)startTrafficAccident();
+    else if(rider&&!moving)checkPatrol('road');
     trafficNear=traffic.near;
     root.dataset.yielding=traffic.yielding.concat(busYielding?['ride-bus']:[]).join(' ');
     mobilityProps.nearby(position.x,position.z);
@@ -1018,7 +1022,7 @@ function tick(t) {
     groundEffects.update(delta);
     if ((mounted||ridingBus)&&t>nextRideSave) {save();nextRideSave=t+1700;}
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
-  }
+  } else siren.update(audioContext,Infinity,t);
   watchRoad(trafficNear,t);
   for (const [id, model] of avatars) if ((id==='prof'?professorPlace(game?.personal):points[id].place)===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
@@ -1213,6 +1217,7 @@ sheet.addEventListener('submit',event=>{
   event.preventDefault();
   const date=today();
   game=startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date});
+  initializePatrols();
   addPlayer(game.personal);save();hud();updateGuide();showOpening();
 });
 

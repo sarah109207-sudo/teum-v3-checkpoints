@@ -2,7 +2,7 @@ import { ageVerdict, alternateRoute, cards, cardVerdict, defaultProfile, futureO
 import { byPlace, places, campusBuildings, campusLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
-import { busFare, busRoute, busStops, licenseOptions, safeRideExp, scooterRacks, settlementCost } from './mobility.mjs';
+import { busFare, busRoute, busStops, licenseOptions, scooterRacks, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, futurePanel, glitchView, lockFace, metersPanel, openingCut } from './story-ui.mjs';
 import { nameEnding } from '../simulation/forecast.mjs';
@@ -220,12 +220,14 @@ function mobilityPanel(state,panel) {
     <div class="transport-picks">${button('안전한 선택으로 돌아가기','scooter-panel',id,true)}
       ${m.helmet&&state.personal.license==='없음' ? button('헬멧 쓰고 위반 체험','ride-helmet',id) : ''}
       ${button('그냥 타기 · 위반 체험','ride-unsafe',id)}</div>`;
-  if (kind==='patrol') return `${head('시스템 · 단속','잠깐, 안전 확인할게요',false)}
+  if (kind==='patrol') return `${head(m.notice.officer?.kind==='car'?'순찰차 · 단속':m.notice.officer?.kind==='foot'?'도보 순찰 · 단속':'시스템 · 단속','잠깐, 안전 확인할게요',false)}
+    ${m.notice.license?`<p>면허 확인 · ${m.notice.license==='없음'?'면허 없음':esc(m.notice.license)}</p>`:''}
     <div class="patrol-ledger">${m.notice.items.map(item=>`<div><span>${esc(item.label)}</span><b>−${won(item.amount)}</b></div>`).join('')}
     <div class="patrol-total"><span>게임 잔액</span><b>${won(state.brain.money.balance)}</b></div></div>
     ${m.notice.zone==='crossing'?'<p>내려서 끌고 건너요.</p>':''}
     ${footer(button('개인형 이동장치 카드 보기','patrol-read','',true))}`;
-  if (kind==='safe-ride') return `${head('안전하게 도착','헬멧까지 챙겼어요')}<p>생활 경험치 +${safeRideExp}</p>${footer(button('확인','close','',true))}`;
+  if (kind==='safe-ride') return `${head('안전하게 도착',panel.streak?`안전 주행 ${panel.streak}회 연속`:'헬멧까지 챙겼어요')}
+    <p>생활 경험치 +${panel.gained}</p>${footer(button('확인','close','',true))}`;
   return '';
 }
 
@@ -246,7 +248,7 @@ export function overlayContent(state, panel, map) {
       <path d="M55 218l39-52 35-20h93l31 19 45 53z" fill="#759697"/><path d="M81 217l35-57 22-9m139 67l-36-48-18-16" fill="none" stroke="#426d74" opacity=".52" stroke-width="3"/>
       <path d="M87 202v-53m179 55v-53" stroke="#a8aca3" stroke-width="5"/><path d="M281 61v95m-17-95h34" stroke="#718682" stroke-width="4"/>
       <rect x="263" y="64" width="18" height="31" rx="3" fill="#e4eee6"/>
-      </svg></div><div class="patrol-ledger ward-ledger"><div><span>흐른 게임 시간</span><b>반나절</b></div><div><span>게임 치료비</span><b>−${won(state.mobility.hospital.cost)}</b></div></div>
+      </svg></div><div class="patrol-ledger ward-ledger"><div><span>흐른 게임 시간</span><b>${state.mobility.hospital.hours===24?'하루':'반나절'}</b></div><div><span>게임 치료비</span><b>−${won(state.mobility.hospital.cost)}</b></div></div>
     ${footer(button('3년 뒤 기록 확인','leave-hospital','',true))}`;
   if (kind==='incident') return `${head('인도 주행 · 부딪힘','내가 가해자',false)}<p>킥보드를 세우고 넘어진 주민에게 다가갔다.</p><div class="transport-picks">${button('사과하고 다친 곳 확인','settle-incident','apology',true)}${button('사과하고 합의하기 · '+won(settlementCost),'settle-incident','agreement')}</div>`;
   if (kind==='incident-result') return `${head('방금 일어난 일',panel.agreement?'사과하고 합의했다':'사과하고 상태를 살폈다')}<p>${panel.agreement?'게임 잔액에서 합의금이 나갔다.':'주민의 상태를 확인하고, 길가에서 함께 잠시 쉬었다.'}</p>${footer(button('걸어서 돌아가기','close','',true))}`;

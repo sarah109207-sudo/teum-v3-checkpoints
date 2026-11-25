@@ -3,7 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
-import { busFare, busStops, scooterRacks } from './mobility.mjs';
+import { busFare, busStops, hireScooter, scooterRacks } from './mobility.mjs';
 import { crossings } from './crossings.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'playwright');
@@ -23,12 +23,14 @@ const mobilityShot=(page,name)=>shot(page,reviewCrossings?String(Number(name.sli
 const saved=async page=>readSave(await page.evaluate(()=>localStorage.getItem('teum.chapter1.v1')));
 const canvasReady=page=>page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.detailedBuildings)>0);
 
-async function open(at,profile,seed=1) {
+async function open(at,profile,seed=1,helmetless=false) {
   const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
   page.setDefaultTimeout(18000);
   page.on('pageerror',error=>{ errors.push(error.message);console.error(error); });
   if (at) {
-    const state={...startChapter({profile,seed,date:'2026-11-25'}),place:'street',position:[at.x,at.z]};
+    const initial=startChapter({profile,seed,date:'2026-11-25'});
+    const charged={...initial,place:'street',position:[at.x,at.z],story:{...initial.story,openingSeen:true,charged:true}};
+    const state=helmetless?hireScooter(charged,false):charged;
     await page.addInitScript(value=>{
       if (!localStorage.getItem('teum.chapter1.v1')) localStorage.setItem('teum.chapter1.v1',value);
     },writeSave(state));
@@ -130,19 +132,10 @@ try {
   results.safeExperience=safe.exp;
   await page.close();
 
-  const home=scooterRacks.find(rack=>rack.id==='home');
-  const patrol=await open(home,{license:'없음'},1);
-  await canvasReady(patrol);
-  await world(patrol,'rent-scooter');
-  await action(patrol,'unsafe-intro');
-  await action(patrol,'ride-unsafe');
-  await waitForRide(patrol,'scooter');
-  const mounted=await saved(patrol);
-  assert.equal(mounted.mobility.notice,null);
-  assert.equal(mounted.mobility.ride.distance,0);
-  await patrol.keyboard.down('ArrowLeft');
+  const patrol=await open({x:17.5,z:-89},{license:'없음'},21,true);
+  await patrol.keyboard.down('ArrowUp');
   await patrol.locator('#overlays[data-kind="patrol"]').waitFor();
-  await patrol.keyboard.up('ArrowLeft');
+  await patrol.keyboard.up('ArrowUp');
   const stopped=await saved(patrol);
   assert.equal(stopped.mobility.notice.total,120000);
   await mobilityShot(patrol,'04-patrol');console.log('Patrol deduction',stopped.mobility.notice.total);

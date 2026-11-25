@@ -98,15 +98,24 @@ function segmentWalls(a,b,local) {
   return false;
 }
 
+function solidsBetween(a,b) {
+  const shapes=new Set();
+  for(let x=Math.floor(Math.min(a[0],b[0])/cellSize);x<=Math.floor(Math.max(a[0],b[0])/cellSize);x++) {
+    for(let z=Math.floor(Math.min(a[1],b[1])/cellSize);z<=Math.floor(Math.max(a[1],b[1])/cellSize);z++) {
+      for(const shape of solids.get(x+'/'+z)??[])shapes.add(shape);
+    }
+  }
+  return shapes;
+}
+
+export function wallBetween(a,b) {
+  return segmentWalls(a,b,solidsBetween(a,b));
+}
+
 export function obstructionBetween(a,b) {
   const len=distance(a,b);
   if(len<=cellSize) {
-    const shapes=new Set();
-    for(let x=Math.floor(Math.min(a[0],b[0])/cellSize);x<=Math.floor(Math.max(a[0],b[0])/cellSize);x++) {
-      for(let z=Math.floor(Math.min(a[1],b[1])/cellSize);z<=Math.floor(Math.max(a[1],b[1])/cellSize);z++) {
-        for(const shape of solids.get(x+'/'+z)??[])shapes.add(shape);
-      }
-    }
+    const shapes=solidsBetween(a,b);
     if(!shapes.size)return '';
     if(segmentWalls(a,b,shapes))return 'wall';
   } else {
