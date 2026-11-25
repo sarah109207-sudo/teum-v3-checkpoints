@@ -11,6 +11,7 @@ import { futureStory } from './story-state.mjs';
 import { campusAction, campusLife } from './campus-life.mjs';
 import { byPlace, gamePoint, housingPlace, professorPlace, studentHall } from './town.mjs';
 import { walkingRoute } from './street-access.mjs';
+import { available, currentLesson, tutorialRecord, tutorialStart } from './tutorial.mjs';
 
 const start=()=>startChapter({date:'2026-11-25',seed:21});
 
@@ -123,4 +124,21 @@ test('club attendance is weekly, and declining a group date costs neither trust 
   const declined=campusAction(game,'dating','skip');
   assert.deepEqual(declined.depth.trust,game.depth.trust);
   assert.equal(declined.depth.time,game.depth.time);
+});
+
+test('tutorial observations advance in order, support skip and gate systems by chapter',()=>{
+  let state=tutorialStart(start());
+  assert.equal(currentLesson(state).id,'desk');
+  assert.equal(available(state,'day'),false);
+  assert.equal(tutorialRecord(state,'turned'),state);
+  for(const event of ['desk','phone-open','phone-close','door','zoomed','turned','npc','card','log','map']) {
+    state=tutorialRecord(state,event);
+  }
+  assert.equal(currentLesson(state),null);
+  assert.equal(state.depth.tutorial.step,8);
+  state=tutorialRecord(tutorialStart(state,true),'skip');
+  assert.equal(currentLesson(state),null);
+  assert.equal(state.depth.tutorial.skipped,true);
+  assert.equal(available({...state,status:{...state.status,q1:'completed',q4:'completed'}},'day'),true);
+  assert.equal(available({...state,chapterTwo:{phase:'job'}},'fullInternet'),true);
 });

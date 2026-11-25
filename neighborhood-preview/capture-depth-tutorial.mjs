@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+
+const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'playwright');
+const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
+const output=new URL('../reviews/design-depth/',import.meta.url);
+await mkdir(output,{recursive:true});
+const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+page.setDefaultTimeout(18000);
+const errors=[];
+page.on('pageerror',error=>{errors.push(error.message);console.error(error);});
+const btn=(name,value)=>page.locator(`[data-action="${name}"]${value===undefined?'':`[data-value="${value}"]`}`);
+const at=id=>page.locator(`#coach[data-lesson="${id}"]`).waitFor({state:id?'visible':'hidden'});
+const capture=(name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',output)),scale:'css',animations:'disabled'});
+const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.v1')));
+const wait=milliseconds=>page.waitForTimeout(milliseconds);
+const mainCheck=process.argv.includes('--main');
+try {
+  await page.goto(address);
+  if(mainCheck)await page.locator('select[name="department"]').selectOption('business');
+  await page.getByRole('button',{name:'내 집에서 시작'}).tap();
+  await btn('skip-opening').tap();
+  await at('desk');
+  assert.equal(await page.locator('#phone').isVisible(),false);
+  await page.keyboard.down('w');await wait(1450);await page.keyboard.up('w');
+  await page.keyboard.down('d');await wait(1020);await page.keyboard.up('d');
+  await at('phone');
+  await page.locator('#actions [data-chapter="depth-plug"]').tap();
+  await page.locator('#phone').tap();
+  await page.getByRole('heading',{name:'3년 뒤 내 폰'}).waitFor();
+  await btn('close').tap();
+  await at('door');
+  await page.locator('#exit').tap();
+  await at('orbit');
+  await page.locator('#zoom').tap();
+  await page.locator('#map-intro').waitFor({state:'hidden'});
+  await capture('04-tutorial-orbit');
+  for(let i=0;i<5&&await page.locator('#coach[data-lesson="orbit"]').isVisible();i++) {
+    await page.mouse.move(53,384);await page.mouse.down();await page.mouse.move(347,384,{steps:8});await page.mouse.up();
+  }
+  await at('npc');
+  await page.locator('#actions [data-chapter="target"][data-value="landlord"]').tap();
+  await at('card');
+  await btn('next-line').tap();
+  await btn('depth-present','jeonip').waitFor();
+  await capture('04-tutorial-present-card');
+  await btn('depth-present','jeonip').tap();
+  await at('log');
+  for(let i=0;i<8;i++) {
+    if(await btn('accept','q1').isVisible()){await btn('accept','q1').tap();break;}
+    if(await btn('next-line').isVisible()) await btn('next-line').tap();
+    else if(await btn('choice').first().isVisible())await btn('choice').first().tap();
+    else break;
+  }
+  if(await page.locator('#overlays .panel').isVisible())await btn('close').tap();
+  await page.locator('#quest-log').tap();
+  await at('map');
+  await btn('close').tap();
+  await page.locator('#map-button').tap();
+  await btn('guide','office').tap();
+  const state=await saved();
+  assert.equal(state.depth.tutorial.step,8);
+  assert.equal(state.depth.tutorial.skipped,false);
+  assert.equal(state.depth.presented.landlord.id,'jeonip');
+  if(mainCheck) {
+    assert.equal(state.status.q1,'accepted');
+    await btn('walk-guidance').tap();
+    await page.locator('#actions [data-chapter="enter"][data-value="office"]').tap({timeout:65000});
+    await page.locator('#actions [data-chapter="target"][data-value="clerk"]').tap();
+    await btn('depth-paper','id').tap();await btn('depth-paper','lease').tap();
+    await btn('depth-submit-papers').tap();await btn('next-line').tap();
+    await btn('finish-card','jeonip').tap();
+    if(await btn('after-level').isVisible())await btn('after-level').tap();
+    await btn('next-line').tap();
+    await btn('accept','q4').tap();
+    await page.locator('#tracker').tap();
+    await btn('walk-guidance').tap();
+    await page.locator('#actions [data-chapter="enter"][data-value="business"]').tap({timeout:70000});
+    await page.locator('#actions [data-chapter="target"][data-value="prof"]').tap();
+    await btn('depth-pick-route','grad').tap();
+    for(let i=0;i<4&&await btn('next-line').isVisible();i++)await btn('next-line').tap();
+    await btn('finish-card','scholar').tap();
+    if(await btn('after-level').isVisible())await btn('after-level').tap();
+    await page.getByText('1장 전후 비교').waitFor();
+    const completed=await saved();
+    assert.equal(completed.status.q4,'completed');
+    assert.notEqual(completed.status.q2,'completed');
+    assert.equal(completed.depth.route,'grad');
+    await btn('close').tap();
+  } else await btn('close').tap();
+  await page.locator('#phone').tap();
+  await btn('depth-help').tap();
+  await btn('depth-tutorial-replay').tap();
+  await at('desk');
+  await page.locator('[data-coach="skip"]').tap();
+  assert.equal((await saved()).depth.tutorial.skipped,true);
+  assert.deepEqual(errors,[]);
+  console.log('All eight tutorial steps, early UI gates, tap-to-present, replay and skip passed at 390px.');
+} finally {await browser.close();}

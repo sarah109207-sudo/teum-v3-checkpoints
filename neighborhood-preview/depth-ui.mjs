@@ -5,6 +5,7 @@ import { story } from './story-state.mjs';
 import { cardsFor, quests, rentCheckContent } from './chapter.mjs';
 import { cardFreshness, schoolCardIds } from './school-cards.mjs';
 import { roadRiskRows } from './incident-motion.mjs';
+import { available, currentLesson, lessons } from './tutorial.mjs';
 
 const apps=[['gaps','틈새','◇'],['work','오늘알바','◫'],['market','이웃장터','⌑'],['news','정책 뉴스','▤'],['chat','단톡방','◎']];
 const label=Object.fromEntries(apps.map(([id,name])=>[id,name]));
@@ -14,6 +15,11 @@ export function depthOverlay(state,panel,ui) {
   const depths=depthOf(state), {room,day,time,energy}=depths;
   const action=(text,id,value='',primary=false)=>button(text,'depth-'+id,value,primary);
   const cardList=cardsFor(state);
+  if(panel.kind==='depth-help')return `${head('내 폰','도움말')}
+    <dl class="help-grid"><div><dt>❗ 퀘스트</dt><dd>금색은 메인, 초록은 자율이에요.</dd></div><div><dt>❓ 보고</dt><dd>목표를 마치고 이곳에 돌아와요.</dd></div><div><dt>현실 열쇠</dt><dd>지금, 마감, 논의 중과 기준일을 살펴요.</dd></div>
+    <div><dt>3년 뒤 내 폰</dt><dd>위험 · 좋아지는 중 · 회복으로 상태가 바뀌어요.</dd></div></dl>
+    ${footer(action('첫 튜토리얼 다시 보기','tutorial-replay','',true),action('미니 안내 다시 받기','mini-replay'))}
+    <details class="details"><summary>첫 접속 여덟 단계</summary><ol>${lessons.map(row=>`<li>${row.name}</li>`).join('')}</ol></details>`;
   if(panel.kind==='depth-log') {
     const tab=panel.tab??'main';
     const row=(name,info,cmd='',value='',recommend=false)=>`<article class="depth-quest-row"><div><b>${esc(name)}</b>${recommend?'<span>지금 추천</span>':''}</div><p>${esc(info)}</p>${cmd?action('열기',cmd,value):''}</article>`;
@@ -42,7 +48,7 @@ export function depthOverlay(state,panel,ui) {
         depths.friendDone.includes(id)?'함께한 기억':depths.trust[id]>=4?'개인 퀘스트 열림':'신뢰 '+depths.trust[id]+' / 5',
         depths.trust[id]>=4&&!depths.friendDone.includes(id)?'friend':'',id)).join('');
     }
-    return `${head('내 폰','퀘스트 목록')}<nav class="depth-web-nav">${[['main','메인'],['side','자율'],['friends','친구']].map(([id,name])=>
+    return `${head('내 폰','퀘스트 목록')}<nav class="depth-web-nav">${[['main','메인'],['side','자율'],['friends','친구']].filter(([id])=>id==='main'||(id==='friends'?available(state,'friends'):available(state,'side'))).map(([id,name])=>
       action(name,'log-tab',id,tab===id)).join('')}</nav><div class="depth-quest-list" data-log-tab="${tab}">${body}</div>`;
   }
   if(panel.kind==='depth-route')return `${head('지도교수 상담','지금 어떤 길이 끌려?')}
@@ -51,7 +57,7 @@ export function depthOverlay(state,panel,ui) {
     <div class="depth-paper-note">${esc(panel.npc==='landlord'?'전입신고 없이 그냥 지내자는 제안을 받았어요.':'계약서 없이 근무하자는 제안을 받았어요.')}</div>
     <div class="depth-quest-list">${state.cards.filter(id=>cardList[id]).map(id=>action(cardList[id].t,'present',id)).join('')}</div>
     ${state.cards.length?'':'<p>게시판이나 틈새에서 카드를 찾아봐요.</p>'}
-    ${footer(action('그냥 대화하기','present','skip'))}`;
+    ${currentLesson(state)?.id==='card'?'':footer(action('그냥 대화하기','present','skip'))}`;
   if(panel.kind==='depth-papers')return `${head('민원 창구 · 게임 서류','가져온 것을 골라요')}
     <div class="depth-quest-list">${[['id','신분증'],['ticket','공연 입장권'],['lease','임대차계약서'],['catalog','동아리 홍보지']].map(([id,name])=>
       action(name,'paper',id,panel.picked?.includes(id))).join('')}</div>
@@ -118,7 +124,7 @@ export function depthOverlay(state,panel,ui) {
       }).join(''),
       chat:()=>[...state.messages.slice(-3).map(([who,line])=>storyLine(who,line)),storyLine('태오',chapterTwo.opening.beats[2].text)].join(''),
     };
-    return `${head(panel.pc?'책상 PC':'내 폰',label[tab])}<nav class="depth-web-nav" aria-label="평행우주 인터넷 앱">${apps.map(([id,name,icon])=>
+    return `${head(panel.pc?'책상 PC':'내 폰',label[tab])}<nav class="depth-web-nav" aria-label="평행우주 인터넷 앱">${apps.filter(([id])=>id==='gaps'||available(state,'fullInternet')).map(([id,name,icon])=>
       action(`${icon} ${name}`,'internet-app',id,tab===id)).join('')}</nav><div class="phone-list depth-site-data">${topics[tab]()}</div>
       ${panel.message?`<p class="depth-feedback" role="status">${esc(panel.message)}</p>`:''}`;
   }

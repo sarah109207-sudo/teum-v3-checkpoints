@@ -13,6 +13,7 @@ import { depthOverlay } from './depth-ui.mjs';
 import { cardFreshness, schoolCards, schoolChoice } from './school-cards.mjs';
 import { campusOverlay } from './campus-life-ui.mjs';
 import { historyLine } from './campus-life.mjs';
+import { available } from './tutorial.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -191,7 +192,9 @@ function phone(state, panel) {
   const tab = panel.tab;
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
-  if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${button('퀘스트 목록','depth-log')}${button('평행우주 인터넷','depth-internet')}${button('하루 4칸','depth-day')}${button('개발용 사고 확률','depth-risk')}`);
+  if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
+    ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
+    ${button('도움말','depth-help')}${available(state,'day')?button('개발용 사고 확률','depth-risk'):''}`);
   else if (tab === 'dex') content = `<div class="phone-list">${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -202,7 +205,7 @@ function phone(state, panel) {
     const futureTabs=[['lock','잠금화면'],['memo','메모'],['gallery','사진첩'],['calendar','캘린더']];
     content=`<div class="future-nav">${futureTabs.map(([id,label])=>button(label,'future-tab',id,(panel.section??'lock')===id)).join('')}</div>${futurePanel(state,panel.section)}`;
   }
-  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
+  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id==='messages'||id==='future'||(id==='dex'?available(state,'side'):available(state,'friends'))).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
 }
 
 function mobilityPanel(state,panel) {
