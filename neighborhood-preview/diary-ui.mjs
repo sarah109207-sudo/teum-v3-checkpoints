@@ -9,6 +9,7 @@ import { cardsFor } from './chapter.mjs';
 import { lensScenes } from './diary-lens.mjs';
 import { busFare } from './transit-map.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
+import { currentLesson } from './tutorial.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -39,19 +40,21 @@ export function diaryPhone(state,panel,{esc,button}) {
   switch(screen) {
     case 'diary': {
       const visible=visibleDiary(state);
-      const current=panel.entry?visible.filter(row=>row.id===panel.entry):visible;
+      const firstLesson=currentLesson(state)?.id==='phone';
+      const current=panel.entry?visible.filter(row=>row.id===panel.entry):firstLesson?visible.slice(0,1):visible;
       const chargeNote=diary.charge===0?'침대에서 자면 배터리가 충전돼요.':diary.charge===1?'미래의 나: 하나 남았어. 급한 페이지부터.':'';
       content=`${chargeNote?`<p class="spine-charge-note">${chargeNote}</p>`:''}<div class="spine-diary-list">${current.map((row)=>{
-        const page=diaryPage(state,row.id),open=!!page.open, dday=daysUntil(state,row);
+        const page=diaryPage(state,row.id),open=!!page.open||panel.practicePreview===row.id, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
           ${open?`<h3>${esc(row.quest)}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true">${esc(row.locked_preview)}</p>`:''}
           <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
-          ${open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
+          ${firstLesson?button('첫 페이지 복구','diary-restore',row.id,true):open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
             diary.charge?button('복구 · 배터리 1','diary-restore',row.id):'<button type="button" class="soft" disabled>배터리 충전 필요</button>'}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
       }).join('')}
+        ${panel.tutorialRecovered?button('폰 닫고 방 나가기','close','',true):''}
         ${!panel.entry&&(diary.fragments.length||diaryChapterSettled(state))?button('일기 마지막 페이지','diary-last-page',''):''}</div>`;
       break;
     }

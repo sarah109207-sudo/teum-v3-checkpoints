@@ -2,7 +2,7 @@ import { depthOf, depthPatch } from './depth-state.mjs';
 
 export const lessons=[
   {id:'desk',name:'충전기 찾기',hint:'조이스틱을 밀어 책상까지 걸어가세요.',target:'#joystick'},
-  {id:'phone',name:'폰 열기',hint:'충전기를 꽂고, 폰을 한 번 열었다 닫아 보세요.',target:'#phone'},
+  {id:'phone',name:'일기 첫 항목 복구하기',hint:'충전기를 꽂고 미래 폰 일기에서 첫 페이지를 복구해요.',target:'#phone'},
   {id:'door',name:'방 나가기',hint:'밖으로 버튼을 눌러 골목으로 나가요.',target:'#exit'},
   {id:'orbit',name:'회전하고 확대하기',hint:'빈 화면을 끌어 한 바퀴 반 돌고, 줌을 한 번 바꿔요.',target:'#zoom'},
   {id:'npc',name:'느낌표에 말 걸기',hint:'집주인 머리 위의 ! 또는 아래 대화 버튼을 눌러요.',target:'.quest-pin'},
@@ -32,8 +32,9 @@ export function tutorialRecord(state,event) {
   if(!step)return state;
   let next=tutorial;
   if(event==='skip')next={...tutorial,skipped:true};
+  else if(step==='phone'&&event==='diary-restored')next={...tutorial,step:tutorial.step+1};
   else if(step==='phone'&&event==='phone-open')next={...tutorial,phoneOpened:true};
-  else if(step==='phone'&&event==='phone-close'&&tutorial.phoneOpened)next={...tutorial,step:tutorial.step+1};
+  else if(step==='phone'&&event==='phone-close'&&tutorial.phoneOpened&&!depthOf(state).diary?.enabled&&!tutorial.practice)next={...tutorial,step:tutorial.step+1};
   else if(step==='orbit'&&(event==='turned'||event==='zoomed')) {
     next={...tutorial,[event]:true};
     if(next.turned&&next.zoomed)next.step++;

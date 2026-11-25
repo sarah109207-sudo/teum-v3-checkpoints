@@ -350,7 +350,9 @@ function paintCoach() {
     coach.hidden=!lesson;
     coach.innerHTML=lesson?`<aside><i aria-hidden="true">☞</i><div><b>[시스템] ${learning.step+1} / ${lessons.length} · ${esc(lesson.name)}</b><p>${esc(content)}</p></div><button type="button" data-coach="skip">건너뛰기</button></aside>`:'';
   }
-  const next=lesson&&document.querySelector(lesson.id==='phone'&&!game.story.charged?'#actions [data-chapter="depth-plug"]':lesson.target);
+  const phoneTarget=!game?.story.charged?'#actions [data-chapter="depth-plug"]':panel?.kind==='phone'?
+    panel.section==='diary'?'[data-action="diary-restore"]':'[data-action="future-tab"][data-value="diary"]':'#phone';
+  const next=lesson&&document.querySelector(lesson.id==='phone'?phoneTarget:lesson.target);
   if(coachNode!==next) {
     coachNode?.classList.remove('coach-target');coachNode=next;
     coachNode?.classList.add('coach-target');
@@ -1282,7 +1284,8 @@ function interactWith(id, questId) {
   const coached=['npc','card'].includes(currentLesson(game)?.id);
   if(q.id==='q1'&&id==='landlord'&&(coached||!depthOf(game).presented.landlord)) {
     if(coached)tutorialMark('npc');
-    game=addCard(game,'jeonip');save();
+    if(!coached||!diaryEnabled(game))game=addCard(game,'jeonip');
+    save();
     say([['landlord','전입신고는 하지 말고 그냥 살아~']],()=>setPanel({kind:'depth-present',npc:'landlord',q}));
     return;
   }
@@ -1476,6 +1479,8 @@ function depthQuestAction(action,value) {
     case 'rewind':rewindMorning();break;
     case 'log':body('log',{tab:'main',back:panel});tutorialMark('log');break;
     case 'log-tab':body('log',{tab:value,back:panel?.back});break;
+    case 'diary-quest':openDiaryQuest(value);break;
+    case 'diary-list':setPanel({kind:'phone',tab:'future',section:'diary',entry:value});break;
     case 'transport-card':openTransitCard(value);break;
     case 'route':body('route',{from:value,back:panel});break;
     case 'pick-route':
@@ -2100,9 +2105,15 @@ sheet.addEventListener('click',event=>{
     setPanel({kind:'phone',tab:'future'});
   } else if (name==='future-tab') setPanel({kind:'phone',tab:'future',section:value});
   else if(name==='diary-restore') {
-    const next=restoreDiaryPage(game,value);
-    if(next===game){showStreetNotice('배터리가 없어요. 내 방에서 자면 충전돼요.','story',2500);return;}
-    game=next;save();setPanel({kind:'phone',tab:'future',section:'diary',restored:value});
+    const tutorial=currentLesson(game)?.id==='phone';
+    if(tutorial&&value!=='d1_yuri_deposit')return;
+    const rehearsal=tutorial&&(tutorialOf(game).practice||diaryPage(game,value).open);
+    const next=rehearsal?game:restoreDiaryPage(game,value);
+    if(!rehearsal&&next===game)return;
+    game=next;
+    if(tutorial)tutorialMark('diary-restored');
+    save();setPanel({kind:'phone',tab:'future',section:'diary',restored:value,entry:tutorial?value:null,
+      practicePreview:rehearsal?value:null,tutorialRecovered:tutorial});
   }
   else if(name==='diary-quest')openDiaryQuest(value);
   else if(name==='diary-last-page')setPanel({kind:'diary-end'});

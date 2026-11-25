@@ -8,6 +8,7 @@ import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryDate, diaryDe
   diaryEntry, diaryFragment, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, recoverDiaryFragment, restoreDiaryPage,
   rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
 import { futureStory } from './story-state.mjs';
+import { currentLesson, tutorialRecord, tutorialStart } from './tutorial.mjs';
 
 const start=()=>activateDiary(startChapter({seed:37,date:'2026-11-26'}));
 const deposit='d1_yuri_deposit', loan='d2_loan', career='d3_career';
@@ -119,4 +120,13 @@ test('one ending fragment unlocks per completed chapter and the third page stays
   assert.match(diaryFragment(reload(game),2),/이제 서울이야/);
   assert.equal(recoverDiaryFragment(game,3),game);
   assert.equal(diaryFragment(game,3),'');
+});
+
+test('the new tutorial stays on the phone until a diary page is restored',()=>{
+  let game=tutorialRecord(tutorialStart(start()),'desk');
+  game=tutorialRecord(tutorialRecord(game,'phone-open'),'phone-close');
+  assert.equal(currentLesson(game).name,'일기 첫 항목 복구하기');
+  game=tutorialRecord(restoreDiaryPage(game,deposit),'diary-restored');
+  assert.equal(currentLesson(game).id,'door');
+  assert.equal(diaryOf(game).charge,2);
 });

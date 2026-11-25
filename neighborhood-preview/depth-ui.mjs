@@ -8,6 +8,7 @@ import { roadRiskRows } from './incident-motion.mjs';
 import { available, currentLesson, lessons } from './tutorial.mjs';
 import { cardHand } from './card-hand.mjs';
 import { roomTray } from './room-tray.mjs';
+import { daysUntil, deadlineLabel, diaryChapter, diaryEnabled, diaryPage, recommendedDiary, visibleDiary } from './diary-state.mjs';
 
 const apps=[['gaps','틈새','◇'],['work','오늘알바','◫'],['market','이웃장터','⌑'],['news','정책 뉴스','▤'],['chat','단톡방','◎']];
 const label=Object.fromEntries(apps.map(([id,name])=>[id,name]));
@@ -47,6 +48,17 @@ export function depthOverlay(state,panel,ui) {
     const row=(name,info,cmd='',value='',recommend=false,rewards=[])=>`<article class="depth-quest-row"><div><b>${esc(name)}</b>${recommend?'<span>지금 추천</span>':''}</div><p>${esc(info)}</p>${rewardStrip(rewards)}${cmd?action('열기',cmd,value):''}</article>`;
     const stageTwo=!!state.chapterTwo;
     const task=id=>row(quests[id].title,(state.status[id]==='completed'?'완료 · ':'')+hooks[id],state.status[id]==='completed'?'':'side',id,false,['card','future','exp']);
+    if(diaryEnabled(state)&&tab==='main') {
+      const recommended=recommendedDiary(state)?.id;
+      const entries=visibleDiary(state).filter(item=>item.main&&item.chapter===diaryChapter(state)).map(entry=>{
+        const page=diaryPage(state,entry.id);
+        return row(page.open?entry.quest:'깨진 미래 일기',page.result?'기록 남김':page.open?deadlineLabel(daysUntil(state,entry)):'일기에서 복구하기',
+          page.open?'diary-quest':'diary-list',entry.id,recommended===entry.id);
+      }).join('');
+      return `${head('내 폰','퀘스트 목록')}<nav class="depth-web-nav">${action('메인','log-tab','main',true)}
+        ${available(state,'side')?action('자율','log-tab','side'):''}${available(state,'friends')?action('친구','log-tab','friends'):''}</nav>
+        <div class="depth-quest-list" data-log-tab="main">${entries}</div>`;
+    }
     let body='';
     if(tab==='main') {
       body=stageTwo ? row('학기 마무리 · 방학 계획',careerRoutes[depths.route]?.talk??careerRoutes.undecided.talk,'semester','',true) :
@@ -55,9 +67,13 @@ export function depthOverlay(state,panel,ui) {
       if(stageTwo)body+=row('갈라진 미래 기록','종강 전에 기억해야 할 한 장','seek-main','');
       if(depths.route)body+=row('내 진로',careerRoutes[depths.route].name,'route', 'change');
     } else if(tab==='side') {
-      body=['rent','q3','q5'].map(task).join('');
+      body=(diaryEnabled(state)?['rent','q5']:['rent','q3','q5']).map(task).join('');
+      if(diaryEnabled(state))body+=visibleDiary(state).filter(item=>!item.main).map(entry=>{
+        const page=diaryPage(state,entry.id);
+        return row(page.open?entry.quest:'깨진 자율 일기',page.result?'일기 기록 남김':'미래 일기에서 시작',page.open?'diary-quest':'diary-list',entry.id,false,['future']);
+      }).join('');
       body+=`<section class="transit-quest-group"><h3>교통 · 모두의 카드</h3>
-        ${task('q2')}${row('이응패스 조건 확인','전입신고 기록으로 세종 주소를 확인해요.','transport-card','ieung_pass',false,['card'])}
+        ${diaryEnabled(state)?'':task('q2')}${row('이응패스 조건 확인','전입신고 기록으로 세종 주소를 확인해요.','transport-card','ieung_pass',false,['card'])}
         ${row('교통 통합안에 한 표','이응패스와 모두의 카드, 어떻게 생각해?','transport-card','ieung_debate',false,['card'])}
         ${row('어울링 대여소 찾기','일일권이나 이응패스로 자전거를 빌려요.','transport-card','eoulling',false,['card'])}</section>`;
       body+=row('문화패스 소문 확인',hooks.culture,'investigate','culture',false,['card']);
