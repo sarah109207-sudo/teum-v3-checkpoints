@@ -203,6 +203,15 @@ export function complete(state, id, target) {
   const q = questForInteraction(state,id);
   if (q?.id !== id || q.target !== target || state.status[id] !== 'accepted' || q.party?.some(member => !state.party.includes(member))) return state;
   if (id==='rent' && (!state.rentCheck.noticeRead || nextRentQuestion(state))) return state;
+  return awardChapterQuest(state,q);
+}
+
+export function completeDiaryQuest(state,id) {
+  return ['q1','q2','q3','q4'].includes(id)&&state.status[id]!=='completed' ? awardChapterQuest(state,quests[id]) : state;
+}
+
+function awardChapterQuest(state,q) {
+  const {id}=q;
   const { practice = false, add, ...effects } = outcomes[id][state.choices[id] || 0];
   const brain = rewardQuest(state.brain, { title:q.title, effects, add, actionCost:0 }, { id:`chapter1:${id}`, practice });
   const position = order.indexOf(id);

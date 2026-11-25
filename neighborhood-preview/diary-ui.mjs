@@ -1,7 +1,10 @@
 import { predict } from '../simulation/forecast.mjs';
 import { futurePanel } from './story-ui.mjs';
 import { futureStory, threeYearsLater } from './story-state.mjs';
-import { daysUntil, deadlineLabel, diaryDate, diaryDeadline, diaryEntry, diaryOf, diaryPage, diaryText, visibleDiary } from './diary-state.mjs';
+import { cluesNeeded, daysUntil, deadlineLabel, diaryDate, diaryDeadline, diaryEntry, diaryOf, diaryPage, diarySearch, diaryStage, diaryText, visibleDiary } from './diary-state.mjs';
+import { diaryScenes } from './diary-stories.mjs';
+import { careerRoutes, depthOf } from './depth-state.mjs';
+import { cardsFor } from './chapter.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -40,7 +43,7 @@ export function diaryPhone(state,panel,{esc,button}) {
           ${open?`<h3>${esc(row.quest)}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true">${esc(row.locked_preview)}</p>`:''}
           <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
-          ${open?'':button('복구 · 배터리 1','diary-restore',row.id)}
+          ${open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):button('복구 · 배터리 1','diary-restore',row.id)}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
       }).join('')}</div>`;
       break;
@@ -53,7 +56,15 @@ export function diaryPhone(state,panel,{esc,button}) {
           <b>${esc(row.quest)}</b></div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
       break;
     }
-    case 'search':content='<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>';break;
+    case 'search': {
+      const list=diarySearch.map((row,index)=>({row,index})).filter(({row})=>diaryPage(state,row.unlock_with).open);
+      const selected=diarySearch[panel.searchIndex];
+      const hint=selected&&(cardsFor(state)[selected.hint_card]?.t??selected.hint??'알바 사기 주의');
+      content=`<div class="spine-app-list">${list.map(({row,index})=>`<article><small>복구된 검색어</small>
+        ${button(row.text,'diary-search',index,panel.searchIndex===index)}${panel.searchIndex===index?`<p class="spine-search-reply">이름 단서 <b>${esc(hint)}</b></p>`:''}</article>`).join('')||'<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>'}</div>
+        ${selected?button('퀘스트로 돌아가기','diary-quest',selected.unlock_with):''}`;
+      break;
+    }
     case 'messages': {
       const notices=diary.messages.length?diary.messages:futureStory(state).notifications;
       content=`<div class="spine-app-list">${notices.map(row=>`<article><b>${esc(row.from??row.app)}</b><p>${esc(row.text)}</p></article>`).join('')}</div>`;
@@ -76,4 +87,61 @@ export function diaryRewriteView(state,id,{esc,head}) {
   return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
     <small>${esc(row.quest)}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(row.before)}</p>
     <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>`;
+}
+
+const sourceLabels={person:'사람',board:'게시판 · 틈새',search:'미래의 검색 기록'};
+export function diaryJourney(state,panel,{head,footer,esc,button}) {
+  const row=diaryEntry(panel.id);
+  if(!row)return null;
+  const scene=diaryScenes[row.id],page=diaryPage(state,row.id),stage=diaryStage(state,row.id);
+  const dday=daysUntil(state,row);
+  const label=dday===null?'기한 없음':deadlineLabel(dday);
+  const back=button('일기로 돌아가기','future-tab','diary');
+  const answer=(text,value,primary=false)=>button(text,'diary-answer',value,primary);
+  if(panel.kind==='diary-choice') {
+    let controls;
+    switch(row.id) {
+      case 'd2_loan': {
+        const picked=panel.picked??[];
+        controls=`<p>신청 전에 챙길 것 두 가지를 골라요.</p><div class="depth-quest-list">${[['enrollment','재학 정보'],['club','동아리 가입서'],['consent','가구원 동의']].map(([id,text])=>
+          button(text,'diary-paper',id,picked.includes(id))).join('')}</div>${footer(answer('서류 내기','submit',true))}`;
+        break;
+      }
+      case 'd4_transport':
+        controls=`<div class="spine-bank"><small>게임 속 미래 내역 · 한 달 교통비</small><b>70,000원</b><p>태오에게 1년치 계산을 부탁했다.</p></div>
+          <p>그대로 1년을 타면?</p>${footer(answer('70,000원','flat'),answer('840,000원','annual'))}
+          ${panel.message?`<p>${esc(panel.message)}</p>`:''}`;break;
+      case 'd5_culture':
+        controls=`<p>유리와 영화 보러 가기 전, 어떻게 확인할까요?</p>${footer(answer('청년이면 누구나','rumor'),answer('내 출생 연도 확인','check',true))}`;break;
+      case 'd7_accident':
+        controls=`<p>늦잠을 잤다. 늘 빌리던 킥보드가 문 앞에 있다.</p>${footer(answer('이동 수단 고르기','commute',true))}`;break;
+      case 'd8_vacation': {
+        const route=careerRoutes[depthOf(state).route]??careerRoutes.undecided;
+        controls=`<div class="depth-paper-note"><b>${esc(route.name)}</b><p>${esc(route.talk)}</p></div>
+          <p>전단의 개인 연락처와 공식 접수처 중 어디부터 확인할까요?</p>
+          ${footer(answer('신분증 사진 먼저 보내기','rumor'),answer('공식 공지에서 계획 저장','plan',true))}`;
+        break;
+      }
+      default:controls=footer(answer('정리하기','finish',true));
+    }
+    return `${head(`${label} · ${scene.name}`,scene.choice)}${controls}`;
+  }
+  const lead=(source,text)=>button(text,'diary-visit',source);
+  let details='';
+  if(stage==='settled')details=`<p class="spine-app-list">${esc(diaryText(state,row))}</p>`;
+  else if(stage==='rumor')details=footer(lead('rumor','소문이 시작된 곳으로'));
+  else if(stage==='clues')details=`<div class="spine-leads">${cluesNeeded.map(key=>`<article><b>${sourceLabels[key]}</b>
+    ${page.clues?.includes(key)?'<span>단서 확인</span>':lead(key,key==='search'?'검색 기록 열기':'찾아가기')}</article>`).join('')}</div>`;
+  else if(stage==='cards')details=footer(button(row.cards.length?'현실 카드 모으기':'면담 준비하기','diary-collect',row.id,true));
+  else if(stage==='ready') {
+    details=`<div class="spine-case-cards">${row.cards.filter(id=>state.cards.includes(id)).map(id=>button(cardsFor(state)[id].t,'diary-view-card',id)).join('')}</div>`;
+    if(dday!==null&&dday>0)details+=`<p>준비됐어요. 날짜가 되면 결정할 수 있어요.</p>${footer(lead('bed','내 방 위치 보기'))}`;
+    else if(dday===null||dday===0)details+=footer(lead('final',scene.choice));
+  }
+  const clue=`<p class="spine-quest-date">${dday===null?'기한 없음':`${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')} · ${label}`}</p>`;
+  return `${head(row.main?'★ 메인 · 미래 일기':'☆ 자율 · 미래 일기',row.quest)}${clue}
+    ${panel.message?`<p class="depth-paper-note" role="status">${esc(panel.message)}</p>`:''}
+    ${stage!=='settled'?`<ol class="spine-steps" aria-label="진행 순서">${['예고','소문','조사','카드','결정','기록'].map((step,i)=>
+      `<li data-done="${i<['broken','rumor','clues','cards','ready','settled'].indexOf(stage)}">${step}</li>`).join('')}</ol>`:''}
+    ${details}<div class="spine-quest-back">${back}</div>`;
 }

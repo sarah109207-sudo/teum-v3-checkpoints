@@ -5,7 +5,7 @@ import { drawRoom } from 'teum-existing-room';
 import { licenseOptions, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, futurePanel, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
-import { nameEnding } from '../simulation/forecast.mjs';
+import { nameEnding, predict } from '../simulation/forecast.mjs';
 import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { today } from './story-state.mjs';
@@ -16,7 +16,7 @@ import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
-import { diaryPhone, diaryRewriteView } from './diary-ui.mjs';
+import { diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -252,6 +252,7 @@ function mobilityPanel(state,panel) {
 
 export function overlayContent(state, panel, map) {
   if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head});
+  if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
   if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))
     return transitOverlay(state,panel,map,{head,button,footer,esc});
   if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});
@@ -299,7 +300,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;
   if (kind === 'party') return `${head('파티 결성','조치원 영상팟',false)}<div class="party-members">${[[state.personal.name,'영상'],['민지','디자인'],['태오','촬영']].map(([name,role])=>`<div><b>${esc(name)}</b><small>${role}</small></div>`).join('')}</div><p>학생회관 게시판으로 돌아가자.</p>${footer(button('확인','close','',true))}`;
   if (kind === 'clear') {
-    const beat=panel.beat??0,ending=nameEnding(futureOf(state));
+    const beat=panel.beat??0,ending=nameEnding(futureOf(state)??predict(state.brain));
     const future=futureStory(state),item=story.chapter_end.beats[beat];
     const end='<div class="clear-future">'+lockFace()+metersPanel(future.meters,true)+'</div>';
     return `${head('1장 클리어 · 3년 뒤의 나',ending)}${end}

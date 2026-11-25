@@ -75,7 +75,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         <div class="c2-slip-lines">${lines.map(([label,money,key])=>`<button type="button" data-action="c2-slip" data-value="${key}" aria-pressed="${data.found.includes(key)}"><span>${label}</span><b>${money}</b></button>`).join('')}</div>
         <small>게임 예시 · 정해진 날은 모두 출근했어요.</small>
         </div>${note(panel.message??(data.found.length?'잡아낸 줄 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
-        ${data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),action('차액 확인하기','review-slip','',true)):''}`;
+        ${data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
     }
     case 'c2-evidence':
       return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없는데?”')}

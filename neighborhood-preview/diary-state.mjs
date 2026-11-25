@@ -1,8 +1,11 @@
 import source from './teum-future-diary.json' with {type:'json'};
 import { depthOf, depthPatch } from './depth-state.mjs';
+import { diaryScenes, extraDiary, extraSearch } from './diary-stories.mjs';
 
 export const diarySource=source;
-export const diaryEntries=source.diary;
+export const diaryEntries=[...source.diary,...extraDiary].sort((a,b)=>diaryNumber(a.id)-diaryNumber(b.id));
+function diaryNumber(id){return Number(id.match(/^d(\d+)/)[1]);}
+export const diarySearch=[...source.search_history,...extraSearch];
 export const diaryEntry=id=>diaryEntries.find(item=>item.id===id);
 export const diaryChapter=state=>state.chapterTwo?2:1;
 export const newDiary=()=>({rows:{},charge:3,capacity:3,chapterDays:{1:1},messages:[],fragments:[],lens:{}});
@@ -10,6 +13,8 @@ export const diaryOf=state=>({...newDiary(),...depthOf(state).diary});
 export const diaryPatch=(state,patch)=>depthPatch(state,{diary:{...diaryOf(state),...patch}});
 export const diaryPage=(state,id)=>diaryOf(state).rows[id]??{};
 export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
+export const diaryEnabled=state=>!!depthOf(state).diary?.enabled;
+export const activateDiary=state=>diaryEnabled(state)?state:diaryPatch(state,{enabled:true});
 const routeNames={job:'취업',grad:'대학원',undecided:'아직 모름'};
 const writers={d1_yuri_deposit:'유리',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
   d6_taeo_wage:'태오',d7_accident:'유리',d8_vacation:'민지'};
@@ -44,6 +49,62 @@ export function restoreDiaryPage(state,id,{practice=false}={}) {
   return writePage(state,id,{open:true,clues:[]},{charge:d.charge-Number(!practice)});
 }
 
+export const cluesNeeded=['person','board','search'];
+export function diaryStage(state,id) {
+  const page=diaryPage(state,id);
+  if(page.result)return 'settled';
+  if(!page.open)return 'broken';
+  if(!page.rumor)return 'rumor';
+  if(cluesNeeded.some(key=>!page.clues?.includes(key)))return 'clues';
+  return page.prepared?'ready':'cards';
+}
+
+export function hearDiaryRumor(state,id) {
+  if(!diaryScenes[id]||diaryStage(state,id)!=='rumor')return state;
+  return writePage(state,id,{rumor:true});
+}
+
+export function findDiaryClue(state,id,clue) {
+  if(!cluesNeeded.includes(clue)||diaryStage(state,id)!=='clues')return state;
+  const known=diaryPage(state,id).clues??[];
+  return known.includes(clue)?state:writePage(state,id,{clues:[...known,clue]});
+}
+
+export function readDiarySearch(state,index) {
+  const item=diarySearch[index];
+  if(!item||!diaryPage(state,item.unlock_with).rumor)return state;
+  return findDiaryClue(state,item.unlock_with,'search');
+}
+
+export function prepareDiary(state,id) {
+  if(diaryStage(state,id)!=='cards')return state;
+  return writePage(state,id,{prepared:true});
+}
+
+export function diaryByDeadline(state,id) {
+  const row=diaryEntry(id),remaining=daysUntil(state,row);
+  return diaryStage(state,id)==='ready'&&(remaining===null||remaining===0);
+}
+
+export function diaryChapterSettled(state,chapter=diaryChapter(state)) {
+  return diaryEntries.filter(row=>row.chapter===chapter&&row.main).every(row=>diaryPage(state,row.id).result);
+}
+
+export function recommendedDiary(state) {
+  const rows=diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&!diaryPage(state,row.id).result);
+  return rows.find(row=>daysUntil(state,row)===0)??rows.find(row=>!diaryPage(state,row.id).open)??rows[0];
+}
+
+export function expireDiary(state) {
+  if(!diaryEnabled(state))return state;
+  return diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&daysUntil(state,row)<0).reduce((game,row)=>{
+    if(diaryPage(game,row.id).result)return game;
+    let next=rewriteDiary(game,row.id,'missed');
+    if(row.id==='d2_loan'&&depthOf(next).national!=='applied')next=depthPatch(next,{national:'missed'});
+    return next;
+  },state);
+}
+
 export function diaryText(state,row) {
   const {result,route}=diaryPage(state,row.id);
   if(result==='avoided')return row.after_avoided??row.before;
@@ -67,6 +128,7 @@ export function diaryMeters(state,base) {
   const meters={...base};
   for(const row of visibleDiary(state)) {
     const result=diaryPage(state,row.id).result;
+    if(!row.meter)continue;
     if(result==='after'||result==='avoided')meters[row.meter]=Math.max(meters[row.meter]??0,2);
     else if(result==='partial'||result==='covered')meters[row.meter]=Math.max(meters[row.meter]??0,1);
   }

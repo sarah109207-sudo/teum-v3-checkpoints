@@ -1,0 +1,48 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { readSave, startChapter, writeSave } from './chapter.mjs';
+import { depthPatch } from './depth-state.mjs';
+import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryOf, diaryPage, diaryStage, diaryText,
+  diaryEntry, expireDiary, findDiaryClue, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
+import { futureStory } from './story-state.mjs';
+
+const start=()=>activateDiary(startChapter({seed:37,date:'2026-11-26'}));
+const deposit='d1_yuri_deposit', loan='d2_loan', career='d3_career';
+const reload=game=>readSave(writeSave(game));
+
+test('each recovered crisis needs the rumor and three different sources before its date can be acted on',()=>{
+  const fresh=start();
+  assert.equal(diaryStage(fresh,deposit),'broken');
+  let game=restoreDiaryPage(fresh,deposit);
+  assert.equal(diaryOf(game).charge,2);
+  assert.equal(restoreDiaryPage(game,deposit),game);
+  assert.equal(findDiaryClue(game,deposit,'search'),game);
+  game=hearDiaryRumor(game,deposit);
+  for(const key of ['search','board'])game=findDiaryClue(game,deposit,key);
+  assert.equal(prepareDiary(game,deposit),game);
+  game=prepareDiary(findDiaryClue(game,deposit,'person'),deposit);
+  assert.equal(diaryStage(game,deposit),'ready');
+  assert.equal(diaryByDeadline(game,deposit),false);
+  game=reload(depthPatch(game,{day:3}));
+  assert.equal(diaryByDeadline(game,deposit),true);
+  const before=futureStory(game);
+  const changed=rewriteDiary(game,deposit,'after');
+  assert.equal(futureStory(changed).meters.people,2);
+  assert.notDeepEqual(futureStory(changed).notifications,before.notifications);
+  assert.equal(rewriteDiary(changed,deposit,'missed'),changed);
+});
+
+test('missed dates preserve the original page and a failure-only chapter can still end',()=>{
+  const game=expireDiary(depthPatch(start(),{day:8}));
+  for(const id of [deposit,loan,career]) {
+    assert.equal(diaryPage(game,id).result,'missed');
+    assert.equal(diaryText(game,diaryEntry(id)),diaryEntry(id).before);
+  }
+  assert.equal(game.depth.national,'missed');
+  assert.equal(diaryChapterSettled(game),true);
+});
+
+test('career outcomes keep the selected route through a save',()=>{
+  const game=reload(rewriteDiary(depthPatch(start(),{route:'grad'}),career));
+  assert.equal(diaryText(game,diaryEntry(career)),diaryEntry(career).after_by_route['대학원']);
+});

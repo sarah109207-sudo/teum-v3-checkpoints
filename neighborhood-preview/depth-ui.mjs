@@ -149,6 +149,7 @@ export function depthOverlay(state,panel,ui) {
     };
     return `${head(panel.pc?'책상 PC':'내 폰',label[tab])}<nav class="depth-web-nav" aria-label="평행우주 인터넷 앱">${apps.filter(([id])=>id==='gaps'||available(state,'fullInternet')).map(([id,name,icon])=>
       action(`${icon} ${name}`,'internet-app',id,tab===id)).join('')}</nav><div class="phone-list depth-site-data">${topics[tab]()}</div>
+      ${panel.diaryBoard?button('임금 이야기 댓글에서 단서 찾기','diary-gaps',panel.diaryBoard,true):''}
       ${panel.message?`<p class="depth-feedback" role="status">${esc(panel.message)}</p>`:''}`;
   }
   return null;
