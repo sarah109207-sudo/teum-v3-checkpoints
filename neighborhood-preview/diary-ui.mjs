@@ -27,7 +27,7 @@ export function batteryBadge({charge,capacity}) {
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
   if(screen==='home')return `<section class="spine-app-home">
-    <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater().replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
+    <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
     <div class="spine-app-grid">${Object.entries(apps).map(([id,[name]])=>`<button type="button" class="spine-app" data-action="future-tab" data-value="${id}">
       <span>${icon(id)}</span><b>${name}</b></button>`).join('')}</div>
     <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}</div></section>`;
@@ -56,7 +56,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
         <div class="spine-app-list">${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
           <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
-          <b>${esc(row.quest)}</b></div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
+          <b>${esc(row.quest)}</b>${row.id==='d2_loan'?'<small>현실 1차 접수 마감 · 2027.01.07 18:00</small>':''}</div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
       break;
     }
     case 'search': {

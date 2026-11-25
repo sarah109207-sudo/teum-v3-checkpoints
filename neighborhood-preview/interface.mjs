@@ -4,7 +4,7 @@ import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
 import { licenseOptions, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
-import { chargerView, futurePanel, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
+import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { nameEnding, predict } from '../simulation/forecast.mjs';
 import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
@@ -305,7 +305,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'clear') {
     const beat=panel.beat??0,ending=nameEnding(futureOf(state)??predict(state.brain));
     const future=futureStory(state),item=story.chapter_end.beats[beat];
-    const end='<div class="clear-future">'+lockFace()+metersPanel(future.meters,true)+'</div>';
+    const end='<div class="clear-future">'+lockFace(state)+metersPanel(future.meters,true)+'</div>';
     return `${head('1장 클리어 · 3년 뒤의 나',ending)}${end}
       <div class="ending-beat">${beat===0?'<b>1장 전후 비교</b><p>회복한 칸 '+Object.values(future.meters).filter(n=>n===2).length+'개</p>':`<b>${esc(item.app||(['','미래 메모','','시스템'][beat]))}</b><p>${esc(item.text.replace(/^\[시스템\] /,''))}</p>`}</div>
       ${beat<story.chapter_end.beats.length-1 ? footer(button('다음 기록','ending-next','',true)) : footer(button('공유','share-ending'),button(futurePhoneName,'phone-tab','future'),button('2장 시작','chapter-two-start','',true))}`;

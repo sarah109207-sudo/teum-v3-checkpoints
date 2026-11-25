@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
-import { depthPatch } from './depth-state.mjs';
-import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryOf, diaryPage, diaryStage, diaryText,
+import { advanceRoom, depthPatch } from './depth-state.mjs';
+import { startChapterTwo } from './chapter-two.mjs';
+import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryDate, diaryDeadline, diaryOf, diaryPage, diaryStage, diaryText,
   diaryEntry, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
 import { futureStory } from './story-state.mjs';
 
@@ -66,4 +67,17 @@ test('a lens discovery consumes one charge and persists separately from the thre
   assert.equal(diaryOf(looked).lens.home,deposit);
   assert.equal(focusDiaryLens(looked,'home',deposit),looked);
   assert.deepEqual(diaryPage(looked,deposit).clues,[]);
+});
+
+test('the real calendar crosses months, and chapter two indexes its own start morning',()=>{
+  let game=start();
+  assert.equal(diaryDate(game),'2026-11-26');
+  assert.equal(diaryDate(game,diaryDeadline(game,diaryEntry(career))),'2026-12-02');
+  game=depthPatch(game,{day:7});
+  game=startChapterTwo({...game,story:{...game.story,chapter2:true}},futureStory(game).meters);
+  assert.equal(diaryOf(game).chapterDays[2],8);
+  assert.equal(diaryDate(game,diaryDeadline(game,diaryEntry('d7_accident'))),'2026-12-14');
+  game=reload(advanceRoom(game,'sleep'));
+  assert.equal(diaryDate(game),'2026-12-03');
+  assert.equal(diaryOf(game).chapterDays[2],8);
 });

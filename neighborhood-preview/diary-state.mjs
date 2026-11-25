@@ -15,6 +15,12 @@ export const diaryPage=(state,id)=>diaryOf(state).rows[id]??{};
 export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
 export const diaryEnabled=state=>!!depthOf(state).diary?.enabled;
 export const activateDiary=state=>diaryEnabled(state)?state:diaryPatch(state,{enabled:true});
+
+export function markDiaryChapter(state,chapter) {
+  const {chapterDays}=diaryOf(state);
+  if(!diaryEnabled(state)||chapterDays[chapter])return state;
+  return diaryPatch(state,{chapterDays:{...chapterDays,[chapter]:depthOf(state).day+1}});
+}
 const routeNames={job:'취업',grad:'대학원',undecided:'아직 모름'};
 const writers={d1_yuri_deposit:'유리',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
   d6_taeo_wage:'태오',d7_accident:'유리',d8_vacation:'민지'};

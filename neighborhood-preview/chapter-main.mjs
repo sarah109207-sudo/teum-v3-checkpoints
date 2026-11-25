@@ -1440,7 +1440,11 @@ function depthAction(action,value) {
   const next=advanceRoom(game,action==='market-buy'?'buy':action==='grid'?'place':action,
     action==='grid'?Number(value):value,panel?.selected);
   const changed=next!==game;
-  if(changed){game=next;if(action==='sleep'){game=rechargeDiary(expireDiary(game));stampMorning();}save();}
+  if(changed){
+    game=next;
+    if(action==='sleep'){game=rechargeDiary(expireDiary(game));stampMorning();hud();updateGuide();}
+    save();
+  }
   const message=changed?'배치를 저장했어요.':'지금은 이 변경을 할 수 없어요.';
   if(action==='market-buy')setPanel({...panel,message:changed?'가구를 방으로 보냈어요.':message});
   else if(panel?.kind==='depth-decor') {

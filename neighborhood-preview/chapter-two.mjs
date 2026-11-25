@@ -4,6 +4,7 @@ import pm from './teum-card-pm.json' with {type:'json'};
 import { chance } from '../simulation/rules.mjs';
 import { treatmentCost } from './mobility.mjs';
 import { points } from './town.mjs';
+import { markDiaryChapter } from './diary-state.mjs';
 
 export const chapterTwo=narrative;
 const [job,contract,payslip,commute,party]=narrative.quests;
@@ -26,7 +27,7 @@ const messages=(state,name,line)=>({...state,messages:[...state.messages,[name,l
 export function startChapterTwo(state,meters) {
   if(state.chapterTwo||!state.story.chapter2)return state;
   const baseline=Object.fromEntries(metered.map(id=>[id,meters[id]]));
-  return withTwo(state,{phase:'opening',beat:0,baseline,day:0,latest:null,contract:null,toldTaeo:false,
+  return withTwo(markDiaryChapter(state,2),{phase:'opening',beat:0,baseline,day:0,latest:null,contract:null,toldTaeo:false,
     deposit:false,found:[],evidence:[],paid:null,method:null,tripSeconds:0,roadWalk:false,
     accident:null,photo:null,vote:null,ending:0,chapter3:false,workExp:false,street:blankStreet()});
 }

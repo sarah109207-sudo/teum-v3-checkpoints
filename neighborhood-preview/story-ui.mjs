@@ -1,10 +1,14 @@
 import { story, futureStory, futurePhoneName, threeYearsLater } from './story-state.mjs';
 import { chapterTwo, chapterTwoGlitch } from './chapter-two.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
+import { diaryDate, diaryOf } from './diary-state.mjs';
 
 const phoneShell=(body,side='')=>`<div class="mystery-phone ${side}"><div class="earpiece"></div>${body}</div>`;
-const dateLine=()=>threeYearsLater().replaceAll('-','.');
-export const lockFace=()=>`<div class="signal"><span>기록 복구</span><span>3% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${dateLine()}</div><div class="screen-fracture" aria-hidden="true"></div>`;
+export const lockFace=state=>{
+  const date=threeYearsLater(state?diaryDate(state):undefined).replaceAll('-','.');
+  const battery=state?diaryOf(state).charge:3;
+  return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div><div class="screen-fracture" aria-hidden="true"></div>`;
+};
 const notices=items=>items.map(item=>`<article class="future-notice"><b>${item.app}</b><p>${item.text}</p></article>`).join('');
 
 function roomView(shot) {
@@ -95,7 +99,7 @@ export function futurePanel(state,section='lock') {
     ${chapter?.photo?mysteryPhoto():''}
     ${state.status.q3==='completed'?'<p>새 사진 · 공연장 앞에서 나만 눈을 감았다.</p>':''}</article>`;
   if(section==='calendar')return `<article class="future-paper"><b>반복 일정</b><p>${story.mystery.calendar_hint}</p><p>${['3','4'].includes(state.personal.schoolYear)?'사회초년생':'졸업반'} · 날짜가 어긋난 기록</p></article>`;
-  return `<div class="future-lock">${lockFace()}${metersPanel(projection.meters)}<div class="future-list">${notices(projection.notifications)}</div></div>`;
+  return `<div class="future-lock">${lockFace(state)}${metersPanel(projection.meters)}<div class="future-list">${notices(projection.notifications)}</div></div>`;
 }
 
 export function glitchView(state,event) {
