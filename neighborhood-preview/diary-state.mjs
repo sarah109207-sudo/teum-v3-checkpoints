@@ -49,6 +49,17 @@ export function restoreDiaryPage(state,id,{practice=false}={}) {
   return writePage(state,id,{open:true,clues:[]},{charge:d.charge-Number(!practice)});
 }
 
+export function rechargeDiary(state) {
+  const d=diaryOf(state);
+  return diaryEnabled(state)&&d.charge!==d.capacity ? diaryPatch(state,{charge:d.capacity}) : state;
+}
+
+export function awardDiaryBattery(state,id) {
+  const d=diaryOf(state), row=diaryEntry(id);
+  if(!row||row.main||diaryPage(state,id).result!=='after'||(d.batteries??[]).includes(id)||d.capacity>=5)return state;
+  return diaryPatch(state,{capacity:d.capacity+1,charge:Math.min(5,d.charge+1),batteries:[...(d.batteries??[]),id]});
+}
+
 export const cluesNeeded=['person','board','search'];
 export function diaryStage(state,id) {
   const page=diaryPage(state,id);
@@ -100,6 +111,7 @@ export function expireDiary(state) {
   return diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&daysUntil(state,row)<0).reduce((game,row)=>{
     if(diaryPage(game,row.id).result)return game;
     let next=rewriteDiary(game,row.id,'missed');
+    if(diaryOf(next).playing===row.id)next=diaryPatch(next,{playing:null});
     if(row.id==='d2_loan'&&depthOf(next).national!=='applied')next=depthPatch(next,{national:'missed'});
     return next;
   },state);

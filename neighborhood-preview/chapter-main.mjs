@@ -39,9 +39,9 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, returnBike, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry,
+import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
-  prepareDiary, readDiarySearch, recommendedDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
+  prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -1026,7 +1026,7 @@ function finishDiaryScene(id,result='after',done) {
   if(!diaryByDeadline(game,id))return;
   const scene=diaryScenes[id];
   if(result==='after'&&scene.original)game=completeDiaryQuest(game,scene.original);
-  game=rewriteDiary(game,id,result);
+  game=awardDiaryBattery(rewriteDiary(game,id,result),id);
   if(id==='d1_yuri_deposit'&&result==='after')game={...game,story:storyUpdate({...game.story,deposit:true},'yuri_deposit')};
   guide='';save();hud();updateGuide();showDiaryRewrite(id,done);
 }
@@ -1395,6 +1395,10 @@ function depthAction(action,value) {
     game={...game,story:{...game.story,openingSeen:true,charged:true}};save();hud();return;
   }
   if(depthQuestAction(action,value))return;
+  if(action==='sleep'&&diaryEnabled(game)&&(!roomOpen||roomNear!=='bed')) {
+    setPanel({kind:'depth-note',title:'오늘을 마치려면',line:'내 방 침대 쪽으로 걸어가서 하루를 끝내요.',back:panel});
+    return;
+  }
   const room=depthOf(game).room;
   if(action==='decor'&&roomOpen) {roomCell=null;setPanel({kind:'depth-decor'});return;}
   if(action==='day') {setPanel({kind:'depth-day',back:panel});return;}
@@ -1417,7 +1421,7 @@ function depthAction(action,value) {
   const next=advanceRoom(game,action==='market-buy'?'buy':action==='grid'?'place':action,
     action==='grid'?Number(value):value,panel?.selected);
   const changed=next!==game;
-  if(changed){game=next;if(action==='sleep'){game=expireDiary(game);stampMorning();}save();}
+  if(changed){game=next;if(action==='sleep'){game=rechargeDiary(expireDiary(game));stampMorning();}save();}
   const message=changed?'배치를 저장했어요.':'지금은 이 변경을 할 수 없어요.';
   if(action==='market-buy')setPanel({...panel,message:changed?'가구를 방으로 보냈어요.':message});
   else if(panel?.kind==='depth-decor') {

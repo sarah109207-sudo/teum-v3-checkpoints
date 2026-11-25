@@ -36,14 +36,16 @@ export function diaryPhone(state,panel,{esc,button}) {
     case 'diary': {
       const visible=visibleDiary(state);
       const current=panel.entry?visible.filter(row=>row.id===panel.entry):visible;
-      content=`<div class="spine-diary-list">${current.map((row)=>{
+      const chargeNote=diary.charge===0?'침대에서 자면 배터리가 충전돼요.':diary.charge===1?'미래의 나: 하나 남았어. 급한 페이지부터.':'';
+      content=`${chargeNote?`<p class="spine-charge-note">${chargeNote}</p>`:''}<div class="spine-diary-list">${current.map((row)=>{
         const page=diaryPage(state,row.id),open=!!page.open, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
           ${open?`<h3>${esc(row.quest)}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true">${esc(row.locked_preview)}</p>`:''}
           <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
-          ${open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):button('복구 · 배터리 1','diary-restore',row.id)}
+          ${open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
+            diary.charge?button('복구 · 배터리 1','diary-restore',row.id):'<button type="button" class="soft" disabled>배터리 충전 필요</button>'}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
       }).join('')}</div>`;
       break;
@@ -86,7 +88,8 @@ export function diaryRewriteView(state,id,{esc,head}) {
   const row=diaryEntry(id),text=diaryText(state,row);
   return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
     <small>${esc(row.quest)}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(row.before)}</p>
-    <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>`;
+    <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>
+    ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}`;
 }
 
 const sourceLabels={person:'사람',board:'게시판 · 틈새',search:'미래의 검색 기록'};

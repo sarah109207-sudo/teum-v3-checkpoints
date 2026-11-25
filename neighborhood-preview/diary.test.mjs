@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
 import { depthPatch } from './depth-state.mjs';
 import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryOf, diaryPage, diaryStage, diaryText,
-  diaryEntry, expireDiary, findDiaryClue, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
+  diaryEntry, expireDiary, findDiaryClue, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
 import { futureStory } from './story-state.mjs';
 
 const start=()=>activateDiary(startChapter({seed:37,date:'2026-11-26'}));
@@ -45,4 +45,16 @@ test('missed dates preserve the original page and a failure-only chapter can sti
 test('career outcomes keep the selected route through a save',()=>{
   const game=reload(rewriteDiary(depthPatch(start(),{route:'grad'}),career));
   assert.equal(diaryText(game,diaryEntry(career)),diaryEntry(career).after_by_route['대학원']);
+});
+
+test('battery is bounded, charges once per recovered page, and expands only for optional rewards',()=>{
+  const used=[deposit,loan,career].reduce((state,id)=>restoreDiaryPage(state,id),start());
+  assert.equal(diaryOf(used).charge,0);
+  assert.equal(restoreDiaryPage(used,'d4_transport'),used);
+  assert.equal(diaryOf(rechargeDiary(used)).charge,3);
+  const first=awardDiaryBattery(rewriteDiary(used,'d4_transport'),'d4_transport');
+  assert.equal(awardDiaryBattery(first,'d4_transport'),first);
+  const second=awardDiaryBattery(rewriteDiary(first,'d5_culture'),'d5_culture');
+  assert.deepEqual([diaryOf(second).charge,diaryOf(second).capacity],[2,5]);
+  assert.equal(diaryOf(rechargeDiary(reload(second))).charge,5);
 });
