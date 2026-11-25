@@ -221,6 +221,7 @@ export function createAvatar(parent, appearance = {}) {
   if (appearance.garment==='cardigan') loft(body,m.knit,[[.026,.029,.020,.136],[.342,.047,.036,.136],[.466,.090,.045,.113],[.505,.077,.020,.091]]);
   const bag=appearance.garment ? addGarment(body,m,appearance) : playerJacket(body,m);
   const { head, eyes, mouth } = face(body, m, appearance);
+  const mouthHeight=mouth.scale.y;
   const helmet=appearance.rideReady ? group(head) : null;
   if (helmet) {
     const shell=clay('#d7dbcb'),trim=clay('#496a73');
@@ -273,7 +274,7 @@ export function createAvatar(parent, appearance = {}) {
     head.rotation.y = Math.sin(gait * .5) * .060 * motion+look;
     head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
     const surprise=mood==='surprise', smile=mood==='smile';
-    mouth.scale.y = surprise ? 2.8 : smile ? 1.3 : speaking ? .85+Math.abs(Math.sin(elapsed * 15))*.85 : 1;
+    mouth.scale.y = mouthHeight*(surprise ? 2.8 : smile ? 1.3 : speaking ? .85+Math.abs(Math.sin(elapsed * 15))*.85 : 1);
     if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;

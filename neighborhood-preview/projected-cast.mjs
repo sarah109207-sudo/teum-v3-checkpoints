@@ -6,11 +6,14 @@ import { playerGait } from './player-gait.mjs';
 
 const shells=new Map();
 const slices=10;
-let material;
+let material, textureReady;
 
 function castMaterial() {
   if(material)return material;
-  const texture=new T.TextureLoader().load(assets.cast.map);
+  let texture;
+  textureReady=new Promise(resolve=>{
+    texture=new T.TextureLoader().load(assets.cast.map,resolve,undefined,resolve);
+  });
   texture.colorSpace=T.SRGBColorSpace;
   texture.flipY=false;
   texture.anisotropy=4;
@@ -102,7 +105,7 @@ export function createCastMember(parent,key,fallback,{seated=false,shadow=true}=
     return {...part,hip,knee};
   });
   const gait=playerGait();
-  return {root,sitHeight:spec.legs[0].y*spec.scale,animate(delta,elapsed,walking){
+  return {root,ready:textureReady,sitHeight:spec.legs[0].y*spec.scale,animate(delta,elapsed,walking){
     gait.update(delta,elapsed,walking&&!seated);
     pose.position.y=gait.bob;
     pose.rotation.z=gait.motion*gait.stride*.028;

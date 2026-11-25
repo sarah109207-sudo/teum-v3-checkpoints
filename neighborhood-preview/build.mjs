@@ -57,7 +57,7 @@ if (process.argv.includes('--cast-review')) {
   const [layout, cast] = await Promise.all([
     readFile(resolve(root,'cast-review.html'),'utf8'),
     build({ entryPoints:[resolve(root,'cast-review.mjs')], nodePaths:modules?[modules]:[], bundle:true, minify:true,
-      platform:'browser',target:'es2022',format:'esm',write:false,legalComments:'inline' }),
+      platform:'browser',target:'es2022',format:'esm',write:false,legalComments:'inline',plugins:[assetsPlugin] }),
   ]);
   const module = cast.outputFiles[0].text.replace(/<\/script/gi,'<\\/script');
   await writeFile(resolve(root,'dist','cast-review.html'),layout.replace('<!-- scene -->',()=>`<script type="module">${module}</script>`));

@@ -2,10 +2,12 @@ import { createAvatar } from './avatar.mjs';
 import { block, clay } from './model.mjs';
 import { vehicle } from './osm-street-decor.mjs';
 
+export const patrolAppearance={type:'npc',coat:'#607e99',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#39495c'};
+
 export function patrolModels(scene,patrols) {
   return new Map(patrols.map(({spec})=>{
     if(spec.kind==='foot'){
-      const actor=createAvatar(scene,{coat:'#607e99',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#39495c'});
+      const actor=createAvatar(scene,patrolAppearance);
       actor.root.scale.setScalar(.91);
       return [spec.id,actor];
     }

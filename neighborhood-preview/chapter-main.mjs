@@ -336,7 +336,7 @@ const worldObjective=(id,tracked=false)=>{
 };
 
 function tutorialHost() {
-  if(!game||view==='inside'||!['npc','card'].includes(currentLesson(game)?.id))return null;
+  if(!game||view==='inside'||!['orbit','npc','card'].includes(currentLesson(game)?.id))return null;
   const door=byPlace[housingPlace(game.personal)];
   const x=door.doorX+Math.cos(door.angle)*.83,z=door.doorZ-Math.sin(door.angle)*.83;
   const at=nearestOpen({x,z})??{x:door.doorX,z:door.doorZ};
@@ -347,22 +347,22 @@ function paintCoach() {
   const lesson=game&&currentLesson(game);
   const learning=game&&tutorialOf(game);
   const content=lesson?.id==='orbit'?
-    `${lesson.hint} ${learning.turned?'회전 ✓':''} ${learning.zoomed?'줌 ✓':''}`:lesson?.hint;
-  const key=content??'';
+    `${lesson.hint} ${learning.turned?'회전 ✓':''} ${learning.zoomed?'줌 ✓':''}`:lesson?.id==='card'?
+    '집주인에게 말을 걸어 카드를 골라요.':lesson?.hint;
+  const key=lesson?`${lesson.id}:${content}`:'';
+  coach.hidden=!!panel||!lesson;
   if(coachKey!==key) {
     coachKey=key;
-    coach.hidden=!lesson;
     coach.innerHTML=lesson?`<aside><i aria-hidden="true">☞</i><div><b>[시스템] ${learning.step+1} / ${lessons.length} · ${esc(lesson.name)}</b><p>${esc(content)}</p></div><button type="button" data-coach="skip">건너뛰기</button></aside>`:'';
   }
-  const phoneTarget=!game?.story.charged?'#actions [data-chapter="depth-plug"]':panel?.kind==='phone'?
-    panel.section==='diary'?'[data-action="diary-restore"]':'[data-action="future-tab"][data-value="diary"]':'#phone';
-  const next=lesson&&document.querySelector(lesson.id==='phone'?phoneTarget:lesson.target);
+  const target=lesson?.id==='phone'?game.story.charged?'#phone':'#actions [data-chapter="depth-plug"]':
+    lesson?.id==='card'?'.quest-pin':lesson?.target;
+  const next=!panel&&target?document.querySelector(target):null;
   if(coachNode!==next) {
     coachNode?.classList.remove('coach-target');coachNode=next;
     coachNode?.classList.add('coach-target');
   }
   coach.dataset.lesson=lesson?.id??'';
-  coach.dataset.overlay=String(!!panel);
 }
 
 function tutorialMark(event) {
@@ -406,7 +406,7 @@ function updateLearning(t) {
     coachArrow.rotation.z=-Math.atan2(dx,-dz);
     coachArrow.material.opacity=.68+Math.sin(t/360)*.23;
   }
-  if((lesson||target)&&t-questAt>=120000&&!hintGiven) {
+  if(!panel&&(lesson||target)&&t-questAt>=120000&&!hintGiven) {
     hintGiven=true;
     showStreetNotice(`[시스템] ${lesson?.hint??(target?.point?.name+'에게 가는 길을 지도에서 확인해요.')}`,'story',6500);
   }
@@ -1313,7 +1313,7 @@ function interactWith(id, questId) {
   }
   const q=goal.q;
   if(q.id.startsWith('c2_')) {chapterFlow.interact(id);return;}
-  const coached=['npc','card'].includes(currentLesson(game)?.id);
+  const coached=['desk','phone','door','orbit','npc','card'].includes(currentLesson(game)?.id);
   if(q.id==='q1'&&id==='landlord'&&(coached||!depthOf(game).presented.landlord)) {
     if(coached)tutorialMark('npc');
     if(!coached||!diaryEnabled(game))game=addCard(game,'jeonip');
@@ -2155,7 +2155,11 @@ function tick(t) {
   requestAnimationFrame(tick);
 }
 
-$('#map-button').addEventListener('click',()=>game&&setPanel({kind:'map'}));
+$('#map-button').addEventListener('click',()=>{
+  if(!game||panel)return;
+  tutorialMark('map-open');
+  setPanel({kind:'map'});
+});
 $('#look').addEventListener('click',toggleLook);
 $('#run').addEventListener('click',toggleRun);
 function setZoom(value,record=false) {

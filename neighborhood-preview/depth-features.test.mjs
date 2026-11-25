@@ -142,3 +142,17 @@ test('tutorial observations advance in order, support skip and gate systems by c
   assert.equal(available({...state,status:{...state.status,q1:'completed',q4:'completed'}},'day'),true);
   assert.equal(available({...state,chapterTwo:{phase:'job'}},'fullInternet'),true);
 });
+
+test('speaking to the landlord before orbiting skips just the orbit lesson',()=>{
+  let state=tutorialStart(start());
+  for(const event of ['desk','diary-restored','door','zoomed','npc'])state=tutorialRecord(state,event);
+  assert.equal(currentLesson(state).id,'card');
+  assert.deepEqual(state.depth.tutorial.skippedLessons,['orbit']);
+  assert.equal(tutorialRecord(state,'turned'),state);
+  state=tutorialRecord(state,'card');
+  assert.equal(currentLesson(state).id,'log');
+  state=tutorialRecord(state,'map-open');
+  assert.equal(currentLesson(state).id,'map');
+  assert.deepEqual(state.depth.tutorial.skippedLessons,['orbit','log']);
+  assert.equal(currentLesson(tutorialRecord(state,'map')),null);
+});

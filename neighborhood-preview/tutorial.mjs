@@ -26,20 +26,32 @@ export const currentLesson=state=>{
   const tutorial=tutorialOf(state);
   return tutorial&&!tutorial.skipped ? lessons[tutorial.step]??null : null;
 };
-export const tutorialStart=(state,practice=false)=>depthPatch(state,{tutorial:{step:0,practice,skipped:false,phoneOpened:false,turned:false,zoomed:false}});
+export const tutorialStart=(state,practice=false)=>depthPatch(state,{tutorial:{
+  step:0,practice,skipped:false,skippedLessons:[],phoneOpened:false,turned:false,zoomed:false,
+}});
+
+const starts={ 'phone-open':'phone', 'map-open':'map' };
+const finishes={ desk:'desk', 'diary-restored':'phone', door:'door', npc:'npc', card:'card', log:'log', map:'map' };
+
 export function tutorialRecord(state,event) {
   const tutorial=tutorialOf(state),step=currentLesson(state)?.id;
   if(!step)return state;
-  let next=tutorial;
-  if(event==='skip')next={...tutorial,skipped:true};
-  else if(step==='phone'&&event==='diary-restored')next={...tutorial,step:tutorial.step+1};
-  else if(step==='phone'&&event==='phone-open')next={...tutorial,phoneOpened:true};
-  else if(step==='phone'&&event==='phone-close'&&tutorial.phoneOpened&&!depthOf(state).diary?.enabled&&!tutorial.practice)next={...tutorial,step:tutorial.step+1};
-  else if(step==='orbit'&&(event==='turned'||event==='zoomed')) {
-    next={...tutorial,[event]:true};
+  if(event==='skip')return depthPatch(state,{tutorial:{...tutorial,skipped:true}});
+  if(step==='orbit'&&(event==='turned'||event==='zoomed')) {
+    const next={...tutorial,[event]:true};
     if(next.turned&&next.zoomed)next.step++;
-  } else if(event===step&&!['phone','orbit'].includes(step))next={...tutorial,step:tutorial.step+1};
-  return next===tutorial?state:depthPatch(state,{tutorial:next});
+    return depthPatch(state,{tutorial:next});
+  }
+  if(event==='phone-close') {
+    return step==='phone'&&tutorial.phoneOpened&&!depthOf(state).diary?.enabled&&!tutorial.practice?
+      depthPatch(state,{tutorial:{...tutorial,step:tutorial.step+1}}):state;
+  }
+  const id=starts[event]??finishes[event];
+  const at=lessons.findIndex(lesson=>lesson.id===id);
+  if(at<tutorial.step)return state;
+  const skipped=lessons.slice(tutorial.step,at).map(lesson=>lesson.id);
+  return depthPatch(state,{tutorial:{...tutorial,step:at+Number(Boolean(finishes[event])),
+    phoneOpened:tutorial.phoneOpened||event==='phone-open',skippedLessons:[...(tutorial.skippedLessons??[]),...skipped]}});
 }
 
 export function acknowledgeMini(state,id) {
