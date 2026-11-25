@@ -1,5 +1,6 @@
 import { distance, isWalkable, onSegment, pathBetween, worldBounds } from './osm-navigation.mjs';
 import { streetLayout } from './street-layout.mjs';
+import { crossingsAt } from './crossings.mjs';
 
 const cellSize=7;
 const grid=new Map();
@@ -60,9 +61,10 @@ export function streetAt(x,z) {
   const ride=!!(dedicatedCycle ? cycle.way.ride : protectedFoot ? false : road?.way.ride||crossing?.way.ride);
   const sidewalk=!!(protectedFoot&&!dedicatedCycle || (crossing&&!road&&!crossing.way.ride) || (dedicatedCycle&&!cycle.way.ride&&cycle.way.walk));
   const carriageway=!!(road&&!protectedFoot&&!dedicatedCycle);
-  const pedestrian=!!(crossing?.way.walk||walkway||dedicatedCycle&&cycle.way.walk);
+  const onCrossing=!!(crossing?.way.walk||crossingsAt(x,z,road?.way.grade??0).length);
+  const pedestrian=!!(onCrossing||walkway||dedicatedCycle&&cycle.way.walk);
   return {pedestrian,carriageway,ride,sidewalk,
-    type:crossing?.way.walk ? 'crossing' : dedicatedCycle ? 'cycle' : protectedFoot ? 'sidewalk' : carriageway ? 'road' : 'outside',
+    type:onCrossing ? 'crossing' : dedicatedCycle ? 'cycle' : protectedFoot ? 'sidewalk' : carriageway ? 'road' : 'outside',
     roadGrade:road?.way.grade??0};
 }
 
@@ -84,20 +86,22 @@ export function safePedestrianRun(points) {
   return points.length>1&&points.slice(1).every((p,i)=>along(points[i],p,(x,z)=>streetAt(x,z).pedestrian));
 }
 
-export function sidewalkPoint(x,z,radius=5) {
+export function sidewalkPoint(x,z,radius=5,ordinary=false) {
   let nearest=null,score=radius;
   const p=[x,z];
   for (const segment of nearbySegments(x,z,radius)) {
     if (!segment.way.walk) continue;
     const q=onSegment(p,segment.a,segment.b).point,d=distance(p,q);
-    if (d>=score||!streetAt(...q).pedestrian||!inBounds(...q)) continue;
+    if (d>=score||!inBounds(...q)) continue;
+    const ground=streetAt(...q);
+    if (!ground.pedestrian||ordinary&&ground.type==='crossing') continue;
     nearest=coordinates(q);score=d;
   }
   return nearest;
 }
 
 export function pedestrianRun(start,end) {
-  const a=sidewalkPoint(...start,8),b=sidewalkPoint(...end,8);
+  const a=sidewalkPoint(...start,8,true),b=sidewalkPoint(...end,8,true);
   if (a&&b) {
     const path=[point(a),...pathBetween(a,b,{mode:'foot',radius:1.3}).map(point)];
     if (safePedestrianRun(path)&&path.slice(1).reduce((len,p,i)=>len+distance(path[i],p),0)>1.6) return path;
@@ -106,7 +110,7 @@ export function pedestrianRun(start,end) {
   // from the station's main navigation graph. Walk a safe local section there.
   let best=[],score=Infinity;
   for (const segment of nearbySegments(...start,10)) {
-    if (!segment.way.walk||segment.length<1.75) continue;
+    if (!segment.way.walk||segment.way.surface==='crossing'||segment.length<1.75) continue;
     const {t}=onSegment(start,segment.a,segment.b);
     const half=Math.min(.5,3.8/segment.length);
     const center=Math.max(half,Math.min(1-half,t));

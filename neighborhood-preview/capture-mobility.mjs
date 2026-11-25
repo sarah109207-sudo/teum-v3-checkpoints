@@ -4,12 +4,14 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
 import { busFare, busStops, scooterRacks } from './mobility.mjs';
+import { crossings } from './crossings.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const address=process.env.TEUM_PREVIEW_URL||new URL('./dist/index.html',import.meta.url).href;
-const out=new URL('../reviews/chapter-1-mobility/',import.meta.url);
+const reviewCrossings=process.argv.includes('--crossings');
+const out=new URL(reviewCrossings?'../reviews/chapter-1-crossing/':'../reviews/chapter-1-mobility/',import.meta.url);
 await mkdir(out,{recursive:true});
 const errors=[],results={};
 const viewport={width:390,height:844};
@@ -17,6 +19,7 @@ const selector=(prefix,id,value)=>`[data-${prefix}="${id}"]${value?`[data-value=
 const action=(page,id,value)=>page.locator(id==='close'?'.panel-head .close':selector('action',id,value)).tap();
 const world=(page,id)=>page.locator(selector('chapter',id)).tap();
 const shot=(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
+const mobilityShot=(page,name)=>shot(page,reviewCrossings?String(Number(name.slice(0,2))+1).padStart(2,'0')+name.slice(2):name);
 const saved=async page=>readSave(await page.evaluate(()=>localStorage.getItem('teum.chapter1.v1')));
 const canvasReady=page=>page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.detailedBuildings)>0);
 
@@ -46,7 +49,41 @@ async function guideHome(page) {
   await action(page,'walk-guidance');
 }
 
+async function checkCrossing() {
+  const crossing=crossings.find(item=>item.marked&&Math.hypot(item.center[0]-24.16,item.center[1]+97.84)<.10);
+  assert(crossing);
+  const page=await open({x:crossing.a[0]+crossing.axis[0]*.63,z:crossing.a[1]+crossing.axis[1]*.63},{license:'원동기'});
+  await canvasReady(page);
+  await page.locator('#map-intro').waitFor({state:'hidden'});
+  await page.locator('#preview[data-street-surface="crossing"][data-yielding~="campus"]').waitFor();
+  assert.equal(await page.locator('#preview').getAttribute('data-road-warning'),null);
+  await page.mouse.move(278,478);await page.mouse.down();await page.mouse.move(109,478,{steps:5});await page.mouse.up();
+  await page.evaluate(()=>{
+    const scene=document.querySelector('#preview');
+    const observer=new MutationObserver(()=>{
+      if (Number(scene.dataset.meters)<1.05) return;
+      window.dispatchEvent(new KeyboardEvent('keyup',{key:'ArrowRight'}));
+      observer.disconnect();
+    });
+    observer.observe(scene,{attributes:true,attributeFilter:['data-meters']});
+  });
+  await page.keyboard.down('ArrowRight');
+  await page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.meters)>=1.05);
+  await page.keyboard.up('ArrowRight');
+  const state=page.locator('#preview');
+  assert.equal(await state.getAttribute('data-street-surface'),'crossing');
+  assert.equal(await state.getAttribute('data-road-warning'),null);
+  assert.equal(await state.getAttribute('data-horn-count'),null);
+  assert((await state.getAttribute('data-yielding')).split(' ').includes('campus'));
+  await page.getByText(/걸은 거리 [1-9][0-9]*m/).waitFor();
+  await shot(page,'01-crossing');
+  results.crossing={safe:true,carYielded:true};
+  await page.close();
+  console.log('Crossing walked while the campus car yielded');
+}
+
 try {
+  if (reviewCrossings) await checkCrossing();
   const profile=await open();
   assert.deepEqual(await profile.locator('select[name=license] option').allTextContents(),['없음','원동기','2종 보통','1종 보통','모름']);
   assert.equal(await profile.locator('select[name=license]').inputValue(),'모름');
@@ -60,7 +97,7 @@ try {
   await page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.ambient)>=2);
   results.campusResidents=Number(await page.locator('#preview').getAttribute('data-ambient'));
   assert(results.campusResidents>=2&&results.campusResidents<=4);
-  await shot(page,'01-campus');console.log('Campus, residents',results.campusResidents);
+  await mobilityShot(page,'01-campus');console.log('Campus, residents',results.campusResidents);
   await world(page,'rent-scooter');
   await page.getByRole('heading',{name:'면허 있어?'}).waitFor();
   await action(page,'pm-license','모름');
@@ -78,12 +115,12 @@ try {
   await action(page,'helmet-task');
   await action(page,'helmet-read');
   await action(page,'helmet-get');
-  await shot(page,'03-helmet');console.log('Helmet earned');
+  await mobilityShot(page,'03-helmet');console.log('Helmet earned');
   await action(page,'ride-helmet');
   await waitForRide(page,'scooter');
   await guideHome(page);
   await page.locator('#preview[data-walking="true"]').waitFor();
-  await shot(page,'02-scooter');
+  await mobilityShot(page,'02-scooter');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('teum.chapter1.v1')).mobility.ride?.distance>=8);
   await world(page,'leave-scooter');
   await page.getByRole('heading',{name:'헬멧까지 챙겼어요'}).waitFor();
@@ -100,12 +137,15 @@ try {
   await action(patrol,'unsafe-intro');
   await action(patrol,'ride-unsafe');
   await waitForRide(patrol,'scooter');
-  await patrol.keyboard.down('ArrowRight');
+  const mounted=await saved(patrol);
+  assert.equal(mounted.mobility.notice,null);
+  assert.equal(mounted.mobility.ride.distance,0);
+  await patrol.keyboard.down('ArrowLeft');
   await patrol.locator('#overlays[data-kind="patrol"]').waitFor();
-  await patrol.keyboard.up('ArrowRight');
+  await patrol.keyboard.up('ArrowLeft');
   const stopped=await saved(patrol);
   assert.equal(stopped.mobility.notice.total,120000);
-  await shot(patrol,'04-patrol');console.log('Patrol deduction',stopped.mobility.notice.total);
+  await mobilityShot(patrol,'04-patrol');console.log('Patrol deduction',stopped.mobility.notice.total);
   await patrol.reload();
   assert.equal((await saved(patrol)).brain.money.balance,stopped.brain.money.balance);
   await action(patrol,'patrol-read');
@@ -123,7 +163,7 @@ try {
   await action(bus,'board-bus','town');
   await waitForRide(bus,'bus');
   await bus.getByText('세종중학교 · 가는 중').waitFor();
-  await shot(bus,'05-bus');console.log('Bus aboard');
+  await mobilityShot(bus,'05-bus');console.log('Bus aboard');
   await bus.reload();
   await waitForRide(bus,'bus');
   await bus.locator(selector('chapter','alight-bus')).waitFor({timeout:22000});

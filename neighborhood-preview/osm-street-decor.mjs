@@ -1,9 +1,10 @@
-import * as T from 'three';
 import { block, clay, group, oval } from './model.mjs';
 import { distance, onSegment, osm } from './osm-navigation.mjs';
-import { box, ellipsoid, midpoint, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
+import { box, ellipsoid, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
 import { clearWalking, rightLane } from './street-access.mjs';
+import { crossings, crossingGates, yieldDistance } from './crossings.mjs';
+import { followRoute, routeMeasure } from './street-motion.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
 const canopy=['#8ca575','#93ac7c','#a5b37d','#819f77','#a5aa70'];
@@ -74,23 +75,6 @@ export function greenVerge(tileAt,clear) {
   }
 }
 
-export function routeMeasure(points) {
-  const segments=[];
-  let length=0;
-  for(let i=1;i<points.length;i++) {
-    const from=points[i-1],to=points[i],span=distance(from,to);
-    if(span<.02)continue;
-    segments.push({from,to,start:length,span});
-    length+=span;
-  }
-  return {segments,length};
-}
-export function followRoute(route,travel) {
-  const t=Math.max(0,Math.min(route.length,travel));
-  const {from,to,start,span}=route.segments.find(s=>t<s.start+s.span)||route.segments.at(-1);
-  const q=(t-start)/span, dx=(to[0]-from[0])/span,dz=(to[1]-from[1])/span;
-  return {x:from[0]+(to[0]-from[0])*q,z:from[1]+(to[1]-from[1])*q,dx,dz};
-}
 export function decorAlongRoads(tileAt,clear) {
   const occupied=new Set();
   for(const [id,[,width,,line]] of supported.entries()) {
@@ -115,17 +99,19 @@ export function decorAlongRoads(tileAt,clear) {
       }
     }
   }
-  const crosswalkCells=new Set();
-  for(const points of osm.crosswalks) {
-    const a=points[0],b=points.at(-1),length=distance(a,b);
-    if(length<.62||length>5.7)continue;
-    const mid=midpoint(a,b),id=Math.round(mid[0]/1.6)+'/'+Math.round(mid[1]/1.6);
-    if(crosswalkCells.has(id))continue;
-    crosswalkCells.add(id);
-    const buffer=tileAt(mid).ground,dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length;
-    for(let t=.17;t<length-.12;t+=.35) {
-      const p=[a[0]+t*dx,a[1]+t*dz];
-      ribbon(buffer,[p[0]-dz*.39,p[1]+dx*.39],[p[0]+dz*.39,p[1]-dx*.39],.16,.081,.081,'#f4ebd7',.018);
+  for (const {marked,grade,a,b,axis,normal,halfWidth,length,center,corners} of crossings) {
+    if (!marked||grade!==0) continue;
+    const buffer=tileAt(center).ground;
+    polygon(buffer,corners,.083,'#999188');
+    const stripes=Math.max(2,Math.round(length/.38));
+    for(let i=0;i<stripes;i++) {
+      const t=(i+.5)*length/stripes,width=length/stripes*.57;
+      const x=a[0]+axis[0]*t,z=a[1]+axis[1]*t,edge=halfWidth*.91;
+      ribbon(buffer,[x-normal[0]*edge,z-normal[1]*edge],[x+normal[0]*edge,z+normal[1]*edge],width,.088,.088,'#f8eedc',0);
+    }
+    for(const side of [-1,1]) {
+      const x=normal[0]*halfWidth*.91*side,z=normal[1]*halfWidth*.91*side;
+      ribbon(buffer,[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],.022,.087,.087,'#eee2cb',0);
     }
   }
   for(const id of ['campus','station','hall']) {
@@ -171,22 +157,33 @@ export function traffic(scene) {
     }
     if(!best||score>32)continue;
     used.add(best);
-    vehicles.push({rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth:bus ? .40 : .34,phase:Math.max(0,phase-4.8)});
+    const halfWidth=bus ? .40 : .34;
+    const laneGates=[1,-1].map(sign=>crossingGates(best.route,best.grade,at=>rightLane(at,.27*best.width,sign,halfWidth)));
+    const nearbyGate=laneGates[0].find(gate=>Math.abs(gate.min-(phase-4.8))<3.4);
+    const start=nearbyGate ? Math.min(phase-4.8,nearbyGate.min-3.9) : phase-4.8;
+    vehicles.push({id,rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth,halfLength:bus ? 1.19 : .80,
+      distance:Math.max(0,start),direction:1,laneGates});
   }
-  return (x,z,elapsed)=>{
+  return (x,z,delta,occupied)=>{
     let near=null;
-    for(const {rig,road,speed,phase,halfWidth} of vehicles) {
-      const l=road.route.length,advance=(elapsed*speed+phase)%(l*2),sign=advance>l?-1:1;
-      const at=sign<0?l*2-advance:advance;
-      const p=followRoute(road.route,at);
-      const car=rightLane(p,.27*road.width,sign,halfWidth);
+    const yielding=[];
+    for(const vehicle of vehicles) {
+      const {id,rig,road,speed,halfWidth,halfLength,laneGates}=vehicle;
+      const end=road.route.length;
+      if (vehicle.distance<=.002&&vehicle.direction<0||vehicle.distance>=end-.002&&vehicle.direction>0) vehicle.direction*=-1;
+      const desired=Math.max(0,Math.min(end,vehicle.distance+vehicle.direction*speed*delta));
+      vehicle.distance=yieldDistance(vehicle.distance,desired,laneGates[vehicle.direction>0 ? 0 : 1],occupied,halfLength);
+      const waiting=Math.abs(desired-vehicle.distance)>.002;
+      const p=followRoute(road.route,vehicle.distance);
+      const car=rightLane(p,.27*road.width,vehicle.direction,halfWidth);
       if (!car) {rig.visible=false;continue;}
       const separation=Math.hypot(x-car.x,z-car.z);
       rig.visible=separation<29;
       rig.position.set(car.x,.058,car.z);
-      rig.rotation.y=Math.atan2(p.dx*sign,p.dz*sign);
-      if (separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade};
+      rig.rotation.y=Math.atan2(p.dx*vehicle.direction,p.dz*vehicle.direction);
+      if (rig.visible&&waiting) yielding.push(id);
+      if (!waiting&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade};
     }
-    return near;
+    return {near,yielding};
   };
 }

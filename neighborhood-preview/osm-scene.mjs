@@ -6,6 +6,7 @@ import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon a
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
 import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
 import { streetLayout } from './street-layout.mjs';
+import { centerlines } from './street-markings.mjs';
 
 const tileSize=16;
 const materials={
@@ -167,17 +168,11 @@ export function osmStreetScene() {
           if (width>1.04) ribbon(batch,p(0,.12),p(len,.12),.025,y+.002,y+.002,'#c2ae91',0);
         }
       }
-      if(!arterial)return;
-      for(const side of [-1,1]) {
-        const offset=(width/2+.04)*side;
-        ribbon(batch,[a[0]-dz*offset,a[1]+dx*offset],[b[0]-dz*offset,b[1]+dx*offset],.069,y+.007,y+.007,'#e2d2b9',.08);
-      }
-      for(let p=.50;p<len-.45;p+=1.65) {
-        const q=Math.min(len,p+.93);
-        const height=grade===0?.079:y+.006;
-        ribbon(batch,[a[0]+dx*p,a[1]+dz*p],[a[0]+dx*q,a[1]+dz*q],.040,height,height,'#dcbd87',.01);
-      }
     });
+  }
+  for (const {line,grade} of centerlines) {
+    const y=grade>0 ? .135 : grade===0 ? .082 : .057;
+    pieces(line,(buffer,a,b)=>ribbon(buffer,a,b,.052,y,y,'#d9bc87',.012));
   }
   for(const line of osm.rails)pieces(line,(batch,a,b)=>{
     const y=railHeight(a[1]),Y=railHeight(b[1]);
@@ -310,7 +305,7 @@ export function osmStreetScene() {
     return {faded:obscured.size,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
-  scene.userData.update=(x,z,radius,elapsed)=>{
+  scene.userData.update=(x,z,radius,delta,occupied)=>{
     if(Math.hypot(x-lastX,z-lastZ)>5||radius!==lastRadius) {
       lastX=x;lastZ=z;lastRadius=radius;
       const economical=radius<44;
@@ -355,9 +350,9 @@ export function osmStreetScene() {
         }
       }
     }
-    const trafficNear=moveTraffic(x,z,elapsed);
+    const trafficState=moveTraffic(x,z,delta,occupied);
     sun.position.set(x-10,18,z+12);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();
-    return trafficNear;
+    return trafficState;
   };
   return scene;
 }

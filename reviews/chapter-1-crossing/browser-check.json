@@ -1,0 +1,10 @@
+{
+  "crossing": {
+    "safe": true,
+    "carYielded": true
+  },
+  "campusResidents": 2,
+  "safeExperience": 8,
+  "patrolAmount": 120000,
+  "busFare": 1200
+}

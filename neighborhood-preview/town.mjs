@@ -1,5 +1,6 @@
 import { distance, geoPoint, onSegment, osm, walkPoint } from './osm-navigation.mjs';
 import { campusEntranceOverride } from './osm-data/placement.mjs';
+import { sidewalkPoint } from './street-access.mjs';
 export { isWalkable, pathBetween, worldBounds, walkSpeed, walkPoint } from './osm-navigation.mjs';
 
 const thoroughfares=osm.roads.filter(([kind,,grade])=>grade===0&&['primary','secondary','tertiary','residential'].includes(kind))
@@ -89,7 +90,7 @@ export const districtOf=(x,z)=>{
     distance(loc,[a.x,a.z])-distance(loc,[b.x,b.z]))[0];
   return {home:'서창리 골목',campus:'고려대 세종캠퍼스',office:'행정복지센터 일대',station:'조치원역 일대'}[nearest.id];
 };
-const yuriLocation=walkPoint(86,100);
+const yuriLocation=sidewalkPoint(86,100,3,true)??walkPoint(86,100);
 
 export const points = {
   landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39], coat: '#a87581', hair: 'perm', shape: 'round', mature: true, garment: 'apron', apron: '#c9ac83', trousers: '#66564d' },

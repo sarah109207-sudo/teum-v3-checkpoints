@@ -97,6 +97,8 @@ def street_tags(kind, attrs):
         data['marked'] = markings != 'no' and (markings is not None or attrs.get('crossing') in ('marked','zebra'))
         data['walk'] = foot not in ('no','private')
     if surface == 'road':
+        if attrs.get('highway','').endswith('_link'):
+            data['link'] = True
         sidewalk = attrs.get('sidewalk')
         cycle = attrs.get('cycleway')
         sides = ((-1,'left'),(1,'right'))

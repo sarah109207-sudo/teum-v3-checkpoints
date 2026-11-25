@@ -2,7 +2,8 @@ import * as T from 'three';
 import { createAvatar } from './avatar.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
-import { followRoute, routeMeasure } from './osm-street-decor.mjs';
+import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
+import { crossingGates, occupiedCrossings, yieldDistance } from './crossings.mjs';
 import { checkScooterStep, clearWalking, pedestrianRun, rightLane, scooterLaunch, scooterRoute, streetAt, walkingRoute } from './street-access.mjs';
 import { drawBase } from './osm-map.mjs';
 import { createMobilityProps, scooter } from './mobility-scene.mjs';
@@ -46,13 +47,13 @@ const ambient = [
   { model:createAvatar(street,{coat:'#b89981',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#747f84'}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
   { model:createAvatar(street,{coat:'#9aaab3',hair:'bob',shape:'round',garment:'sweatshirt',trousers:'#656272'}), place:byPlace.office, offset:[2,10], speed:.94 },
   { model:createAvatar(street,{coat:'#b6a1af',hair:'long',face:'glasses',shape:'slim',garment:'cardigan',trousers:'#756b5c'}), place:byPlace.station, offset:[9,4], speed:.89 },
-  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, start:[-8,-6], offset:[-4,-8], speed:.88 },
+  { model:createAvatar(street,{coat:'#a9b7c0',hair:'bob',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#7b737f'}), place:byPlace.campus, start:[-5.8,-3.2], offset:[-3.8,-5.2], speed:.88 },
   { model:createAvatar(street,{coat:'#c8ad92',hair:'perm',shape:'round',mature:true,garment:'cardigan',trousers:'#7e7768'}), place:byPlace.office, offset:[-9,4], speed:.81 },
   { model:createAvatar(street,{coat:'#a9b798',hair:'parted',shape:'long',garment:'shirt',gear:'backpack',trousers:'#767982'}), place:byPlace.hall, offset:[7,10], speed:1.16 },
   { model:createAvatar(street,{coat:'#b5a7b6',hair:'silver',shape:'round',mature:true,garment:'cardigan',trousers:'#706e67'}), place:byPlace.home, offset:[12,6], speed:.70 },
-  { model:createAvatar(street,{coat:'#d4b47b',hair:'long',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#67787e'}), place:byPlace.campus, start:[-2,-6], offset:[-5,-7], speed:1.05 },
-  { model:createAvatar(street,{coat:'#92aabd',hair:'parted',shape:'long',garment:'sweatshirt',trousers:'#686982'}), place:byPlace.campus, offset:[-3,-4], speed:.96 },
-  { model:createAvatar(street,{coat:'#bb9586',hair:'long',garment:'cardigan',trousers:'#758588'}), place:byPlace.campus, start:[4,5], offset:[-8,3], speed:.84 },
+  { model:createAvatar(street,{coat:'#d4b47b',hair:'long',shape:'slim',garment:'shirt',gear:'backpack',trousers:'#67787e'}), place:byPlace.campus, start:[-7.1,-9.7], offset:[-5.1,-11.7], speed:1.05 },
+  { model:createAvatar(street,{coat:'#92aabd',hair:'parted',shape:'long',garment:'sweatshirt',trousers:'#686982'}), place:byPlace.campus, start:[4.6,-5.8], offset:[6.6,-7.8], speed:.96 },
+  { model:createAvatar(street,{coat:'#bb9586',hair:'long',garment:'cardigan',trousers:'#758588'}), place:byPlace.campus, start:[5.9,-9.7], offset:[7.9,-11.7], speed:.84 },
   { model:createAvatar(street,{coat:'#c6a29b',hair:'bob',shape:'round',garment:'cardigan',trousers:'#6b7a6d'}), place:byPlace.station, offset:[-14,5], speed:.85 },
   { model:createAvatar(street,{coat:'#b2bd91',hair:'long',garment:'shirt',gear:'backpack',trousers:'#727787'}), place:byPlace.home, offset:[1,-10], speed:1.09 },
   { model:createAvatar(street,{coat:'#c7b098',hair:'silver',mature:true,garment:'shirt',trousers:'#747b76'}), place:byPlace.office, offset:[-5,7], speed:.82 },
@@ -64,21 +65,27 @@ for (const [index, actor] of ambient.entries()) {
   const {doorX,doorZ}=actor.place;
   const [dx,dz]=actor.start??[0,0];
   actor.route=routeMeasure(pedestrianRun([doorX+dx,doorZ+dz],[doorX+actor.offset[0],doorZ+actor.offset[1]]));
+  actor.anchor={x:doorX,z:doorZ};
+  actor.track=initializeWalker(actor,index);
   actor.model.root.scale.setScalar(index ? .83 : .87);
   actor.model.root.traverse(part=>{if(part.isMesh)part.castShadow=false;});
 }
 const patrols=scooterRacks.map((rack,index)=>{
-  const route=routeMeasure(pedestrianRun([rack.x,rack.z],[rack.x+[6,4,-7,3][index],rack.z+[9,-9,10,-12][index]]));
+  const route=routeMeasure(pedestrianRun([rack.x,rack.z],[rack.x+[-4,4,-7,3][index],rack.z+[-2,-9,10,-12][index]]));
   const model=createAvatar(street,{coat:'#678497',hair:'parted',shape:'long',garment:'shirt',gear:'patrol',trousers:'#445666'});
   model.root.scale.setScalar(.9);
-  return {id:rack.id,route,model,at:{x:rack.x,z:rack.z}};
+  const patrol={id:rack.id,route,model,anchor:rack,speed:1.07};
+  patrol.track=initializeWalker(patrol,index);
+  return patrol;
 });
+const walkers=[...patrols,...ambient];
+const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
-let game, renderer, player, playerScooter, busTrip, pendingMount;
+let game, renderer, player, playerScooter, busTrip, pendingMount, busYielding=false;
 let view='inside', place='home', outsideView='overhead', panel=null, pendingLevel=false, guide='', routeLine;
 let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
-let keyTimer, freezeUntil=0, audioContext, patrolClock=0, nextRideSave=0;
+let keyTimer, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
 let roadEntry=false, hornAt=-Infinity, gaveHorn=false, hornCount=0, streetMessageTimer;
 const streetNotice=$('#street-notice');
 const scooterAdvice='킥보드는 차도 오른쪽이나 자전거도로로';
@@ -283,7 +290,7 @@ function button(text, action, value='') { return `<button type="button" class="p
 function statusLine() {
   if (pendingMount) return '킥보드를 차도 가장자리로 옮기는 중';
   const ride=game?.mobility.ride;
-  if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':'가는 중'}`;
+  if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':busYielding?'보행자 먼저':'가는 중'}`;
   if (ride?.type==='scooter') return ride.helmet ? '킥보드 · 헬멧 착용' : '킥보드 · 안전 확인 필요';
   return `걸은 거리 ${Math.floor(meters)}m`;
 }
@@ -336,7 +343,8 @@ function hud() {
 
 function setBusTrip(ride) {
   busTrip=routeMeasure(busRoute(ride.from,ride.to).map(p=>[p.x,p.z]));
-  if (busTrip.length) return;
+  busYielding=false;
+  if (busTrip.length) {busTrip.gates=crossingGates(busTrip,0,at=>rightLane(at,.44,1,.57));return;}
   game=alightBus(game);
   busTrip=null;
 }
@@ -380,11 +388,15 @@ function startBus(to) {
   angleSnap=true;save();setPanel(null);hud();
 }
 
-function advanceBus(delta) {
+function advanceBus(delta,occupied) {
   const ride=game.mobility.ride;
   if (!busTrip?.length) return;
   const arrived=busArrived();
-  if (!panel&&!document.hidden) ride.distance=Math.min(busTrip.length,ride.distance+delta*busSpeed);
+  if (!panel&&!document.hidden) {
+    const desired=Math.min(busTrip.length,ride.distance+delta*busSpeed);
+    ride.distance=yieldDistance(ride.distance,desired,busTrip.gates,occupied,1.92);
+    busYielding=desired-ride.distance>.002;
+  }
   const at=followRoute(busTrip,ride.distance);
   const {x,z}=rightLane(at,.44,1,.57)??at;
   const facing=Math.atan2(at.dx,at.dz);
@@ -399,7 +411,7 @@ function finishRide(type) {
   if (type==='bus') {
     if (!busArrived()) return;
     const stop=busStops.find(item=>item.id===game.mobility.ride.to);
-    game=alightBus(game);busTrip=null;
+    game=alightBus(game);busTrip=null;busYielding=false;
     position.set(stop.x,groundHeight(stop.x,stop.z),stop.z);
     angleSnap=true;priorNear='';
   } else {
@@ -470,13 +482,17 @@ function soundHorn() {
     const audio=worldAudio();
     if (audio?.state!=='running') return false;
     const now=audio.currentTime;
-    for (const hz of [345,415]) {
+    hornOutput=audio.createGain();
+    hornOutput.connect(audio.destination);
+    const output=hornOutput;
+    for (const [index,hz] of [345,415].entries()) {
       const oscillator=audio.createOscillator(),gain=audio.createGain();
       oscillator.type='triangle';oscillator.frequency.value=hz;
       gain.gain.setValueAtTime(.001,now);
       gain.gain.linearRampToValueAtTime(.065,now+.030);
       gain.gain.exponentialRampToValueAtTime(.001,now+.26);
-      oscillator.connect(gain).connect(audio.destination);
+      oscillator.connect(gain).connect(output);
+      if (index===1) oscillator.onended=()=>{output.disconnect();if(hornOutput===output) hornOutput=null;};
       oscillator.start(now);oscillator.stop(now+.27);
     }
     return true;
@@ -493,7 +509,7 @@ function showStreetNotice(line,type,duration=1900) {
 
 function watchRoad(near,t) {
   const street=view==='inside'?null:streetAt(position.x,position.z);
-  const walking=!!street&&!rideType()&&!street.pedestrian&&street.carriageway;
+  const walking=!!street&&!rideType()&&street.type==='road';
   root.dataset.streetSurface=street?.type??'inside';
   root.toggleAttribute('data-road-warning',walking);
   if (walking&&!roadEntry) {
@@ -505,7 +521,10 @@ function watchRoad(near,t) {
     root.dataset.hornCount=String(++hornCount);
     showStreetNotice('빵! 가까운 차가 지나가요.','road');
   }
-  if (!walking&&roadEntry&&streetNotice.dataset.type==='road') streetNotice.hidden=true;
+  if (!walking&&roadEntry) {
+    if (hornOutput) hornOutput.gain.setTargetAtTime(0,audioContext.currentTime,.015);
+    if (streetNotice.dataset.type==='road') streetNotice.hidden=true;
+  }
   roadEntry=walking;
 }
 
@@ -734,46 +753,54 @@ function stride(delta) {
   return moved>.0001;
 }
 
+function pedestrianTraffic(delta) {
+  const fixed=permanentStreet;
+  for (const person of walkers) {
+    person.visible=where(person.anchor,position.x,position.z)<35;
+    person.paused=!!panel&&patrols.includes(person);
+  }
+  moveWalkers(walkers,delta,fixed);
+  const pedestrians=[...fixed];
+  if (!rideType()) pedestrians.push(position);
+  for (const person of walkers) if (person.visible&&person.track?.pose) pedestrians.push(person.track.pose);
+  return occupiedCrossings(pedestrians.map(p=>({x:p.x,z:p.z,grade:groundHeight(p.x,p.z)>.36 ? 1 : 0})));
+}
+
 function animateResidents(delta,elapsed) {
   const visible=[];
-  for (const [index,person] of ambient.entries()) {
-    const {length}=person.route;
+  for (const person of ambient) {
     person.model.root.visible=false;
-    if (!length||Math.hypot(person.place.doorX-position.x,person.place.doorZ-position.z)>31) continue;
-    const phase=(elapsed*person.speed+index*3.79)%(2*length),back=phase>length;
-    const at=followRoute(person.route,back?2*length-phase:phase);
-    if (!streetAt(at.x,at.z).pedestrian) continue;
+    const at=person.track?.pose;
+    if (!at||!person.visible) continue;
     const y=groundHeight(at.x,at.z);
     projected.set(at.x,y+1.05,at.z).project(camera);
     if (Math.abs(projected.x)>.95||Math.abs(projected.y)>.93||projected.z< -1||projected.z>1||where(at,position.x,position.z)<.8) continue;
-    visible.push({model:person.model,at,y,back,priority:Math.hypot(projected.x,projected.y)});
+    visible.push({person,at,y,priority:Math.hypot(projected.x,projected.y)});
   }
   visible.sort((a,b)=>a.priority-b.priority);
   const people=visible.slice(0,reducedDetail?3:4);
-  for (const {model,at,y,back} of people) {
+  for (const {person,at,y} of people) {
+    const {model}=person;
     model.root.visible=true;
     model.root.position.set(at.x,y,at.z);
-    model.root.rotation.y=Math.atan2(at.dx,at.dz)+(back?Math.PI:0);
-    model.animate(delta,elapsed,true);
+    model.root.rotation.y=Math.atan2(at.dx,at.dz);
+    model.animate(delta,elapsed,person.track.moving);
   }
   root.dataset.ambient=String(people.length);
 }
 
 function patrolStreet(delta,elapsed,moving) {
-  if (!panel&&!document.hidden) patrolClock+=delta;
   for (const patrol of patrols) {
-    const {length}=patrol.route, phase=(patrolClock*1.07)%(2*length);
-    const reverse=phase>length;
-    if (length>0) patrol.at=followRoute(patrol.route,reverse?2*length-phase:phase);
-    const {x,z,dx=0,dz=1}=patrol.at,dist=where(patrol.at,position.x,position.z);
-    const onFoot=length>0&&streetAt(x,z).pedestrian;
-    patrol.model.root.visible=onFoot&&dist<25;
+    const at=patrol.track?.pose;
+    const dist=at ? where(at,position.x,position.z) : Infinity;
+    patrol.model.root.visible=dist<25;
     if (patrol.model.root.visible) {
+      const {x,z,dx,dz}=at;
       patrol.model.root.position.set(x,groundHeight(x,z),z);
-      patrol.model.root.rotation.y=Math.atan2(dx,dz)+(reverse?Math.PI:0);
-      patrol.model.animate(delta,elapsed,!panel);
+      patrol.model.root.rotation.y=Math.atan2(dx,dz);
+      patrol.model.animate(delta,elapsed,patrol.track.moving);
     }
-    if (!onFoot||panel||!moving||dist>=patrolRange||rideType()!=='scooter') continue;
+    if (panel||!moving||dist>=patrolRange||rideType()!=='scooter') continue;
     const next=encounterPatrol(game,patrol.id);
     if (next===game) continue;
     game=next;save();
@@ -797,9 +824,11 @@ function tick(t) {
   if (frozen) { requestAnimationFrame(tick); return; }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const steps=Math.max(1,Math.ceil(delta/.05));
+  const scooterDistance=rideType()==='scooter' ? game.mobility.ride.distance : 0;
   let moving=false;
-  if (rideType()==='bus') advanceBus(delta);
-  else for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
+  if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
+  const occupied=view==='inside' ? null : pedestrianTraffic(delta);
+  if (rideType()==='bus') advanceBus(delta,occupied);
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
   const scene=view==='inside'?sceneFor(place):street;
@@ -817,9 +846,12 @@ function tick(t) {
       qualityRadius=reducedDetail?34:48;
       nextQuality=t+1500;
     }
-    trafficNear=street.userData.update(position.x,position.z,qualityRadius,elapsed);
+    const traffic=street.userData.update(position.x,position.z,qualityRadius,delta,occupied);
+    trafficNear=traffic.near;
+    root.dataset.yielding=traffic.yielding.concat(busYielding?['ride-bus']:[]).join(' ');
     mobilityProps.nearby(position.x,position.z);
-    patrolStreet(delta,elapsed,moving);
+    const ridingNow=rideType()==='scooter'&&game.mobility.ride.distance>scooterDistance;
+    patrolStreet(delta,elapsed,ridingNow);
     const mounted=rideType()==='scooter';
     const ridingBus=rideType()==='bus';
     player.root.visible=!ridingBus;
