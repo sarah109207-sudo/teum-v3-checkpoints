@@ -9,6 +9,7 @@ import { nameEnding } from '../simulation/forecast.mjs';
 import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { today } from './story-state.mjs';
+import { depthOverlay } from './depth-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -182,6 +183,7 @@ function phone(state, panel) {
   const tab = panel.tab;
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}<button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">개발용 FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button></div>`;
+  if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${button('평행우주 인터넷','depth-internet')}${button('하루 4칸','depth-day')}`);
   else if (tab === 'dex') content = `<div class="phone-list">${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -242,6 +244,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});
   if(panel.kind.startsWith('c2-')) {
     return chapterTwoOverlay(state,panel,{head,button,footer,esc,lockFace,metersPanel,futureStory,today,sources,wardView});
   }

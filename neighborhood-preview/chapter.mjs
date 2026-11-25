@@ -7,6 +7,7 @@ import { byPlace, departments, points, professorPlace } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
+import { newDepth, restoreDepth } from './depth-state.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard };
@@ -57,7 +58,7 @@ export function startChapter({ profile, seed, date }) {
   const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
   return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    story:newStory(),mobility:newMobility(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
+    story:newStory(),mobility:newMobility(),depth:newDepth(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
 }
 
 export function readSave(text) {
@@ -68,7 +69,7 @@ export function readSave(text) {
   const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
   const position=state.mapVersion===mapVersion ? state.position : spawnAt(state.place);
   return { ...state, mapVersion, position, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
-    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), story:restoreStory(state),mobility:restoreMobility(state.mobility),brain:deserialize(state.brain) };
+    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), story:restoreStory(state),mobility:restoreMobility(state.mobility),depth:restoreDepth(state.depth),brain:deserialize(state.brain) };
 }
 export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
 
