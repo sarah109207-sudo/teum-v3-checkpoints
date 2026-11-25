@@ -362,7 +362,7 @@ export function osmStreetScene() {
     lastCheck=time;
     busView=view==='bus';
     const eye=camera.position,dx=eye.x-position.x,dz=eye.z-position.z,span=Math.hypot(dx,dz)||1;
-    const protectedPoints=[{x:position.x,y:position.y+.83,z:position.z}];
+    const protectedPoints=view==='lens'?[]:[{x:position.x,y:position.y+.83,z:position.z}];
     if(view==='overhead'||busView)for(const offset of [-2.2,0,2.2]) {
       protectedPoints.push({x:position.x+dx/span*1.85-dz/span*offset,y:position.y+.04,z:position.z+dz/span*1.85+dx/span*offset});
     }

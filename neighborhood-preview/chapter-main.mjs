@@ -43,7 +43,7 @@ import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDead
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
   prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
-import { lensLocation, lensScene } from './diary-lens.mjs';
+import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -953,8 +953,7 @@ function showGlitch(event,finish) {
 }
 
 function showDiaryRewrite(id,finish=()=>setPanel({kind:'phone',tab:'future',section:'diary',entry:id})) {
-  setPanel({kind:'diary-rewrite',id,mandatory:true});
-  openingTimer=setTimeout(finish,2550);
+  setPanel({kind:'diary-rewrite',id,finish,mandatory:true});
 }
 
 function diaryActionName(step) {
@@ -973,7 +972,7 @@ function openDiaryLens(id) {
   if(!lensScene(id)||lensScene(id).chapter>diaryChapter(game))return;
   const back={kind:'phone',tab:'future',section:'lens'};
   if(nearDiaryLens(id)) {
-    angleSnap=true;setPanel({kind:'diary-lens',id,back});return;
+    angleSnap=true;setPanel({kind:'diary-lens',id,back,vantage:lensVantage(lensLocation(game,id))});return;
   }
   guide='lens:'+id;updateGuide();setPanel({kind:'map',back});hud();
 }
@@ -1662,9 +1661,10 @@ function faceCamera(delta) {
   const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
   if(lens?.anchor&&!lens.indoor&&view!=='inside') {
     const [x,z]=lens.anchor;
-    eye.set(x+Math.sin(lens.angle)*5.4+.15,2.10,z+Math.cos(lens.angle)*5.4);
+    const [eyeX,eyeZ]=panel.vantage??[lens.x,lens.z];
+    eye.set(eyeX,2.05,eyeZ);
     aim.set(x,1.72,z);
-    camera.fov=50;
+    camera.fov=48;
   } else if(tableActive()) {
     eye.set(.29,3.84,5.68);
     aim.set(0,.83,1.00);
@@ -1814,10 +1814,11 @@ function residentContact(a,b) {
 
 function animateResidents(delta,elapsed) {
   const visible=[];
+  const readingLens=panel?.kind==='diary-lens';
   for (const person of ambient) {
     person.model.root.visible=false;
     const at=person.track?.pose;
-    if (!at||!person.visible) continue;
+    if (readingLens||!at||!person.visible) continue;
     const y=groundHeight(at.x,at.z);
     projected.set(at.x,y+1.05,at.z).project(camera);
     if (Math.abs(projected.x)>.95||Math.abs(projected.y)>.93||projected.z< -1||projected.z>1||where(at,position.x,position.z)<.8) continue;
@@ -1930,8 +1931,9 @@ function tick(t) {
     const mounted=rideType()==='scooter';
     const cycling=rideType()==='bike',mountedBike=cycling&&!bikePushing;
     const ridingBus=rideType()==='bus';
-    player.root.visible=!ridingBus;
-    playerRim.visible=!ridingBus;
+    const firstPersonLens=panel?.kind==='diary-lens';
+    player.root.visible=!ridingBus&&!firstPersonLens;
+    playerRim.visible=!ridingBus&&!firstPersonLens;
     playerRim.position.set(position.x+.68,position.y+2.11,position.z-.61);
     playerScooter.visible=mounted;
     playerBicycle.visible=cycling;
@@ -1939,7 +1941,7 @@ function tick(t) {
     mobilityProps.bus.visible=ridingBus&&panel?.kind!=='bus-window';
     player.root.position.copy(position);
     if (mounted||mountedBike) player.root.position.y+=.155;
-    playerShadow.visible=!ridingBus;
+    playerShadow.visible=!ridingBus&&!firstPersonLens;
     playerShadow.position.set(position.x,position.y+.019,position.z);
     playerScooter.position.y=-.155;
     const bearing=Math.atan2(camera.position.x-position.x,camera.position.z-position.z)-player.root.rotation.y;
@@ -1968,7 +1970,8 @@ function tick(t) {
   }
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
   if(view!=='inside') {
-    const visible=street.userData.occlusion(camera,position,rideType()==='bus'?'bus':view,t);
+    const sight=panel?.kind==='diary-lens'?'lens':rideType()==='bus'?'bus':view;
+    const visible=street.userData.occlusion(camera,position,sight,t);
     if(visible) {
       root.dataset.occludedBuildings=String(visible.faded);
       root.dataset.visibleBuildings=String(visible.drawn);
@@ -2116,6 +2119,7 @@ sheet.addEventListener('click',event=>{
       practicePreview:rehearsal?value:null,tutorialRecovered:tutorial});
   }
   else if(name==='diary-quest')openDiaryQuest(value);
+  else if(name==='diary-rewrite-next'&&panel.kind==='diary-rewrite')panel.finish?.();
   else if(name==='diary-last-page')setPanel({kind:'diary-end'});
   else if(name==='diary-fragment'&&panel.kind==='diary-end') {
     const next=recoverDiaryFragment(game,Number(value));

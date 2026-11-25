@@ -1,6 +1,7 @@
 import { byPlace, housingPlace, studentHall } from './town.mjs';
 import { osm } from './osm-navigation.mjs';
 import { diarySource } from './diary-state.mjs';
+import { obstructionBetween, terrainObstacle } from './terrain.mjs';
 
 const sceneKeys=['home','cornerShop','crossing','hall','station'];
 export const lensScenes=diarySource.future_lens.map((row,i)=>({...row,id:sceneKeys[i],chapter:i===1||i===2||i===4?2:1}));
@@ -17,6 +18,19 @@ export function lensLocation(state,id) {
   const key=id==='hall'?studentHall(state.personal):id==='desk'?housingPlace(state.personal):id;
   const place=byPlace[key];
   return {x:place.doorX,z:place.doorZ,anchor:place.visualDoor,angle:place.angle,label:scene.place,place:key,indoor:id==='hall'||id==='desk'};
+}
+
+export function lensVantage(site) {
+  if(!site?.anchor||site.indoor)return null;
+  const [x,z]=site.anchor;
+  const straight=offset=>[x+Math.sin(site.angle)*offset,z+Math.cos(site.angle)*offset];
+  const front=straight(.62);
+  for(const range of [5.4,4.4,3.6])for(const sweep of [0,.32,-.32,.55,-.55,.85,-.85]) {
+    const direction=site.angle+sweep;
+    const point=[x+Math.sin(direction)*range,z+Math.cos(direction)*range];
+    if(!terrainObstacle(...point)&&!obstructionBetween(point,front))return point;
+  }
+  return [site.x,site.z];
 }
 
 export function lensOverlay(state,panel,scene,seen,battery,{esc,button}) {

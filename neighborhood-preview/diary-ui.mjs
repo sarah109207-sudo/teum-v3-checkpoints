@@ -48,7 +48,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
           ${open?`<h3>${esc(row.quest)}</h3>`:''}
-          ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true">${esc(row.locked_preview)}</p>`:''}
+          ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true"><span>복구 전</span> ${esc(row.locked_preview)}</p>`:''}
           <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
           ${firstLesson?button('첫 페이지 복구','diary-restore',row.id,true):open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
             diary.charge?button('복구 · 배터리 1','diary-restore',row.id):'<button type="button" class="soft" disabled>배터리 충전 필요</button>'}
@@ -69,7 +69,8 @@ export function diaryPhone(state,panel,{esc,button}) {
     case 'search': {
       const list=diarySearch.map((row,index)=>({row,index})).filter(({row})=>diaryPage(state,row.unlock_with).open);
       const selected=diarySearch[panel.searchIndex];
-      const hint=selected&&(cardsFor(state)[selected.hint_card]?.t??selected.hint??'알바 사기 주의');
+      const fallback=selected?.hint_card==='scam_job'?'알바 사기 주의':'내 학교 교내장학금 공지';
+      const hint=selected&&(cardsFor(state)[selected.hint_card]?.t??selected.hint??fallback);
       content=`<div class="spine-app-list">${list.map(({row,index})=>`<article><small>복구된 검색어</small>
         ${button(row.text,'diary-search',index,panel.searchIndex===index)}${panel.searchIndex===index?`<p class="spine-search-reply">이름 단서 <b>${esc(hint)}</b></p>`:''}</article>`).join('')||'<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>'}</div>
         ${selected?button('퀘스트로 돌아가기','diary-quest',selected.unlock_with):''}`;
@@ -82,8 +83,10 @@ export function diaryPhone(state,panel,{esc,button}) {
     }
     case 'bank': {
       const forecast=predict(state.brain),last=forecast.months.at(-1);
+      const loan=diaryPage(state,'d2_loan');
       content=`<div class="spine-bank"><small>3년 뒤 예상 잔액</small><b>${won(last.balance)}</b><p>게임 속 예측 · ${esc(last.month)}</p></div>
-      <div class="spine-app-list">${forecast.ledger.slice(-3).reverse().map(row=>`<article><b>${esc(row.month)}</b><p>${won(row.balance)}</p></article>`).join('')}</div>`;
+      <div class="spine-app-list">${loan.open?`<article><b>학자금 기록</b><p>${loan.result==='after'?'연체 알림이 사라졌다.':'3회차 연체 알림이 남아 있다.'}</p></article>`:''}
+      ${forecast.ledger.slice(-3).reverse().map(row=>`<article><b>${esc(row.month)}</b><p>${won(row.balance)}</p></article>`).join('')}</div>`;
       break;
     }
     case 'lens':content=`<p class="spine-empty">장소 근처에서 카메라의 초점을 맞춰요.</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
@@ -98,12 +101,13 @@ export function diaryPhone(state,panel,{esc,button}) {
   return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${content}`;
 }
 
-export function diaryRewriteView(state,id,{esc,head}) {
+export function diaryRewriteView(state,id,{esc,head,button,footer}) {
   const row=diaryEntry(id),text=diaryText(state,row);
   return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
     <small>${esc(row.quest)}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(row.before)}</p>
     <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>
-    ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}`;
+    ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}
+    ${footer(button('새 기록 보기','diary-rewrite-next','',true))}`;
 }
 
 const sourceLabels={person:'사람',board:'게시판 · 틈새',search:'미래의 검색 기록'};

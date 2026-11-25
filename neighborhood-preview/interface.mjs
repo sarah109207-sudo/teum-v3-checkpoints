@@ -257,7 +257,7 @@ function mobilityPanel(state,panel) {
 export function overlayContent(state, panel, map) {
   if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer});
   if(panel.kind==='diary-lens')return lensOverlay(state,panel,lensScene(panel.id),diaryOf(state).lens[panel.id],diaryOf(state).charge,{esc,button});
-  if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head});
+  if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head,button,footer});
   if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
   if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))
     return transitOverlay(state,panel,map,{head,button,footer,esc});
