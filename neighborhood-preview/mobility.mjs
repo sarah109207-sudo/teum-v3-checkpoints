@@ -2,8 +2,8 @@ import source from './teum-card-pm.json' with {type:'json'};
 import { chance } from '../simulation/rules.mjs';
 import { observingPatrol } from './patrol.mjs';
 import { encounterRisk } from './incident-motion.mjs';
-import { busFare, busRoute, busStops, busWaitMinutes, scooterRacks } from './transit-map.mjs';
-import { spendTravel } from './transit-state.mjs';
+import { bicycleStations, busFare, busRoute, busStops, busWaitMinutes, scooterRacks } from './transit-map.mjs';
+import { returnBike, spendTravel } from './transit-state.mjs';
 
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
@@ -15,6 +15,10 @@ export const safeStreakRides=3, safeStreakExp=12;
 export const pavementFine=30000;
 export const treatmentCost=28000;
 export const settlementCost=18000;
+export const rentalRadius=1.87;
+export const rentalLabels={bike:'어울링',scooter:'킥보드'};
+const rentalSites={bike:bicycleStations,scooter:scooterRacks};
+const separation=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const feeNames={무면허:'무면허',안전모_미착용:'안전모 미착용'};
 export const normalizeLicense=value=>licenseOptions.includes(value) ? value : '모름';
 
@@ -26,7 +30,7 @@ export function pmVerdict(state) {
 }
 
 export const newMobility=()=>({helmet:false,helmetTask:false,licenseAsked:false,safeRewarded:false,safeStreak:0,
-  ride:null,notice:null,patrol:null,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0,
+  ride:null,parked:{},notice:null,patrol:null,quietRoad:false,hours:0,crashes:0,hospital:null,incident:null,helmetHook:null,riskChecks:0,
   accidentHistory:[],transit:{}});
 export const restoreMobility=saved=>({...newMobility(),...saved});
 const withMobility=(state,patch)=>({...state,mobility:{...state.mobility,...patch}});
@@ -52,7 +56,7 @@ export function collectHelmet(state) {
 
 export function hireScooter(state,helmet) {
   const m=state.mobility;
-  if (m.ride||m.notice||normalizeLicense(state.personal.license)==='모름'||(helmet&&!m.helmet)) return state;
+  if (m.ride||m.parked?.scooter||m.notice||normalizeLicense(state.personal.license)==='모름'||(helmet&&!m.helmet)) return state;
   return {...withMobility(state,{ride:{type:'scooter',helmet,distance:0,unsafe:false},
     helmetHook:!helmet&&state.mobility.helmetHook===null ? 'pending' : state.mobility.helmetHook}),
     cards:state.cards.includes('pm') ? state.cards : [...state.cards,'pm']};
@@ -68,6 +72,41 @@ export function leaveScooter(state) {
   const bonus=counted&&streak%safeStreakRides===0 ? safeStreakExp : 0;
   return withMobility({...state,exp:state.exp+(first?safeRideExp:0)+bonus},
     {ride:null,safeRewarded:safeRewarded||first,safeStreak:streak});
+}
+
+export function nearestRentalSite(type,position) {
+  if(!Object.hasOwn(rentalSites,type))return null;
+  let nearest=null;
+  for(const site of rentalSites[type]) {
+    const marker={x:site.mapX,z:site.mapZ};
+    const distance=Math.min(separation(site,position),separation(marker,position));
+    if(!nearest||distance<nearest.distance)nearest={site,marker,distance,near:distance<rentalRadius};
+  }
+  return nearest;
+}
+
+export function parkRental(state,{x,z},yaw) {
+  const {ride,parked,notice,hospital,incident}=state.mobility;
+  if(!Object.hasOwn(rentalSites,ride?.type)||parked?.[ride.type]||notice||hospital||incident||![x,z,yaw].every(Number.isFinite))return state;
+  // The stop confirmation is location-specific. A docking stop returns the rental.
+  if(nearestRentalSite(ride.type,{x,z})?.near)return state;
+  return withMobility(state,{ride:null,parked:{...parked,[ride.type]:{x,z,yaw,ride:{...ride}}}});
+}
+
+export function resumeRental(state,type,position) {
+  const {ride,parked,notice,hospital,incident}=state.mobility;
+  const rental=parked?.[type];
+  if(!rental||ride||notice||hospital||incident||!(separation(rental,position)<rentalRadius))return state;
+  const remaining={...parked};
+  delete remaining[type];
+  return withMobility(state,{ride:{...rental.ride},parked:remaining});
+}
+
+export function returnRental(state,id,position) {
+  const type=state.mobility.ride?.type;
+  const nearby=nearestRentalSite(type,position);
+  if(!nearby?.near||nearby.site.id!==id)return state;
+  return type==='bike'?returnBike(state,id):leaveScooter(state);
 }
 
 export function boardBus(state,from,to) {

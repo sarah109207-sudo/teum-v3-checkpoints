@@ -40,6 +40,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .tracker b,.tracker small { display: block; }
 .tracker b { font-size: 13px; line-height: 1.35; }
 .tracker small { font-size: 13px; margin-top: 3px; color: #f0dabc; }
+.rental-guide { margin:0; padding:6px 8px; max-width:100%; border:1px solid #f0d699; border-radius:10px;
+  background:#fff1cfff; color:#61461b; font-size:13px; font-weight:850; font-variant-numeric:tabular-nums;
+  word-break:keep-all; box-shadow:0 4px 12px #44351f30; pointer-events:none; }
+.control.dismount { min-height:44px; background:#f8e7c7; color:#604429; border-color:#fff3d2; }
 .mini { width: 148px; text-align: left; padding: 5px; }
 [data-view='inside'] .mini { display: block; }
 .control { min-height: 49px; min-width: 65px; }
@@ -521,6 +525,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .bottom #hint { inset:auto auto calc(12px + env(safe-area-inset-bottom)) max(14px,calc((100vw - 620px)/2 + 14px)); }
 #actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; }
 #actions .situation-main { flex:0 0 auto; min-width:min(148px,100%); }
+#actions [data-chapter="rental-stop"] { min-height:52px; font-size:15px; }
 #actions .situation-small { min-height:37px; box-shadow:none; padding:3px 7px; background:#f7eee1; color:#365a50; font-size:11px; }
 .camera-tools { position:absolute; top:max(158px,calc(env(safe-area-inset-top) + 140px)); right:15px; z-index:3; display:flex; gap:5px; }
 .camera-tools button { min-height:44px; min-width:53px; border-radius:12px; color:#35534a; background:#faf3e9f2; border:1px solid #fff8e8; font-size:13px; font-weight:800; }
@@ -599,7 +604,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #preview[data-table] #overlays { background:linear-gradient(0deg,#3022239e,transparent 43%); align-items:end; padding-bottom:max(22px,env(safe-area-inset-bottom)); }
 #preview[data-table] .panel.campus-dating { max-height:42dvh; background:#fcf3e6; }
 .cut-bottom small { display:block; margin:0 0 5px; font-size:12px; color:#f2dac4; word-break:keep-all; }
-.quest-log-control { position:absolute; left:14px; top:142px; padding:3px 8px; min-height:44px; min-width:64px; font-size:12px; z-index:4; }
+.quest-log-control { position:absolute; left:0; top:124px; padding:3px 8px; min-height:44px; min-width:64px; font-size:12px; z-index:4; }
+#preview:is([data-transport="bike"],[data-transport="scooter"]) .quest-log-control { position:static; }
 #coach { position:absolute; left:14px; right:14px; top:max(215px,calc(env(safe-area-inset-top) + 205px)); z-index:7; display:flex; justify-content:center; pointer-events:none; }
 #overlays:not(:empty) ~ #coach { display:none; }
 #coach aside { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:7px; padding:8px 10px; background:#203448ed; color:#fff5dd; border:1px solid #adbdad; border-radius:13px; box-shadow:0 5px 19px #25324150; }

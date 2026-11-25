@@ -2,7 +2,7 @@ import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfil
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
-import { licenseOptions, settlementCost } from './mobility.mjs';
+import { licenseOptions, rentalLabels, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { nameEnding, predict } from '../simulation/forecast.mjs';
@@ -222,6 +222,17 @@ function phone(state, panel) {
 function mobilityPanel(state,panel) {
   const {kind,id}=panel;
   const m=state.mobility;
+  if(kind==='rental-stop') {
+    const name=rentalLabels[panel.type];
+    const place=panel.site;
+    const label=panel.type==='bike'?place?.label.replace(/^공공자전거 어울링 대여소_(?:\d+_조치원_)?/,'').replaceAll('_',' '):place?.label;
+    const siteName=panel.type==='bike'&&label&&!label.endsWith('대여소')?label+' 대여소':label;
+    return place?
+      `${head(name+' · 반납', '여기서 반납할까요?')}<p>${esc(siteName)}</p>
+        ${footer(button('반납하기','rental-return','',true),button('취소','close'))}`:
+      `${head(name+' · 대여 중','잠깐 세워 둘까요?')}<p>확인하면 여기에 잠겨요. 돌아와서 다시 타면 대여가 이어져요.</p>
+        ${footer(button('잠깐 세워 두기','rental-park','',true),button('취소','close'))}`;
+  }
   if (kind==='pm-license') return `${head('공유 킥보드','면허 있어?',false)}<p>운전면허를 고르면 바로 확인할게요.</p>
     <div class="map-options">${licenseOptions.map(value=>button(value,'pm-license',value)).join('')}</div>`;
   if (kind==='scooter') {

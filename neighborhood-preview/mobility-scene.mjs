@@ -2,7 +2,7 @@ import * as T from 'three';
 import { block, clay, group, object, oval, tube } from './model.mjs';
 import { scooterRacks } from './mobility.mjs';
 import { bicycleStations } from './transit-map.mjs';
-import { groundHeight, isWalkable } from './town.mjs';
+import { groundHeight } from './town.mjs';
 import { vehicle } from './osm-street-decor.mjs';
 
 const mint=clay('#769e91'), cream=clay('#e9dbbe'), graphite=clay('#535c5a'), coral=clay('#c0876f');
@@ -49,12 +49,9 @@ export function scooter(parent,paint=mint) {
 }
 
 export function createMobilityProps(street) {
-  const parked=scooterRacks.map((rack,index)=>{
+  const racks=scooterRacks.map((rack,index)=>{
     const stand=group(street);
-    let dx=Math.sin(rack.orientation+.85)*1.62,dz=Math.cos(rack.orientation+.85)*1.62;
-    if (isWalkable(rack.x+dx,rack.z+dz)) {dx*=-1;dz*=-1;}
-    if (rack.id==='campus') {dx=-3.27;dz=-2.92;}
-    const x=rack.x+dx,z=rack.z+dz;
+    const {mapX:x,mapZ:z}=rack;
     stand.position.set(x,groundHeight(x,z)-.044,z);
     stand.rotation.y=rack.id==='campus' ? Math.PI/2 : rack.orientation+.32;
     block(stand,cream,[1.08,.082,.99],[0,.01,0],.05);
@@ -67,6 +64,8 @@ export function createMobilityProps(street) {
     }
     return stand;
   });
+  const rentals={bike:bicycle(street),scooter:scooter(street)};
+  for(const model of Object.values(rentals))model.visible=false;
   const bikeDocks=bicycleStations.map((dock,index)=>{
     const stand=group(street,dock.mapX,groundHeight(dock.mapX,dock.mapZ),dock.mapZ);
     stand.rotation.y=index%2?.30:-.48;
@@ -79,7 +78,9 @@ export function createMobilityProps(street) {
     const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
     object(stand,new T.PlaneGeometry(.38,.24),new T.MeshBasicMaterial({map}),.40,1.12,.03).castShadow=false;
     sign.castShadow=false;
-    bicycle(stand).position.x=-.17;
+    for(const offset of [-.42,-.04]) {
+      tube(stand,mint,[[offset,.02,-.26],[offset,.32,-.26],[offset,.41,0],[offset,.32,.26],[offset,.02,.26]],.027);
+    }
     return stand;
   });
   const bus=vehicle(street,clay('#7e9e83'),true);
@@ -95,9 +96,17 @@ export function createMobilityProps(street) {
   bus.visible=false;
   return {
     bus,
-    nearby(x,z) {
-      for (const rack of parked) rack.visible=Math.hypot(rack.position.x-x,rack.position.z-z)<22;
+    nearby(x,z,parked) {
+      for (const rack of racks) rack.visible=Math.hypot(rack.position.x-x,rack.position.z-z)<22;
       for (const dock of bikeDocks) dock.visible=Math.hypot(dock.position.x-x,dock.position.z-z)<22;
+      for(const [type,model] of Object.entries(rentals)) {
+        const saved=parked?.[type];
+        model.visible=!!saved&&Math.hypot(saved.x-x,saved.z-z)<22;
+        if(model.visible) {
+          model.position.set(saved.x,groundHeight(saved.x,saved.z),saved.z);
+          model.rotation.y=saved.yaw;
+        }
+      }
     }
   };
 }

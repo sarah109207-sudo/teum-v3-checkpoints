@@ -1,6 +1,6 @@
 import source from './teum-transport.json' with {type:'json'};
 import inventory from './osm-data/transport.json' with {type:'json'};
-import { pathBetween, vehiclePoint, walkPoint } from './osm-navigation.mjs';
+import { isWalkable, pathBetween, vehiclePoint, walkPoint } from './osm-navigation.mjs';
 import { rightLane, sidewalkPoint } from './street-access.mjs';
 import { byPlace } from './town.mjs';
 
@@ -103,7 +103,13 @@ export const bicycleStations=uniqueBikes.length?uniqueBikes.map(([id,label,point
 export const scooterRacks=[
   ['home','원룸 골목 거치대'],['campus','캠퍼스 앞 거치대'],
   ['office','행정복지센터 거치대'],['station','조치원역 거치대'],
-].map(([id,label])=>({id,label,...positionOf(byPlace[id]),orientation:byPlace[id].angle}));
+].map(([id,label])=>{
+  const {x,z}=positionOf(byPlace[id]),orientation=byPlace[id].angle;
+  let dx=Math.sin(orientation+.85)*1.62,dz=Math.cos(orientation+.85)*1.62;
+  if(isWalkable(x+dx,z+dz)){dx*=-1;dz*=-1;}
+  if(id==='campus'){dx=-3.27;dz=-2.92;}
+  return {id,label,x,z,orientation,mapX:x+dx,mapZ:z+dz};
+});
 
 const byLayer={bus:busPins,bike:bicycleStations,scooter:scooterRacks};
 export const transitSites=allTransitLayers.flatMap(layer=>byLayer[layer].map(site=>({...site,layer,key:layer+':'+site.id})));

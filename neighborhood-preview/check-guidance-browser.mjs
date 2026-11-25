@@ -34,6 +34,7 @@ try {
  const blocked=await open(orig,'없음',false);await map(blocked);await blocked.locator('#overlays[data-kind=guidance-alternative]').waitFor();
  for(const item of ['walk','bus','bike'])assert(await blocked.locator('[data-action=guidance-alternative][data-value='+item+']').isVisible());
  await shot(blocked,'02-alternative');await blocked.locator('[data-action=guidance-alternative][data-value=walk]').tap();
+ if(await blocked.locator('[data-action=rental-return]').isVisible())await blocked.locator('[data-action=rental-return]').tap();
  await blocked.getByText('안전 경로로 가는 중',{exact:true}).waitFor();
  assert.equal(await get(blocked,'transport'),'walk');await blocked.close();console.log('Three alternatives offered and walking started.');
  const heading=[Math.sin(-.22),Math.cos(-.22)];

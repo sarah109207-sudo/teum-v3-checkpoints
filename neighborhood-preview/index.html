@@ -10,18 +10,17 @@
   <body>
     <main id="preview" aria-label="틈 조치원 동네 미리보기">
       <div id="world" tabindex="0" role="region" aria-label="3D 골목. 방향키로 이동하고 스페이스바로 들어갑니다."></div>
-      <div class="heading"><header class="location"><div class="wordmark">틈</div><div><p id="district">조치원 · 1장</p><h1 id="place">자취 시작</h1></div></header><button id="tracker" type="button" class="tracker" hidden></button><p id="map-intro" class="map-disclosure" hidden>실제 지도를 바탕으로 줄인 체험 구역</p></div>
+      <div class="heading"><header class="location"><div class="wordmark">틈</div><div><p id="district">조치원 · 1장</p><h1 id="place">자취 시작</h1></div></header><button id="tracker" type="button" class="tracker" hidden></button><p id="rental-guide" class="rental-guide" hidden></p><button id="quest-log" class="control quest-log-control" type="button" hidden><span>퀘스트 목록</span></button><p id="map-intro" class="map-disclosure" hidden>실제 지도를 바탕으로 줄인 체험 구역</p></div>
       <button id="map-button" type="button" class="mini" aria-label="전체 동네 지도 열기"><div class="mini-title"><span>동네 지도</span><span aria-hidden="true">북 ↑</span></div><canvas id="minimap" width="264" height="190" aria-hidden="true"></canvas></button>
       <div class="camera-tools"><button id="compass" type="button" aria-label="북쪽 위로 리셋"><span aria-hidden="true">▲</span> 북</button><button id="zoom" type="button" aria-label="지도 시점 확대 비율 변경">100%</button></div>
       <div id="markers"></div>
       <div id="building-labels"></div>
       <div id="joystick" aria-hidden="true" hidden><i></i></div>
       <button id="run" class="control run-control" type="button" aria-pressed="false" hidden>달리기</button>
-      <div id="look-actions"><button id="look" class="control" type="button" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-5 10-5 10 5 10 5-3.5 5-10 5-10-5-10-5Z"/><circle cx="12" cy="12" r="2.7"/></svg><span>둘러보기</span></button><button id="exit" class="control" type="button" hidden>밖으로</button><button id="phone" class="control" type="button"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17h2"/></svg><span>폰</span></button></div>
+      <div id="look-actions"><button id="look" class="control" type="button" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-5 10-5 10 5 10 5-3.5 5-10 5-10-5-10-5Z"/><circle cx="12" cy="12" r="2.7"/></svg><span>둘러보기</span></button><button id="exit" class="control" type="button" hidden>밖으로</button><button id="dismount" class="control dismount" type="button" data-chapter="rental-stop" hidden>내리기</button><button id="phone" class="control" type="button"><svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17h2"/></svg><span>폰</span></button></div>
       <div class="bottom"><p id="street-notice" class="street-notice" role="status" hidden></p><p id="mode"></p><div id="actions"></div><p id="hint"></p></div>
       <div id="road-edge" aria-hidden="true"></div>
       <div id="overlays"></div>
-      <button id="quest-log" class="control quest-log-control" type="button" hidden><span>퀘스트 목록</span></button>
       <div id="coach" hidden aria-live="polite"></div>
       <output id="fps-readout" class="fps-readout" aria-live="off" hidden>– FPS</output>
       <a class="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>

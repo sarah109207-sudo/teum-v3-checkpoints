@@ -10,11 +10,12 @@ import { canGuideScooter, crossingWait, doorApproach, manualCrossing, safeGuidan
 import { pedestrianRun, rightLane, scooterLaunch, scooterRoute, scooterSurface, sidewalkPoint, slowsScooter, streetAt, surfaceUnder, walkingRoute } from './street-access.mjs';
 import { nearestOpen, terrainStep } from './terrain.mjs';
 import { groundFeedback } from './ground-feedback.mjs';
-import { onSegment } from './osm-navigation.mjs';
+import { onSegment, osm } from './osm-navigation.mjs';
 import { drawBase } from './osm-map.mjs';
 import { bicycle, createMobilityProps, scooter } from './mobility-scene.mjs';
 import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, busSpeed, busStops, checkRoadRisk, collectHelmet, encounterPatrol,
-  hireScooter, leaveHospital, leaveScooter, roadAccident, safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
+  hireScooter, leaveHospital, nearestRentalSite, parkRental, rentalLabels, rentalRadius, resumeRental, returnRental, roadAccident,
+  safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
 import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
@@ -39,7 +40,7 @@ import { campusAction as applyCampusAction, campusLife, canSocialize, historyLin
 import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutorialOf, tutorialRecord, tutorialStart } from './tutorial.mjs';
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
-import { beginBike, markSubscription, returnBike, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
+import { beginBike, markSubscription, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
 import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
   prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
@@ -70,6 +71,10 @@ const portraits=portraitStage();
 const playerRim=new T.PointLight('#ffd8ad',1.45,2.1,2);
 street.add(playerRim);
 const mobilityProps=createMobilityProps(street);
+const rideRig=new T.Group();
+street.add(rideRig);
+const playerScooter=scooter(rideRig),playerBicycle=bicycle(rideRig);
+playerScooter.visible=playerBicycle.visible=false;
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
 const coachArrow=new T.Mesh(new T.ShapeGeometry(new T.Shape().moveTo(0,.55).lineTo(-.31,-.04)
@@ -120,7 +125,7 @@ let patrols=[],policeModels;
 const siren=distantSiren();
 const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
-let game, renderer, player, playerScooter, playerBicycle, busTrip, pendingMount, busYielding=false;
+let game, renderer, player, busTrip, pendingMount, busYielding=false;
 let running=false,runDistance=0,bikePushing=false;
 let safeTrip=null, scooterPushing=false, safeThisFrame=false, guidanceTime=0, crossingOffer=[], guidanceConnection=null, blockedCrossings=new Set();
 const transitLayerKey='teum.transit.filters';
@@ -200,11 +205,6 @@ function addPlayer(profile) {
   root.dataset.playerModel='existing';
   visual.ready.then(()=>{if(player===visual)root.dataset.playerModel=visual.root.userData.modelMode;});
   root.dataset.playerOutfit=profile.playerOutfit;
-  playerScooter=scooter(player.root);
-  playerScooter.position.z=.10;
-  playerScooter.visible=false;
-  playerBicycle=bicycle(player.root);
-  playerBicycle.visible=false;
   player.root.rotation.y=rotation;
   player.root.position.copy(position);
 }
@@ -324,6 +324,11 @@ const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>where(
   where(approaches[item.id],position.x,position.z)<.91);
 const rideType=()=>game?.mobility.ride?.type;
 const nearSite=sites=>view==='inside' ? null : sites.find(site=>where(site,position.x,position.z)<1.87);
+function nearbyRental(type) {
+  const nearest=view!=='inside'&&nearestRentalSite(type,position);
+  return nearest?.near?nearest.site:null;
+}
+const nearParked=()=>Object.entries(game?.mobility.parked??{}).filter(([,rental])=>where(rental,position.x,position.z)<rentalRadius);
 const worldObjective=(id,tracked=false)=>{
   const tutorial=tutorialHost();
   if(tutorial&&!id)return {q:quests.q1,target:'landlord',point:tutorial,mark:'!'};
@@ -455,6 +460,27 @@ function paintMap() {
   };
   const [playerX,playerY]=onMap(position.x,position.z);
   const goal=target?onMap(target.x,target.z):null;
+  const rental=view==='inside'?null:nearestRentalSite(rideType(),position);
+  const rentalGuide=$('#rental-guide');
+  rentalGuide.hidden=!rental;
+  map.dataset.rentalSite=rental?.site.id??'';
+  let rentalPin;
+  if(rental) {
+    const [x,z]=onMap(rental.marker.x,rental.marker.z);
+    const bearing=Math.atan2(z-playerY,x-playerX);
+    const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
+    const arrow=arrows[(Math.round(bearing/(Math.PI/4))+8)%8];
+    const bike=rideType()==='bike';
+    const name=bike?'대여소':'거치대';
+    const distance=Math.round(rental.distance/osm.scale);
+    const line=rental.near?`${name} 도착 · 반납 가능`:`가까운 ${name} ${distance}m ${arrow}`;
+    if(rentalGuide.textContent!==line)rentalGuide.textContent=line;
+    rentalGuide.title=rental.site.label;
+    const dx=x-playerX,dz=z-playerY;
+    const edge=Math.min(1,(dx<0?playerX-12:w-playerX-12)/Math.max(Math.abs(dx),.01),
+      (dz<0?playerY-12:h-playerY-12)/Math.max(Math.abs(dz),.01));
+    rentalPin=[playerX+dx*edge,playerY+dz*edge];
+  }
   const rect=(x,y,wide,high,color,r=6)=>{context.fillStyle=color;context.beginPath();context.roundRect(x,y,wide,high,r);context.fill();};
   context.fillStyle='#e6dfca';context.fillRect(0,0,w,h);
   context.save();context.translate(playerX,playerY);context.rotate(angle);context.scale(scale,scale);
@@ -474,6 +500,7 @@ function paintMap() {
     .toSorted((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z));
   const occupied = [{x:playerX-11,y:playerY-11,width:22,height:22}];
   if (goal) occupied.push({x:goal[0]-11,y:goal[1]-11,width:22,height:22});
+  if(rentalPin)occupied.push({x:rentalPin[0]-13,y:rentalPin[1]-13,width:26,height:26});
   let iconCount=0;
   const nearbyTransit=transitSites.filter(site=>shownTransit.includes(site.layer)).toSorted((a,b)=>
     where(a,position.x,position.z)-where(b,position.x,position.z));
@@ -527,6 +554,14 @@ function paintMap() {
     context.save();context.translate(playerX,playerY);context.rotate(a);
     context.fillStyle='#4b7469';context.beginPath();context.moveTo(20,0);context.lineTo(11,-4);context.lineTo(11,4);context.closePath();context.fill();context.restore();
   }
+  if(rentalPin) {
+    const [x,z]=rentalPin,kind=rideType()==='bike'?'bike':'scooter';
+    rect(x-12,z-12,24,24,'#fff6dc',8);
+    rect(x-9.5,z-9.5,19,19,'#7a531d',6);
+    context.save();context.translate(x-6.5,z-6.5);context.scale(.54,.54);
+    context.strokeStyle='#fff2ce';context.lineWidth=2.65;context.lineCap='round';context.lineJoin='round';
+    context.stroke(transitGlyphs[kind]);context.restore();
+  }
   context.beginPath();context.arc(playerX,playerY,6.2,0,Math.PI*2);context.fillStyle='#4f7b70';context.fill();context.strokeStyle='#fcf7ea';context.lineWidth=2.8;context.stroke();
 }
 
@@ -554,12 +589,17 @@ function statusLine() {
   if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':busYielding?'보행자 먼저':'가는 중'}`;
   if (ride?.type==='bike') return bikePushing?'어울링 · 내려서 끌기':'어울링 · 주행 중';
   if (ride?.type==='scooter') return ride.helmet ? '킥보드 · 헬멧 착용' : '킥보드 · 안전 확인 필요';
+  const [parked]=view==='inside'?[]:nearParked();
+  if(parked)return rentalLabels[parked[0]]+' · 잠김 · 대여 중';
   return `걸은 거리 ${Math.floor(meters)}m`;
 }
 
 function hud() {
   const indoor=view==='inside', quest=game&&worldObjective(undefined,true), door=nearbyDoor(), near=closeTarget();
   const lesson=game&&currentLesson(game);
+  const rental=!indoor&&nearestRentalSite(rideType(),position);
+  $('#dismount').hidden=!rental;$('#mode').hidden=!!rental;
+  $('#rental-guide').hidden=!rental;
   root.dataset.view=view;root.dataset.place=place||'street';root.dataset.quest=quest?.q.id||'';
   root.dataset.transport=rideType()||'walk';
   root.dataset.chapter=game?.chapterTwo?'2':'1';
@@ -589,16 +629,19 @@ function hud() {
   $('#actions').innerHTML=near ? button(near.point.type==='npc'?`${npcName(near.target)}${near.target==='landlord'?'에게 말 걸기':''}`:`${near.point.name} 보기`,'target',near.target)
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
   if (!indoor) {
-    const rack=nearSite(scooterRacks),stop=nearSite(busStops),bike=nearSite(bicycleStations);
+    const rack=nearbyRental('scooter'),stop=nearSite(busStops),bike=nearbyRental('bike');
     if (pendingMount) $('#actions').innerHTML=button('대여 취소','cancel-mount');
-    else if (rideType()==='scooter') $('#actions').innerHTML=safeTrip?'':crossingOffer.length?
-      button('내려서 건너기','push-crossing'):button('킥보드 내리기','leave-scooter');
+    else if(rental) {
+      $('#actions').innerHTML=rental.near?button('반납하기','rental-stop'):'';
+      if(rideType()==='scooter'&&!safeTrip&&crossingOffer.length)
+        $('#actions').insertAdjacentHTML('beforeend',button('내려서 건너기','push-crossing'));
+    }
     else if (rideType()==='bus') $('#actions').innerHTML=busArrived() ? button('버스 내리기','alight-bus') : '';
-    else if (rideType()==='bike') $('#actions').innerHTML=bike?button('어울링 반납','bike-return',bike.id):'';
     else {
-      if (bike&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('어울링 빌리기','bike-rental',bike.id));
+      if (bike&&available(game,'travel')&&!game.mobility.parked?.bike) $('#actions').insertAdjacentHTML('afterbegin',button('어울링 빌리기','bike-rental',bike.id));
       if (stop&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
-      if (rack&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
+      if (rack&&available(game,'travel')&&!game.mobility.parked?.scooter) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
+      for(const [type] of nearParked())$('#actions').insertAdjacentHTML('afterbegin',button(rentalLabels[type]+' 다시 타기','rental-resume',type));
       const street=game?.chapterTwo?.street.pending;
       if(street)$('#actions').insertAdjacentHTML('afterbegin',button(streetTitle(street),'c2-street'));
       if(game&&available(game,'side'))for(const [id,entry] of Object.entries(hiddenQuests)) {
@@ -685,12 +728,13 @@ function busArrived() {
 
 function openScooter(id) {
   const m=game.mobility;
+  if(m.parked?.scooter)return;
   const needsAnswer=game.personal.license==='모름'&&!m.licenseAsked;
   setPanel({kind:needsAnswer?'pm-license':'scooter',id});
 }
 
 function startScooter(helmet) {
-  if (nearSite(scooterRacks)?.id!==panel.id) return;
+  if (nearbyRental('scooter')?.id!==panel.id) return;
   const launch=scooterLaunch(position.x,position.z);
   if (!launch) {mountScooter(helmet);return;}
   if (where(launch,position.x,position.z)>.11) {
@@ -784,7 +828,7 @@ function toggleRun() {
 }
 
 function rentBicycle(id) {
-  if(panel?.kind!=='bike-rental'||nearSite(bicycleStations)?.id!==id)return;
+  if(panel?.kind!=='bike-rental'||nearbyRental('bike')?.id!==id)return;
   const next=beginBike(game,id);
   if(next===game)return;
   game=addCard(next,'eoulling');running=false;bikePushing=true;priorNear='';
@@ -795,13 +839,51 @@ function rentBicycle(id) {
   }
 }
 
-function returnBicycle(id) {
-  if(nearSite(bicycleStations)?.id!==id)return;
-  const next=returnBike(game,id);
+function requestRentalStop(alternative=null) {
+  const type=rideType(),nearby=nearestRentalSite(type,position);
+  if(!nearby||view==='inside'||impact)return;
+  setPanel({kind:'rental-stop',type,site:nearby.near?nearby.site:null,alternative});
+}
+
+function confirmRentalStop(action) {
+  if(panel?.kind!=='rental-stop'||panel.type!==rideType())return;
+  const {type,site,alternative}=panel;
+  if(action!==(site?'rental-return':'rental-park'))return;
+  const priorExp=game.exp;
+  const next=site?returnRental(game,site.id,position):parkRental(game,position,player.root.rotation.y);
   if(next===game)return;
-  game=next;bikePushing=false;save();hud();updateGuide();
-  showStreetNotice(game.mobility.transit.bikeUsed?'어울링을 반납했어요.':'조금이라도 타 보고 반납하면 빠른 이동이 열려요.','story',2300);
-  finishGuidanceConnection('bike',id);
+  game=next;
+  if(!site) {
+    const angle=player.root.rotation.y;
+    const dx=Math.cos(angle)*.61,dz=-Math.sin(angle)*.61;
+    for(const sign of [1,-1]) {
+      const step=terrainStep(position.x,position.z,dx*sign,dz*sign);
+      if(step.blocked||streetAt(step.x,step.z).carriageway)continue;
+      position.set(step.x,groundHeight(step.x,step.z),step.z);break;
+    }
+  }
+  stopSafeTrip();walkPath=[];bikePushing=false;scooterPushing=false;priorNear='';
+  setPanel(null);save();hud();updateGuide();
+  if(site)showStreetNotice(`${rentalLabels[type]} 반납 완료`,'story',3400);
+  if(alternative) {
+    const curb=scooterPullOver(position);
+    setWalkPosition(curb.x,curb.z);save();
+    followAlternative(alternative.mode,alternative.target);
+    return;
+  }
+  if(site&&type==='bike')finishGuidanceConnection('bike',site.id);
+  const gained=game.exp-priorExp;
+  if(gained)setPanel({kind:'safe-ride',gained,streak:gained>=safeStreakExp?game.mobility.safeStreak:0});
+}
+
+function remountRental(type) {
+  if(view==='inside')return;
+  const next=resumeRental(game,type,position);
+  if(next===game)return;
+  const parked=game.mobility.parked[type];
+  game=next;stopSafeTrip();walkPath=[];running=false;priorNear='';
+  setWalkPosition(parked.x,parked.z);player.root.rotation.y=parked.yaw;
+  save();hud();updateGuide();
 }
 
 function advanceBus(delta,occupied) {
@@ -823,21 +905,13 @@ function advanceBus(delta,occupied) {
   if (!arrived&&busArrived()) {closeBusWindow();hud();save();}
 }
 
-function finishRide(type) {
-  if (type==='bus') {
-    if (!busArrived()) return;
-    const stop=busStops.find(item=>item.id===game.mobility.ride.to);
-    game=alightBus(game);busTrip=null;busYielding=false;
-    position.set(stop.x,groundHeight(stop.x,stop.z),stop.z);
-    angleSnap=true;priorNear='';
-    finishGuidanceConnection('bus',stop.id);
-  } else {
-    stopSafeTrip();
-    const exp=game.exp;
-    game=leaveScooter(game);
-    const gained=game.exp-exp;
-    if (gained) setPanel({kind:'safe-ride',gained,streak:gained>=safeStreakExp?game.mobility.safeStreak:0});
-  }
+function finishBusRide() {
+  if(!busArrived())return;
+  const stop=busStops.find(item=>item.id===game.mobility.ride.to);
+  game=alightBus(game);busTrip=null;busYielding=false;
+  position.set(stop.x,groundHeight(stop.x,stop.z),stop.z);
+  angleSnap=true;priorNear='';
+  finishGuidanceConnection('bus',stop.id);
   save();hud();updateGuide();
 }
 
@@ -1711,11 +1785,25 @@ function guideAlternative(mode) {
   if(!target||!['walk','bus','bike'].includes(mode))return;
   setPanel(null);guidanceConnection=null;
   if(rideType()==='scooter') {
+    if(nearestRentalSite('scooter',position)?.near) {
+      requestRentalStop({mode,target});
+      return;
+    }
+    const next=parkRental(game,position,player.root.rotation.y);
+    if(next===game)return;
     const curb=scooterPullOver(position);
-    game=leaveScooter(game);
+    game=next;
     setWalkPosition(curb.x,curb.z);save();
   }
+  followAlternative(mode,target);
+}
+
+function followAlternative(mode,target) {
   if(mode==='walk') {startSafeTrip(target);return;}
+  if(mode==='bike'&&game.mobility.parked?.bike) {
+    showStreetNotice('세워 둔 어울링으로 돌아가 다시 타요.','story',3500);hud();
+    return;
+  }
   const sites=mode==='bus'?busStops:bicycleStations;
   const pick=location=>sites.toSorted((a,b)=>where(a,location.x,location.z)-where(b,location.x,location.z));
   const ends=pick(target).slice(0,3);
@@ -1921,7 +2009,9 @@ function stride(delta) {
     }
   }
   const [leadKind,leadId,leadStep]=guide.split(':');
-  const spot=[closeTarget()?.target,nearbyDoor()?.id,nearSite(scooterRacks)?.id,nearSite(busStops)?.id,nearSite(bicycleStations)?.id,
+  const rental=nearestRentalSite(rideType(),position);
+  const spot=[closeTarget()?.target,nearbyDoor()?.id,nearbyRental('scooter')?.id,nearSite(busStops)?.id,nearbyRental('bike')?.id,
+    rental?.near&&rental.site.id,...nearParked().map(([type])=>type),
     leadKind==='diary'&&nearDiaryScene(leadId,leadStep),leadKind==='lens'&&nearDiaryLens(leadId)].join('/');
   if (spot!==priorNear) {priorNear=spot;hud();}
   return moved>.0001;
@@ -2072,7 +2162,7 @@ function tick(t) {
     else if(rider&&!moving)checkPatrol('road');
     trafficNear=traffic.near;
     root.dataset.yielding=traffic.yielding.concat(busYielding?['ride-bus']:[]).join(' ');
-    mobilityProps.nearby(position.x,position.z);
+    mobilityProps.nearby(position.x,position.z,game?.mobility.parked);
     animatePatrol(delta,elapsed);
     const hasScooter=rideType()==='scooter',mounted=hasScooter&&!scooterPushing;
     const cycling=rideType()==='bike',mountedBike=cycling&&!bikePushing;
@@ -2081,10 +2171,12 @@ function tick(t) {
     player.root.visible=!ridingBus&&!firstPersonLens;
     playerRim.visible=!ridingBus&&!firstPersonLens;
     playerRim.position.set(position.x+.68,position.y+2.11,position.z-.61);
-    playerScooter.visible=hasScooter;
-    playerScooter.position.set(scooterPushing?.41:0,mounted?-.155:0,scooterPushing?.12:0);
-    playerBicycle.visible=cycling;
-    playerBicycle.position.set(bikePushing?.43:0,mountedBike?-.15:0,.13);
+    rideRig.position.copy(position);
+    rideRig.rotation.y=player.root.rotation.y;
+    playerScooter.visible=hasScooter&&!impact;
+    playerScooter.position.set(scooterPushing?.46:0,0,scooterPushing?.12:0);
+    playerBicycle.visible=cycling&&!impact;
+    playerBicycle.position.set(bikePushing?.49:0,0,.13);
     mobilityProps.bus.visible=ridingBus&&panel?.kind!=='bus-window';
     player.root.position.copy(position);
     if (mounted||mountedBike) player.root.position.y+=.155;
@@ -2223,17 +2315,18 @@ root.addEventListener('click',event=>{
   else if(chapter.startsWith('campus-'))campusAction(chapter.slice(7),value);
   else if (chapter==='rent-quest'&&view==='inside'&&place===housingPlace(game.personal)) interactWith('landlord','rent');
   else if (chapter==='room') setPanel({kind:'room'});
-  else if (chapter==='rent-scooter'&&nearSite(scooterRacks)?.id===value) openScooter(value);
+  else if (chapter==='rent-scooter'&&nearbyRental('scooter')?.id===value) openScooter(value);
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value,
     recommended:guidanceConnection?.mode==='bus'&&guidanceConnection.from.id===value?guidanceConnection.to.id:undefined});
-  else if (chapter==='bike-rental'&&nearSite(bicycleStations)?.id===value) setPanel({kind:'bike-rental',id:value});
-  else if (chapter==='bike-return') returnBicycle(value);
+  else if (chapter==='bike-rental'&&nearbyRental('bike')?.id===value) setPanel({kind:'bike-rental',id:value});
+  else if (chapter==='rental-stop') requestRentalStop();
+  else if (chapter==='rental-resume') remountRental(value);
   else if (chapter==='push-crossing'&&rideType()==='scooter'&&crossingOffer.length) followSafePath(crossingOffer);
   else if (chapter==='c2-street') chapterFlow.openStreet();
   else if (chapter==='c2-career'&&place===points.career.place) chapterFlow.interact('career');
   else if (chapter==='cancel-mount') cancelMount();
   else if (['scholarship','department','deposit'].includes(chapter)) setPanel({kind:chapter});
-  else if (chapter==='leave-scooter'||chapter==='alight-bus') finishRide(chapter==='alight-bus'?'bus':'scooter');
+  else if (chapter==='alight-bus') finishBusRide();
 });
 
 function closePanel() {
@@ -2418,6 +2511,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='board-bus') startBus(value);
   else if (name==='bus-window-skip') closeBusWindow();
   else if (name==='bike-confirm') rentBicycle(value);
+  else if (name==='rental-return'||name==='rental-park') confirmRentalStop(name);
   else if (name==='pm-license') {game=setLicense(game,value);save();openScooter(panel.id);}
   else if (name==='scooter-panel') openScooter(value);
   else if (name==='helmet-task') {
@@ -2594,15 +2688,16 @@ window.addEventListener('keydown',event=>{
   if(event.target instanceof HTMLButtonElement&&(id===' '||id==='enter'))return;
   if(['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(id)){if(view!=='inside'||roomOpen)keyboard.add(id);}
   else if(id===' '||id==='enter'){
-    if (rideType()==='bus') finishRide('bus');
-    else if (rideType()==='scooter') finishRide('scooter');
-    else if (rideType()==='bike') {const bike=nearSite(bicycleStations);if(bike)returnBicycle(bike.id);}
+    if (rideType()==='bus') finishBusRide();
+    else if (rentalLabels[rideType()]) requestRentalStop();
     else {
-      const close=closeTarget(),door=nearbyDoor(),rack=nearSite(scooterRacks),stop=nearSite(busStops),bike=nearSite(bicycleStations);
-      if (close) interactWith(close.target);
+      const close=closeTarget(),door=nearbyDoor(),rack=nearbyRental('scooter'),stop=nearSite(busStops),bike=nearbyRental('bike');
+      const [parked]=nearParked();
+      if (parked&&!roomOpen&&view!=='inside')remountRental(parked[0]);
+      else if (close) interactWith(close.target);
       else if (door) enter(door.id);
       else if (stop) setPanel({kind:'bus-stop',id:stop.id});
-      else if (bike&&available(game,'travel')) setPanel({kind:'bike-rental',id:bike.id});
+      else if (bike&&available(game,'travel')&&!game.mobility.parked?.bike) setPanel({kind:'bike-rental',id:bike.id});
       else if (rack) openScooter(rack.id);
     }
   }

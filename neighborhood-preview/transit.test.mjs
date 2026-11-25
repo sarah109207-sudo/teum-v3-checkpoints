@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
 import { advanceRoom, depthOf, spendTime } from './depth-state.mjs';
-import { alightBus, boardBus } from './mobility.mjs';
+import { alightBus, boardBus, hireScooter, nearestRentalSite, parkRental, resumeRental, returnRental, scooterRacks } from './mobility.mjs';
 import { futureStory } from './story-state.mjs';
 import { bicycleStations, busFare, busItinerary, busStops, transitSite } from './transit-map.mjs';
 import { beginBike, bikeAccess, ieungEnded, markSubscription, returnBike, ridePlan, spendQuickRide,
@@ -72,4 +72,43 @@ test('bikes return at any dock, tickets renew by day and travel fits the four sl
   const morning=advanceRoom(busy,'sleep');
   assert.equal(travelLeft(morning),16);
   assert.equal(bikeAccess(morning),'어울링 1일권 필요');
+});
+
+test('a parked bike keeps its rental and position across a save and returns only inside a dock radius',()=>{
+  const [from,to]=bicycleStations;
+  const initial=start(),borrowed=beginBike(initial,from.id);
+  const outside={x:from.x+20,z:from.z+15};
+  assert(!nearestRentalSite('bike',outside).near);
+  assert.equal(parkRental(borrowed,from,0),borrowed);
+  assert.equal(returnRental(borrowed,to.id,outside),borrowed);
+  borrowed.mobility.ride.distance=8;
+  const stopped=reload(parkRental(borrowed,outside,.62));
+  assert.equal(stopped.mobility.ride,null);
+  assert.equal(stopped.mobility.parked.bike.yaw,.62);
+  assert.equal(beginBike(stopped,to.id),stopped);
+  assert.equal(resumeRental(stopped,'bike',from),stopped);
+  const resumed=resumeRental(stopped,'bike',outside);
+  assert.equal(resumed.mobility.ride.distance,8);
+  assert.equal(travelLeft(resumed),travelLeft(borrowed));
+  const returned=returnRental(resumed,to.id,to);
+  assert.equal(returned.mobility.ride,null);
+  assert.deepEqual(returned.mobility.parked,{});
+  assert(transitOf(returned).bikeUsed);
+});
+
+test('parking a scooter retains its helmet and trip history without giving the return reward twice',()=>{
+  const rack=scooterRacks[0], away={x:rack.x+14,z:rack.z+14};
+  const initial=startChapter({seed:19,date:'2026-11-26',profile:{license:'2종 보통'}});
+  const equipped={...initial,mobility:{...initial.mobility,helmet:true}};
+  const rented=hireScooter(equipped,true);
+  rented.mobility.ride.distance=15;
+  const stopped=parkRental(rented,away,1);
+  assert.equal(stopped.exp,equipped.exp);
+  assert.equal(hireScooter(stopped,true),stopped);
+  const resumed=resumeRental(stopped,'scooter',away);
+  assert(resumed.mobility.ride.helmet);
+  assert.equal(returnRental(resumed,rack.id,away),resumed);
+  const returned=returnRental(resumed,rack.id,rack);
+  assert(returned.exp>equipped.exp);
+  assert.equal(returnRental(returned,rack.id,rack),returned);
 });

@@ -44,7 +44,7 @@ export function spendTravel(state,mode) {
 }
 
 export function beginBike(state,id) {
-  if(state.mobility.ride||state.mobility.notice||!bicycleStations.some(item=>item.id===id))return state;
+  if(state.mobility.ride||state.mobility.parked?.bike||state.mobility.notice||!bicycleStations.some(item=>item.id===id))return state;
   const next=spendTravel(state,'bike');
   if(next===state)return state;
   const ticketDay=transitOf(state).subscriber?transitOf(state).ticketDay:depthOf(state).day;
@@ -64,6 +64,7 @@ export function ridePlan(state,target,position,mode) {
   const used=mode==='walk'||transitOf(state)[mode+'Used'];
   const missing=!used?'첫 이용은 직접 타야 해요.':
     state.mobility.ride?'먼저 이용 중인 탈것에서 내려요.':
+    mode==='bike'&&state.mobility.parked?.bike?'세워 둔 어울링부터 반납해요.':
     state.mobility.notice?'단속 안내를 먼저 확인해요.':
     mode==='bus'&&state.brain.money.balance<busFare?'교통비가 부족해요.':
     travelLeft(state)<travelCost[mode]?'오늘 남은 시간이 부족해요.':

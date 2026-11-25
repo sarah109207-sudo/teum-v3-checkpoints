@@ -124,7 +124,8 @@ try {
   await page.locator('#preview[data-walking="true"]').waitFor();
   await mobilityShot(page,'02-scooter');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('teum.chapter1.v1')).mobility.ride?.distance>=8);
-  await world(page,'leave-scooter');
+  await page.locator('#actions [data-chapter="rental-stop"]').tap();
+  await action(page,'rental-return');
   await page.getByRole('heading',{name:'헬멧까지 챙겼어요'}).waitFor();
   const safe=await saved(page);
   assert(safe.mobility.safeRewarded);

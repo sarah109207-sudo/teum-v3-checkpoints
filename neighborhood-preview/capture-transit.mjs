@@ -72,7 +72,8 @@ try {
     return Math.hypot(x-origin.x,z-origin.z)>.72;
   },{x:dock.x,z:dock.z});
   await bike.keyboard.up('s');
-  if(!await marker(bike,'bike-return',dock.id).isVisible()) {
+  const returnBikeButton=marker(bike,'rental-stop').and(bike.getByRole('button',{name:'반납하기',exact:true}));
+  if(!await returnBikeButton.isVisible()) {
     await bike.locator('#map-button').tap();
     await click(bike,'transport-map');
     await bike.getByText('어울링 목록',{exact:true}).tap();
@@ -80,7 +81,8 @@ try {
     await click(bike,'guide','bike:'+dock.id);
     await click(bike,'walk-guidance');
   }
-  await marker(bike,'bike-return',dock.id).tap();
+  await returnBikeButton.tap();
+  await click(bike,'rental-return');
   const usedBike=await saved(bike);
   assert.equal(usedBike.mobility.transit.bikeUsed,true);
   assert.equal(usedBike.depth.travelTicks,2);
