@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
 import { advanceRoom, depthPatch } from './depth-state.mjs';
-import { startChapterTwo } from './chapter-two.mjs';
+import { advanceChapterTwo, chooseDiaryCommute, startChapterTwo } from './chapter-two.mjs';
+import { busFare } from './transit-map.mjs';
 import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryDate, diaryDeadline, diaryOf, diaryPage, diaryStage, diaryText,
   diaryEntry, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, restoreDiaryPage, rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
 import { futureStory } from './story-state.mjs';
@@ -80,4 +81,26 @@ test('the real calendar crosses months, and chapter two indexes its own start mo
   game=reload(advanceRoom(game,'sleep'));
   assert.equal(diaryDate(game),'2026-12-03');
   assert.equal(diaryOf(game).chapterDays[2],8);
+});
+
+test('the same D-day has distinct avoided, covered and unchanged accident records',()=>{
+  let game=depthPatch(start(),{day:7});
+  game=startChapterTwo({...game,story:{...game.story,chapter2:true}},futureStory(game).meters);
+  const id='d7_accident';
+  game=hearDiaryRumor(restoreDiaryPage(game,id),id);
+  for(const clue of ['person','board','search'])game=findDiaryClue(game,id,clue);
+  game=prepareDiary(game,id);
+  assert.equal(chooseDiaryCommute(game,'bus'),game);
+  game=depthPatch(game,{day:19});
+  const avoided=reload(chooseDiaryCommute(game,'bus'));
+  assert.equal(avoided.brain.money.balance,game.brain.money.balance-busFare);
+  assert.equal(avoided.mobility.crashes,0);
+  assert.equal(avoided.chapterTwo.photo,'trip');
+  assert.equal(diaryText(avoided,diaryEntry(id)),diaryEntry(id).after_avoided);
+  const hurt=chooseDiaryCommute(game,'exposed-walk');
+  assert.equal(hurt.chapterTwo.phase,'accident');
+  const covered=advanceChapterTwo(advanceChapterTwo(hurt,'accident-card','pedestrian'),'submit-accident');
+  assert.equal(diaryText(covered,diaryEntry(id)),diaryEntry(id).after_hurt_but_covered);
+  const missed=advanceChapterTwo(advanceChapterTwo(hurt,'accident-card','none'),'submit-accident');
+  assert.equal(diaryText(missed,diaryEntry(id)),diaryEntry(id).before);
 });

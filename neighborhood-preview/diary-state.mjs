@@ -130,22 +130,27 @@ export function expireDiary(state) {
 }
 
 export function diaryText(state,row) {
-  const {result,route}=diaryPage(state,row.id);
-  if(result==='avoided')return row.after_avoided??row.before;
+  const {result,route,method}=diaryPage(state,row.id);
+  if(result==='avoided') {
+    const source=row.after_avoided??row.before;
+    return method==='bike'?source.replace('버스를 탔다','어울링을 탔다'):
+      method==='safe-scooter'?source.replace('그냥 버스를 탔다','헬멧을 챙겨 킥보드를 탔다'):source;
+  }
   if(result==='covered')return row.after_hurt_but_covered??row.before;
   if(result==='partial')return row.partial??'조금은 바뀌었다. 다음엔 한 번 더 챙겨 보자.';
   if(result==='after')return row.after_by_route?.[routeNames[route]??'아직 모름']??row.after??row.before;
   return row.before;
 }
 
-export function rewriteDiary(state,id,result='after') {
+export function rewriteDiary(state,id,result='after',extra={}) {
   const row=diaryEntry(id),page=diaryPage(state,id),d=diaryOf(state);
   if(!row||row.chapter>diaryChapter(state)||page.result)return state;
   const message={id,from:writers[id]??'미래의 나',
     text:result==='missed'?'그날 기록은 그대로 남아 있다. 다음 날은 아직 남았어.':
       result==='covered'?'학교로 돌아오면 그때 같이 밥 먹자.':
+      result==='avoided'&&extra.method!=='bus'?'늦어도 괜찮아. 무사히 와서 다행이야.':
       result==='partial'?'그래도 챙겨 둔 게 있어서 하나는 건졌어.':resultMessages[id]??'기록이 달라졌다.'};
-  return writePage(state,id,{open:true,result,route:depthOf(state).route},{messages:[...d.messages,message]});
+  return writePage(state,id,{open:true,result,route:depthOf(state).route,...extra},{messages:[...d.messages,message]});
 }
 
 export function diaryMeters(state,base) {

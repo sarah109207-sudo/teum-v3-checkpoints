@@ -6,6 +6,8 @@ import { diaryScenes } from './diary-stories.mjs';
 import { careerRoutes, depthOf } from './depth-state.mjs';
 import { cardsFor } from './chapter.mjs';
 import { lensScenes } from './diary-lens.mjs';
+import { busFare } from './transit-map.mjs';
+import { mysteryPhoto } from './chapter-two-ui.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -81,6 +83,11 @@ export function diaryPhone(state,panel,{esc,button}) {
     }
     case 'lens':content=`<p class="spine-empty">장소 근처에서 카메라의 초점을 맞춰요.</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
       `<article><b>${esc(scene.place)}</b>${diary.lens[scene.id]?`<p>${esc(scene.future_view)}</p>`:''}${button('렌즈 들기','diary-lens',scene.id)}</article>`).join('')}</div>`;break;
+    case 'gallery':
+      content=diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
+        ${mysteryPhoto(true)}<div class="spine-photo-index"><span>겨울 · 함께 도착한 아침</span><span>봄 · 새 학기 첫날</span><span>여름 · 종강 모임</span></div>
+        <p>${esc(diaryText(state,diaryEntry('d7_accident')))}</p></article>`:futurePanel(state,'gallery');
+      break;
     default:content=futurePanel(state,screen);break;
   }
   return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${content}`;
@@ -119,7 +126,11 @@ export function diaryJourney(state,panel,{head,footer,esc,button}) {
       case 'd5_culture':
         controls=`<p>유리와 영화 보러 가기 전, 어떻게 확인할까요?</p>${footer(answer('청년이면 누구나','rumor'),answer('내 출생 연도 확인','check',true))}`;break;
       case 'd7_accident':
-        controls=`<p>늦잠을 잤다. 늘 빌리던 킥보드가 문 앞에 있다.</p>${footer(answer('이동 수단 고르기','commute',true))}`;break;
+        controls=`<p>늦잠을 잤다. 유리에게서 “같이 버스 타자”는 문자가 왔다.</p><div class="depth-quest-list">
+          ${state.brain.money.balance>=busFare?answer('유리와 버스 타기 · 게임 '+won(busFare),'bus',true):'<button type="button" class="soft" disabled>버스 · 교통비 부족</button>'}
+          ${answer('어울링으로 가기','bike')}
+          ${state.mobility.helmet&&['원동기','2종 보통','1종 보통'].includes(state.personal.license)?answer('면허와 헬멧을 챙겨 킥보드 타기','safe-scooter'):''}
+          ${answer('급해서 차도 가장자리로 걷기','exposed-walk')}${answer('헬멧 없이 킥보드 타기','reckless-scooter')}</div>`;break;
       case 'd8_vacation': {
         const route=careerRoutes[depthOf(state).route]??careerRoutes.undecided;
         controls=`<div class="depth-paper-note"><b>${esc(route.name)}</b><p>${esc(route.talk)}</p></div>

@@ -4,7 +4,8 @@ import pm from './teum-card-pm.json' with {type:'json'};
 import { chance } from '../simulation/rules.mjs';
 import { treatmentCost } from './mobility.mjs';
 import { points } from './town.mjs';
-import { markDiaryChapter } from './diary-state.mjs';
+import { diaryByDeadline, diaryEnabled, diaryOf, diaryPatch, markDiaryChapter, rewriteDiary } from './diary-state.mjs';
+import { busFare, busWaitMinutes } from './transit-map.mjs';
 
 export const chapterTwo=narrative;
 const [job,contract,payslip,commute,party]=narrative.quests;
@@ -170,6 +171,23 @@ export function startCommuteAccident(state,method,road=false) {
   return progress(recorded,'accident',{accident});
 }
 
+export function chooseDiaryCommute(state,choice) {
+  const id='d7_accident', data=state.chapterTwo;
+  if(!data||!diaryEnabled(state)||!diaryByDeadline(state,id)||state.mobility.ride)return state;
+  if(choice==='bus'||choice==='bike'||choice==='safe-scooter') {
+    if(choice==='bus'&&state.brain.money.balance<busFare)return state;
+    if(choice==='safe-scooter'&&!(state.mobility.helmet&&validLicense(state.personal.license)))return state;
+    let prepared=state;
+    if(choice==='bus')prepared={...cash(state,-busFare),mobility:{...state.mobility,hours:state.mobility.hours+busWaitMinutes/60}};
+    return diaryPatch(rewriteDiary(progress(prepared,'party',{photo:'trip',day:4}),id,'avoided',{method:choice}),{playing:null});
+  }
+  if(choice!=='exposed-walk'&&choice!=='reckless-scooter')return state;
+  const method=choice==='exposed-walk'?'walk':'scooter';
+  const setup=diaryPatch(progress(state,'commute',{method,purpose:'work'}),{playing:id});
+  const commute=method==='scooter'?{...setup,mobility:{...setup.mobility,ride:{type:'scooter',helmet:false}}}:setup;
+  return startCommuteAccident(commute,method,method==='walk');
+}
+
 export function advanceCommute(state,seconds,method,road=false) {
   const data=state.chapterTwo;
   if(data?.phase!=='commute'||data.method!==method||!Number.isFinite(seconds)||seconds<=0)return state;
@@ -185,9 +203,11 @@ function finishAccident(state) {
   // of reimbursement for a wrist injury in the bus example.
   const paid=!correct||accident.required.includes('none')||accident.school&&accident.variant==='bus' ? 0 :
     accident.variant==='walk_road' ? Math.floor(treatmentCost/2) : treatmentCost;
-  const photo=safeHistory(state)?'trip':'gap';
-  return progress(discover(cash(state,paid),...insuranceIds),'mystery',{
+  const diary=diaryEnabled(state)&&diaryOf(state).playing==='d7_accident';
+  const photo=!diary&&safeHistory(state)?'trip':'gap';
+  const next=progress(discover(cash(state,paid),...insuranceIds),'mystery',{
     accident:{...accident,correct,paid},photo,beat:0,latest:commute.id});
+  return diary?rewriteDiary(next,'d7_accident',correct&&paid>0?'covered':'missed'):next;
 }
 
 export function chapterTwoObjective(state) {

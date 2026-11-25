@@ -18,7 +18,7 @@ import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
-import { chapterTwoObjective, wageAmounts } from './chapter-two.mjs';
+import { chapterTwoObjective, chooseDiaryCommute, wageAmounts } from './chapter-two.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { streetTitle } from './chapter-two-ui.mjs';
 import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue, chooseJob, cleared, complete, completeDiaryQuest, confirmRentNotice, currentQuest, defaultProfile, level,
@@ -1061,9 +1061,13 @@ function answerDiary(id,value) {
     if(value==='annual')finishDiaryScene(id);
     else setPanel({...panel,message:'태오: 그건 한 달치야. 열두 달을 더해 봐.'});
   } else if(id==='d5_culture')finishDiaryScene(id,value==='check'?'after':'missed');
-  else if(id==='d7_accident'&&value==='commute'&&game.chapterTwo) {
-    game=diaryPatch({...game,chapterTwo:{...game.chapterTwo,phase:'commute',purpose:'work'}},{playing:id});
-    save();setPanel({kind:'c2-commute'});
+  else if(id==='d7_accident'&&game.chapterTwo) {
+    const next=chooseDiaryCommute(game,value);
+    if(next===game)return;
+    game=next;guide='';save();hud();updateGuide();
+    if(game.chapterTwo.phase==='accident') {
+      setPanel({kind:'blackout'});openingTimer=setTimeout(()=>setPanel({kind:'c2-accident'}),850);
+    } else showDiaryRewrite(id,()=>setPanel({kind:'phone',tab:'future',section:'gallery'}));
   } else if(id==='d8_vacation') {
     if(value==='plan')game=addCard(game,'work_experience');
     finishDiaryScene(id,value==='plan'?'after':'missed');
@@ -2433,6 +2437,10 @@ const chapterFlow=createChapterTwoFlow({
     if(diaryEnabled(game)&&phaseChanged&&game.chapterTwo.phase==='payslip-result'&&diaryOf(game).playing==='d6_taeo_wage') {
       game=diaryPatch(rewriteDiary(game,'d6_taeo_wage',game.chapterTwo.paid===wageAmounts().shortage?'after':'partial'),{playing:null});
       pendingDiaryRewrite='d6_taeo_wage';
+    }
+    if(diaryEnabled(game)&&phaseChanged&&diaryOf(game).playing==='d7_accident') {
+      if(game.chapterTwo.phase==='mystery'&&diaryPage(game,'d7_accident').result==='covered')pendingDiaryRewrite='d7_accident';
+      if(game.chapterTwo.phase==='party')game=diaryPatch(game,{playing:null});
     }
     if(phaseChanged)guide=chapterTwoObjective(game)?'objective':'';
     save();
