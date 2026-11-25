@@ -3,7 +3,7 @@ import rentSource from './chapter-rent.json' with { type: 'json' };
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
-import { byPlace, departments, points, professorPlace } from './town.mjs';
+import { byPlace, departments, gamePoint, housingPlace, points } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
@@ -52,15 +52,16 @@ export function normalizeProfile(input) {
 
 const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
 
-export const alternateRoute = values => ['region','school','status','housing'].some(key => values[key] && values[key] !== base[key]);
+export const alternateRoute = values => !!values.region&&values.region!==base.region;
 export const defaultProfile = () => ({ ...base });
 
 export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
-  const sample = { ...base, name:personal.name, age:personal.age, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
+  const sample = { ...base, name:personal.name, age:personal.age,school:personal.school, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
+  const place=housingPlace(personal);
   return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    story:newStory(),mobility:newMobility(),depth:newDepth(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place:'home', position:spawnAt('home'), meters:0 };
+    story:newStory(),mobility:newMobility(),depth:newDepth(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place, position:spawnAt(place), meters:0 };
 }
 
 export function readSave(text) {
@@ -153,7 +154,7 @@ export function objective(state, id) {
   const active = status === 'accepted';
   const member = active && q.party?.find(id => !state.party.includes(id));
   const target = member || (active ? q.target : q.giver);
-  const point=target==='prof' ? {...points.prof,place:professorPlace(state.personal)} : points[target];
+  const point=gamePoint(target,state.personal);
   return { q, target, point, mark: active && !member ? '?' : '!', member };
 }
 

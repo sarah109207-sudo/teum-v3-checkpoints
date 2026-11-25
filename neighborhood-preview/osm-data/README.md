@@ -2,7 +2,9 @@
 
 © OpenStreetMap contributors. 이 폴더의 조치원 가공 지도 데이터는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)으로 제공한다. [OpenStreetMap 저작권 및 출처 표시](https://www.openstreetmap.org/copyright)
 
-2026년 11월 25일 [OpenStreetMap 원본 XML](https://api.openstreetmap.org/api/0.6/map?bbox=127.278,36.593,127.309,36.620)을 받아 `generate-osm.py`로 변환했다. 원본 XML을 내려받은 뒤 `python neighborhood-preview/generate-osm.py <osm-xml>`로 다시 만들 수 있다.
+2026년 11월 25일 고려대와 홍익대 세종캠퍼스를 함께 담은 [OpenStreetMap 원본 XML](https://api.openstreetmap.org/api/0.6/map?bbox=127.277,36.593,127.309,36.628)을 `generate-osm.py`로 변환했다. 원본 XML을 내려받은 뒤 `python neighborhood-preview/generate-osm.py <osm-xml>`로 다시 만들 수 있다.
+
+홍익대 동 코드는 OSM 건물의 이름·코드에 학교 건물 목록을 연결했다. 고려대 신정문, 호연학사와 홍익대 정문은 OSM에서 정확한 이름 점을 찾지 못해 위치 확인 표시를 둔 체험 모형이다. 고려대 신정문 외형은 학교가 공개한 설명을 참고했다. [고려대 캠퍼스 안내](https://kusemicon.korea.ac.kr/campusMap/koreaSejong/11/view.do)
 
 길 중심선, 건물 윤곽, 철도 아래·위 통과 구간과 시설 위치를 북쪽이 위인 평면에 투영해 수평 거리를 0.2배로 줄였다. 층수는 층당 3.1m로 환산한다. 높이와 층수 태그가 없는 건물은 종류별 기본 높이를 쓴다. 퀘스트용 원룸·카페·마트 이름은 가상이다. 캠퍼스와 청사 출입점은 개발용 추정이며, `placement.mjs`의 `campusEntranceOverride`에 `[위도, 경도]`를 넣으면 캠퍼스 출입점을 옮길 수 있다. 역 정문과 후문의 위치는 OSM의 건물 출입구 점을 쓴다.
 

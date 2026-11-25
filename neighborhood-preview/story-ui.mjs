@@ -45,7 +45,7 @@ function roomView(shot) {
   </svg>`;
 }
 
-export function openingCut(index) {
+export function openingCut(index,history='') {
   const shot=story.opening.shots[index];
   let center='';
   if(index===3)center=phoneShell('<div class="held-glow"></div>','found');
@@ -56,7 +56,7 @@ export function openingCut(index) {
   if(index===9)center=`<div class="cut-system">${story.opening.system}</div>`;
   return `<div class="cut-view" data-shot="${shot.n}">${index===0?'':roomView(shot.n)}
     <div class="cut-center">${center}</div><div class="cut-top"><h2 id="panel-title">자취 첫날</h2><button type="button" data-action="skip-opening">건너뛰기</button></div>
-    <button type="button" class="cut-tap" aria-label="다음 컷" data-action="next-shot"></button><div class="cut-bottom"><p>${shot.sub||''}</p><span>${shot.n} / ${story.opening.shots.length} · 탭해서 넘기기</span></div></div>`;
+    <button type="button" class="cut-tap" aria-label="다음 컷" data-action="next-shot"></button><div class="cut-bottom"><p>${shot.sub||''}</p>${history?`<small>${history}</small>`:''}<span>${shot.n} / ${story.opening.shots.length} · 탭해서 넘기기</span></div></div>`;
 }
 
 export function chargerView() {

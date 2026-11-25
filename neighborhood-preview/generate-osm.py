@@ -12,7 +12,7 @@ ORIGIN = (36.606, 127.292)
 SCALE = 0.2
 LAT = 111190 * SCALE
 LON = 111190 * cos(radians(ORIGIN[0])) * SCALE
-BOUNDS = (-166, -164, 190, 184)
+BOUNDS = (-249, -496, 190, 184)
 ROAD = {'primary': 3.8, 'secondary': 3.35, 'tertiary': 2.85, 'residential': 1.7,
         'living_street': 1.45, 'unclassified': 1.65, 'service': 1.25, 'track': .7}
 FOOT = {'pedestrian': 1.5, 'footway': .9, 'path': .65, 'steps': .85, 'cycleway': 1.05, 'bridleway': .65}
@@ -256,6 +256,7 @@ def emit(source, output):
     edges = [[index[a],index[b],width,grade] for a in ordered for b,width,grade in graph[a] if index[a]<index[b]]
 
     campus_id='227115256'
+    hongik_id='795312568'
     landmarks = {
         key:{'id':way,'title':alias or display_name(ways[way][1]),'outline':by_id[way][3]}
         for key,(way,alias) in BUILDINGS_OF_INTEREST.items()
@@ -265,6 +266,14 @@ def emit(source, output):
         landmarks[key]={'id':n,'title':display_name(raw),'point':nodes[n][0]}
     landmarks['stop']['title'] += ' 정류장'
     landmarks['campus']={'id':campus_id,'title':display_name(ways[campus_id][1]),'outline':points(ways[campus_id][0][:-1])}
+    if hongik_id in ways:
+        landmarks['hongikCampus']={'id':hongik_id,'title':display_name(ways[hongik_id][1]),'outline':points(ways[hongik_id][0][:-1])}
+
+    for key,name,lon,lat in [('hongikHome','솔틈 원룸',127.29104,36.61903),('familyHome','다온집',127.2961,36.60082)]:
+        target=project(lat,lon)
+        nearest=min((b for b in buildings if b[-1] in ('house','residential','apartments','yes','detached')),
+                    key=lambda b:distance(target,center(b[3])))
+        landmarks[key]={'id':nearest[0],'title':name,'outline':nearest[3]}
     official = {obj['id'] for obj in landmarks.values()}
     labels = [[display_name(t),center(points(refs[:-1]))] for i,(refs,t) in ways.items()
               if i in by_id and i not in official and display_name(t) and
@@ -274,9 +283,17 @@ def emit(source, output):
     data={'origin':ORIGIN,'scale':SCALE,'metersPerDegree':[LAT,LON],'bounds':BOUNDS,'landmarks':landmarks,
           'buildings':buildings,'roads':roads,'rails':rails,'waters':waters,'waterAreas':islands,'crossings':crossing,
           'nodes':pos,'edges':edges,'officialLabels':labels,'busStops':bus_stops,'crosswalks':crosswalks,'terrain':terrain}
-    campus_names = json.loads((Path(__file__).parent/'teum-campus-names.json').read_text(encoding='utf8'))['buildings']
-    named_buildings = {display_name(t):i for i,(_,t) in ways.items() if i in by_id and display_name(t)}
-    data['campusNames'] = [[item['name'], named_buildings.get(item['name'])] for item in campus_names]
+    campus_names = json.loads((Path(__file__).parent/'teum-campus-names.json').read_text(encoding='utf8'))
+    named_buildings = {display_name(t):i for i,(_,t) in ways.items()
+                       if i in by_id and display_name(t) and center(by_id[i][3])[1]>-270}
+    data['campusNames'] = [[item['name'], named_buildings.get(item['name'])] for item in campus_names['buildings']]
+    hongik_names = {display_name(t):i for i,(_,t) in ways.items()
+                    if i in by_id and display_name(t) and center(by_id[i][3])[1]<-270}
+    data['hongikNames'] = [[item['code'],item['name'],hongik_names.get(item['name']) or hongik_names.get(item['code']+'동')]
+                           for item in campus_names['hongik']['buildings']]
+    if '새로암기숙사' in hongik_names:
+        way=hongik_names['새로암기숙사']
+        landmarks['hongikDorm']={'id':way,'title':'새로암기숙사','outline':by_id[way][3]}
     civic_tags = ('townhall','post_office','police','fire_station','hospital','community_centre','library')
     data['publicNames'] = [[i,display_name(t)] for i,(_,t) in ways.items() if i in by_id and display_name(t)
                            and (t.get('office')=='government' or t.get('amenity') in civic_tags)]

@@ -16,7 +16,7 @@ import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, bus
   hireScooter, leaveHospital, leaveScooter, roadAccident, safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
 import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
-import { byPlace, campusBuildings, districtOf, groundHeight, insidePlaces, places, points, professorPlace, walkSpeed } from './town.mjs';
+import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { chapterTwoObjective } from './chapter-two.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
@@ -32,6 +32,7 @@ import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, f
 import { personalRoom, roomSpots } from './personal-room.mjs';
 import { impactSeverity, ragdollAt } from './incident-motion.mjs';
 import { chance } from '../simulation/rules.mjs';
+import { campusAction as applyCampusAction, campusLife, canSocialize, historyLine } from './campus-life.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -138,7 +139,7 @@ actor('yuri',street);
 function sceneFor(id) {
   if (!interiors.has(id)) {
     const scene=chapterInterior(id);
-    for (const [name,point] of Object.entries(points)) if (name!=='prof'&&point.place===id&&point.type==='npc') actor(name,scene);
+    for (const [name,point] of Object.entries(points)) if (name!=='prof'&&gamePoint(name,game?.personal).place===id&&point.type==='npc') actor(name,scene);
     if (id===professorPlace(game?.personal)) actor('prof',scene);
     interiors.set(id,scene);
   }
@@ -254,7 +255,7 @@ function rewindMorning() {
 }
 
 function destinationFor(target) {
-  const point=target==='prof' ? {...points.prof,place:professorPlace(game?.personal)} : points[target];
+  const point=gamePoint(target,game?.personal);
   if (!point) return null;
   if (point.place==='street') return {x:point.at[0],z:point.at[2]};
   const named=byPlace[point.place];
@@ -438,7 +439,7 @@ function hud() {
       }
     }
   }
-  if (indoor && place==='home'&&!roomOpen) {
+  if (indoor && place===housingPlace(game?.personal)&&!roomOpen) {
     if (game && rentQuestAvailable(game)) {
       const label=game.status.rent==='accepted' ? '월세 지원 물어보기' : '월세 이야기 듣기';
       $('#actions').insertAdjacentHTML('beforeend',button(label,'rent-quest'));
@@ -455,9 +456,13 @@ function hud() {
     const action={desk:['책상 PC 열기','depth-pc'],bed:['침대에서 하루 끝내기','depth-sleep'],seat:['잠깐 쉬기','depth-rest']}[near];
     $('#actions').innerHTML=(action?button(...action):'')+button('방 꾸미기','depth-decor');
   }
-  if (indoor&&place==='hall') {
-    $('#actions').insertAdjacentHTML('beforeend',button('국가장학금 공지','scholarship')+button('생활 게시판','depth-board'));
+  if (indoor&&place===studentHall(game?.personal)) {
+    $('#actions').insertAdjacentHTML('beforeend',button('국가장학금 공지','scholarship')+button('캠퍼스 게시판','campus-board'));
   }
+  if(game&&indoor&&place===professorPlace(game.personal)&&canSocialize(game))$('#actions').insertAdjacentHTML('beforeend',button('학과 학회 모임','campus-society'));
+  if(game&&indoor&&place==='cafe'&&canSocialize(game))$('#actions').insertAdjacentHTML('beforeend',button('유리의 과팅 초대','campus-dating'));
+  if(game&&indoor&&['hongik-I','hall'].includes(place)&&game.chapterTwo?.chapter3)$('#actions').insertAdjacentHTML('beforeend',button('축제 부스','campus-festival'));
+  if(game&&indoor&&place==='hongik-E'&&depthOf(game).time>=3&&!campusLife(game).viewed)$('#actions').insertAdjacentHTML('beforeend',button('밤 전망 보기','campus-overlook'));
   if(game&&(indoor&&place==='cafe'||!indoor&&!rideType()&&where(destinationFor('yuri'),position.x,position.z)<2))
     $('#actions').insertAdjacentHTML('beforeend',button('유리에게 소문 묻기','depth-talk'));
   if(indoor&&game?.chapterTwo&&place===points.career.place)$('#actions').insertAdjacentHTML('beforeend',button('경력개발센터 직원에게 말 걸기','c2-career'));
@@ -531,6 +536,10 @@ function startBus(to) {
   const next=boardBus(game,from,to);
   if (next===game) return;
   game=next;setBusTrip(game.mobility.ride);
+  if(game.personal.housing.startsWith('본가')&&depthOf(game).time>=3) {
+    game=depthPatch(game,{energy:Math.max(0,depthOf(game).energy-7)});
+    showStreetNotice('늦은 통학이라 체력이 조금 줄었어요.','story',2500);
+  }
   angleSnap=true;save();setPanel(null);hud();
 }
 
@@ -895,8 +904,8 @@ function enter(id) {
   outsideView=view;view='inside';place=id;walkPath=[];keyboard.clear();
   position.set(byPlace[id].doorX,0,byPlace[id].doorZ);
   sceneFor(id);angleSnap=true;priorNear='';save();hud();updateGuide();
-  if (id==='home'&&!game.story.openingSeen) showOpening();
-  else if(id==='home'&&game.story.charged&&game.mobility.helmetHook==='pending') {
+  if (id===housingPlace(game.personal)&&!game.story.openingSeen) showOpening();
+  else if(id===housingPlace(game.personal)&&game.story.charged&&game.mobility.helmetHook==='pending') {
     game={...game,mobility:{...game.mobility,helmetHook:'seen'}};
     save();showGlitch({id:'helmet'},()=>setPanel(null));
   }
@@ -1129,6 +1138,21 @@ function depthQuestAction(action,value) {
     default:return false;
   }
   return true;
+}
+
+function campusAction(action,value) {
+  const show=(kind,message)=>setPanel({kind:'campus-'+kind,message,back:action==='board'?null:panel?.kind==='campus-board'?panel:panel?.back});
+  if(action==='clues') {setPanel({kind:'depth-board',back:panel});return;}
+  if(action==='chatter') {say([['career',historyLine(game)]],()=>show('board'));return;}
+  const map={join:['join','fair'],attend:['attend','fair'],'society-study':['society','society'],'date-start':['dating','dating'],
+    topic:['topic','dating'],'festival-do':['festival','festival'],'festival-mark':['festival','festival'],overlook:['overlook','overlook']};
+  if(action==='festival-mark'&&value!=='☆'){show('festival-play','다른 모양을 골라 봐요.');return;}
+  const operation=map[action];
+  if(!operation) {show(action);return;}
+  const result=applyCampusAction(game,operation[0],action==='festival-mark'?'stamp':value);
+  const changed=result!==game;
+  if(changed){game=result;save();hud();}
+  show(operation[1],action==='society-study'?changed?'준비한 내용이 수첩에 남았어요.':'오늘 남은 시간이나 체력을 확인해요.':undefined);
 }
 
 function beginWalk(to) {
@@ -1406,7 +1430,7 @@ function tick(t) {
     chapterFlow.tick(delta,{moving:Math.hypot(position.x-before.x,position.z-before.z)>.001,mode:rideType()??'walk',
       road:roadOccupant?.type==='road',nearPatrol:patrols.some(item=>item.pose&&where(item.pose,position.x,position.z)<6)});
   }
-  for (const [id, model] of avatars) if (!roomOpen&&(id==='prof'?professorPlace(game?.personal):points[id].place)===(place||'street')) {
+  for (const [id, model] of avatars) if (!roomOpen&&gamePoint(id,game?.personal).place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
@@ -1475,7 +1499,8 @@ root.addEventListener('click',event=>{
   else if (chapter==='target') interactWith(value);
   else if(chapter==='depth-room')enterPersonalRoom();
   else if(chapter.startsWith('depth-')) depthAction(chapter.slice(6),value);
-  else if (chapter==='rent-quest'&&view==='inside'&&place==='home') interactWith('landlord','rent');
+  else if(chapter.startsWith('campus-'))campusAction(chapter.slice(7),value);
+  else if (chapter==='rent-quest'&&view==='inside'&&place===housingPlace(game.personal)) interactWith('landlord','rent');
   else if (chapter==='room') setPanel({kind:'room'});
   else if (chapter==='rent-scooter'&&nearSite(scooterRacks)?.id===value) openScooter(value);
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value});
@@ -1500,6 +1525,7 @@ sheet.addEventListener('click',event=>{
   const {action:name,value}=action.dataset;
   if (name==='close') closePanel();
   else if(name.startsWith('depth-'))depthAction(name.slice(6),value);
+  else if(name.startsWith('campus-'))campusAction(name.slice(7),value);
   else if(name.startsWith('c2-'))chapterFlow.action(name.slice(3),value,panel);
   else if(name==='chapter-two-start')chapterFlow.start();
   else if (name==='next-shot') nextCut();
@@ -1641,6 +1667,7 @@ sheet.addEventListener('submit',event=>{
   event.preventDefault();
   const date=today();
   game=startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date});
+  place=game.place;position.set(game.position[0],0,game.position[1]);sceneFor(place);
   initializePatrols();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();showOpening();
 });
@@ -1760,7 +1787,8 @@ const chapterFlow=createChapterTwoFlow({
   panel:setPanel,say,glitch:showGlitch,method:()=>rideType()??'walk',
   startCommuteDay(){
     outsideView='overhead';view='inside';place='home';walkPath=[];priorNear='';
-    position.set(byPlace.home.doorX,0,byPlace.home.doorZ);
+    place=housingPlace(game.personal);
+    position.set(byPlace[place].doorX,0,byPlace[place].doorZ);
     sceneFor(place);angleSnap=true;save();hud();updateGuide();
   },
   guideCommute(method){
@@ -1792,8 +1820,8 @@ if (renderer) {
     else if(game.mobility.hospital) setPanel({kind:'hospital'});
     else if(game.mobility.incident) setPanel({kind:'incident'});
     else if(game.mobility.notice) setPanel({kind:'patrol'});
-    else if(view==='inside'&&place==='home'&&!game.story.openingSeen) showOpening();
-    else if(view==='inside'&&place==='home'&&!game.story.charged) setPanel({kind:'charger'});
+    else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.openingSeen) showOpening();
+    else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.charged) setPanel({kind:'charger'});
     else if(game.story.chapter2&&chapterFlow.start()) { /* Opening and committed chapter screens resume here. */ }
     else if(!cleared(game)&&!rideType()&&currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
   }

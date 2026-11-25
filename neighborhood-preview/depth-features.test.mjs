@@ -8,6 +8,9 @@ import { encounterRisk, impactSeverity, ragdollAt } from './incident-motion.mjs'
 import { checkRoadRisk, roadAccident } from './mobility.mjs';
 import { startChapterTwo, advanceChapterTwo, startCommuteAccident } from './chapter-two.mjs';
 import { futureStory } from './story-state.mjs';
+import { campusAction, campusLife } from './campus-life.mjs';
+import { byPlace, gamePoint, housingPlace, professorPlace, studentHall } from './town.mjs';
+import { walkingRoute } from './street-access.mjs';
 
 const start=()=>startChapter({date:'2026-11-25',seed:21});
 
@@ -94,4 +97,30 @@ test('skipping the job still reaches the mystery without treating school as a co
   game=advanceChapterTwo(game,'accident-card','gov_guarantee');
   game=advanceChapterTwo(game,'submit-accident');
   assert.equal(game.chapterTwo.phase,'mystery');
+});
+
+test('Hongik has a distinct starting point, named rooms and a connected OSM route',()=>{
+  const personal={school:'홍익대 세종캠퍼스',housing:'기숙사'};
+  const game=startChapter({profile:personal,date:'2026-11-25',seed:1});
+  assert.equal(game.place,'hongikDorm');
+  assert.equal(housingPlace(personal),'hongikDorm');
+  assert.equal(professorPlace(personal),'hongik-B');
+  assert.equal(studentHall(personal),'hongik-G');
+  assert.equal(gamePoint('board',personal).place,'hongik-G');
+  const a=byPlace.campus,b=byPlace.hongikCampus;
+  assert(walkingRoute({x:a.doorX,z:a.doorZ},{x:b.doorX,z:b.doorZ}).length>2);
+  assert(byPlace.newGate.location_check);
+});
+
+test('club attendance is weekly, and declining a group date costs neither trust nor time',()=>{
+  const initial=start();
+  const game={...initial,chapterTwo:{phase:'party',chapter3:false}};
+  const joined=campusAction(game,'join','help');
+  const attended=campusAction(joined,'attend');
+  assert(attended.cards.includes('kus_volunteer'));
+  assert.equal(campusAction(attended,'attend'),attended);
+  assert.equal(campusLife(attended).week,0);
+  const declined=campusAction(game,'dating','skip');
+  assert.deepEqual(declined.depth.trust,game.depth.trust);
+  assert.equal(declined.depth.time,game.depth.time);
 });

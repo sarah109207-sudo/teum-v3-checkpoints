@@ -1,5 +1,5 @@
 import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, playerOutfits, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
-import { byPlace, places, campusBuildings, campusLocations, departments } from './town.mjs';
+import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
 import { busFare, busRoute, busStops, licenseOptions, scooterRacks, settlementCost } from './mobility.mjs';
@@ -10,7 +10,9 @@ import { chapterTwoCards } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { today } from './story-state.mjs';
 import { depthOverlay } from './depth-ui.mjs';
-import { cardFreshness, schoolCards } from './school-cards.mjs';
+import { cardFreshness, schoolCards, schoolChoice } from './school-cards.mjs';
+import { campusOverlay } from './campus-life-ui.mjs';
+import { historyLine } from './campus-life.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -78,12 +80,12 @@ function identity() {
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
   const list = (...values) => values.map(value => [value,value]);
   return `${head('틈 · 1장', '나 확인하기',false)}<form class="identity" id="identity" autocomplete="off"><div class="fields">
-    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list('고려대 세종캠퍼스','다른 학교','모름'))}
+    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list(...Object.values(schoolChoice)))}
     ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(sample.playerOutfit)}</div>
-    ${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>아직 준비 중, 고세종 루트로 체험</p><button type="submit" class="primary">원룸 복도에서 시작</button></form>`;
+    ${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>세종 체험 구역에서 시작해요.</p><button type="submit" class="primary">내 집에서 시작</button></form>`;
 }
 
 function questPanel(q) {
@@ -169,7 +171,7 @@ function mapPanel(map) {
     return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
   })() : '';
   const title=map.title || (map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title);
-  const keyPlaces=['campus','office','underpass','footbridge','station','stationBack','stop'];
+  const keyPlaces=['campus','newGate','hongikCampus','office','underpass','footbridge','station','stationBack','stop'];
   const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
   return `${head('조치원','동네 지도')}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
     ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="2.8" stroke-dasharray="4 3"/>` : ''}
@@ -179,7 +181,7 @@ function mapPanel(map) {
     ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 걷기':map.scooter?'길 따라 달리기':'길 따라 걷기','walk-guidance','',true)) : ''}
     <div class="mobility-map">${button('정류장 · 거치대','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
-    <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${campusLocations.filter(item=>item.location_check).map(item=>esc(item.name)).join(' · ')} · 위치 확인 필요</p></details>
+    <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
 }
 
@@ -251,12 +253,13 @@ function mobilityPanel(state,panel) {
 
 export function overlayContent(state, panel, map) {
   if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});
+  if(panel.kind.startsWith('campus-'))return campusOverlay(state,panel,{head,button,footer,esc});
   if(panel.kind.startsWith('c2-')) {
     return chapterTwoOverlay(state,panel,{head,button,footer,esc,lockFace,metersPanel,futureStory,today,sources,wardView});
   }
   if (!panel) return '';
   const { kind } = panel;
-  if (kind==='opening') return openingCut(panel.index);
+  if (kind==='opening') return openingCut(panel.index,panel.index===0?historyLine(state):'');
   if (kind==='charger') return chargerView();
   if (kind==='glitch') return glitchView(state,panel.event);
   if (kind==='blackout') return '<h2 id="panel-title" class="sr-only">잠시 후</h2>';

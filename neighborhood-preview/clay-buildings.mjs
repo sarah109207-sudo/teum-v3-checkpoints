@@ -68,8 +68,10 @@ export function buildingStyle(record,place) {
   const family=familyFor(kind,place?.id), options=profiles[family].tones;
   const scheme=place?.id==='home'?0:place?.id==='office'?0:seed%options.length;
   const stone=place?.id==='business';
-  const [wall,roof,trim,seam,glass]=stone?['#c4beb0','#ada79a','#ded7c7','#999389','#718991']:options[scheme];
-  const brick=place?.id==='home'||((family==='apartment'||family==='house')&&scheme===0)||(family==='school'&&scheme===0);
+  const red=!!place?.campusCode;
+  const [wall,roof,trim,seam,glass]=stone?['#c4beb0','#ada79a','#ded7c7','#999389','#718991']:
+    red?['#af766e','#8a827c','#dcc7af','#895d58','#75938d']:options[scheme];
+  const brick=red||place?.id==='home'||((family==='apartment'||family==='house')&&scheme===0)||(family==='school'&&scheme===0);
   return {id,seed,outline,family,wall,roof,trim,seam,glass,brick,stone,
     height:Math.max(.37,meters*.24),
     name:place?.title||(family==='shop' ? shopNames[(seed>>>9)%shopNames.length] : ''),

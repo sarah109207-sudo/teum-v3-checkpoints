@@ -11,6 +11,8 @@ const styles={
   home:['원룸','#c1949c'],office:['센터','#d9c7a9'],faculty:['행정관','#c6b8a8'],hall:['학생회관','#b4c7ae'],
   cafe:['카페','#d8b8a4'],mart:['마트','#bad0c3'],campus:['캠퍼스','#8da988'],
   cornerShop:['편의점','#c1dbcf'],
+  newGate:['신정문','#ddd4b8'],hongikCampus:['홍익대 정문','#d9aea1'],hongikHome:['신안리 원룸','#c69790'],
+  familyHome:['본가','#aebda5'],kusDorm:['호연학사','#c5bbac'],generalHall:['학생지원','#abbbb2'],
   stop:['정류장','#bdd0a3'],station:['역 정문','#adc4be'],stationBack:['역 후문','#aec1bb'],
   underpass:['지하차도','#d5ae8a'],railBridge:['조치원교','#d5ae8a'],
   footbridge:['보행육교','#d0af85'],
@@ -58,7 +60,7 @@ export function groundHeight(x,z) {
 function makePlace(id, landmark) {
   const [short,color]=styles[id]??[landmark.title,'#899b83'];
   const {point,outline,title}=landmark;
-  const interior=['home','office','faculty','hall','cafe','station','stationBack','cornerShop',libraryId].includes(id)||landmark.faculty===true;
+  const interior=['home','office','faculty','hall','cafe','station','stationBack','cornerShop','hongikHome','hongikDorm','familyHome','kusDorm','generalHall',libraryId].includes(id)||landmark.faculty===true||landmark.inside===true;
   const face=outline ? faceTowardRoad(outline,id==='campus'?entryRoads:landmark.campus ? campusApproaches : thoroughfares) : null;
   const configured=id==='campus'&&campusEntranceOverride ? geoPoint(...campusEntranceOverride) : null;
   const visualDoor=configured||point||face.facade;
@@ -69,10 +71,15 @@ function makePlace(id, landmark) {
   if(!goal)throw new Error('OSM route missing near '+id);
   const facing=face?.road||[goal.x,goal.z];
   const angle=distance(facing,visualDoor)>.1 ? Math.atan2(facing[0]-visualDoor[0],facing[1]-visualDoor[1]) : id==='stationBack'?-Math.PI/2:Math.PI/2;
-  return {id,osmId:landmark.id,title,short,color,x,z,doorX:goal.x,doorZ:goal.z,visualDoor,angle,span:face?.span||2.5,interior};
+  return {id,osmId:landmark.id,title,short,color,x,z,doorX:goal.x,doorZ:goal.z,visualDoor,angle:landmark.angle??angle,span:face?.span||2.5,interior,
+    campusCode:landmark.code,location_check:!!landmark.location_check};
 }
 const definitions={
   ...osm.landmarks,
+  newGate:{id:'kus-gate-study',title:'고려대 신정문',point:[-16,-52],angle:0,location_check:true},
+  hongikCampus:{...osm.landmarks.hongikCampus,point:geoPoint(36.62164,127.29047),angle:1.48,location_check:true},
+  kusDorm:{id:'kus-residence-study',title:'호연학사 체험 방',point:[-109,-93],location_check:true},
+  generalHall:{id:'general-campus-study',title:'일반 대학 학생지원관',point:[-33,-92],location_check:true},
   underpass:{id:'475819977',title:'조치원지하차도',point:midpoint(tunnelLine[0],tunnelLine.at(-1))},
   railBridge:{id:'802414281',title:'조치원교',point:midpoint(bridgeLine[0],bridgeLine.at(-1))},
   footbridge:{id:'1381349297',title:'철도 보행육교',point:midpoint(railwayFootbridge[0],railwayFootbridge.at(-1))},
@@ -89,18 +96,31 @@ export const campusLocations=(osm.campusNames??[]).map(([name,osmId])=>{
   const record=campusRecords.get(osmId);
   const id=Object.keys(osm.landmarks).find(key=>osm.landmarks[key].id===osmId)??facultyBuildings[name]??'campus-'+osmId;
   definitions[id]={id:osmId,title:name,outline:record[3],campus:!osm.landmarks[id],faculty:!!facultyBuildings[name]};
-  return {name,id,osmId,height:record[1]*.24,outline:record[3],location_check:false};
+  return {name,id,osmId,height:record[1]*.24,outline:record[3],location_check:false,school:'kus'};
+});
+export const hongikLocations=(osm.hongikNames??[]).map(([code,name,osmId])=>{
+  if(!osmId)return {name,code,location_check:true,school:'hongik'};
+  const record=campusRecords.get(osmId),id='hongik-'+code;
+  definitions[id]={id:osmId,title:`${code}동 ${name}`,outline:record[3],campus:true,code,inside:['B','E','G','I'].includes(code)};
+  return {name:`${code}동 ${name}`,id,osmId,height:record[1]*.24,outline:record[3],location_check:false,school:'hongik'};
 });
 export const byPlace=Object.fromEntries(Object.entries(definitions).map(([id,data])=>[id,makePlace(id,data)]));
-export const campusBuildings=campusLocations.filter(item=>!item.location_check).map(item=>({...item,...byPlace[item.id]}));
+export const campusBuildings=[...campusLocations,...hongikLocations].filter(item=>!item.location_check).map(item=>({...item,...byPlace[item.id]}));
 export const departments=[['모름','모름'],['business','글로벌비즈니스대학'],['policy','공공정책대학'],['science','과학기술대학'],['pharmacy','약학대학'],['sports','국제스포츠학부']];
-export const professorPlace=personal=>byPlace[personal?.department]?.interior&&Object.values(facultyBuildings).includes(personal.department) ? personal.department : 'faculty';
-const mapOrder=['campus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart','cornerShop',libraryId];
+export const schoolArea=personal=>String(personal?.school).includes('홍익')?'hongik':personal?.school==='그 외'?'other':'kus';
+export const studentHall=personal=>schoolArea(personal)==='hongik'?'hongik-G':schoolArea(personal)==='other'?'generalHall':'hall';
+export const housingPlace=personal=>personal?.housing?.startsWith('본가')?'familyHome':
+  personal?.housing==='기숙사'?(schoolArea(personal)==='hongik'?'hongikDorm':'kusDorm'):
+  schoolArea(personal)==='hongik'?'hongikHome':'home';
+export const professorPlace=personal=>schoolArea(personal)==='hongik'?'hongik-B':schoolArea(personal)==='other'?'generalHall':
+  byPlace[personal?.department]?.interior&&Object.values(facultyBuildings).includes(personal.department) ? personal.department : 'faculty';
+const mapOrder=['campus','newGate','hongikCampus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart','cornerShop',libraryId,'kusDorm','familyHome','hongikHome','hongikDorm','generalHall'];
 export const places=mapOrder.map(id=>byPlace[id]);
 export const insidePlaces=Object.values(byPlace).filter(place=>place.interior);
 export const districtOf=(x,z)=>{
   const loc=[x,z];
   if(distance(loc,byPlace.campus.visualDoor)<17)return '고려대 세종캠퍼스';
+  if(z<-279)return '홍익대 세종캠퍼스';
   if(distance(loc,[byPlace.underpass.x,byPlace.underpass.z])<22)return '조치원지하차도';
   if(distance(loc,[byPlace.footbridge.x,byPlace.footbridge.z])<14)return '철도 보행육교';
   if(distance(loc,[byPlace.railBridge.x,byPlace.railBridge.z])<15)return '조치원교';
@@ -123,3 +143,12 @@ export const points = {
   boss: { place:'cornerShop',type:'npc',name:'편의점 사장님',at:[.24,0,-1.45],coat:'#a39279',hair:'parted',shape:'round',mature:true,garment:'apron',apron:'#58756c',trousers:'#5e5f63' },
   career: { place:libraryId,type:'npc',name:'경력개발센터 직원',at:[.27,0,-1.45],coat:'#b2c5ce',hair:'bob',shape:'long',garment:'shirt',gear:'badge',trousers:'#717167' },
 };
+
+export function gamePoint(id,personal) {
+  const point=points[id];
+  if(!point)return undefined;
+  if(id==='prof')return {...point,place:professorPlace(personal)};
+  if(id==='landlord')return {...point,place:housingPlace(personal)};
+  if(id==='board'||id==='cboard')return {...point,place:studentHall(personal)};
+  return point;
+}

@@ -39,6 +39,7 @@ function label(group3D,line,y,width=2.75,z=.18,background='#415e54') {
   const map=signTextures.get(key);
   const sign=new T.Mesh(new T.PlaneGeometry(width,width/4),new T.MeshBasicMaterial({map}));
   sign.position.set(0,y,z);group3D.add(sign);
+  return sign;
 }
 function planter(parent,x,z,size=.72) {
   const g=group(parent,x,0,z);g.scale.setScalar(size);
@@ -61,10 +62,41 @@ function campusSign(parent) {
   block(g,materials.stucco,[3.27,.15,.69],[0,.075,0],.065);
   for(const anchor of [-1.46,1.46])block(g,materials.stucco,[.22,1.03,.35],[anchor,.53,0],.065);
   block(g,materials.cream,[3.13,.67,.23],[0,.77,0],.075);
-  label(g,'고려대 세종캠퍼스',.78,2.78,.126,'#4e685a');
+  label(g,'고려대 · 구정문',.78,2.78,.126,'#4e685a');
   const back=group(g);back.rotation.y=Math.PI;
-  label(back,'고려대 세종캠퍼스',.78,2.78,.126,'#4e685a');
+  label(back,'고려대 · 구정문',.78,2.78,.126,'#4e685a');
   planter(g,-1.65,.39,1);planter(g,1.60,.39,.89);
+}
+function newGate(parent) {
+  const g=placePart(parent,byPlace.newGate);
+  const granite=clay('#bab6ac'),cap=clay('#d2cbbd');
+  for(const x of [-2.12,2.12]) {
+    block(g,granite,[.84,3.24,1.02],[x,1.62,0],.10);
+    block(g,cap,[.98,.27,1.17],[x,3.27,0],.06);
+    for(const m of [-.31,0,.31])block(g,granite,[.16,.15,1.08],[x+m,3.47,0],.02);
+    for(let i=1;i<7;i++)block(g,cap,[.83,.028,.043],[x,i*.45,.512],.006);
+  }
+  block(g,cap,[4.24,1.18,.32],[-4.67,.59,-.49],.06);
+  label(g,'기부자의 벽',.92,2.50,-.315,'#696559').position.x=-4.70;
+  for(let i=0;i<5;i++)block(g,granite,[.59,.25,.042],[-6.14+i*.72,.41,-.302],.022);
+  label(g,'신정문 · 위치 확인 필요',2.46,2.04,.60,'#5f5654').position.x=-2.12;
+  const cafe=group(g,4.6,0,-.41),wall=clay('#dabcaa'),roof=clay('#739184');
+  block(cafe,wall,[2.54,1.72,1.64],[0,.86,0],.09);
+  block(cafe,roof,[2.67,.22,1.76],[0,1.79,0],.08);
+  block(cafe,materials.glass,[1.72,.77,.072],[0,.83,.839],.03);
+  label(cafe,'느린뜰 카페',1.48,1.79,.884,'#50685d');
+}
+function hongikGate(parent) {
+  const g=placePart(parent,byPlace.hongikCampus),red=clay('#a34f51'),stone=clay('#d9c8a9');
+  block(g,stone,[4.85,.20,1.24],[0,.10,-.15],.07);
+  const sculpture=group(g,-.93,.2,.34);
+  sculpture.rotation.z=-.28;
+  block(sculpture,red,[.49,1.93,.46],[0,.95,0],.035);
+  const arrow=new T.Mesh(new T.ConeGeometry(.52,.92,4),red);
+  arrow.rotation.y=Math.PI/4;arrow.position.y=2.32;sculpture.add(arrow);
+  block(g,stone,[2.95,.75,.50],[.83,.56,-.04],.07);
+  label(g,'홍익대 세종캠퍼스',.64,2.26,.237,'#733e43').position.x=.82;
+  label(g,'정문 · 위치 확인 필요',1.13,2.28,.242,'#594345').position.x=.82;
 }
 function portal(parent,end,other) {
   const g=group(parent,end[0],0,end[1]);
@@ -111,7 +143,7 @@ export function osmStreetScene() {
   Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:.5,far:50});
   sun.shadow.normalBias=.035;sun.shadow.bias=-.00015;
   scene.add(sun,sun.target);
-  const land=new T.Mesh(new T.PlaneGeometry(760,760),materials.land);
+  const land=new T.Mesh(new T.PlaneGeometry(1100,1100),materials.land);
   land.rotation.x=-Math.PI/2;land.position.y=-.047;land.receiveShadow=true;scene.add(land);
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
   const fade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.23,depthWrite:false});
@@ -135,9 +167,10 @@ export function osmStreetScene() {
       }
     }
   }
-  for(const ring of [osm.landmarks.campus.outline,...osm.waterAreas]) {
+  const campusLand=[osm.landmarks.campus.outline,osm.landmarks.hongikCampus.outline];
+  for(const ring of [...campusLand,...osm.waterAreas]) {
     const base=makeBatch();
-    flatPolygon(base,ring,-.021,ring===osm.landmarks.campus.outline?'#adc09e':'#9ebecc');
+    flatPolygon(base,ring,-.021,campusLand.includes(ring)?'#adc09e':'#9ebecc');
     scene.add(makeMesh(base,mat,false));
   }
   const terrainColors={grass:'#a8bd8a',dirt:'#c7ae90',field:'#bba286',parking:'#b9b2a7',flowerbed:'#b69379'};
@@ -233,6 +266,8 @@ export function osmStreetScene() {
     });
   }
   tileAt(byPlace.campus.visualDoor).details.push(campusSign);
+  tileAt(byPlace.newGate.visualDoor).details.push(newGate);
+  tileAt(byPlace.hongikCampus.visualDoor).details.push(hongikGate);
   for(const entry of campusBuildings) {
     tileAt(entry.visualDoor).details.push(g=>{
       const plaque=placePart(g,entry);

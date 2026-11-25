@@ -1,3 +1,5 @@
+import { housingPlace } from './town.mjs';
+
 export const dayParts=['아침','낮','저녁','밤'];
 export const careerRoutes={
   job:{name:'취업',talk:'현장실습과 방학 일경험을 찾아보자.',future:'첫 직장 준비'},
@@ -23,8 +25,9 @@ export const roomFurniture={
   chair:{label:'등받이 의자',cost:3000},plant:{label:'작은 화분',cost:1800},
   rug:{label:'둥근 러그',cost:2300},shelf:{label:'낮은 선반',cost:4200},
 };
-export const roomAt=profile=>['기숙사'].includes(profile.housing)?'campus':['본가','본가 통학'].includes(profile.housing)?'stationBack':'home';
-export const roomLabel=profile=>({home:'서창리 원룸 · 내 방',campus:'호연학사 · 내 방',stationBack:'본가 · 내 방'}[roomAt(profile)]);
+export const roomAt=housingPlace;
+export const roomLabel=profile=>({home:'서창리 원룸 · 내 방',kusDorm:'호연학사 · 체험 방',hongikDorm:'새로암기숙사 · 내 방',
+  hongikHome:'신안리 원룸 · 내 방',familyHome:'본가 · 내 방'}[roomAt(profile)]);
 export const newDepth=()=>({day:1,time:0,energy:100, room:{wall:'cream',floor:'oak',lamp:'warm',poster:null,
   items:[{id:'chair',cell:0,rotation:0},{id:'plant',cell:10,rotation:0}],stock:['rug']},internet:[],
   route:null, side:null, trust:{yuri:0,taeo:0,minji:0}, clues:{}, decisions:{}, hidden:[], friendDone:[],

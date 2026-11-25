@@ -174,7 +174,10 @@ export function insideScene() {
 }
 
 export function chapterInterior(id) {
-  if (id === 'home') return insideScene();
+  if (['home','hongikHome','hongikDorm','kusDorm','familyHome'].includes(id)) return insideScene();
+  if(id==='hongik-B')id='faculty';
+  if(id==='hongik-G'||id==='generalHall')id='hall';
+  if(id==='hongik-I')id='cafe';
   const scene = new T.Scene();
   scene.background = new T.Color('#c9bdb6');
   lights(scene, true);
