@@ -125,8 +125,9 @@ export function createChapterTwoFlow(world) {
       case 'contract':
         if(!change('contract',value))break;
         if(value==='ask')say([['boss',contract.choices[1].boss_line]],view('c2-contract'));
-        else glitch({id:contract.id},view('c2-payslip'));
+        else glitch({id:contract.id},view(value==='skip'?'c2-contract-feedback':'c2-payslip'));
         break;
+      case 'open-payslip':show('c2-payslip');break;
       case 'contract-photo':show('c2-contract-photo',{back:currentPanel});break;
       case 'card':
         show('card',{id:value,back:currentPanel});break;

@@ -4,7 +4,7 @@ import { osm, distance, walkPoint } from './osm-navigation.mjs';
 import { byPlace, places, campusBuildings, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
 import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
-import { decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
+import { campusFurniture, decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
 import { streetLayout } from './street-layout.mjs';
 import { centerlines } from './street-markings.mjs';
 import { railWidth, waterWidth } from './terrain.mjs';
@@ -223,6 +223,7 @@ export function osmStreetScene() {
   }
   const open=p=>!(footprints.get(Math.floor(p[0]/8)+'/'+Math.floor(p[1]/8))||[]).some(outline=>contains(p,outline));
   decorAlongRoads(tileAt,open);
+  campusFurniture(tileAt,open);
   greenVerge(tileAt,open);
   for(const id of ['station','stationBack','stop']) {
     const place=byPlace[id];

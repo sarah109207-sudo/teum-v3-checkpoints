@@ -49,6 +49,20 @@ function rack(buffer,x,z,nx,nz) {
   }
 }
 
+export function campusFurniture(tileAt,clear) {
+  for(const [id,offsets] of Object.entries({
+    campus:[[5,-5],[-5,-7],[6,4]], hall:[[4,-5],[-5,-7],[6,5]], business:[[3,5],[-5,4]],
+  }))for(const [index,[dx,dz]] of offsets.entries()) {
+    const place=byPlace[id],x=place.doorX+dx,z=place.doorZ+dz;
+    if([[x,z],[x+.85,z],[x-.85,z]].some(point=>!clear(point)||onStreetNetwork(...point)))continue;
+    const decor=tileAt([x,z]).streetDecor;
+    if(index===1) {rack(decor,x,z,0,1);continue;}
+    for(const offset of [-.57,.57])box(decor,worldPoint,x+offset,.22,z,.11,.42,.40,dark);
+    for(const offset of [-.14,0,.14])box(decor,worldPoint,x,.45,z+offset,1.45,.065,.12,'#aa775d');
+    box(decor,worldPoint,x,.72,z-.18,1.45,.27,.075,'#b18b6f');
+  }
+}
+
 export function greenVerge(tileAt,clear) {
   const zones=[
     [byPlace.campus,24,2.1],[byPlace.home,12,2.5],[byPlace.office,14,2.7],

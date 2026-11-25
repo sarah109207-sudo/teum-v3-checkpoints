@@ -57,10 +57,13 @@ export function chapterTwoOverlay(state,panel,ui) {
         return enabled?action(choice.label,'contract',value,true):
           `<button type="button" class="soft" disabled>${esc(choice.label)}<small>${signed?'계약서를 받았어요':i===2?'계약서가 필요해요':''}</small></button>`;
       }).join('');
-      return `${head(openingTitle,contract.title)}<div class="c2-reversal"><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p><b>현실 열쇠 · 계약서</b><p>알바도 근로계약서를 쓰고 한 부 받아요.</p>
-        ${action('현실 카드 읽기','card',contract.card)}</div>
+      return `${head(openingTitle,contract.title)}<div class="c2-reversal"><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p>
+        ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):''}</div>
         <div class="c2-options">${options}</div>${signed?next('내 계약서만 챙긴다','contract','continue'):''}`;
     }
+    case 'c2-contract-feedback':
+      return `${head(openingTitle,'계약서 없이 첫날')}${note('이번 근무는 계약서 사진 없이 시작해요.')}
+        ${footer(action('현실 카드 읽기','card',contract.card),action('월급날로','open-payslip','',true))}`;
     case 'c2-payslip': {
       const amount=wageAmounts();
       const lines=[['주 근무시간',`${amount.hours}시간`,'hours'],['근무 기간',`${amount.weeks}주`,'weeks'],
@@ -96,8 +99,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         <div class="c2-accident-summary" data-variant="${record.variant}">${wardView()}<div>${accidentDescription(record).map(text=>`<p>${esc(text)}</p>`).join('')}<small>게임 치료비 ${won(treatmentCost)} · 입원 ${record.hours}시간</small></div></div>
         ${note('확인할 카드를 골라요. 여러 장을 고를 수 있어요.')}
         <div class="c2-insurance-options">${[...insuranceIds,'none'].map(id=>`<button type="button" data-action="c2-accident-card" data-value="${id}" aria-pressed="${record.picked.includes(id)}">
-          <span class="c2-check" aria-hidden="true"></span><span><b>${esc(id==='none'?'해당하는 카드 없음':chapterTwoCards[id].t)}</b>
-          ${id==='none'?'':`<small>${esc(insuranceClues[id])}</small>`}</span></button>`).join('')}</div>
+          <span class="c2-check" aria-hidden="true"></span><b>${esc(id==='none'?'해당하는 카드 없음':chapterTwoCards[id].t)}</b></button>`).join('')}</div>
         ${footer(`<button class="primary" type="button" data-action="c2-submit-accident" ${record.picked.length?'':'disabled'}>판정하기</button>`)}`;
     }
     case 'c2-accident-result': {
@@ -108,6 +110,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         ${accident.variant==='bus'?`<p>${accident.registered?'세종 시민안심보험 가입을 확인했어요. ':'세종 주민등록 기록을 찾지 못했어요. '}손목 부상의 치료비는 이 보험의 사망·후유장해 보장과 달라요.</p>`:''}
         <p>${accident.correct?'장면에 맞는 확인 경로를 찾았어요.':'이 장면의 확인 경로를 놓쳤어요.'}</p>
         <p>돌려받은 게임 치료비 ${won(accident.paid)}<br>내가 낸 게임 치료비 ${won(treatmentCost-accident.paid)}</p></div>
+        <details class="details"><summary>카드별 판정 근거</summary><dl class="c2-explanations">${insuranceIds.map(id=>`<div><dt>${esc(chapterTwoCards[id].t)}</dt><dd>${esc(insuranceClues[id])}</dd></div>`).join('')}</dl></details>
         ${next('3년 뒤 사진첩 열기','show-mystery')}`;
     }
     case 'c2-mystery': {

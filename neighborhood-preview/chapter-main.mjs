@@ -79,6 +79,8 @@ const ambient = [
   { model:createAvatar(street,{coat:'#baa298',hair:'bob',garment:'sweatshirt',trousers:'#728282'}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
   { model:createAvatar(street,{coat:'#94a29d',hair:'parted',garment:'shirt',gear:'backpack'}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
   { model:createAvatar(street,{coat:'#bca88d',hair:'long',garment:'cardigan',trousers:'#687883'}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
+  { model:createAvatar(street,{coat:'#acb6c6',hair:'parted',shape:'long',garment:'shirt',gear:'backpack'}), place:byPlace.business, start:[1,4], offset:[-9,5], speed:.98 },
+  { model:createAvatar(street,{coat:'#bfaa9f',hair:'bob',garment:'cardigan',trousers:'#667575'}), place:byPlace.hall, start:[4,-5], offset:[8,-12], speed:.91 },
 ];
 for (const [index, actor] of ambient.entries()) {
   const {doorX,doorZ}=actor.place;
@@ -391,6 +393,12 @@ function hud() {
   }
   if (game&&!indoor&&!rideType()&&game.status.q1!=='found'&&!game.story.deposit&&where(destinationFor('yuri'),position.x,position.z)<2.1) {
     $('#actions').insertAdjacentHTML('beforeend',button('유리의 방 계약','deposit'));
+  }
+  const situational=[...$('#actions').querySelectorAll('button')];
+  const mainAction=situational.find(action=>['target','enter'].includes(action.dataset.chapter))??situational[0];
+  if(mainAction) {
+    mainAction.parentElement.prepend(mainAction);
+    for(const action of situational)action.classList.add(action===mainAction?'situation-main':'situation-small');
   }
   const routeMark=quest?.point && (indoor ? quest.point.place===place : ['street','stop'].includes(quest.point.place));
   const markerKey=routeMark ? `${quest.q.id}/${quest.target}/${quest.mark}` : '';

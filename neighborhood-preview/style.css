@@ -356,4 +356,16 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .c2-arguments p { margin:6px 0; font-size:13px; }
 .c2-flyer { padding:16px 13px; background:#f9edc8; box-shadow:2px 3px 0 #c3a9763b; border:1px dashed #b28e57; border-radius:4px; }
 .c2-flyer p { margin:0; color:#564131; font-weight:800; }
+
+.future-notice p,.glitch-before { overflow-wrap:anywhere; word-break:keep-all; white-space:normal; }
+.meter-grid strong,.meter-grid .meter-old { word-break:keep-all; line-height:1.2; min-height:20px; }
+.c2-explanations dt { font-weight:750; }
+.c2-explanations dd { margin:3px 0 9px; }
+#preview:has(#overlays[data-kind="opening"]) .osm-credit { visibility:hidden; }
+.bottom #mode,.bottom #hint { position:fixed; font-size:11px; box-shadow:none; padding:3px 7px; white-space:nowrap; }
+.bottom #mode { inset:auto auto calc(103px + env(safe-area-inset-bottom)) max(14px,calc((100vw - 620px)/2 + 14px)); }
+.bottom #hint { inset:auto auto calc(12px + env(safe-area-inset-bottom)) max(14px,calc((100vw - 620px)/2 + 14px)); }
+#actions { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; }
+#actions .situation-main { flex:0 0 auto; min-width:min(148px,100%); }
+#actions .situation-small { min-height:37px; box-shadow:none; padding:3px 7px; background:#f7eee1; color:#365a50; font-size:11px; }
 @media(prefers-reduced-motion:reduce){.cut-art,.cut-notices .future-notice,.cut-memo p,.battery-out,.glitch-before,.glitch-after{animation:none!important}.glitch-before{display:none}}

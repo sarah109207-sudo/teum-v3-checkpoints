@@ -67,9 +67,10 @@ export function buildingStyle(record,place) {
   const [id,meters,,outline,kind]=record, seed=hash(id);
   const family=familyFor(kind,place?.id), options=profiles[family].tones;
   const scheme=place?.id==='home'?0:place?.id==='office'?0:seed%options.length;
-  const [wall,roof,trim,seam,glass]=options[scheme];
+  const stone=place?.id==='business';
+  const [wall,roof,trim,seam,glass]=stone?['#c4beb0','#ada79a','#ded7c7','#999389','#718991']:options[scheme];
   const brick=place?.id==='home'||((family==='apartment'||family==='house')&&scheme===0)||(family==='school'&&scheme===0);
-  return {id,seed,outline,family,wall,roof,trim,seam,glass,brick,
+  return {id,seed,outline,family,wall,roof,trim,seam,glass,brick,stone,
     height:Math.max(.37,meters*.24),
     name:place?.title||(family==='shop' ? shopNames[(seed>>>9)%shopNames.length] : ''),
     entry:place?.visualDoor};
@@ -144,7 +145,16 @@ export function drawFarWindows(buffer,b) {
 }
 function wallMaterial(buffer,b,face) {
   if(face.len<.55)return;
-  if(b.brick) {
+  if(b.stone) {
+    const course=.37;
+    for(let y=.24,row=0;y<b.height-.15;y+=course,row++) {
+      plate(buffer,face,face.len/2,y,face.len-.025,.021,.013,b.seam);
+      for(let x=row%2?.37:.74;x<face.len-.06;x+=.74) {
+        plate(buffer,face,x,y-course/2,.022,course-.023,.015,b.seam);
+        if((row+Math.floor(x/.74))%3===0)plate(buffer,face,x+.29,y-.19,.46,.30,.010,b.trim);
+      }
+    }
+  } else if(b.brick) {
     // Clay brick seams use staggered courses with deliberately shallow relief.
     for(let y=.22,row=0;y<b.height-.14&&row<17;y+=.225,row++) {
       plate(buffer,face,face.len/2,y,face.len-.025,.018,.010,b.seam);

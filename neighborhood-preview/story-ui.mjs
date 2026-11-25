@@ -79,7 +79,7 @@ export function wardView() {
 
 export function metersPanel(values,compare=false) {
   const labels=story.meters.labels;
-  const marks=['주의','변화','회복'];
+  const marks=['위험','좋아지는 중','회복'];
   return `<div class="meter-grid">${Object.keys(labels).map(id=>`<div><b>${labels[id]}</b>${compare?`<span class="meter-old" data-meter="${compare[id]??0}">${marks[compare[id]??0]}</span><i aria-hidden="true">→</i>`:''}<strong data-meter="${values[id]}">${marks[values[id]]}</strong></div>`).join('')}</div>`;
 }
 

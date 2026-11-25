@@ -75,10 +75,10 @@ export function advanceChapterTwo(state,action,value) {
       if(data.phase!=='job'||value!=='accept')return state;
       return progress(state,'contract-rumor',{latest:job.id,day:1});
     case 'rumor':
-      return data.phase==='contract-rumor' ? progress(discover(state,'labor_contract'),'contract') : state;
+      return data.phase==='contract-rumor' ? progress(state,'contract') : state;
     case 'contract':
       if(data.phase==='contract'&&value==='skip')return settleContract(withTwo(state,{contract:'none'}),false);
-      if(data.phase==='contract'&&value==='ask')return progress(withTwo(state,{contract:'signed'}),'contract-friend');
+      if(data.phase==='contract'&&value==='ask')return progress(discover(withTwo(state,{contract:'signed'}),'labor_contract'),'contract-friend');
       if(data.phase==='contract-friend'&&['tell','continue'].includes(value))return settleContract(state,value==='tell');
       return state;
     case 'slip':
