@@ -43,6 +43,10 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
     const data=await asset(resolve(root,'model','player.'+type));
     if(data) {
       model={type,url:'data:model/gltf-binary;base64,'+data.toString('base64')};
+      if(type==='glb'){
+        const config=await asset(resolve(root,'model','player-rig.json'));
+        if(config)model.rig=JSON.parse(config.toString('utf8'));
+      }
       break;
     }
   }

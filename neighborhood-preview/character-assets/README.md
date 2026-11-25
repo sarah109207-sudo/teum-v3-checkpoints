@@ -17,10 +17,14 @@ PNG는 모두 1024 × 1024 투명 캔버스로 저장한다. 파일명에 맞춰
 
 ## 대화 초상화
 
-`portraits/player/`에 `neutral.png`, `smile.png`, `surprise.png`를 넣는다. 1024 × 1024 투명 PNG에 상반신을 가운데 배치한다. NPC는 `portraits/landlord/`, `portraits/yuri/`처럼 인물 ID를 쓴다. 이미지가 있는 표정은 PNG로 표시하고 다른 표정은 캐릭터 모델을 가까이 렌더링한다.
+`portraits/player/neutral.png`는 플레이어의 A포즈 기준 그림에서 머리부터 가슴까지 자른 이미지다. 같은 폴더의 `smile.png`와 `surprise.png`를 추가하면 해당 표정에 사용한다. 그전에는 기본 사진을 살짝 확대하거나 짧게 흔들어 표현한다. 시스템의 움직임 줄이기 설정을 따른다. NPC는 `portraits/landlord/`, `portraits/yuri/`처럼 인물 ID를 쓰고, 이미지가 없는 표정은 3D로 표시한다.
 
 ## 캐릭터 모델
 
-`model/player.glb` 또는 `model/player.vrm`을 넣는다. 두 파일이 모두 있으면 VRM을 쓰고, 게임이 모델을 기본 키와 바닥 높이에 맞춘다. 앞쪽은 +Z 방향이다. GLB의 `idle`, `walk`, `talk`, `ride` 애니메이션은 이름에 맞춰 전환한다. VRM은 파일에 있는 표정과 휴머노이드 본을 이용한다. 모델을 읽지 못하면 기본 클레이 캐릭터가 나온다.
+`model/player.glb` 또는 `model/player.vrm`을 넣는다. 두 파일이 모두 있으면 VRM을 쓰고, 게임이 모델을 기본 키와 바닥 높이에 맞춘다. 앞쪽은 +Z 방향이다. GLB의 대기·걷기 클립을 이름으로 찾아 우선 재생한다. 걷기 클립이 없으면 기존 걸음 동작을 팔·다리 관절에 적용한다. 모델을 읽지 못하면 기본 클레이 캐릭터로 돌아간다.
+
+GLB의 색 텍스처와 노멀맵을 유지한다. 재질의 거칠기는 0.85 이상, 금속성은 0으로 맞춘다. 모델은 동네의 반구광과 플레이어 뒤쪽의 약한 조명을 받는다.
+
+클립·관절 이름이 자동으로 연결되지 않으면 `model/player-rig.json`에 실제 이름을 지정한다. `clips` 키는 `idle`, `walk`, `talk`, `ride`다. `bones` 키는 `leftUpperArm`, `leftLowerArm`, `leftUpperLeg`, `leftLowerLeg`, `leftFoot`와 같은 이름의 `right` 쪽 키다. 자동으로 찾지 못하는 이름만 지정해도 된다.
 
 에셋 검토 캡처는 `npm run build -- --character-review`로 검토 페이지를 만든 후 `npm run check:character-review`로 재생성한다. Playwright, Chrome, 참조 파일 위치는 각각 `TEUM_PLAYWRIGHT`, `TEUM_CHROME`, `TEUM_STYLE_REFERENCE`로 지정할 수 있다.

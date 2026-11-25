@@ -107,6 +107,12 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .dialogue-layout { display:grid; grid-template-columns:minmax(105px,35%) minmax(0,1fr); min-height:170px; }
 .dialogue-portrait { position:relative; align-self:stretch; overflow:hidden; background:#e4d8c6; }
 .dialogue-portrait :is(canvas,img) { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 20%; }
+.dialogue-portrait[data-source="2d"] img { transform-origin:50% 32%; }
+.dialogue-portrait[data-portrait-effect="smile"] img { animation:portrait-smile 360ms ease-out both; }
+.dialogue-portrait[data-portrait-effect="surprise"] img { animation:portrait-surprise 330ms ease-out both; }
+@keyframes portrait-smile { 0% { transform:scale(1); } 55% { transform:scale(1.055); } 100% { transform:scale(1.035); } }
+@keyframes portrait-surprise { 0% { transform:scale(1); } 30% { transform:translateX(1.8px) scale(1.065); } 50% { transform:translateX(-1.2px) scale(1.055); } 72% { transform:translateX(.6px) scale(1.045); } 100% { transform:scale(1.035); } }
+@media(prefers-reduced-motion:reduce) { .dialogue-portrait[data-portrait-effect] img { animation:none; } }
 .dialogue-copy { display:flex; flex-direction:column; min-width:0; padding:12px 12px 11px; }
 .dialogue-copy .panel-head { margin-bottom:3px; }
 .dialogue-copy .panel-head h2 { font-size:20px; letter-spacing:-.055em; }

@@ -13,7 +13,7 @@ async function drawReview() {
   if(dialogue) {
     compare.hidden=true;dialogs.hidden=false;
     document.querySelector('#title').textContent='대화창 상반신 초상화';
-    document.querySelector('#subtitle').textContent='같은 3D 모델 · 기본 / 웃음 / 당황';
+    document.querySelector('#subtitle').textContent='기본 / 웃음 / 당황';
     const portrait=portraitStage(), profile={playerOutfit:'cardigan'};
     for(const [mood,label,line] of [
       ['neutral','기본','유리야, 오늘 수업 끝났어?'],

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { block, clay, group, loft, object, oval, surface, tube } from './model.mjs';
 import { faceDecal, headRings } from './player-face.mjs';
+import { playerGait } from './player-gait.mjs';
 
 export const playerHeight=2.105;
 
@@ -216,26 +217,26 @@ export function createClayPlayer(parent,profile={}) {
   const {head,locks,decal,helmet}=face(body,profile.face);
   const arms=[-1,1].map(side=>arm(body,side,mat));
   const legs=[-1,1].map(side=>leg(root,side,mat,wind));
-  let gait=0,motion=0,turn=0;
+  const gait=playerGait();
+  let turn=0;
   function animate(delta,elapsed,moving,speaking=false,riding=null,{look=0,lift=0,mood='neutral'}={}){
     const walking=moving&&!riding;
-    motion=T.MathUtils.damp(motion,walking?1:0,12,delta);
+    gait.update(delta,elapsed,walking);
+    const {motion,stride,bob}=gait;
     turn=T.MathUtils.damp(turn,walking||riding?0:look,10,delta);
-    gait+=delta*9.6*motion;
-    const stride=Math.sin(gait);
-    body.position.y=Math.abs(stride)*.019*motion+Math.sin(elapsed*2.3)*.004;
+    body.position.y=bob;
     body.rotation.set(riding?.085:motion*.034,turn*.35,walking?stride*.025*motion:0);
     head.rotation.set(-lift+(speaking?Math.sin(elapsed*9.2)*.024:0),turn*.65+stride*.024*motion,
       mood==='surprise'?-.036:mood==='smile'?.021:0);
     helmet.visible=!!riding?.helmet;
     locks.rotation.z=stride*.016*motion;
     for(const {shoulder,elbow,side} of arms) {
-      shoulder.rotation.x=riding?-.75:side*stride*.45*motion-.034;
-      elbow.rotation.x=riding?-.18:-.105-Math.max(0,-side*stride)*.32*motion;
+      shoulder.rotation.x=riding?-.75:gait.shoulder(side);
+      elbow.rotation.x=riding?-.18:gait.elbow(side);
     }
     for(const {hip,knee,foot,side} of legs){
-      hip.rotation.x=riding?side*.22:-side*stride*.44*motion;
-      knee.rotation.x=riding?.18:Math.max(0,-side*Math.cos(gait))*.55*motion;
+      hip.rotation.x=riding?side*.22:gait.hip(side);
+      knee.rotation.x=riding?.18:gait.knee(side);
       foot.rotation.x=-.23*knee.rotation.x;
     }
     decal.set(mood,elapsed%4.2>=4.03,speaking&&Math.sin(elapsed*13)>-.16);

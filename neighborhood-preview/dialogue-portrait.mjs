@@ -25,15 +25,21 @@ export function portraitStage() {
     if(!mount)return;
     const personKey=speaker==='me'?'player':speaker;
     mount.dataset.mood=mood;
-    const source=assets.portraits[personKey]?.[mood];
+    const variants=assets.portraits[personKey];
+    const dedicated=variants?.[mood];
+    const source=dedicated??(speaker==='me'?variants?.neutral:null);
+    delete mount.dataset.portraitEffect;
     if(source){
       const photo=mount.querySelector('img');
       photo.src=source;photo.hidden=false;
       mount.querySelector('canvas').hidden=true;
       mount.dataset.source='2d';
+      if(!dedicated&&mood!=='neutral')mount.dataset.portraitEffect=mood;
       ready=photo.decode().catch(()=>{});
       return;
     }
+    mount.querySelector('img').hidden=true;
+    mount.querySelector('canvas').hidden=false;
     if(key?.profile!==profile||key?.speaker!==speaker) {
       if(model?.dispose)model.dispose();
       else model?.root.removeFromParent();

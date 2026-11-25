@@ -72,10 +72,14 @@ try{
   const example=await pageAt(dialogURL,{width:1260,height:775});
   await example.locator('html[data-ready="true"]').waitFor();
   await putImages(example,{game:gameShot});
-  assert.deepEqual(await example.locator('.dialogue-portrait[data-source="3d"]').evaluateAll(nodes=>nodes.map(node=>node.dataset.mood)),
+  const portraits=example.locator('.dialogue-portrait');
+  assert.deepEqual(await portraits.evaluateAll(nodes=>nodes.map(node=>node.dataset.mood)),
     ['neutral','smile','surprise']);
-  const pixels=await example.locator('.dialogue-portrait canvas').evaluateAll(nodes=>nodes.map(node=>node.toDataURL()));
-  assert.equal(new Set(pixels).size,3);
+  for(const portrait of await portraits.all()){
+    const source=await portrait.getAttribute('data-source');
+    if(source==='2d')assert(await portrait.locator('img').evaluate(image=>image.complete&&image.naturalWidth>0));
+    else assert(await portrait.locator('canvas').isVisible());
+  }
   await example.locator('main').screenshot({path:fileURLToPath(new URL('02-dialogue-portrait.png',out)),animations:'disabled'});
   await example.close();
   assert.deepEqual(errors,[]);
