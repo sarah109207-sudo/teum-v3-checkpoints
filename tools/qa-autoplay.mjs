@@ -171,13 +171,15 @@ const rows=[1,2].map(chapter=>{
   const games=stats.filter(run=>run.chapter===chapter),wins=games.filter(run=>run.cleared);
   return `| ${chapter}장 | ${wins.length}/${runs} | ${runs-wins.length} | ${softlocks.filter(row=>row.chapter===chapter).length} | ${range(wins.map(run=>run.days))} | ${range(wins.map(run=>run.actions))} | ${games.filter(run=>run.zero).length} | ${games.filter(run=>run.zeroAfterSleep).length} | ${games.filter(run=>run.negative).length} |`;
 });
-const dir=new URL('../reviews/autoplay/',import.meta.url);
+const stage=process.argv.includes('--diary-battery');
+const dir=new URL(stage?'../reviews/diary-battery/':'../reviews/autoplay/',import.meta.url);
 await mkdir(dir,{recursive:true});
 await writeFile(new URL('results.md',dir),[
   '# 1·2장 자동 플레이 100판','',
   `시드 ${firstSeed}부터 ${firstSeed+runs-1}까지 사용했다. 이동과 렌더링을 생략하고 게임 상태 전이와 일기·급여·사고 선택을 실행했다. 일기 마지막 페이지 복구를 장 클리어로 집계했다. 기한이 지난 일기도 기존 미래가 남은 채 장을 마칠 수 있다.`, '',
   '같은 진행 상태로 돌아오면 이전에 시도하지 않은 행동을 무작위로 골랐다. 모든 선택을 소진한 반복이나 가능한 행동이 없는 경우를 소프트락으로 판정했다.', '',
-  '초기 실행에서는 세 판에서 봇이 종강 파티 선택을 남겨 두고 수면만 반복했다. 실제 파티 진입 또는 투표가 가능한 상태였음을 확인하고 봇의 탐색 방식을 수정했다. 게임 진행을 우회하는 보정은 넣지 않았다.', '',
+  stage?'이전 버전으로 같은 시드 100판을 다시 실행해 1장 59판을 재현했다. 집계는 배터리가 0이고 복구하지 않은 미완료 메인 일기가 남은 판 수다.':
+    '초기 실행에서는 세 판에서 봇이 종강 파티 선택을 남겨 두고 수면만 반복했다. 실제 파티 진입 또는 투표가 가능한 상태였음을 확인하고 봇의 탐색 방식을 수정했다. 게임 진행을 우회하는 보정은 넣지 않았다.', '',
   '| 장 | 클리어 | 실패 | 소프트락 | 게임 일수 평균 (범위) | 행동 수 평균 (범위) | 배터리 0으로 일기 잠김 | 수면 후에도 잠김 | 음수 잔액 |',
   '| --- | ---: | ---: | ---: | --- | --- | ---: | ---: | ---: |',...rows,'',
   ...stats.filter(row=>row.issue).map(row=>`- ${row.chapter}장 · 시드 ${row.seed} · ${row.issue} · 장면 ${row.phase} · 선택 가능 ${row.options.join(', ')} · 최근 ${row.history.slice(-5).join(', ')}`), '',

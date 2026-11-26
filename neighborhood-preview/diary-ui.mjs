@@ -3,14 +3,14 @@ import { endingHeading, storyEnding } from './ending-view.mjs';
 import { futurePanel, lockFace, metersPanel } from './story-ui.mjs';
 import { futureStory, story, threeYearsLater } from './story-state.mjs';
 import { cluesNeeded, daysUntil, deadlineLabel, diaryChapter, diaryChapterSettled, diaryDate, diaryDeadline, diaryEntry, diaryFragment, diaryOf,
-  diaryPage, diarySearch, diaryStage, diaryText, visibleDiary } from './diary-state.mjs';
+  diaryPage, diarySearch, diaryStage, diaryText, diaryWithoutCharge, visibleDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { careerRoutes, depthOf } from './depth-state.mjs';
-import { cardsFor } from './chapter.mjs';
+import { cardsFor, rentQuestAvailable } from './chapter.mjs';
 import { lensScenes } from './diary-lens.mjs';
 import { busFare } from './transit-map.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
-import { currentLesson } from './tutorial.mjs';
+import { available, currentLesson } from './tutorial.mjs';
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -31,10 +31,24 @@ export function batteryBadge({charge,capacity}) {
   return `<div class="spine-battery"><b>배터리</b><span aria-hidden="true">${slots}</span><strong>${charge} / ${capacity}</strong></div>`;
 }
 
+export function depletedBattery(state,except,button) {
+  if(diaryOf(state).charge!==0)return '';
+  const quest=diaryWithoutCharge(state,except);
+  let suggestion=button('내 방에서 하루 마치기','diary-home-guide');
+  if(quest)suggestion=button(quest.quest,'diary-quest',quest.id);
+  else if(available(state,'side')&&rentQuestAvailable(state))suggestion=button('월세 지원 알아보기','depth-side','rent');
+  else if(!state.mobility.helmet&&!state.mobility.ride)suggestion=button('헬멧을 챙기는 습관','diary-helmet-guide');
+  else if(diaryChapterSettled(state))suggestion=button('일기 마지막 페이지','diary-last-page');
+  return `<section class="spine-charge-note" aria-label="배터리와 다음 할 일">
+    <p role="status">내일 아침 충전돼요</p><small>지금 추천</small>${suggestion}</section>`;
+}
+
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
+  const depleted=depletedBattery(state,panel.entry??panel.restored,button);
   if(screen==='home')return `<section class="spine-app-home">
     <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
+    ${depleted}
     <div class="spine-app-grid">${Object.entries(apps).map(([id,[name]])=>`<button type="button" class="spine-app" data-action="future-tab" data-value="${id}">
       <span>${icon(id)}</span><b>${name}</b></button>`).join('')}</div>
     <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}</div></section>`;
@@ -45,7 +59,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       const visible=visibleDiary(state);
       const firstLesson=currentLesson(state)?.id==='phone';
       const current=panel.entry?visible.filter(row=>row.id===panel.entry):firstLesson?visible.slice(0,1):visible;
-      const chargeNote=diary.charge===0?'침대에서 자면 배터리가 충전돼요.':diary.charge===1?'미래의 나: 하나 남았어. 급한 페이지부터.':'';
+      const chargeNote=diary.charge===1?'미래의 나: 하나 남았어. 급한 페이지부터.':'';
       content=`${chargeNote?`<p class="spine-charge-note">${chargeNote}</p>`:''}<div class="spine-diary-list">${current.map((row)=>{
         const page=diaryPage(state,row.id),open=!!page.open||panel.practicePreview===row.id, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
@@ -102,7 +116,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${content}`;
+  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${depleted}${content}`;
 }
 
 export function diaryRewriteView(state,id,{esc,head,button,footer}) {

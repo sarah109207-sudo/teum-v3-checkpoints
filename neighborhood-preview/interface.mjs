@@ -21,7 +21,7 @@ import { available } from './tutorial.mjs';
 import { busFare, transportCards } from './transit-map.mjs';
 import { transitOf } from './transit-state.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
-import { diaryEndView, diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
+import { depletedBattery, diaryEndView, diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
 import { diaryEnabled, diaryOf } from './diary-state.mjs';
 import { lensOverlay, lensScene } from './diary-lens.mjs';
 
@@ -304,7 +304,10 @@ export function overlayContent(state, panel, map) {
     ${footer(button('링크 복사','share-link-copy','',true))}<p class="friend-copy-status" role="status" hidden></p>
     <textarea aria-label="공유할 링크" class="friend-copy-text" readonly hidden></textarea>`;
   if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer,friendSurvey});
-  if(panel.kind==='diary-lens')return lensOverlay(state,panel,lensScene(panel.id),diaryOf(state).lens[panel.id],diaryOf(state).charge,{esc,button});
+  if(panel.kind==='diary-lens') {
+    const scene=lensScene(panel.id),diary=diaryOf(state);
+    return lensOverlay(state,panel,scene,diary.lens[panel.id],diary.charge,{esc,button,depleted:depletedBattery(state,scene?.clue_for,button)});
+  }
   if(panel.kind==='diary-rewrite')return diaryRewriteView(state,panel.id,{esc,head,button,footer});
   if(panel.kind==='diary-quest'||panel.kind==='diary-choice')return diaryJourney(state,panel,{esc,head,button,footer});
   if(['transport-map','transport-pick','bus-stop','bus-wait','bus-window','bike-rental'].includes(panel.kind))

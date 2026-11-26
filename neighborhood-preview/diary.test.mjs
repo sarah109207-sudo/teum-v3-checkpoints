@@ -6,7 +6,8 @@ import { advanceChapterTwo, chooseDiaryCommute, startChapterTwo } from './chapte
 import { busFare } from './transit-map.mjs';
 import { activateDiary, diaryByDeadline, diaryChapterSettled, diaryDate, diaryDeadline, diaryOf, diaryPage, diaryStage, diaryText,
   diaryEntry, diaryFragment, expireDiary, findDiaryClue, focusDiaryLens, hearDiaryRumor, prepareDiary, recoverDiaryFragment, restoreDiaryPage,
-  rewriteDiary, awardDiaryBattery, rechargeDiary } from './diary-state.mjs';
+  rewriteDiary, awardDiaryBattery, rechargeDiary, diaryPatch, diaryWithoutCharge } from './diary-state.mjs';
+import { sleepThroughDiaryDay } from './diary-progression.mjs';
 import { futureStory } from './story-state.mjs';
 import { currentLesson, tutorialRecord, tutorialStart } from './tutorial.mjs';
 
@@ -18,7 +19,7 @@ test('each recovered crisis needs the rumor and three different sources before i
   const fresh=start();
   assert.equal(diaryStage(fresh,deposit),'broken');
   let game=restoreDiaryPage(fresh,deposit);
-  assert.equal(diaryOf(game).charge,2);
+  assert.equal(diaryOf(game).charge,4);
   assert.equal(restoreDiaryPage(game,deposit),game);
   assert.equal(findDiaryClue(game,deposit,'search'),game);
   game=hearDiaryRumor(game,deposit);
@@ -52,7 +53,8 @@ test('career outcomes keep the selected route through a save',()=>{
 });
 
 test('battery is bounded, charges once per recovered page, and expands only for optional rewards',()=>{
-  const used=[deposit,loan,career].reduce((state,id)=>restoreDiaryPage(state,id),start());
+  const day3=sleepThroughDiaryDay(sleepThroughDiaryDay(start()));
+  const used=[deposit,loan,career].reduce((state,id)=>restoreDiaryPage(state,id),day3);
   assert.equal(diaryOf(used).charge,0);
   assert.equal(restoreDiaryPage(used,'d4_transport'),used);
   assert.equal(diaryOf(rechargeDiary(used)).charge,3);
@@ -63,10 +65,48 @@ test('battery is bounded, charges once per recovered page, and expands only for 
   assert.equal(diaryOf(rechargeDiary(reload(second))).charge,5);
 });
 
+test('two tutorial mornings have five charges, then the normal daily charge returns',()=>{
+  const day1=start();
+  assert.equal(diaryOf(reload(day1)).charge,5);
+  const used=[deposit,loan,career,'d4_transport','d5_culture'].reduce((state,id)=>restoreDiaryPage(state,id),day1);
+  assert.equal(diaryOf(used).charge,0);
+  const day2=reload(sleepThroughDiaryDay(used));
+  assert.deepEqual([diaryOf(day2).charge,diaryOf(day2).capacity],[5,5]);
+  const day3=reload(sleepThroughDiaryDay(day2));
+  assert.deepEqual([diaryOf(day3).charge,diaryOf(day3).capacity],[3,3]);
+  assert.equal(day3.depth.diary.capacity,3);
+});
+
+test('old tutorial saves keep spent charge and tutorial rewards persist under the five-charge cap',()=>{
+  const old=reload(diaryPatch(start(),{capacity:3,charge:1}));
+  assert.deepEqual([diaryOf(old).charge,diaryOf(old).capacity],[3,5]);
+  const played=reload(restoreDiaryPage(old,deposit));
+  assert.equal(diaryOf(played).charge,2);
+  const reward=awardDiaryBattery(rewriteDiary(start(),'d4_transport'),'d4_transport');
+  assert.equal(diaryOf(reward).charge,5);
+  assert.deepEqual(diaryOf(reward).batteries,['d4_transport']);
+  const day3=reload(sleepThroughDiaryDay(sleepThroughDiaryDay(reward)));
+  assert.deepEqual([diaryOf(day3).charge,diaryOf(day3).capacity],[4,4]);
+});
+
+test('depleted diary suggests only a different opened quest that can progress today',()=>{
+  let game=restoreDiaryPage(restoreDiaryPage(start(),deposit),loan);
+  assert.equal(diaryWithoutCharge(game)?.id,deposit);
+  assert.equal(diaryWithoutCharge(game,deposit)?.id,loan);
+  game=hearDiaryRumor(game,deposit);
+  for(const clue of ['person','board','search'])game=findDiaryClue(game,deposit,clue);
+  game=prepareDiary(game,deposit);
+  assert.equal(diaryWithoutCharge(game)?.id,loan);
+  assert.equal(diaryWithoutCharge(game,loan),undefined);
+  game=depthPatch(game,{day:3});
+  assert.equal(diaryWithoutCharge(game)?.id,deposit);
+  assert.equal(diaryWithoutCharge(depthPatch(game,{day:4}))?.id,loan);
+});
+
 test('a lens discovery consumes one charge and persists separately from the three mandatory sources',()=>{
   const game=hearDiaryRumor(restoreDiaryPage(start(),deposit),deposit);
   const looked=reload(focusDiaryLens(game,'home',deposit));
-  assert.equal(diaryOf(looked).charge,1);
+  assert.equal(diaryOf(looked).charge,3);
   assert.equal(diaryOf(looked).lens.home,deposit);
   assert.equal(focusDiaryLens(looked,'home',deposit),looked);
   assert.deepEqual(diaryPage(looked,deposit).clues,[]);
@@ -128,5 +168,5 @@ test('the new tutorial stays on the phone until a diary page is restored',()=>{
   assert.equal(currentLesson(game).name,'일기 첫 항목 복구하기');
   game=tutorialRecord(restoreDiaryPage(game,deposit),'diary-restored');
   assert.equal(currentLesson(game).id,'door');
-  assert.equal(diaryOf(game).charge,2);
+  assert.equal(diaryOf(game).charge,4);
 });

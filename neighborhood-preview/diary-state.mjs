@@ -9,12 +9,27 @@ export const diarySearch=[...source.search_history,...extraSearch];
 export const diaryEntry=id=>diaryEntries.find(item=>item.id===id);
 export const diaryChapter=state=>state.chapterTwo?2:1;
 export const newDiary=()=>({rows:{},charge:3,capacity:3,chapterDays:{1:1},messages:[],fragments:[],lens:{}});
-export const diaryOf=state=>({...newDiary(),...depthOf(state).diary});
+function batteryCapacity(state,batteries=[]) {
+  const tutorial=diaryChapter(state)===1&&depthOf(state).day<=2;
+  return tutorial?5:Math.min(5,3+batteries.length);
+}
+
+export function diaryOf(state) {
+  const diary={...newDiary(),...depthOf(state).diary};
+  if(!diary.enabled)return diary;
+  const capacity=batteryCapacity(state,diary.batteries);
+  // Preserve the charge already used when a tutorial-period save gains capacity.
+  return {...diary,capacity,charge:Math.min(capacity,diary.charge+Math.max(0,capacity-diary.capacity))};
+}
 export const diaryPatch=(state,patch)=>depthPatch(state,{diary:{...diaryOf(state),...patch}});
 export const diaryPage=(state,id)=>diaryOf(state).rows[id]??{};
 export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
 export const diaryEnabled=state=>!!depthOf(state).diary?.enabled;
-export const activateDiary=state=>diaryEnabled(state)?state:diaryPatch(state,{enabled:true});
+export function activateDiary(state) {
+  if(diaryEnabled(state))return state;
+  const capacity=batteryCapacity(state);
+  return diaryPatch(state,{enabled:true,capacity,charge:capacity});
+}
 
 export function markDiaryChapter(state,chapter) {
   const {chapterDays}=diaryOf(state);
@@ -56,14 +71,17 @@ export function restoreDiaryPage(state,id,{practice=false}={}) {
 }
 
 export function rechargeDiary(state) {
-  const d=diaryOf(state);
-  return diaryEnabled(state)&&d.charge!==d.capacity ? diaryPatch(state,{charge:d.capacity}) : state;
+  if(!diaryEnabled(state))return state;
+  const capacity=diaryOf(state).capacity, saved=depthOf(state).diary;
+  return saved.charge===capacity&&saved.capacity===capacity?state:diaryPatch(state,{charge:capacity});
 }
 
 export function awardDiaryBattery(state,id) {
   const d=diaryOf(state), row=diaryEntry(id);
-  if(!row||row.main||diaryPage(state,id).result!=='after'||(d.batteries??[]).includes(id)||d.capacity>=5)return state;
-  return diaryPatch(state,{capacity:d.capacity+1,charge:Math.min(5,d.charge+1),batteries:[...(d.batteries??[]),id]});
+  const earned=d.batteries??[];
+  if(!row||row.main||diaryPage(state,id).result!=='after'||earned.includes(id)||earned.length>=2)return state;
+  const batteries=[...earned,id],capacity=batteryCapacity(state,batteries);
+  return diaryPatch(state,{capacity,charge:Math.min(capacity,d.charge+1),batteries});
 }
 
 export function focusDiaryLens(state,place,forEntry) {
@@ -131,6 +149,15 @@ export function diaryFragment(state,chapter) {
 export function recommendedDiary(state) {
   const rows=diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&!diaryPage(state,row.id).result);
   return rows.find(row=>daysUntil(state,row)===0)??rows.find(row=>!diaryPage(state,row.id).open)??rows[0];
+}
+
+export function diaryWithoutCharge(state,except) {
+  const diary=diaryOf(state);
+  return diaryEntries.filter(row=>{
+    if(row.id===except||row.chapter!==diaryChapter(state)||!diary.rows[row.id]?.open||diary.rows[row.id].result)return false;
+    const remaining=daysUntil(state,row);
+    return (remaining===null||remaining>=0)&&(!diary.rows[row.id].prepared||remaining===null||remaining===0);
+  }).sort((a,b)=>(daysUntil(state,a)??Infinity)-(daysUntil(state,b)??Infinity))[0];
 }
 
 export function expireDiary(state) {

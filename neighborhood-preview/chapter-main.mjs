@@ -2692,6 +2692,18 @@ sheet.addEventListener('click',event=>{
       practicePreview:rehearsal?value:null,tutorialRecovered:tutorial});
   }
   else if(name==='diary-quest')openDiaryQuest(value);
+  else if(name==='diary-helmet-guide') {
+    const nearby=nearbyRental('scooter');
+    if(nearby){openScooter(nearby.id);return;}
+    const rack=[...scooterRacks].sort((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z))[0];
+    guide='rack:'+rack.id;updateGuide();setPanel({kind:'map',back:panel});
+  }
+  else if(name==='diary-home-guide') {
+    if(roomOpen){setPanel(null);return;}
+    const home=housingPlace(game.personal);
+    if(view==='inside'&&place===home){setPanel(null);enterPersonalRoom();return;}
+    guide=home;updateGuide();setPanel({kind:'map',back:panel});
+  }
   else if(name==='diary-rewrite-next'&&panel.kind==='diary-rewrite')panel.finish?.();
   else if(name==='diary-last-page')setPanel({kind:'diary-end'});
   else if(name==='diary-fragment'&&panel.kind==='diary-end') {

@@ -33,7 +33,7 @@ export function lensVantage(site) {
   return [site.x,site.z];
 }
 
-export function lensOverlay(state,panel,scene,seen,battery,{esc,button}) {
+export function lensOverlay(state,panel,scene,seen,battery,{esc,button,depleted}) {
   if(!scene)return null;
   const ghost={
     home:'<span>임대 문의</span><i aria-hidden="true"></i>',
@@ -48,7 +48,8 @@ export function lensOverlay(state,panel,scene,seen,battery,{esc,button}) {
     <button class="close" type="button" data-action="close" aria-label="렌즈 닫기">×</button></div>
     <div class="lens-reticle" aria-hidden="true">${panel.revealed?`<div class="lens-ghost" data-scene="${scene.id}">${ghost}</div>`:'<i></i>'}</div>
     <div class="lens-controls"><small>${panel.revealed?'미래 단서 기록됨':seen?'복구한 장면':'3년 뒤의 흔적'}</small>
-      <p>${esc(panel.revealed?scene.future_view:!seen&&!battery?'침대에서 자면 배터리가 충전돼요.':'장소의 윤곽에 초점을 맞춰요.')}</p>
+      ${panel.revealed||battery||seen?`<p>${esc(panel.revealed?scene.future_view:'장소의 윤곽에 초점을 맞춰요.')}</p>`:''}
+      ${depleted}
       ${panel.revealed?button('일기 확인','future-tab','diary',true):
         battery||seen?button(seen?'흔적 다시 보기':'초점 맞추기 · 배터리 1','diary-focus',scene.id,true):button('폰으로 돌아가기','future-tab','lens')}</div>
     </div>`;
