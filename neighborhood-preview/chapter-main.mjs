@@ -1069,7 +1069,7 @@ function setPanel(next) {
     heading?.insertAdjacentHTML('afterend',`<aside class="mini-coach"><i aria-hidden="true">☞</i><p>${esc(mini)}</p><button type="button" data-action="depth-mini" data-value="${panel.kind}" aria-label="안내 닫기">×</button></aside>`);
     heading?.parentElement.querySelector('button:not(.close):not([data-action="depth-mini"]):not(:disabled)')?.classList.add('coach-target');
   }
-  portraits.show(sheet,game.personal);
+  portraits.show(sheet,game?.personal);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
@@ -2680,7 +2680,7 @@ function chooseProjectedLook() {
 
 function friendShareUrl() {
   if(!['https:','http:'].includes(location.protocol))return '';
-  return location.origin+location.pathname+(testMode?'?test=1':'');
+  return location.href;
 }
 
 function reportCopyStatus(text) {

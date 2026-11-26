@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { characterAssets, characterSignature, readCharacterAssets } from './character-assets-build.mjs';
+import { existingRoomSource } from './room-build-source.mjs';
 
 const root = fileURLToPath(new URL('./', import.meta.url));
 const modules = process.env.TEUM_PREVIEW_MODULES;
@@ -17,17 +18,8 @@ const existingRoom = {
   name: 'existing-room',
   setup(builder) {
     builder.onResolve({ filter: /^teum-existing-room$/ }, () => ({ path:'room', namespace:'teum' }));
-    builder.onLoad({ filter: /^room$/, namespace:'teum' }, async () => {
-      const files = ['sample.js','art.js'].map(name => readFile(resolve(root,'..','src',name),'utf8'));
-      const contents = `import roomItems from '../content/room-items.json';
-import { coats, faces } from './chapter.mjs';
-let game;
-const ui = {roomDiff:{added:[],removed:[]}};
-const outfits = Object.fromEntries(Object.entries(coats).map(([id,color])=>[id,[id,color]]));
-${(await Promise.all(files)).join('\n')}
-export function drawRoom(state, data, future=false) { game=state; return room(future,data); }`;
-      return { contents, loader:'js', resolveDir:root };
-    });
+    builder.onLoad({ filter: /^room$/, namespace:'teum' }, async () =>
+      ({contents:await existingRoomSource(),loader:'js',resolveDir:root}));
   },
 };
 const [html, css, legacyCss, license, vrm, result] = await Promise.all([

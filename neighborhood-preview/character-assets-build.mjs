@@ -57,13 +57,15 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
 
 export const characterSignature=json=>createHash('sha256').update(json).digest('hex');
 
+export const characterAssetModule=json=>`export default document.querySelector('#character-asset-override')
+  ? JSON.parse(document.querySelector('#character-asset-override').textContent)
+  : ${json};`;
+
 export function characterAssets(root,prepared) {
   return {name:'character-assets',setup(builder){
     builder.onResolve({filter:/^teum-character-assets$/},()=>({path:'character',namespace:'teum-assets'}));
     builder.onLoad({filter:/.*/,namespace:'teum-assets'},async()=>{
-      return {contents:`export default document.querySelector('#character-asset-override')
-        ? JSON.parse(document.querySelector('#character-asset-override').textContent)
-        : ${prepared??await readCharacterAssets(root)};`,loader:'js'};
+      return {contents:characterAssetModule(prepared??await readCharacterAssets(root)),loader:'js'};
     });
   }};
 }
