@@ -53,7 +53,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #actions { display: grid; justify-items: center; gap: 6px; }
 .follow-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:5px; }
 .follow-controls:has(>button:not([hidden])) { pointer-events:auto; }
-.follow-controls:has(>button[hidden]+button[hidden]) { display:none; }
+.follow-controls:not(:has(>button:not([hidden]))) { display:none; }
 .follow-controls button { max-width:100%; padding:4px 12px; text-wrap:balance; }
 #follow-speed[aria-pressed='true'] { color:#fff7e8; background:#355e52; border-color:#fff0d6; }
 .guidance-remember { min-height:44px; display:flex; align-items:center; gap:8px; }
@@ -929,10 +929,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .thought-line { font-size:clamp(1.1rem,5.5vw,1.40rem); }
 #thought-go { min-height:44px; }
 #thought-goal { flex:1 0 100%; margin:0; padding:3px 8px 7px 31px; color:#496354; font-size:.8125rem; font-weight:710; overflow-wrap:anywhere; }
-.thought[data-moving]:not(:has(#tracker[aria-expanded="true"])) { width:46px; height:46px; padding:0; border-radius:15px; }
-.thought[data-moving]:not(:has(#tracker[aria-expanded="true"])) .tracker { justify-content:center; padding:0; }
-.thought[data-moving]:not(:has(#tracker[aria-expanded="true"])) :is(#thought-line,#thought-go) { display:none; }
-.thought[data-moving]:not(:has(#tracker[aria-expanded="true"]))::before,.thought[data-moving]:not(:has(#tracker[aria-expanded="true"]))::after { left:8px; }
+.thought:not([data-open]) { width:46px; height:46px; padding:0; border-radius:15px; }
+.thought:not([data-open]) .tracker { justify-content:center; padding:0; }
+.thought:not([data-open])::before,.thought:not([data-open])::after { display:none; }
+.thought [hidden] { display:none; }
 #preview[data-room="true"] .thought { bottom:calc(155px + env(safe-area-inset-bottom)); }
 #preview[data-room="true"]:has(#room-actions[data-intro]) :is(.bottom #actions,#room-actions ~ .bottom .follow-controls) { visibility:hidden; }
 #room-actions button { display:grid; place-items:center; align-content:center; gap:0; }
@@ -976,3 +976,19 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
   #preview .camera-tools { right:9px; top:calc(max(18px,env(safe-area-inset-top)) + 151px); }
   .heading .status-rail>span { padding:1px 0; }
 }
+#preview .mini:has(#map-button[hidden]) { display:none; }
+#preview :is(.mini,.camera-tools) button { cursor:pointer; }
+#preview #map-button { display:block; width:100%; margin:0; padding:0; border:0; background:none; border-radius:11px; overflow:hidden; }
+#preview #map-button canvas { width:100%; height:auto; display:block; }
+#preview .mini .camera-tools { position:absolute; inset:5px 5px auto auto; gap:2px; }
+#preview .mini .camera-tools button { min-width:44px; min-height:44px; border:0; background:none; display:grid; place-items:start end; padding:3px; }
+#preview .mini .camera-tools svg { width:22px; height:22px; padding:3px; background:#faf5ea; border-radius:7px; box-shadow:0 1px 5px #273e3440; }
+#preview .mini .camera-tools button:focus-visible { outline-offset:-2px; }
+#preview:is([data-seoul],[data-table]):not([data-room="true"]) .mini,
+#preview:has(#overlays:is([data-kind="opening"],[data-kind="housing-cut"],[data-kind="commute"],[data-kind="bus-window"],[data-kind="diary-lens"])) .mini { visibility:hidden; }
+#preview .thought { left:50%; top:auto; right:auto; bottom:calc(141px + env(safe-area-inset-bottom)); transform:translateX(-50%); }
+#preview .thought:not([data-open]) { left:17px; bottom:calc(112px + env(safe-area-inset-bottom)); transform:none; }
+#preview .thought:not([data-open]) svg { width:23px; height:23px; }
+#preview #run { bottom:calc(230px + env(safe-area-inset-bottom)); }
+#movement-hud { position:absolute; z-index:3; left:14px; bottom:calc(10px + env(safe-area-inset-bottom)); margin:0; padding:4px 8px; width:max-content; max-width:calc(100% - 28px); border-radius:9px; background:#fff7e9; color:#315345; font-size:.8125rem; font-weight:750; pointer-events:none; }
+#preview[data-panel-open] #movement-hud { visibility:hidden; }

@@ -15,3 +15,32 @@ export const thoughts={
   next:'저쪽에 먼저 가 볼까?',
   done:'벌써 여기까지 왔네.',
 };
+
+export const thoughtIdleMs=10000,thoughtOpenMs=4000;
+
+export function thoughtTiming() {
+  let goal,queued=false,until=0,idleAt=0,idleShown=false,blocked=true,openedWhileMoving=false;
+  return {
+    goal(key) {
+      if(goal!==key){goal=key;queued=!!key;until=0;}
+    },
+    event() {if(goal)queued=true;},
+    open(now,moving=false) {until=now+thoughtOpenMs;idleAt=now;idleShown=false;openedWhileMoving=moving;},
+    tick(now,{moving=false,obscured=false}={}) {
+      if(!goal||moving&&!openedWhileMoving||obscured) {
+        openedWhileMoving=false;
+        until=0;idleAt=now;idleShown=false;blocked=true;
+        return false;
+      }
+      if(moving){blocked=true;return now<until;}
+      openedWhileMoving=false;
+      if(blocked){idleAt=now;blocked=false;}
+      if(queued) {
+        queued=false;until=now+thoughtOpenMs;idleAt=now;idleShown=false;
+      } else if(!idleShown&&now-idleAt>=thoughtIdleMs) {
+        idleShown=true;until=now+thoughtOpenMs;
+      }
+      return now<until;
+    },
+  };
+}
