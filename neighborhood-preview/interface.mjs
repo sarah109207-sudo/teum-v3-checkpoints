@@ -220,7 +220,8 @@ function mapPanel(map) {
     ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#186285" stroke="#fff9ec" stroke-width="2"/>${destination?`<circle cx="${destination[0]}" cy="${destination[1]}" r="6" fill="#9b3f35" stroke="#fff9ec" stroke-width="2"/>`:''}</svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? map.originTitle?`${esc(map.originTitle)} → ${esc(title)}`:`${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
-    ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기','walk-guidance','',true)) : ''}
+    ${map.routePending?`<p role="status">${map.routeError?'길을 불러오지 못했어요. 목적지를 다시 눌러 주세요.':'걷는 길을 불러오는 중이에요.'}</p>`:
+      map.selected&&(map.walkEnabled||map.exitAndWalk)?footer(button(map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기','walk-guidance','',true)):''}
     <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
@@ -340,6 +341,7 @@ export function overlayContent(state, panel, map) {
   if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity(!!panel.test);
+  if (kind === 'app-info') return panel.render({head});
   if (kind === 'save-recovery') return `${head('기기 저장','저장을 복구할 수 없어요',false)}<div class="transport-picks">
     ${button('처음부터','save-reset-confirm')}${button('백업 불러오기','save-import','',true)}</div>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}`;
   if (kind === 'save-import') return `${head('기기 저장','백업 불러오기')}<form id="save-import-form" class="save-import-form" autocomplete="off">
@@ -350,11 +352,15 @@ export function overlayContent(state, panel, map) {
     ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('취소','close'),button('처음부터 다시','save-reset-confirm','',true))}`;
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
+    <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
+    ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>
+    <button class="soft motion-option" type="button" data-action="reduced-motion" aria-pressed="${!!panel.reduceMotion}">움직임 줄이기 <span>${panel.reduceMotion?'켜짐':'꺼짐'}</span></button>
     ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
     ${button('외모 꾸미기','edit-preset')}${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}
     ${button('저장 백업 코드 복사','save-copy')}${button('붙여 넣어 불러오기','save-import')}${button('처음부터 다시','save-reset')}
+    ${button('정보','app-info')}
     ${panel.test?button('테스트 끝내기','friend-end'):''}</div>
-    <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small><p class="friend-copy-status" role="status" hidden></p>
+    <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}<p class="friend-copy-status" role="status" hidden></p>
     <textarea class="friend-copy-text" aria-label="저장 백업 코드" readonly hidden></textarea>`;
   if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;

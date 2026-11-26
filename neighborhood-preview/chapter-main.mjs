@@ -49,16 +49,19 @@ import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
-import { drawWalkingGrid,walkingGridLegend } from './walking-grid-debug.mjs';
+import { requestWalkingData,walkingData } from './walking-grid.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { backupCode,backupText } from './save-format.mjs';
+import { playerAccessibility } from './accessibility.mjs';
 import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
+const loadingScreen=$('#app-loading');
+let modelReady=false;
 const coach=$('#coach');
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const reduced=playerAccessibility(document.documentElement,safeStorage());
 usePresetTexture(root);
 const params=new URLSearchParams(location.search);
 const testMode=params.get('test')==='1';
@@ -184,7 +187,10 @@ const labelSites=[...new Map([...campusBuildings,...overviewPlaces].map(site=>[s
 for(const building of labelSites){const pin=document.createElement('span');pin.textContent=building.name??building.title;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
 const zoomDestination=document.createElement('span');
 zoomDestination.className='zoom-destination';zoomDestination.hidden=true;labels.append(zoomDestination);
-let routeCache, fpsAverage=17, qualityRadius=51, reducedDetail=false, nextQuality=0, nextShadow=0, lastScene;
+const modestDevice=matchMedia('(pointer:coarse)').matches&&(navigator.hardwareConcurrency<=8||navigator.deviceMemory<=4);
+const renderRatio=()=>Math.min(devicePixelRatio||1,modestDevice?.80:reducedDetail?1:1.32);
+let routeCache, fpsAverage=17, qualityRadius=modestDevice?33:51, reducedDetail=modestDevice, nextQuality=0, nextShadow=0, lastScene;
+let fetchingWalkingGrid=false,walkingGridError=false;
 const markerControls=new Map();
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
 const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height);
@@ -227,7 +233,7 @@ function addPlayer(profile) {
   const visual=createPlayerVisual(street,profile,{mode:playerLook});
   player=visual;
   root.dataset.playerModel='existing';
-  visual.ready.then(()=>{if(player===visual)root.dataset.playerModel=visual.root.userData.modelMode;});
+  visual.ready.then(()=>{if(player===visual){root.dataset.playerModel=visual.root.userData.modelMode;modelReady=true;}});
   root.dataset.playerOutfit=profile.playerOutfit;
   root.dataset.playerPreset=profile.preset??'';
   player.root.rotation.y=rotation;
@@ -270,14 +276,16 @@ try {
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NeutralToneMapping;
   renderer.toneMappingExposure=.98;
-  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.enabled=!modestDevice;
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   renderer.domElement.setAttribute('aria-hidden','true');
   surface.append(renderer.domElement);
   root.dataset.renderer='three-webgl';
+  loadingScreen.querySelector('progress').value=70;
 } catch (error) {
   $('#unavailable').hidden=false;
+  loadingScreen.hidden=true;
   console.error(error);
 }
 
@@ -286,7 +294,7 @@ function resize() {
   width=rect.width; height=rect.height;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
-  renderer?.setPixelRatio(Math.min(devicePixelRatio||1,reducedDetail ? 1 : 1.32));
+  renderer?.setPixelRatio(renderRatio());
   renderer?.setSize(width,height,false);
   angleSnap=true;
 }
@@ -515,7 +523,18 @@ function mapState(refresh=false) {
   const mode=rideType()??'walk';
   const eligible=mode!=='scooter'||canGuideScooter(game.mobility.ride,game.personal.license);
   const origin=view==='inside'?approaches[place]??position:position;
-  if(selected&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
+  const routePending=!!selected&&mode!=='bus'&&!walkingData();
+  if(routePending&&!fetchingWalkingGrid&&!walkingGridError) {
+    fetchingWalkingGrid=true;
+    requestWalkingData().then(()=>{
+      fetchingWalkingGrid=false;updateGuide();
+      if(panel?.kind==='map')setPanel(panel);
+    }).catch(()=>{
+      fetchingWalkingGrid=false;walkingGridError=true;
+      if(panel?.kind==='map')setPanel(panel);
+    });
+  }
+  if(selected&&!routePending&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
       (refresh||!isMoving)&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>(refresh?.002:3))) {
     const plan=safeTrip?.target&&where(safeTrip.target,selected.x,selected.z)<.01?
       {path:safeTrip.path,complete:!safeTrip.partial}:
@@ -524,8 +543,8 @@ function mapState(refresh=false) {
   }
   return {position:origin,guide,target,selected,title:lead?.label??transit?.label,originTitle:view==='inside'?byPlace[place]?.title:null,
     walkEnabled:view!=='inside'&&rideType()!=='bus',
-    exitAndWalk:!!game&&view==='inside',
-    layers:shownTransit,ride:mode,eligible,plan:selected?routeCache.plan:null,path:selected?routeCache.plan.path:[]};
+    exitAndWalk:!!game&&view==='inside',routePending,routeError:routePending&&walkingGridError,
+    layers:shownTransit,ride:mode,eligible,plan:selected&&!routePending?routeCache?.plan:null,path:selected&&!routePending?routeCache?.plan.path??[]:[]};
 }
 
 function paintMap() {
@@ -870,6 +889,13 @@ function startQuickTravel(mode) {
   const plan=ridePlan(game,target,position,mode);
   if(plan.missing)return;
   if(mode==='walk') {
+    if(!walkingData()) {
+      const current=panel;
+      requestWalkingData().then(()=>{if(panel===current)startQuickTravel(mode);})
+        .catch(()=>{if(panel===current)setPanel({kind:'depth-note',title:'길 따라 가기',
+          line:'길을 불러오지 못했어요. 다시 눌러 주세요.',back:current});});
+      return;
+    }
     const origin=view==='inside'?approaches[place]:position;
     const path=safeGuidanceRoute(origin,target);
     if(!path.length) {setPanel(null);startSafeTrip(target,path);return;}
@@ -1093,8 +1119,8 @@ function setPanel(next) {
   }
   sheet.dataset.kind=panel?.kind||'';
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook,test:friendTest?.data},mapState())}</section>` : '';
-  if(panel?.kind==='depth-grid-debug')drawWalkingGrid(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path);
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data},mapState())}</section>` : '';
+  if(panel?.kind==='depth-grid-debug'&&panel.draw)panel.draw(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path);
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
@@ -1665,11 +1691,15 @@ function depthQuestAction(action,value) {
     case 'risk':if(panel?.kind==='depth-developer')body('risk',{back:panel});break;
     case 'grid-debug': {
       if(panel?.kind!=='depth-developer')break;
-      const map=mapState(),target=map.selected??approaches.office;
-      const origin=view==='inside'?approaches[place]??position:position;
-      const {complete,path}=safeGuidancePlan(origin,target);
-      body('grid-debug',{back:panel,target,origin:{x:origin.x,z:origin.z},path,complete,legend:walkingGridLegend,
-        routeTitle:map.title??byPlace[map.guide]?.title??byPlace.office.title});
+      const current=panel;
+      Promise.all([requestWalkingData(),import('./walking-grid-debug.mjs')]).then(([,debug])=>{
+        if(panel!==current)return;
+        const map=mapState(),target=map.selected??approaches.office;
+        const origin=view==='inside'?approaches[place]??position:position;
+        const {complete,path}=safeGuidancePlan(origin,target);
+        body('grid-debug',{back:panel,target,origin:{x:origin.x,z:origin.z},path,complete,legend:debug.walkingGridLegend,
+          draw:debug.drawWalkingGrid,routeTitle:map.title??byPlace[map.guide]?.title??byPlace.office.title});
+      }).catch(()=>{if(panel===current)body('note',{title:'보행 격자',line:'지도를 불러오지 못했어요. 다시 눌러 주세요.',back:current});});
       break;
     }
     case 'rewind':rewindMorning();break;
@@ -1871,6 +1901,13 @@ function startSafeTrip(target,savedPlan=null) {
   const mode=rideType()??'walk';
   if(mode==='scooter'&&!canGuideScooter(game.mobility.ride,game.personal.license)) {
     showGuidanceOptions(target,[],'scooter');
+    return false;
+  }
+  if(!walkingData()) {
+    const state=game,from=position.clone();
+    showStreetNotice('보행 경로를 불러오는 중이에요.','story',2600);
+    requestWalkingData().then(()=>{if(game===state&&!panel&&position.distanceTo(from)<.5)startSafeTrip(target,savedPlan);})
+      .catch(()=>showStreetNotice('길을 불러오지 못했어요. 다시 눌러 주세요.','story',3000));
     return false;
   }
   cancelMount();stopSafeTrip();walkPath=[];
@@ -2272,13 +2309,13 @@ function tick(t) {
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
-      const narrow=fpsAverage>46||(reducedDetail&&fpsAverage>32);
+      const narrow=modestDevice||fpsAverage>46||(reducedDetail&&fpsAverage>32);
       if(narrow!==reducedDetail) {
         reducedDetail=narrow;
-        renderer.setPixelRatio(Math.min(devicePixelRatio||1,reducedDetail ? 1 : 1.32));
+        renderer.setPixelRatio(renderRatio());
         renderer.setSize(width,height,false);
       }
-      qualityRadius=(reducedDetail?34:48)*Math.min(1.50,Math.max(1,1/zoomShown));
+      qualityRadius=(modestDevice?29:reducedDetail?34:48)*Math.min(1.50,Math.max(1,1/zoomShown));
       nextQuality=t+1500;
     }
     const rider=!safeThisFrame&&(rideType()==='scooter'||rideType()==='bike'&&!bikePushing)&&!panel ?
@@ -2366,6 +2403,11 @@ function tick(t) {
     }
   }
   renderer.render(scene,camera);placeMarkers();
+  if(modelReady&&!loadingScreen.hidden) {
+    loadingScreen.querySelector('progress').value=100;
+    loadingScreen.hidden=true;
+    window.dispatchEvent(new Event('teum-ready'));
+  }
   if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
@@ -2501,6 +2543,20 @@ sheet.addEventListener('click',event=>{
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
   if (name==='close') closePanel();
+  else if(name==='app-info'&&panel.kind==='player-settings') {
+    const current=panel;
+    import('./release-info.mjs').then(({infoScreen})=>{
+      if(panel===current)setPanel({kind:'app-info',render:infoScreen,back:current});
+    }).catch(()=>{if(panel===current)setPanel({...current,message:'정보 화면을 불러오지 못했어요.'});});
+  }
+  else if(['text-size','reduced-motion'].includes(name)&&panel.kind==='player-settings') {
+    const scroll=sheet.firstElementChild.scrollTop;
+    if(name==='text-size')reduced.setTextSize(value);
+    else {reduced.toggleMotion();orbitVelocity=0;}
+    setPanel(panel);
+    sheet.firstElementChild.scrollTop=scroll;
+    sheet.querySelector(name==='text-size'?`[data-action="text-size"][data-value="${reduced.textSize}"]`:'[data-action="reduced-motion"]')?.focus({preventScroll:true});
+  }
   else if(name==='save-copy'&&game)copyIntoPanel(backupCode(writeSave(game)),'저장 백업 코드를 복사했어요.');
   else if(name==='save-import')setPanel({kind:'save-import',back:panel});
   else if(name==='save-reset')setPanel({kind:'save-reset',back:panel});
@@ -2617,7 +2673,7 @@ sheet.addEventListener('click',event=>{
     guide='objective';
     save();hud();updateGuide();setPanel(null);
   } else if (name==='guide') {
-    guidanceConnection=null;guide=value;updateGuide();setPanel({kind:'map'});
+    guidanceConnection=null;walkingGridError=false;guide=value;updateGuide();setPanel({kind:'map'});
     if(value==='office')tutorialMark('map');
   }
   else if (name==='walk-guidance') {
@@ -3018,6 +3074,12 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   resume:()=>chapterFlow.resume(),
   street:()=>chapterFlow.openStreet(),
   panel:setPanel,
+  layout(raw,definition){
+    const state=raw?readSave(raw):game;
+    const selected=definition.kind==='map'?{position,guide:'',walkEnabled:true,layers:shownTransit,path:[]}:{};
+    sheet.dataset.kind=definition.kind;
+    sheet.innerHTML=`<section class="panel ${definition.kind}" role="dialog">${overlayContent(state,definition,selected)}</section>`;
+  },
 };
 if(renderer){resize();requestAnimationFrame(tick);}
 if(!game)setPanel(needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});

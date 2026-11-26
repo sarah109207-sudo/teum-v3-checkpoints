@@ -28,13 +28,11 @@ export function transportPins(selected,esc,labels) {
   for(const item of ordered) {
     if(!layers.includes(item.layer))continue;
     const [x,y]=mapPoint(item.mapX??item.x,item.mapZ??item.z);
-    const primary=priority(item)>1;
-    if(!primary&&pins.some(pin=>pin.layer===item.layer&&Math.hypot(pin.x-x,pin.y-y)<(layers.length>1?18:14)))continue;
-    const fits=([px,py])=>px>10&&px<mapWidth-10&&py>10&&py<mapHeight-10&&
-      !labels.some(box=>px+9>box.x&&px-9<box.x+box.w&&py+9>box.y&&py-9<box.y+box.h)&&
-      !pins.some(pin=>Math.hypot(pin.x-px,pin.y-py)<18);
-    const spots=[[x,y],[x-14,y-11],[x+14,y+11],[x,y+19],[x,y-19],[x-22,y],[x+22,y]];
-    const spot=spots.find(fits)??(primary?[x,y]:null);
+    const fits=([px,py])=>px>26&&px<mapWidth-26&&py>26&&py<mapHeight-26&&
+      !labels.some(box=>px+25>box.x&&px-25<box.x+box.w&&py+25>box.y&&py-25<box.y+box.h)&&
+      !pins.some(pin=>Math.abs(pin.x-px)<53&&Math.abs(pin.y-py)<53);
+    const spots=[[x,y],[x-15,y-12],[x+15,y+12],[x,y+20],[x,y-20]];
+    const spot=spots.find(fits);
     if(spot)pins.push({...item,x:spot[0],y:spot[1]});
   }
   return `<div class="transport-pins">${pins.map(item=>`

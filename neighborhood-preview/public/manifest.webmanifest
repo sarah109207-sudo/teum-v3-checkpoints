@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "틈",
+  "short_name": "틈",
+  "description": "내 3년 뒤를 바꾸는 조치원 동네 이야기",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#335e54",
+  "background_color": "#e6efec",
+  "icons": [
+    {"src":"/icons/teum-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"/icons/teum-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"/icons/teum-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

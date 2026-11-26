@@ -1,0 +1,80 @@
+[
+  {
+    "width": 360,
+    "size": "normal",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  },
+  {
+    "width": 360,
+    "size": "large",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  },
+  {
+    "width": 390,
+    "size": "normal",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  },
+  {
+    "width": 390,
+    "size": "large",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  },
+  {
+    "width": 430,
+    "size": "normal",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  },
+  {
+    "width": 430,
+    "size": "large",
+    "scenes": 868,
+    "phrases": 704,
+    "locked": 9,
+    "failures": [],
+    "heights": [],
+    "textNodes": 5451,
+    "weak": [],
+    "checkedChips": 267,
+    "minContrast": 5.47
+  }
+]

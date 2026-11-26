@@ -1,4 +1,5 @@
-import data from './osm-data/walking-grid.json' with {type:'json'};
+import { walkingData } from './walking-grid-data.mjs';
+export { requestWalkingData,walkingData } from './walking-grid-data.mjs';
 import { distance,localGroundPath } from './osm-navigation.mjs';
 import { streetAt } from './street-access.mjs';
 import { terrainObstacle } from './terrain.mjs';
@@ -10,6 +11,7 @@ const xy=([x,z])=>({x,z});
 let grid;
 function walkingGrid() {
   if(grid)return grid;
+  const data=walkingData();
   const portals=new Map();
   const invite=(from,entry)=>{
     if(!portals.has(from))portals.set(from,[]);
@@ -76,7 +78,7 @@ function endpointLinks(at,cells,edges,{departure=false}={}) {
     for(const {id,p} of nearby(12)) {
       const price=walkLine(at,p,{crossing:-1});
       if(Number.isFinite(price)) {
-        result.set(id,{path:[p],price,crossing:-data.links.length-1});
+        result.set(id,{path:[p],price,crossing:-walkingData().links.length-1});
         break;
       }
     }
@@ -135,7 +137,7 @@ function smoothRun(points,path,joining=false) {
 
 export function walkingGridPlan(start,end) {
   const empty={complete:false,path:[]},a=point(start),b=point(end);
-  if(!inBounds(a)||!inBounds(b)||terrainObstacle(...a))return empty;
+  if(!walkingData()||!inBounds(a)||!inBounds(b)||terrainObstacle(...a))return empty;
   const {cells,edges,portals,stamp,score,previous}=walkingGrid();
   const sources=endpointLinks(a,cells,edges,{departure:true});
   if(!sources.size)return empty;

@@ -61,6 +61,21 @@ export const characterAssetModule=json=>`export default document.querySelector('
   ? JSON.parse(document.querySelector('#character-asset-override').textContent)
   : ${json};`;
 
+export async function webCharacterAssetModule(emit,root=resolve(import.meta.dirname,'character-assets')) {
+  const json=JSON.parse(await readCharacterAssets(root)),references=new Map();
+  for(const [part,filename] of [['projection','projection/wrap-web.webp'],['cast','cast/atlas-web.webp']]) {
+    if(!json[part])continue;
+    const source=await asset(resolve(root,filename),true);
+    const id=emit({type:'asset',name:filename.split('/').at(-1),source});
+    const placeholder='__TEUM_ASSET_'+part+'__';
+    json[part].map=placeholder;
+    references.set(placeholder,`import.meta.ROLLUP_FILE_URL_${id}`);
+  }
+  let module=characterAssetModule(JSON.stringify(json).replaceAll('<','\\u003c'));
+  for(const [placeholder,expression] of references)module=module.replace(JSON.stringify(placeholder),expression);
+  return module;
+}
+
 export function characterAssets(root,prepared) {
   return {name:'character-assets',setup(builder){
     builder.onResolve({filter:/^teum-character-assets$/},()=>({path:'character',namespace:'teum-assets'}));
