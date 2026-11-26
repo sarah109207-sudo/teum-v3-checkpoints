@@ -35,7 +35,9 @@ export function seoulMap(area,position,target) {
   const dot=badge({x,z},'#33645a',1.65);
   const pins=Object.entries(sites).map(([id,p])=>badge(p,id===target?'#9a563e':'#57736d',1.25)).join('');
   const svg=(viewBox,labels)=>`<svg viewBox="${viewBox}" role="img" aria-label="내 위치와 목적지" xmlns="http://www.w3.org/2000/svg">${base}${pins}${dot}${labels}</svg>`;
-  const labels=Object.values(sites).map(p=>`<text x="${p.x+2}" y="${p.z-2}">${p.label}</text>`).join('');
+  const labels=Object.entries(sites).map(([id,p])=>({p,distance:id===target?0:Math.hypot(p.x-x,p.z-z)}))
+    .filter(site=>site.distance<=10).sort((a,b)=>a.distance-b.distance).slice(0,2)
+    .map(({p})=>`<text x="${p.x+2}" y="${p.z-2}">${p.label}</text>`).join('');
   return {small:svg(`${x-17} ${z-13} 34 26`,''),large:svg(`${left} ${back} ${right-left} ${front-back}`,labels)};
 }
 

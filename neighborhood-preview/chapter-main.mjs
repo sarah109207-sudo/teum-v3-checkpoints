@@ -40,6 +40,7 @@ import { cafeTable } from './cafe-table.mjs';
 import { cardHand } from './card-hand.mjs';
 import { hitStopSeconds, impactSeverity, trafficPose } from './incident-motion.mjs';
 import { createFeedback, gameWon } from './play-feedback.mjs';
+import { thoughts } from './inner-thought.mjs';
 import { roomExitTransition } from './room-transition.mjs';
 import { chance } from '../simulation/rules.mjs';
 import { campusAction as applyCampusAction, campusLife, canSocialize, historyLine } from './campus-life.mjs';
@@ -47,7 +48,7 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, guidanceDistance, longGuidanceDistance, markSubscription, ridePlan, setLongTripPrompt, spendQuickRide, transitOf, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, daysUntil, deadlineLabel, diaryByDeadline, diaryCardIds, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
+import { activateDiary, daysUntil, diaryByDeadline, diaryCardIds, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, findDiaryClue, hearDiaryRumor,
   readDiarySearch, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
@@ -198,13 +199,18 @@ let roomReviewProgress;
 const feedback=createFeedback(root,reduced);
 const exitTransition=roomExitTransition(root);
 const roomActionLayer=$('#room-actions'), impactSpeech=$('#impact-speech');
+const thoughtBox=$('#thought'),thoughtToggle=$('#tracker'),thoughtLine=$('#thought-line'),thoughtGoal=$('#thought-goal');
 const projectedLabel=new T.Vector3();
 const roomLabelWidths=new WeakMap();
 let roomActionArrival=null, phoneNotice, phoneNoticeTimer, lastMessageSignature;
-let goalMarkup='';
+let roomIntroUntil=0,roomSelection=null;
+let renderedGoal=null;
 for(const [id,{label}] of Object.entries(roomActions)) {
   const control=document.createElement('button');
-  control.type='button';control.dataset.roomAction=id;control.textContent=label;
+  control.type='button';control.dataset.roomAction=id;
+  control.innerHTML='<i aria-hidden="true"></i><span></span>';
+  control.lastElementChild.textContent=label;
+  control.setAttribute('aria-label',label);
   roomActionLayer.append(control);
 }
 const roomLabelObserver=new ResizeObserver(entries=>{
@@ -215,8 +221,8 @@ const roomLabelObserver=new ResizeObserver(entries=>{
 for(const control of roomActionLayer.children)roomLabelObserver.observe(control);
 const labels=$('#building-labels');
 const campusLabels=new Map();
-const overviewPlaces=['campus','office','station','stationBack','hall','home','kusDorm','cafe','stop','hongikCampus','business','cornerShop','newGate','underpass'].map(id=>byPlace[id]).filter(Boolean);
-const labelSites=[...new Map([...campusBuildings,...overviewPlaces].map(site=>[site.id,site])).values()];
+const labelSites=[...new Map([...places,...campusBuildings].map(site=>[site.id,site])).values()];
+let labelOrder=labelSites,labelOrderAt={x:Infinity,z:Infinity},labelOrderGoal='';
 for(const building of labelSites){const pin=document.createElement('span');pin.textContent=building.name??building.title;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
 const zoomDestination=document.createElement('span');
 zoomDestination.className='zoom-destination';zoomDestination.hidden=true;labels.append(zoomDestination);
@@ -577,7 +583,8 @@ function closeTarget(questId) {
 
 function mapState(refresh=false) {
   const goal=game&&worldObjective(undefined,true);
-  const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark} : null;
+  const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark,
+    label:byPlace[goal.point.place]?.short??goal.point.name} : null;
   const [kind,id]=guide.split(':');
   const transit=transitSite(guide)??(kind==='rack'?scooterRacks:[]).find(site=>site.id===id);
   const lead=kind==='diary'?diaryLocation(id,guide.split(':')[2]):kind==='lens'?lensLocation(game,id):null;
@@ -641,7 +648,7 @@ function paintMap() {
   context.fillStyle='#e6dfca';context.fillRect(0,0,w,h);
   context.save();context.translate(playerX,playerY);context.rotate(angle);context.scale(scale,scale);
   context.drawImage(mapBase,-pivot[0],-pivot[1]);context.restore();
-  $('#compass span').style.transform=`rotate(${angle}rad)`;
+  $('#compass svg').style.transform=`rotate(${angle}rad)`;
   context.textAlign='center'; context.textBaseline='middle';
   if (path.length) {
     context.strokeStyle='#487166';context.lineWidth=4;context.setLineDash([5,5]);context.beginPath();context.moveTo(playerX,playerY);
@@ -651,11 +658,12 @@ function paintMap() {
   const unit = w / Math.max(1,map.clientWidth);
   const textHeight = 16*unit;
   const nearbyCampus=campusBuildings.filter(building=>where({x:building.doorX,z:building.doorZ},position.x,position.z)<24);
-  const nearestCampus=nearbyCampus.toSorted((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z))[0];
-  const dorm=byPlace.kusDorm;
-  const featured=place===dorm.id||where(dorm,position.x,position.z)<15?dorm:nearestCampus;
   const named = [...nearbyCampus,...places.filter(place=>!nearbyCampus.some(item=>item.id===place.id))]
     .toSorted((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z));
+  const dorm=byPlace.kusDorm;
+  const nearest=named.find(site=>where(site,position.x,position.z)<=15);
+  const featured=place===dorm.id||where(dorm,position.x,position.z)<15?dorm:
+    goal&&goal[0]>15&&goal[0]<w-15&&goal[1]>15&&goal[1]<h-15?{...target,name:target.label}:nearest;
   const occupied = [{x:playerX-11,y:playerY-11,width:22,height:22}];
   if (goal) occupied.push({x:goal[0]-11,y:goal[1]-11,width:22,height:22});
   if(rentalPin)occupied.push({x:rentalPin[0]-13,y:rentalPin[1]-13,width:26,height:26});
@@ -677,9 +685,9 @@ function paintMap() {
   map.dataset.transportIcons=String(iconCount);
   context.font=`800 ${13*unit}px Malgun Gothic, sans-serif`;
   let drawn=0;
-  if(__TEUM_PORTRAIT_AUDIT__)map.dataset.featuredName=featured?.name??'';
+  if(__TEUM_PORTRAIT_AUDIT__)map.dataset.featuredName=featured?.name??featured?.short??'';
   if(featured) {
-    const name=featured.name;
+    const name=featured.name??featured.short;
     const wide=context.measureText(name).width+8*unit;
     const box={x:(w-wide)/2,y:h-textHeight-4,width:wide,height:textHeight};
     rect(box.x,box.y,wide,textHeight,'#fbf2e3',6);
@@ -688,20 +696,9 @@ function paintMap() {
   }
   for (const item of named) {
     if(item.id===featured?.id)continue;
-    const labelText=item.name||item.short;
-    const boxWidth=context.measureText(labelText).width+8*unit;
     const [px,py]=onMap(item.x,item.z);
-    if(px< -5||px>w+5)continue;
-    const x=T.MathUtils.clamp(px-boxWidth/2,4,w-boxWidth-4);
-    const options=[-1,-.5,.72,-1.72].map(offset=>({x,y:py+offset*textHeight,width:boxWidth,height:textHeight}));
-    const label=options.find(box=>box.y>2&&box.y+box.height<h-2&&!occupied.some(other=>
-      box.x<other.x+other.width+3&&box.x+box.width+3>other.x&&box.y<other.y+other.height+3&&box.y+box.height+3>other.y));
-    if (!label) continue;
-    rect(label.x,label.y,label.width,label.height,'#fbf2e3',6);
-    context.fillStyle='#253b34';
-    context.fillText(labelText,label.x+label.width/2,label.y+label.height*.54);
-    occupied.push(label);
-    if (++drawn===3) break;
+    if(px<4||px>w-4||py<4||py>h-4||occupied.some(box=>px>=box.x&&px<=box.x+box.width&&py>=box.y&&py<=box.y+box.height))continue;
+    context.beginPath();context.arc(px,py,2.5,0,2*Math.PI);context.fillStyle='#637d70';context.fill();
   }
   map.dataset.labelCount=String(drawn);
   map.dataset.labelCssPx=(13*unit*map.clientWidth/w).toFixed(1);
@@ -753,14 +750,27 @@ function statusLine() {
   return `걸은 거리 ${Math.floor(meters)}m`;
 }
 
+function setThoughtDetails(open) {
+  thoughtToggle.setAttribute('aria-expanded',String(open));
+  thoughtGoal.hidden=!open;
+}
+
+function routeButton(active) {
+  const follow=$('#follow-route');
+  const label=active?'안내 그만':'길 따라 가기';
+  follow.title=label;follow.querySelector('span').textContent=label;
+  follow.setAttribute('aria-pressed',String(active));
+}
+
 function hud() {
   if(!game)feedback.update(null);
   else if($('#status-rail').hidden)feedback.update(game,{quiet:true});
   const indoor=view==='inside', quest=game&&worldObjective(undefined,true), door=nearbyDoor(), near=closeTarget();
+  renderedGoal=quest;
   const lesson=game&&currentLesson(game);
   const housingFirst=firstHousingQuest(game), housingReady=game?.story.charged&&!lesson?housingFirst:null;
   const rental=!indoor&&nearestRentalSite(rideType(),position);
-  $('#dismount').hidden=!rental;$('#mode').hidden=!!rental;
+  $('#dismount').hidden=!rental||rental.near;$('#mode').hidden=!!rental;
   $('#rental-guide').hidden=!rental;
   root.dataset.view=view;root.dataset.place=place||'street';root.dataset.quest=quest?.q.id||'';
   root.dataset.transport=rideType()||'walk';
@@ -770,39 +780,44 @@ function hud() {
   $('#district').textContent=roomOpen&&housingPlace(game.personal)==='kusDorm'?'2인실 · 룸메이트 유리':'세종 · 조치원';
   $('#place').textContent=roomOpen?roomLabel(game.personal):indoor ? byPlace[place].title : districtOf(position.x,position.z);
   $('#look').hidden=indoor&&!roomOpen;$('#look').setAttribute('aria-pressed',String(roomOpen?!roomThird:view==='shoulder'));
-  $('#look span').textContent=roomOpen?(roomThird?'가까이 보기':'방 전체 보기'):'둘러보기';
+  const lookLabel=roomOpen?(roomThird?'가까이 보기':'방 전체 보기'):view==='shoulder'?'위에서 보기':'둘러보기';
+  $('#look').title=lookLabel;$('#look').setAttribute('aria-label',lookLabel);
   $('#phone').hidden=!game?.story.charged;
   $('#friend-shortcut').hidden=!friendTest||!game||game.story.charged;
   $('#map-button').hidden=!!lesson&&['desk','phone','door'].includes(lesson.id);
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
-  $('#exit').hidden=!indoor;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
+  $('#exit').hidden=!indoor||roomOpen;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
   const follow=$('#follow-route');
   const followSpeed=$('#follow-speed');
   follow.hidden=!game||indoor;
-  follow.textContent=safeTrip&&!safeTrip.manual?'안내 그만':'길 따라 가기';
+  routeButton(!!safeTrip&&!safeTrip.manual);
   followSpeed.hidden=indoor||!safeTrip||safeTrip.manual;
   followSpeed.setAttribute('aria-pressed',String(safeTrip?.speed===2));
   const run=$('#run');
   run.hidden=indoor||!!rideType()||!game||!available(game,'travel');
   run.setAttribute('aria-pressed',String(running));
-  run.textContent=running?'걷기':'달리기';
+  run.title=running?'걷기':'달리기';run.setAttribute('aria-label',run.title);
   $('#mode').textContent=indoor?(roomOpen?(roomThird?'방 3인칭':'가까운 시점'):'1인칭'):rideType()==='bus'?'버스 탑승 중':view==='shoulder'?'어깨 너머':'위에서 보기';
   $('#hint').hidden=indoor;
   if (!indoor) $('#hint').textContent=statusLine();
-  $('#thought').hidden=!game;
+  thoughtBox.hidden=!game;
   const diaryGoal=game&&diaryEnabled(game)&&!diaryOf(game).playing&&recommendedDiary(game);
-  const goal=game&&(checkoutDue(game)?'<b>기숙사 퇴사와 짐 보관</b><small>방학 전에 정리하기</small>':
-    game.housingStory.leasePending?'<b>전입신고와 확정일자</b><small>서창리 원룸 · 계약 확인</small>':
-    rentalOptionDue(game)?'<b>그냥 자취할까?</b><small>통학 중간 점검</small>':
-    housingReady?`<b>${esc(firstHousingTitle[housingFirst])}</b><small>지금 추천 · 첫 퀘스트</small>`:lesson?`<b>${esc(lesson.name)}</b><small>지금 추천</small>`:diaryGoal?
-    `<b>${esc(diaryPage(game,diaryGoal.id).open?diaryGoal.quest:'미래 일기에서 다음 기록 복구')}</b><small>지금 추천 · ${diaryPage(game,diaryGoal.id).open?deadlineLabel(daysUntil(game,diaryGoal)):futurePhoneName}</small>`:
-    game.chapterTwo ? `<b>${esc(quest?.q.title??(game.chapterTwo.chapter3?'2장 클리어':'2장 · 종강'))}</b><small>지금 추천 · ${esc(quest?.point?.name??futurePhoneName)}</small>` :
-    !game.story.charged ? '<b>첫 목표 · 충전기 찾기</b>' : quest ? `<b>${esc(quest.q.title)}</b><small>${esc(quest.point?.name || '학과 공지')}</small>` : `<b>1장 클리어</b><small>${game.story.chapter2?'2장 · 종강 열림':futurePhoneName}</small>`);
-  const thought=lesson?.id==='desk'||!game?.story.charged?'충전기, 책상에 뒀던가?':
-    diaryGoal&&!diaryPage(game,diaryGoal.id).open?'미래의 나는 뭘 적어 둔 걸까?':
-    quest||diaryGoal||housingReady?'저쪽에 먼저 가 볼까?':'오늘 할 일을 한번 살펴볼까?';
-  const thoughtMarkup=goal&&`<span class="thought-face" aria-hidden="true">${lesson?.id==='desk'?'🤔':'😯'}</span><span class="thought-copy"><span class="thought-line">${thought}</span><span class="thought-hint">${goal}</span></span>`;
-  if(thoughtMarkup!==goalMarkup){goalMarkup=thoughtMarkup;$('#tracker').innerHTML=thoughtMarkup||'';}
+  if(game) {
+    const sealed=diaryGoal&&!diaryPage(game,diaryGoal.id).open;
+    const [line,goal]=checkoutDue(game)?[thoughts.checkout,'기숙사 퇴사와 짐 보관']:
+      game.housingStory.leasePending?[thoughts.q1,'전입신고와 확정일자']:
+      rentalOptionDue(game)?[thoughts.move,'통학 중간 점검']:
+      housingReady?[thoughts[housingReady],firstHousingTitle[housingReady]]:
+      !game.story.charged?[thoughts.charger,'충전기 찾기']:
+      lesson?[thoughts[lesson.id]??thoughts.next,lesson.name]:
+      sealed?[thoughts.diary,'미래 일기에서 다음 기록 복구']:
+      diaryGoal?[thoughts.next,diaryGoal.quest]:
+      quest?[thoughts[quest.q.id]??thoughts.next,quest.q.title]:
+      [thoughts.done,game.chapterTwo?'2장 · 종강':'1장 클리어'];
+    if(thoughtGoal.textContent!==goal) {
+      setThoughtDetails(false);thoughtGoal.textContent=goal;thoughtLine.textContent=line;
+    }
+  }
   $('#actions').innerHTML=near ? button(near.point.type==='npc'?`${npcName(near.target)}${near.target==='landlord'?'에게 말 걸기':''}`:`${near.point.name} 보기`,'target',near.target)
     : door ? button(`${door.title} 들어가기`,'enter',door.id) : '';
   if (!indoor) {
@@ -851,9 +866,7 @@ function hud() {
   }
   if(roomOpen) {
     const near=closestRoomSpot();
-    const action=!game.story.charged?(near==='desk'?['충전기 꽂기','depth-plug']:null):
-      near==='desk'&&available(game,'internet')?['책상 PC 열기','depth-pc']:
-      available(game,'day')||diaryEnabled(game)?{bed:['침대에서 하루 끝내기','depth-sleep'],seat:['잠깐 쉬기','depth-rest']}[near]:null;
+    const action=!game.story.charged&&near==='desk'?['충전기 꽂기','depth-plug']:null;
     $('#actions').innerHTML=(action?button(...action):'')+(available(game,'room')?button('방 꾸미기','depth-decor'):'');
     if(housingKind(game.personal)==='dorm'&&game.story.charged)$('#actions').insertAdjacentHTML('beforeend',
       button(housingReady?'유리와 생활관 안내 읽기':'룸메이트 유리와 대화',housingReady?'housing-first':'housing-roommate'));
@@ -882,7 +895,10 @@ function hud() {
     situational.find(action=>['target','enter','diary-scene'].includes(action.dataset.chapter))??situational[0];
   if(mainAction) {
     mainAction.parentElement.prepend(mainAction);
-    for(const action of situational)action.classList.add(action===mainAction?'situation-main':'situation-small');
+    mainAction.classList.add('situation-main');
+    for(const action of situational)if(action!==mainAction)action.hidden=true;
+    if(situational.length>1)$('#actions').insertAdjacentHTML('beforeend',
+      '<button type="button" class="control icon-control" data-chapter="near-actions" aria-label="주변 행동 더 보기" title="주변 행동 더 보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01m7 0h.01m7 0h.01" stroke-width="3"/></svg></button>');
   }
   const routeMark=!roomOpen&&quest?.point && (indoor ? quest.point.place===place : ['street','stop'].includes(quest.point.place));
   const markerKey=routeMark ? `${quest.q.id}/${quest.target}/${quest.mark}` : '';
@@ -1117,9 +1133,9 @@ function placeMarkers() {
     el.hidden=projected.z< -1 || projected.z>1 || Math.abs(projected.x)>.97 || Math.abs(projected.y)>.97;
     if (!el.hidden) {el.style.left=`${(projected.x+1)*width/2}px`;el.style.top=`${(1-projected.y)*height/2}px`;}
   }
-  const goal=overview&&game?worldObjective(undefined,true):null;
+  const goal=view==='inside'?null:renderedGoal;
   const department=goal?.q.id==='q4'&&!goal.point?byPlace[professorPlace(game.personal)]:null;
-  const target=goal?.point?destinationFor(goal.target):department?{x:department.doorX,z:department.doorZ}:null;
+  const target=overview?(goal?.point?destinationFor(goal.target):department?{x:department.doorX,z:department.doorZ}:null):null;
   zoomDestination.hidden=!target;
   const used=[];
   if(target) {
@@ -1140,11 +1156,17 @@ function placeMarkers() {
     zoomDestination.style.left=`${pinX}px`;zoomDestination.style.top=`${pinY}px`;
     used.push({x:pinX,y:pinY,w:Math.min(164,43+label.length*12)});
   }
-  const drawSites=overview?[...labelSites].sort((a,b)=>where(a,position.x,position.z)-where(b,position.x,position.z)):labelSites;
-  for(const building of drawSites) {
+  const goalBuilding=department?.id??goal?.point?.place;
+  if(labelOrderGoal!==goalBuilding||where(labelOrderAt,position.x,position.z)>.8) {
+    labelOrderAt={x:position.x,z:position.z};labelOrderGoal=goalBuilding;
+    labelOrder=labelSites.toSorted((a,b)=>Number(b.id===goalBuilding)-Number(a.id===goalBuilding)||
+      where(a,position.x,position.z)-where(b,position.x,position.z));
+  }
+  let named=!!target;
+  for(const building of labelOrder) {
     const label=campusLabels.get(building.id);
-    label.hidden=view==='inside'||(!overview&&!building.name)||(overview&&building.id===(department?.id??goal?.point?.place))||used.length>=8||Math.min(where(building,position.x,position.z),
-      Math.hypot(building.doorX-position.x,building.doorZ-position.z))>(overview?38:15);
+    const distance=Math.min(where(building,position.x,position.z),Math.hypot(building.doorX-position.x,building.doorZ-position.z));
+    label.hidden=view==='inside'||(target&&building.id===goalBuilding)||distance>(overview?38:25);
     if(label.hidden)continue;
     projected.set(building.x,(building.height??2)+.70,building.z).project(camera);
     let anchor=projected.z>=-1&&projected.z<=1&&Math.abs(projected.x)<.81&&Math.abs(projected.y)<1.2
@@ -1164,9 +1186,12 @@ function placeMarkers() {
     }
     label.hidden=!anchor;
     if(anchor){
+      const showName=!named&&(building.id===goalBuilding||distance<=12);
+      label.classList.toggle('building-dot',!showName);
+      if(showName)named=true;
       const x=(T.MathUtils.clamp(anchor.x,-.69,.69)+1)*width/2;
       let y=(1-T.MathUtils.clamp(anchor.y,-.69,.59))*height/2;
-      const w=Math.min(152,18+label.textContent.length*11);
+      const w=showName?Math.min(152,18+label.textContent.length*11):9;
       if(overview) {
         y=Math.max(y,211);
         const clear=at=>used.every(other=>Math.abs(other.y-at)>=32||Math.abs(other.x-x)>=(other.w+w)*.51);
@@ -1837,7 +1862,10 @@ function leave(toStreet=false) {
 }
 
 function toggleLook() {
-  if(roomOpen){roomThird=!roomThird;roomFacing=0;angleSnap=true;hud();return;}
+  if(roomOpen){
+    roomThird=!roomThird;roomFacing=0;angleSnap=true;hud();
+    feedback.announce(roomThird?'방 시점':'가까이','story',{hold:1450});return;
+  }
   if (view==='inside') return;
   view=view==='shoulder'?'overhead':'shoulder';angleSnap=true;
   if (view==='shoulder') {
@@ -1847,6 +1875,7 @@ function toggleLook() {
     player.root.rotation.y=shoulder;
   }
   hud();
+  feedback.announce(view==='shoulder'?'어깨 너머':'위에서 보기','story',{hold:1450});
 }
 
 function getPersonalRoom() {
@@ -1875,6 +1904,7 @@ function enterPersonalRoom() {
   if(!roomOpen) {
     if(view!=='inside')outsideView=view;
     roomOpen=true;view='inside';roomThird=true;
+    roomIntroUntil=0;roomSelection=null;
     roomPosition.set(0,0,1.68);roomFacing=0;roomTarget=null;angleSnap=true;roomNear='';
     walkPath=[];getPersonalRoom();save();hud();
   }
@@ -1904,6 +1934,7 @@ function walkRoom(delta,elapsed) {
     }
     else walk.clampLength(0,Math.min(1,walk.length()/Math.max(amount,.001)));
   }
+  const previousX=roomPosition.x,previousZ=roomPosition.z;
   roomPosition.x=T.MathUtils.clamp(roomPosition.x+walk.x*amount,-1.93,1.93);
   roomPosition.z=T.MathUtils.clamp(roomPosition.z+walk.y*amount,-1.07,2.13);
   getPersonalRoom();
@@ -1916,6 +1947,7 @@ function walkRoom(delta,elapsed) {
   roommate?.animate(delta,elapsed,false,panel?.entry==='housing-roommate');
   const near=closestRoomSpot();
   if(near!==roomNear){roomNear=near;hud();}
+  return Math.hypot(roomPosition.x-previousX,roomPosition.z-previousZ)>.0004;
 }
 
 function walkToRoomSpot(id,arrive) {
@@ -1944,24 +1976,46 @@ function useRoomAction(id) {
   } else setPanel({kind:'room-action',action:id});
 }
 
-function roomLabels(scene) {
-  const visible=roomOpen&&roomThird&&scene===roomScene&&!panel&&!exitTransition.active;
+function roomLabels(scene,time) {
+  const visible=roomOpen&&scene===roomScene&&!panel&&!exitTransition.active;
   roomActionLayer.hidden=!visible;
   if(!visible)return;
+  const home=roomAt(game.personal);
+  const seen=depthOf(game).roomHintsSeen??[];
+  if(roomThird&&!seen.includes(home)) {
+    roomIntroUntil=time+2000;
+    game=depthPatch(game,{roomHintsSeen:[...seen,home]});save({quietFeedback:true});
+  }
+  if(roomSelection&&roomPosition.distanceToSquared(roomSelection.at)>.28**2)roomSelection=null;
+  const near=Object.entries(roomActions)
+    .map(([id,{anchor:[x,,z]}])=>[id,Math.hypot(roomPosition.x-x,roomPosition.z-z)])
+    .sort((a,b)=>a[1]-b[1])[0];
+  const active=roomSelection?.id??(roomThird&&near[1]<=1.5?near[0]:null);
+  const introduction=roomThird&&time<roomIntroUntil;
+  roomActionLayer.toggleAttribute('data-intro',introduction);
   const controls=[...roomActionLayer.children];
-  const points=controls.map(control=>{
+  const points=controls.flatMap(control=>{
     const id=control.dataset.roomAction;
+    control.hidden=!roomThird&&id!=='door';
+    if(control.hidden)return [];
+    const expanded=introduction||id===active;
+    if(control.hasAttribute('data-expanded')!==expanded||!control.hasAttribute('aria-expanded')) {
+      control.toggleAttribute('data-expanded',expanded);
+      control.setAttribute('aria-expanded',String(expanded));
+    }
     projectedLabel.set(...roomActions[id].anchor).project(camera);
     const label=id==='desk'&&!game.story.charged?'충전기 찾기':roomActions[id].label;
-    if(control.textContent!==label)control.textContent=label;
+    if(control.lastElementChild.textContent!==label) {
+      control.lastElementChild.textContent=label;control.setAttribute('aria-label',label);
+    }
     const x=(projectedLabel.x+1)*width/2,y=(1-projectedLabel.y)*height/2;
-    return {control,x,y};
+    return [roomThird?{control,x,y}:{control,x:width*.50,y:height-141}];
   });
   const occupied=[];
   for(const item of points.sort((a,b)=>a.y-b.y)) {
     const half=roomLabelWidths.get(item.control)??item.control.offsetWidth/2;
     const x=T.MathUtils.clamp(item.x,half+8,width-half-8);
-    let y=T.MathUtils.clamp(item.y,158,height-205);
+    let y=T.MathUtils.clamp(item.y,158,height-(roomThird?205:141));
     while(occupied.some(other=>Math.abs(other.x-x)<other.half+half+5&&Math.abs(other.y-y)<45))y+=46;
     occupied.push({x,y,half});
     item.control.style.transform=`translate3d(${Math.round(x-half)}px,${Math.round(y-22)}px,0)`;
@@ -2218,7 +2272,7 @@ function stopSafeTrip() {
   safeTrip=null;
   guideCrossing.visible=false;
   priorNear='';
-  $('#follow-route').textContent='길 따라 가기';
+  routeButton(false);
   $('#follow-speed').hidden=true;
   if(view!=='inside')$('#hint').textContent=statusLine();
 }
@@ -2248,7 +2302,7 @@ function startMapGuidance() {
   if(needsCenter){showGuidanceOptions(selected,[],'center');return;}
   if(!selected) {
     if(panel?.kind!=='map')setPanel({kind:'map'});
-    const first=sheet.querySelector('.map-options button');
+    const first=sheet.querySelector('[data-action="map-places"]');
     first?.focus();
     return;
   }
@@ -2759,6 +2813,13 @@ function tick(t) {
   moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
+  if(roomOpen)moving=walkRoom(delta,elapsed);
+  if(moving!==isMoving) {
+    if(moving)setThoughtDetails(false);
+    thoughtBox.toggleAttribute('data-moving',moving);
+    thoughtToggle.setAttribute('aria-label',moving?'속마음 펼치기':'속마음과 목표');
+  }
+  if(game&&!panel)showMapIntro();
   if(moving){lastInput=t;friendTest?.activity();if(!panel)updateNearbyActions();}
   const occupied=view==='inside' ? null : pedestrianTraffic(delta);
   const walkingOrPushing=!rideType()||rideType()==='bike'&&bikePushing;
@@ -2767,7 +2828,6 @@ function tick(t) {
   if (rideType()==='bus') advanceBus(delta,occupied);
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
-  if(roomOpen)walkRoom(delta,elapsed);
   const scene=tableActive()?(datingScene??=cafeTable()):roomOpen?getPersonalRoom():view==='inside'?sceneFor(place):street;
   if(roomOpen&&scene===roomScene) {
     updateRoomEdit(scene,{shown:panel?.kind==='depth-decor',placing:panel?.placing,cell:roomCell,selected:panel?.selected});
@@ -2884,7 +2944,7 @@ function tick(t) {
     }
   }
   if(!exitTransition.draw(renderer,scene,camera,t,reduced.matches,roomReviewProgress))renderer.render(scene,camera);
-  placeMarkers();roomLabels(scene);
+  placeMarkers();roomLabels(scene,t);
   finishLoadingFrame();
   if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
@@ -2924,20 +2984,26 @@ $('#run').addEventListener('click',toggleRun);
 function setZoom(value,record=false) {
   const next=clampZoom(value);
   if(record&&Math.abs(zoom-next)>.025)zoomChanges++;
-  zoom=next;$('#zoom').textContent=`${Math.round(zoom*100)}%`;
+  zoom=next;$('#zoom span').textContent=`${Math.round(zoom*100)}%`;
   try {localStorage.setItem(cameraKey,String(zoom));}catch { /* Keep the current camera when storage is disabled. */ }
   if(record&&game&&currentLesson(game)?.id==='orbit'&&zoomChanges>zoomLessonStart)tutorialMark('zoomed');
 }
-$('#zoom').textContent=`${Math.round(zoom*100)}%`;
-$('#zoom').addEventListener('click',()=>setZoom(nextZoom(zoom),true));
+$('#zoom span').textContent=`${Math.round(zoom*100)}%`;
+$('#zoom').addEventListener('click',()=>{
+  setZoom(nextZoom(zoom),true);
+  feedback.announce(`시점 ${Math.round(zoom*100)}%`,'story',{hold:1450});
+});
 $('#compass').addEventListener('click',()=>{
   yaw=defaultCameraYaw;shoulder=Math.PI;orbitVelocity=0;angleSnap=true;paintMap();
 });
 $('#exit').addEventListener('click',leave);
 roomActionLayer.addEventListener('click',event=>{
   const control=event.target.closest('[data-room-action]');
-  if(control)useRoomAction(control.dataset.roomAction);
+  if(!control||!roomOpen||panel)return;
+  if(control.hasAttribute('data-expanded'))useRoomAction(control.dataset.roomAction);
+  else roomSelection={id:control.dataset.roomAction,at:roomPosition.clone()};
 });
+$('#walk-info').addEventListener('click',()=>feedback.announce(statusLine(),'story',{hold:1900}));
 $('#phone').addEventListener('click',()=>{
   if(!game?.story.charged)return;
   tutorialMark('phone-open');
@@ -2947,7 +3013,8 @@ $('#quest-log').addEventListener('click',()=>depthAction('log',''));
 coach.addEventListener('click',event=>{
   if(event.target.closest('[data-coach="skip"]'))tutorialMark('skip');
 });
-$('#tracker').addEventListener('click',()=>{
+thoughtToggle.addEventListener('click',()=>setThoughtDetails(thoughtGoal.hidden));
+function openTrackedGoal(){
   if(!game)return;
   if(checkoutDue(game)){showDormCheckout();return;}
   if(game.housingStory.leasePending) {
@@ -2984,10 +3051,10 @@ $('#tracker').addEventListener('click',()=>{
   else if (q.q.giver==='sys'&&game.status[q.q.id]!=='accepted') offer(q.q);
   else if (closeTarget(q.q.id)) interactWith(q.target,q.q.id);
   else {guide='objective';updateGuide();setPanel({kind:'map'});}
-});
+}
 $('#thought-go').addEventListener('click',()=>{
   if(!game||panel||impact)return;
-  const open=()=>$('#tracker').click();
+  const open=openTrackedGoal;
   const lesson=currentLesson(game);
   if(roomOpen&&(!game.story.charged||lesson?.id==='desk')){useRoomAction('desk');return;}
   if(roomOpen&&lesson?.id==='door'){leave(true);return;}
@@ -2996,7 +3063,8 @@ $('#thought-go').addEventListener('click',()=>{
   if(lesson&&!['npc','card'].includes(lesson.id)||checkoutDue(game)||rentalOptionDue(game)||
     seoulUnlocked(game)&&!game.chapterThree){open();return;}
   const first=firstHousingQuest(game);
-  if(first==='dorm'){open();return;}
+  if(first==='dorm'||first==='commute'&&where(byPlace.station,position.x,position.z)<4||
+    game.housingStory.leasePending&&closeTarget('q1')){open();return;}
   if(first==='commute')guide='station';
   else if(game.housingStory.leasePending||lesson?.id==='npc'||lesson?.id==='card')guide='objective';
   else if(diaryEnabled(game)&&!diaryOf(game).playing) {
@@ -3019,6 +3087,9 @@ root.addEventListener('click',event=>{
   if (!button || !game || panel) return;
   const {chapter,value}=button.dataset;
   if (chapter==='enter') enter(value);
+  else if(chapter==='near-actions')setPanel({kind:'near-actions',actions:[...$('#actions').querySelectorAll('button[hidden]')].map(action=>({
+    chapter:action.dataset.chapter,value:action.dataset.value,label:action.textContent,
+  }))});
   else if (chapter==='target') interactWith(value);
   else if(chapter==='diary-scene')playDiaryScene(...value.split(':'));
   else if(chapter==='diary-lens')openDiaryLens(value);
@@ -3253,7 +3324,15 @@ sheet.addEventListener('click',event=>{
     game=questDecision(game,value,name==='accept'?'accepted':'deferred');
     guide='objective';
     save();hud();updateGuide();setPanel(null);
-  } else if (name==='guide') {
+  } else if(name==='near-action'&&panel.kind==='near-actions') {
+    const chosen=panel.actions[Number(value)];
+    if(chosen) {
+      const action=[...$('#actions').querySelectorAll('button[hidden]')].find(item=>
+        item.dataset.chapter===chosen.chapter&&item.dataset.value===chosen.value);
+      setPanel(null);action?.click();
+    }
+  } else if(name==='map-places')setPanel({kind:'map-places',back:{kind:'map'}});
+  else if (name==='guide') {
     guidanceConnection=null;routeCache=null;guide=value;updateGuide();setPanel({kind:'map'});
     if(value==='office')tutorialMark('map');
   }
@@ -3582,7 +3661,7 @@ window.addEventListener('keydown',event=>{
       else if (rack) openScooter(rack.id);
     }
   }
-  else if(id==='escape'&&view==='inside')leave();else return;
+  else if(id==='escape'&&view==='inside')leave(roomOpen);else return;
   event.preventDefault();
 });
 window.addEventListener('keyup',event=>{

@@ -35,7 +35,7 @@ async function enterRoom(housing,place,title) {
   const frame=await invoke('roomFrame');
   assert(frame.rim.every(([x,y])=>Math.abs(x)<1&&Math.abs(y)<1),JSON.stringify(frame));
   assert.equal(await page.locator('#place').textContent(),title);
-  assert.equal(await page.locator('#look span').textContent(),'가까이 보기');
+  assert.equal(await page.locator('#look').getAttribute('aria-label'),'가까이 보기');
   return frame;
 }
 
@@ -49,7 +49,8 @@ try {
   await capture('01-rental-room.png');
   await page.locator('#look').tap();
   await page.waitForFunction(()=>!window.portraitAudit.roomFrame().wide&&document.querySelector('#mode').textContent==='가까운 시점');
-  await page.locator('#room-actions').waitFor({state:'hidden'});
+  await page.locator('#room-actions [data-room-action=door]').waitFor();
+  assert.equal(await page.locator('#room-actions button:visible').count(),1);
   await page.waitForTimeout(380);
   await capture('03-close-face.png');
   await page.locator('#look').tap();
@@ -71,7 +72,7 @@ try {
   await page.locator('#map-button').tap();
   assert.equal(await page.locator('#overlays [data-action=guide][data-value=kusDorm]').textContent(),'호연학사');
   await action('close');
-  await page.locator('#tracker').tap();
+  await page.locator('#thought-go').tap();
   await page.locator('#overlays[data-kind=housing-checkout]').waitFor();
   assert.match(await page.locator('#overlays').textContent(),/생활관 보관 안내 \{확인 필요\}/);
   assert.equal(await page.locator('#actions [data-chapter=depth-room]').count(),1);

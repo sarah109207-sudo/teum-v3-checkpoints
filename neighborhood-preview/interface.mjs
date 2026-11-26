@@ -199,38 +199,47 @@ function rentQuestion(panel) {
   return `${heading}<form class="identity" id="rent-age"><input name="age" type="number" inputmode="numeric" min="1" max="120" step="1" placeholder="나이" aria-labelledby="rent-question-line">${answerButtons}</form>`;
 }
 
+const mapTool=(name,action,path)=>`<button type="button" class="soft icon-control" aria-label="${esc(name)}" title="${esc(name)}" data-action="${action}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`;
+
 function mapPanel(map) {
   const [x,z]=mapPoint(map.position.x,map.position.z);
   const points=[map.routeStart??map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
-  const focus=(map.guide==='kusDorm'?byPlace.kusDorm:null)??campusBuildings.find(item=>item.id===map.guide)??campusBuildings
-    .map(item=>({item,distance:Math.hypot(item.x-map.position.x,item.z-map.position.z)}))
-    .filter(row=>row.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.item;
-  const labelPositions=[focus?.id??'campus','hongikCampus','office','station','underpass'].map(id=>{
-    const place=byPlace[id],[px,pz]=mapPoint(place.x,place.z);
-    const name=id==='station'?'조치원역':place.short;
-    const left=id==='underpass', labelWidth=name.length*16+12;
-    const start=left ? px-labelWidth-7 : px+7;
-    return {name,px,pz,x:start,y:pz-13,w:labelWidth,h:25};
+  const sites=[...new Map([...places,...campusBuildings].map(site=>[site.id,site])).values()];
+  const close=sites.filter(site=>Math.hypot(site.x-map.position.x,site.z-map.position.z)<=15)
+    .sort((a,b)=>Math.hypot(a.x-map.position.x,a.z-map.position.z)-Math.hypot(b.x-map.position.x,b.z-map.position.z))[0];
+  const textSites=[...(map.target?[map.target]:[]),...(close&&(!map.target||Math.hypot(close.x-map.target.x,close.z-map.target.z)>3)?[close]:[])];
+  const labelPositions=textSites.map(site=>{
+    const [px,pz]=mapPoint(site.x,site.z),name=site.label??site.name??site.short,wide=name.length*16+12;
+    return {name,px,pz,x:Math.max(1,Math.min(mapWidth-wide-1,px+8)),y:Math.max(1,Math.min(mapHeight-25,pz-29)),w:wide,h:25};
   });
-  const labels=labelPositions.map(({name,px,pz,x,y,w,h})=>
-    `<g><circle cx="${px}" cy="${pz}" r="4" fill="#59766a" stroke="#fff4e5"/><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#faf0df" stroke="#fffaf2"/><text x="${x+w/2}" y="${pz+5}" text-anchor="middle">${esc(name)}</text></g>`).join('');
+  const labels=labelPositions.map(({name,x,y,w,h})=>
+    `<g class="map-name"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#faf0df" stroke="#fffaf2"/><text x="${x+w/2}" y="${y+17}" text-anchor="middle">${esc(name)}</text></g>`).join('');
+  const dots=sites.map(site=>{
+    const [px,pz]=mapPoint(site.x,site.z);
+    return `<circle class="map-place-dot" cx="${px}" cy="${pz}" r="4" data-action="guide" data-value="${esc(site.id)}"><title>${esc(site.title)}</title></circle>`;
+  }).join('');
   const target=map.target ? (()=>{
     const [tx,tz]=mapPoint(map.target.x,map.target.z);
     return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
   })() : '';
   const title=map.title || (map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title);
   const destination=map.selected&&map.path.length?mapPoint(map.selected.x,map.selected.z):null;
-  const keyPlaces=['campus','newGate','hongikCampus','office','underpass','footbridge','station','stationBack','stop'];
-  const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
-  return `${head('조치원','동네 지도')}${travelFilters(map.layers)}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
+  return `${head('조치원','동네 지도')}<div class="map-tools">${travelFilters(map.layers)}
+    ${mapTool('장소 찾기','map-places','M7 6h12M7 12h12M7 18h12M4 6h.01M4 12h.01M4 18h.01')}
+    ${mapTool('교통 장소 목록','transport-map','M6 4h12v13H6zM6 10h12M8 17v3m8-3v3M9 14h.01m6 0h.01')}</div><div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
     ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#fff9ec" stroke-width="6" stroke-linejoin="round"/><polyline points="${points}" fill="none" stroke="#186285" stroke-width="3.5" stroke-linejoin="round"/>` : ''}
-    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#186285" stroke="#fff9ec" stroke-width="2"/>${destination?`<circle cx="${destination[0]}" cy="${destination[1]}" r="6" fill="#9b3f35" stroke="#fff9ec" stroke-width="2"/>`:''}</svg>${transportPins(map.layers,esc,labelPositions)}</div>
+    ${dots}${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#186285" stroke="#fff9ec" stroke-width="2"/>${destination?`<circle cx="${destination[0]}" cy="${destination[1]}" r="6" fill="#9b3f35" stroke="#fff9ec" stroke-width="2"/>`:''}</svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? map.originTitle?`${esc(map.originTitle)} → ${esc(title)}`:`${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
     ${map.routePending?`<p role="status">${map.routeError?'길 안내를 다시 시도하거나 다른 이동 수단을 고를 수 있어요.':'걷는 길을 불러오는 중이에요.'}</p>`:''}
     ${map.canGuide?footer(button(map.needsCenter?'동네 중심으로 돌아가기':map.ride==='bus'?'하차 후 길 따라 가기':
-      map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기',map.needsCenter?'guide-return-center':'walk-guidance','',true)):''}
-    <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
+      map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기',map.needsCenter?'guide-return-center':'walk-guidance','',true)):''}`;
+}
+
+function mapPlaces(map) {
+  const keyPlaces=['campus','newGate','hongikCampus','office','underpass','footbridge','station','stationBack','stop'];
+  const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
+  return `${head('동네 지도','장소 찾기')}
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
@@ -403,6 +412,8 @@ export function overlayContent(state, panel, map) {
   if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
+  if(kind==='map-places')return mapPlaces(map);
+  if(kind==='near-actions')return `${head('','주변에서 할 일')}<div class="phone-list">${panel.actions.map((item,i)=>button(item.label,'near-action',i)).join('')}</div>`;
   if (kind === 'quest') return questPanel(panel.q);
   if(kind==='counter-ticket')return `${head(panel.title,'번호표',false)}<div class="counter-slip"><b>0127</b><span aria-hidden="true">→</span><strong>2번 창구</strong></div>${footer(button('창구로 가기','ticket-next','',true))}`;
   if(kind==='room-action') {

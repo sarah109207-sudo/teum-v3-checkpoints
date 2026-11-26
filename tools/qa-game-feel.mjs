@@ -18,6 +18,12 @@ const errors=[];
 const key='teum.chapter1.test.v1';
 const rawSave=async()=>readSave(await page.evaluate(key=>localStorage.getItem(key),key));
 const phase=name=>page.locator(`#preview[data-impact="${name}"]`).waitFor();
+async function roomTap(id) {
+  const pin=page.locator(`[data-room-action="${id}"]`);
+  if(await pin.getAttribute('aria-expanded')!=='true')await pin.tap();
+  await pin.locator('span').waitFor();
+  await pin.tap();
+}
 const action=(name,value)=>page.locator(`#overlays [data-action="${name}"]${value?`[data-value="${value}"]`:''}`).first().tap();
 const invoke=(name,...args)=>page.evaluate(({name,args})=>window.portraitAudit[name](...args),{name,args});
 const shot=file=>page.screenshot({path:fileURLToPath(new URL(file,review)),scale:'css'});
@@ -80,16 +86,16 @@ try {
     assert(a.width>=44&&a.height>=44);
     for(const b of rects.slice(i+1))assert(a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top);
   }
-  await page.locator('[data-room-action="papers"]').tap();
+  await roomTap('papers');
   await kind('room-action');
   assert.match(await page.locator('#panel-title').textContent(),/계약서/);
   await action('close');
-  await page.locator('[data-room-action="bed"]').tap();
+  await roomTap('bed');
   await kind('room-action');
   await action('room-rest');
   await withoutPanel();
   await invoke('holdRoomExit',.53);
-  await page.locator('[data-room-action="door"]').tap();
+  await roomTap('door');
   await page.locator('#preview[data-room-transition="blend"]').waitFor();
   await shot('06-room-exit.png');
   await invoke('holdRoomExit',null);
@@ -143,7 +149,7 @@ try {
   assert.match(bankTicket,/0127.*2번 창구/);
   await kind('phone');
   await action('close');
-  await page.locator('[data-room-action="door"]').tap();
+  await roomTap('door');
   await page.locator('#preview[data-view="overhead"]:not([data-room-transition])').waitFor();
   await invoke('impactAt',.45,'severe');
   await page.locator('#street-notice[data-type="crash"]').waitFor();

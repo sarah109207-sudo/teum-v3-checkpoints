@@ -62,7 +62,7 @@ try {
   },{key:saveKey,raw:writeSave(end)});
   const endingRoute=new URL('/play/jochiwon/ending?test=1&from=preview',base).href;
   assert.equal((await ending.goto(endingRoute)).status(),200);
-  await ending.locator('#tracker').tap();
+  await ending.locator('#thought-go').tap();
   await ending.locator('#overlays[data-kind="diary-end"]').waitFor();
   await tap(ending,'share-ending');
   await ending.waitForFunction(()=>window.sharePreview);

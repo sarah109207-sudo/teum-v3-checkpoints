@@ -24,7 +24,7 @@ const panel=kind=>page.locator(`#overlays[data-kind="c3-${kind}"]`);
 const action=(name,value)=>page.locator(`#overlays [data-action="c3-${name}"]${value===undefined?'':`[data-value="${value}"]`}`);
 const tap=(name,value)=>action(name,value).first().tap();
 const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),save);
-const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',uri)),scale:'css',animations:'disabled'});
+const snap=name=>process.env.TEUM_CAPTURE_SEOUL!=='0'&&page.screenshot({path:fileURLToPath(new URL(name+'.png',uri)),scale:'css',animations:'disabled'});
 const heading=text=>page.getByRole('heading',{name:text,exact:true}).waitFor();
 
 async function record(clue) {
@@ -55,7 +55,7 @@ try {
   await page.addInitScript(({save,fixture})=>{if(!localStorage.getItem(save))localStorage.setItem(save,fixture);},{save,fixture});
   await page.goto(new URL('?test=1',app.url).href);
   await page.locator('#app-loading').waitFor({state:'hidden'});
-  await page.locator('#tracker').tap();
+  await page.locator('#thought-go').tap();
   await tap('start');await tap('travel-begin');
   await heading('서울까지 어떻게 갈까?');
   assert.equal(await action('ticket').count(),4);
@@ -68,6 +68,9 @@ try {
   await tap('meet');
   await heading('민지');
   await tap('world');await panel('world').locator('.seoul-minimap svg').waitFor();
+  await panel('world').locator('.seoul-minimap').tap();
+  assert((await panel('map').locator('.seoul-large-map text').count())<=2);
+  await panel('map').getByRole('button',{name:'돌아가기'}).tap();
   await snap('02-sillim');
 
   await openEntry('d9_minji_jeonse');

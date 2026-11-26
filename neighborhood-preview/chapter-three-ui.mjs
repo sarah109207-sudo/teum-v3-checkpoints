@@ -49,17 +49,18 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
   if(panel.kind==='c3-world') {
     const quest=c.selected&&seoulRow(c.selected),action=!c.met?'민지에게 말 걸기':landmarks[site];
     return `<div class="seoul-walk" aria-hidden="true"></div>
-      <div class="seoul-hud"><div><small>${district[c.area]} · ${day}일차</small><h2 id="panel-title">${stations[c.area]} 일대</h2></div>
+      <div class="seoul-hud"><div><h2 id="panel-title">${stations[c.area]} 일대</h2><span aria-hidden="true">·</span><b>${won(state.brain.money.balance)}</b><span aria-hidden="true">·</span><span>체력 ${Math.round(state.depth.energy)}</span></div>
         <button class="seoul-minimap" type="button" aria-label="전체 지도" data-action="c3-map">${maps.small??''}</button></div>
       <p class="seoul-objective">${esc(!c.met?'신림역 5번 출구에서 민지를 만나기':quest?.quest??'미래 일기를 열어 다음 일을 확인하기')}</p>
-      <div class="seoul-world-actions">${!c.met?main(action,'meet'):site?main(action,'site',site):''}${a('3년 뒤 내 폰','phone')}
-      ${c.met?a('전체 지도','map'):''}</div>
-      <span class="seoul-walk-hint">${panel.moving?'길 따라 가는 중':'길을 탭해서 걷기'}</span>`;
+      <div class="seoul-world-actions">${!c.met?main(action,'meet'):site?main(action,'site',site):''}
+        <button type="button" class="control icon-control" data-action="c3-phone" aria-label="3년 뒤 내 폰" title="3년 뒤 내 폰"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17h2"/></svg></button></div>
+      <span class="sr-only">${panel.moving?'길 따라 가는 중':'길을 탭해서 걷기'}</span>`;
   }
   if(panel.kind==='c3-map')return `${title(district[c.area],'서울 동네 지도')}
-    <div class="seoul-large-map">${maps.large??''}</div><div class="seoul-location-list">
-    ${(c.area==='sillim'?['station','villa','room']:['station','office']).map(id=>a(landmarks[id],'guide',id)).join('')}</div>
-    ${note('실제 지도를 바탕으로 줄인 체험 구역')}${footer(a('지하철로 '+city[c.area==='sillim'?'yeouido':'sillim'],'metro'),back())}`;
+    <div class="seoul-large-map">${maps.large??''}</div><details class="map-more seoul-map-places"><summary class="icon-control" aria-label="장소 찾기" title="장소 찾기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6h12M7 12h12M7 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></summary><div class="seoul-location-list">
+    ${(c.area==='sillim'?['station','villa','room']:['station','office']).map(id=>a(landmarks[id],'guide',id)).join('')}</div></details>
+    ${note('실제 지도를 바탕으로 줄인 체험 구역')}${footer(a('지하철로 '+city[c.area==='sillim'?'yeouido':'sillim'],'metro'),
+      '<button type="button" class="soft icon-control" data-action="c3-back" aria-label="돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button>')}`;
   if(panel.kind==='c3-station')return `${title(city[c.area],stations[c.area])}${footer(main('지하철로 '+city[c.area==='sillim'?'yeouido':'sillim'],'metro'),back())}`;
   if(panel.kind==='c3-meet')return `${title('신림역 5번 출구','민지')}${quote(['민지','방이랑 출근길, 엑셀에는 다 적었어.'])}
     ${quote(['민지','근데 보증보험은 뭐부터 알아봐야 해?'])}${footer(main('미래 일기를 열어 보기','phone'),a('동네 걷기','world'))}`;

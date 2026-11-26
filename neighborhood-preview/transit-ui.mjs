@@ -16,8 +16,8 @@ function icon(layer) {
 
 export function travelFilters(selected=allTransitLayers) {
   return `<nav class="transport-filters" aria-label="교통 지도 필터">${allTransitLayers.map(layer=>`
-    <button class="transport-chip" data-layer="${layer}" type="button" data-action="transport-filter" data-value="${layer}" aria-pressed="${selected.includes(layer)}">
-      <i>${icon(layer)}</i>${transitLayers[layer].label}</button>`).join('')}</nav>`;
+    <button class="transport-chip icon-control" data-layer="${layer}" type="button" data-action="transport-filter" data-value="${layer}" aria-pressed="${selected.includes(layer)}"
+      aria-label="${transitLayers[layer].label}" title="${transitLayers[layer].label}"><i>${icon(layer)}</i></button>`).join('')}</nav>`;
 }
 
 export function transportPins(selected,esc,labels) {

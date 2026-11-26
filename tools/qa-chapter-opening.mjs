@@ -89,10 +89,11 @@ try {
   await room.getByText('충전기 찾기',{exact:false}).first().waitFor();
   await housingCapture(room,'01-rental-start.png');
   assert.equal(await room.locator('[data-value=landlord]').count(),0);
-  await room.locator('#exit').tap();
-  await room.locator('#preview[data-room=false][data-place=home]').waitFor();
-  assert.equal(await room.locator('[data-value=landlord]').count(),0);
-  await room.locator('#exit').tap();
+  const door=room.locator('#room-actions [data-room-action=door]');
+  await door.waitFor();
+  if(await door.getAttribute('aria-expanded')!=='true')await door.tap();
+  await door.locator('span').waitFor();
+  await door.tap();
   await room.locator('#preview[data-view=overhead][data-place=street]').waitFor();
   await room.locator('#actions [data-chapter=target][data-value=landlord]').tap();
   await wait(room,'dialogue');
@@ -168,7 +169,8 @@ try {
   const arrival=await saved(station);
   assert.equal(arrival.place,'street');
   assert(Math.hypot(arrival.position[0]-byPlace.station.doorX,arrival.position[1]-byPlace.station.doorZ)<3);
-  await station.getByText('통학비와 막차 확인하기',{exact:true}).waitFor();
+  await station.locator('#tracker').tap();
+  await station.locator('#thought-goal').filter({hasText:'통학비와 막차 확인하기'}).waitFor();
   assert((await saved(station)).story.commuteSeen);
   await station.reload();
   await station.locator('#app-loading').waitFor({state:'hidden'});
@@ -176,7 +178,7 @@ try {
   assert.equal(await station.locator('#overlays[data-kind=housing-cut]').count(),0);
   await station.waitForTimeout(3300);
   await housingCapture(station,'03-commute-start.png');
-  await station.locator('#tracker').tap();
+  await station.locator('#thought-go').tap();
   await station.locator('[data-action=diary-restore][data-value=d1_yuri_deposit]').tap();
   await station.getByText('조치원역 막차를 기다리는데',{exact:false}).waitFor();
   await station.locator('#overlays [data-action=diary-quest][data-value=d1_yuri_deposit]').tap();
@@ -184,16 +186,21 @@ try {
   const commuter=readSave(JSON.stringify(await saved(station)));
   assert(commuter.cards.includes('ieung_pass')&&commuter.cards.includes('kpass')&&!commuter.cards.includes('jeonip'));
   await reloadAt(station,depthPatch(commuter,{day:4}));
-  await station.locator('#actions [data-chapter=housing-late]').tap();
+  const late=station.locator('#actions [data-chapter=housing-late]');
+  if(await late.isVisible())await late.tap();
+  else {
+    await station.locator('[data-chapter=near-actions]').tap();
+    await station.getByRole('button',{name:'늦게 끝난 날',exact:true}).tap();
+  }
   const wallet=(await saved(station)).brain;
   await housingAction(station,'late','taxi');
   assert.equal(JSON.parse(wallet).money.balance-JSON.parse((await saved(station)).brain).money.balance,18000);
   assert.equal((await saved(station)).housingStory.late,'taxi');
-  await station.locator('#tracker').tap();
+  await station.locator('#thought-go').tap();
   await housingAction(station,'move','rent');
   assert.equal((await saved(station)).personal.housing,'월세');
   assert((await saved(station)).housingStory.leasePending);
-  await station.locator('#tracker').tap();
+  await station.locator('#thought-go').tap();
   await station.getByText('새로 온 학생이지?',{exact:false}).waitFor();
   await station.close();
   assert.deepEqual(errors,[]);
