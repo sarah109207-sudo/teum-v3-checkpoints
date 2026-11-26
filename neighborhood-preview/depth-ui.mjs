@@ -10,6 +10,7 @@ import { available, currentLesson, lessons } from './tutorial.mjs';
 import { cardHand } from './card-hand.mjs';
 import { roomTray } from './room-tray.mjs';
 import { daysUntil, deadlineLabel, diaryChapter, diaryEnabled, diaryPage, recommendedDiary, visibleDiary } from './diary-state.mjs';
+import { policyDate } from './policy-clock.mjs';
 
 const apps=[['gaps','틈새','◇'],['work','오늘알바','◫'],['market','이웃장터','⌑'],['news','정책 뉴스','▤'],['chat','단톡방','◎']];
 const label=Object.fromEntries(apps.map(([id,name])=>[id,name]));
@@ -80,8 +81,9 @@ export function depthOverlay(state,panel,ui) {
       body+=row('문화패스 소문 확인',hooks.culture,'investigate','culture',false,['card']);
       body+=row('청년월세 모집 조사',hooks.rentCheck,'investigate','rent',false,['card']);
       if(stageTwo)body+=row('태오의 편의점 알바',hooks.job,'seek-main','',false,['card','future']);
+      const at=policyDate(state);
       body+=['national_scholarship',...schoolCardIds(state.personal)].filter(id=>id!=='kus_special'||depths.hidden.includes('shop')).map(id=>{
-        const card=cardList[id],fresh=cardFreshness(id,card);
+        const card=cardList[id],fresh=cardFreshness(id,card,at);
         return row(card.t,fresh.ended?'올해 끝남':fresh.active?'지금 신청할 수 있어요.':'현실 카드','school-card',id,fresh.active);
       }).join('');
       body+=Object.entries(hiddenQuests).filter(([id,entry])=>entry.condition(depths)||depths.hidden.includes(id)).map(([id,entry])=>

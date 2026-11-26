@@ -1,0 +1,72 @@
+export const saveVersion=2;
+const backupPrefix='TEUM:';
+const maximumSaveLength=2_000_000;
+const chapterTwoPhases=new Set(['opening','job','contract-rumor','contract','contract-friend','payslip','evidence',
+  'payslip-result','commute','accident','mystery','party','vote-result','ending','complete']);
+const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const strings=value=>Array.isArray(value)&&value.every(item=>typeof item==='string');
+const records=value=>Array.isArray(value)&&value.every(record);
+const validOptional=(owner,checks)=>Object.entries(checks).every(([key,valid])=>!Object.hasOwn(owner??{},key)||valid(owner[key]));
+const point=value=>Array.isArray(value)&&value.length===2&&value.every(Number.isFinite);
+const nonnegative=value=>Number.isFinite(value)&&value>=0;
+const positiveDay=value=>Number.isSafeInteger(value)&&value>0&&value<10000;
+const smallInteger=(value,max)=>Number.isInteger(value)&&value>=0&&value<=max;
+
+function validShape(state) {
+  if(!record(state.personal)||!record(state.status)||!point(state.position)||!strings(state.party))return false;
+  if(!validOptional(state.personal,{status:value=>typeof value==='string',school:value=>typeof value==='string',
+    region:value=>typeof value==='string',housing:value=>typeof value==='string'}))return false;
+  if(!validOptional(state,{cards:strings,titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
+    messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
+    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record}))return false;
+  if(!validOptional(state.story,{updates:records}))return false;
+  if(!validOptional(state.rentCheck,{answers:record}))return false;
+  if(!validOptional(state.mobility,{parked:record,transit:record,accidentHistory:records,
+    ride:ride=>ride===null||record(ride)&&['scooter','bike','bus'].includes(ride.type),
+    hospital:value=>value===null||record(value)&&point(value.recovery)}))return false;
+  if(!validOptional(state.depth,{day:positiveDay,room:record,diary:record,acts:strings,internet:strings,
+    mini:strings,hidden:strings,friendDone:strings,failures:strings})||
+    !validOptional(state.depth?.room,{items:items=>records(items)&&items.every(item=>
+      typeof item.id==='string'&&smallInteger(item.cell,14)&&smallInteger(item.rotation,3)),stock:strings}))return false;
+  const diary=state.depth?.diary;
+  if(!validOptional(diary,{rows:record,chapterDays:record,charge:nonnegative,capacity:nonnegative,fragments:Array.isArray,lens:record,messages:records,batteries:strings})||
+      (diary?.capacity!=null&&(diary.capacity<3||diary.capacity>5||diary.charge>diary.capacity)))return false;
+  if(diary?.rows&&Object.values(diary.rows).some(row=>!record(row)||!validOptional(row,{clues:strings})))return false;
+  const second=state.chapterTwo;
+  return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
+    smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),
+    accident:accident=>accident===null||record(accident)&&strings(accident.required)&&strings(accident.picked)})&&
+    (second.phase!=='accident'||second.accident!=null);
+}
+
+export function parseSaveDocument(text) {
+  if(typeof text!=='string'||!text.length||text.length>maximumSaveLength)return null;
+  try {
+    const raw=JSON.parse(text);
+    if(!record(raw))return null;
+    let state=raw;
+    if(raw.version===1) {
+      state={...raw,version:saveVersion,brain:record(raw.brain)?JSON.stringify(raw.brain):raw.brain};
+    }
+    if(state.version!==saveVersion||typeof state.brain!=='string'||!validShape(state))return null;
+    return state;
+  } catch {return null;}
+}
+
+export function backupCode(text) {
+  const bytes=new TextEncoder().encode(text);
+  let binary='';
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return backupPrefix+btoa(binary);
+}
+
+export function backupText(code) {
+  if(typeof code!=='string'||code.length>3*maximumSaveLength)return null;
+  const value=code.trim();
+  if(!value.startsWith(backupPrefix))return value;
+  try {
+    const binary=atob(value.slice(backupPrefix.length).replace(/\s/g,''));
+    const bytes=Uint8Array.from(binary,char=>char.charCodeAt(0));
+    return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+  } catch {return null;}
+}

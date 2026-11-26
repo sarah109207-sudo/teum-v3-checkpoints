@@ -11,12 +11,20 @@ export function cleanFeedback(value) {
     .replace(/(?:\+82[\s.-]?)?0?1[016789][\s.-]?\d{3,4}[\s.-]?\d{4}/g,'[가림]');
 }
 
+function cleanError(message,privateValues) {
+  let text=String(message??'알 수 없는 오류').slice(0,1200);
+  for(const value of privateValues)if(value!=null&&String(value).trim())text=text.replaceAll(String(value),'[가림]');
+  return cleanFeedback(text.replace(/TEUM:[A-Za-z0-9+/=]+/g,'[백업 코드 가림]')
+    .replace(/\b(?:https?|file):\/\/\S+/gi,'[주소 가림]'));
+}
+
 export function createFriendTest(storage,now=Date.now) {
   let saved;
   try {saved=JSON.parse(storage?.getItem(storageKey));} catch { /* Use a fresh local record. */ }
   const data=saved?.v===1?saved:{
     v:1,startedAt:now(),endedAt:null,tutorial:{},quests:{},idle:[],clicks:[],last:null,answers:{},
   };
+  data.errors=Array.isArray(data.errors)?data.errors:[];
   let activityAt=now(),idleNoted=false;
   const persist=()=>{try {storage?.setItem(storageKey,JSON.stringify(data));}catch { /* The current session can still be copied. */ }};
   const activity=()=>{activityAt=now();idleNoted=false;};
@@ -62,6 +70,14 @@ export function createFriendTest(storage,now=Date.now) {
       if(data.endedAt!==null||!['more','source','today'].includes(kind))return;
       data.clicks.push({kind,card,at:now()});persist();
     },
+    error(message,screen,privateValues=[]) {
+      const row={at:now(),screen:screen||data.last?.screen||'앱 시작',message:cleanError(message,privateValues)};
+      const last=data.errors.at(-1);
+      if(last?.screen===row.screen&&last.message===row.message&&row.at-last.at<1000)return;
+      data.errors.push(row);
+      if(data.errors.length>40)data.errors.shift();
+      persist();
+    },
     finish() {
       if(data.endedAt===null){data.endedAt=now();persist();}
     },
@@ -89,6 +105,8 @@ export function friendReport(data) {
     '', '현실 정보 확인',
     ...Object.entries(sourceLabels).map(([kind,label])=>`- ${label} ${data.clicks.filter(row=>row.kind===kind).length}회`),
     ...data.clicks.map(row=>`  ${date(row.at)} · ${sourceLabels[row.kind]}${row.card?' · '+row.card:''}`),
+    '', `자바스크립트 오류 ${(data.errors??[]).length}건`,
+    ...(data.errors??[]).map(row=>`- ${date(row.at)} · ${row.screen} · ${row.message}`),
     '',`다음 일기 열어 보고 싶어? ${moodLabels[data.answers.mood]??'—'}`,
     `제일 재밌었던 순간 ${data.answers.fun||'—'}`,`짜증 났던 순간 ${data.answers.friction||'—'}`,
   ].join('\n');

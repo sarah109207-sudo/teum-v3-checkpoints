@@ -14,6 +14,7 @@ import { transportCards } from './transit-map.mjs';
 import { transitVerdict } from './transit-state.mjs';
 import seoul from './teum-cards-ch3-seoul.json' with {type:'json'};
 import { policyDate } from './policy-clock.mjs';
+import { parseSaveDocument,saveVersion } from './save-format.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
@@ -67,21 +68,26 @@ export function startChapter({ profile, seed, date }) {
   const sample = { ...base, name:personal.name, age:personal.age,school:personal.school, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
   const place=housingPlace(personal);
-  return { version:1, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
+  return { version:saveVersion, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
     story:newStory(),mobility:newMobility(),depth:newDepth(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place, position:spawnAt(place), meters:0 };
 }
 
 export function readSave(text) {
-  const state = JSON.parse(text);
-  if (state?.version !== 1 || !state.personal || !state.status || !Array.isArray(state.position) || !state.position.every(Number.isFinite) || !Array.isArray(state.party)) return null;
-  // Older saves stored the sample age even when the player left the field blank.
-  const ageProvided=state.personal.ageProvided ?? (state.personal.age!==base.age);
-  const acceptedQuests=state.acceptedQuests ?? Object.keys(initial).filter(id=>state.status[id]==='accepted');
-  const position=state.mapVersion===mapVersion ? state.position : spawnAt(state.place);
-  return { ...state, mapVersion, position, personal:normalizeProfile({...state.personal,ageProvided}), status:{...initial,...state.status},
-    acceptedQuests, rentCheck:state.rentCheck ?? newRentCheck(), story:restoreStory(state),mobility:restoreMobility(state.mobility),depth:restoreDepth(state.depth),brain:deserialize(state.brain) };
+  const state=parseSaveDocument(text);
+  if(!state)return null;
+  try {
+    // Version one could store the sample age even when the entry was blank.
+    const ageProvided=state.personal.ageProvided??(state.personal.age!==base.age);
+    const acceptedQuests=state.acceptedQuests??Object.keys(initial).filter(id=>state.status[id]==='accepted');
+    const position=state.mapVersion===mapVersion?state.position:spawnAt(state.place);
+    const rentCheck=newRentCheck();
+    return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,position,
+      personal:normalizeProfile({...state.personal,ageProvided}),status:{...initial,...state.status},acceptedQuests,
+      rentCheck:{...rentCheck,...state.rentCheck},story:restoreStory(state),mobility:restoreMobility(state.mobility),
+      depth:restoreDepth(state.depth),brain:deserialize(state.brain)};
+  } catch {return null;}
 }
-export const writeSave = state => JSON.stringify({ ...state, brain:serialize(state.brain) });
+export const writeSave=state=>JSON.stringify({...state,version:saveVersion,brain:serialize(state.brain)});
 
 export function chapterTwoPreview(date) {
   let state=startChapter({profile:{license:'2종 보통'},seed:6,date});

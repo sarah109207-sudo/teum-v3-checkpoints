@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readSave,startChapter,writeSave } from './chapter.mjs';
+import { activateDiary,diaryOf,restoreDiaryPage } from './diary-state.mjs';
+import { backupCode,backupText,saveVersion } from './save-format.mjs';
+import { createFriendTest,friendReport } from './friend-test.mjs';
+
+function middle() {
+  const state=activateDiary(startChapter({profile:{name:'테스트하나'},seed:7,date:'2026-11-26'}));
+  return restoreDiaryPage({...state,status:{...state.status,q1:'accepted'}},'d1_yuri_deposit');
+}
+
+test('a version-one save migrates once and preserves the accepted quest, diary and balance',()=>{
+  const state=middle(),old=JSON.parse(writeSave(state));
+  old.version=1;
+  old.brain=JSON.parse(old.brain);
+  delete old.acceptedQuests;
+  const upgraded=readSave(JSON.stringify(old));
+  assert.equal(upgraded.version,saveVersion);
+  assert.deepEqual(upgraded.acceptedQuests,['q1']);
+  assert.deepEqual(upgraded.brain.money,state.brain.money);
+  assert.deepEqual(diaryOf(upgraded),diaryOf(state));
+  assert.deepEqual(readSave(writeSave(upgraded)),upgraded);
+});
+
+test('damaged saves and future formats return a recoverable result without throwing',()=>{
+  const text=writeSave(middle());
+  for(const change of [
+    raw=>({...raw,version:999}),raw=>({...raw,position:[0]}),raw=>({...raw,brain:'{"version":1}'}),
+    raw=>({...raw,story:{updates:null}}),raw=>({...raw,depth:{...raw.depth,diary:{charge:9,capacity:3}}}),
+    raw=>({...raw,chapterTwo:{phase:'accident'}}),
+  ])assert.equal(readSave(JSON.stringify(change(JSON.parse(text)))),null);
+  for(const malformed of [null,'','{bad','{}','null',backupText('TEUM:###')])assert.equal(readSave(malformed),null);
+});
+
+test('backup codes round-trip Korean profile text and the full mid-chapter save',()=>{
+  const game=middle(),text=writeSave(game),code=backupCode(text);
+  assert.match(code,/^TEUM:/);
+  assert.equal(backupText(`  ${code.slice(0,40)}\n${code.slice(40)} `),text);
+  assert.deepEqual(readSave(backupText(code)),game);
+});
+
+test('test-mode errors persist with screen and timestamp and redact profile text and backup codes',()=>{
+  const memory=new Map(),storage={getItem:key=>memory.get(key),setItem:(key,value)=>memory.set(key,value)};
+  const now=Date.parse('2026-11-26T14:21:10+09:00');
+  let test=createFriendTest(storage,()=>now);
+  test.error('저장 오류 테스트하나 500000 TEUM:YWJj', '설정',['테스트하나',500000]);
+  test=createFriendTest(storage,()=>now+10);
+  const report=friendReport(test.data);
+  assert.equal(test.data.errors[0].at,now);
+  assert.equal(test.data.errors[0].screen,'설정');
+  assert.match(report,/자바스크립트 오류 1건/);
+  assert.match(report,/설정 · 저장 오류/);
+  assert.doesNotMatch(report,/테스트하나|500000|YWJj/);
+});

@@ -232,7 +232,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button(panel.test?'설정':'캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}`);
@@ -340,11 +340,22 @@ export function overlayContent(state, panel, map) {
   if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity(!!panel.test);
+  if (kind === 'save-recovery') return `${head('기기 저장','저장을 복구할 수 없어요',false)}<div class="transport-picks">
+    ${button('처음부터','save-reset-confirm')}${button('백업 불러오기','save-import','',true)}</div>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}`;
+  if (kind === 'save-import') return `${head('기기 저장','백업 불러오기')}<form id="save-import-form" class="save-import-form" autocomplete="off">
+    <label for="save-backup-code">백업 코드 붙여 넣기</label><textarea id="save-backup-code" name="backup" rows="5" spellcheck="false" required></textarea>
+    ${state?'<p>이 기기의 현재 진행 기록을 백업에 있는 기록으로 바꿔요.</p>':''}
+    <p class="save-import-error" role="alert" hidden></p><button type="submit" class="primary">불러오기</button></form>`;
+  if (kind === 'save-reset') return `${head('기기 저장','처음부터 다시 시작할까요?')}<p>이 기기에 저장된 이번 게임의 진행 기록이 지워져요.</p>
+    ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('취소','close'),button('처음부터 다시','save-reset-confirm','',true))}`;
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
-  if (kind === 'player-settings') return `${head('내 폰','캐릭터 설정')}<div class="transport-picks">
+  if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
     ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
     ${button('외모 꾸미기','edit-preset')}${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}
-    ${panel.test?button('테스트 끝내기','friend-end'):''}</div>`;
+    ${button('저장 백업 코드 복사','save-copy')}${button('붙여 넣어 불러오기','save-import')}${button('처음부터 다시','save-reset')}
+    ${panel.test?button('테스트 끝내기','friend-end'):''}</div>
+    <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small><p class="friend-copy-status" role="status" hidden></p>
+    <textarea class="friend-copy-text" aria-label="저장 백업 코드" readonly hidden></textarea>`;
   if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);

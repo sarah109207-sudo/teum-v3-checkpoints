@@ -51,6 +51,7 @@ import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
 import { drawWalkingGrid,walkingGridLegend } from './walking-grid-debug.mjs';
 import { policyDate } from './policy-clock.mjs';
+import { backupCode,backupText } from './save-format.mjs';
 import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -148,6 +149,7 @@ const siren=distantSiren();
 const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
 let game, renderer, player, busTrip, pendingMount, busYielding=false;
+let needsSaveRecovery=false;
 let running=false,runDistance=0,bikePushing=false;
 let safeTrip=null, scooterPushing=false, safeThisFrame=false, guidanceTime=0, crossingOffer=[], guidanceConnection=null, blockedCrossings=new Set();
 const transitLayerKey='teum.transit.filters';
@@ -234,8 +236,15 @@ function addPlayer(profile) {
 
 try {
   const raw=localStorage.getItem(key);
-  if (raw) game=readSave(raw);
-} catch { /* Unreadable or disabled storage can start a new session. */ }
+  if(raw!==null) {
+    game=readSave(raw);
+    needsSaveRecovery=!game;
+    if(game) {
+      const normalized=writeSave(game);
+      if(normalized!==raw)try {localStorage.setItem(key,normalized);}catch { /* Continue from the loaded state. */ }
+    }
+  }
+} catch { /* Storage can be disabled. */ }
 if (game) {
   initializePatrols();
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
@@ -246,7 +255,7 @@ if (game) {
   meters=Number(game.meters)||0;
   if (game.mobility.ride?.type==='bus') setBusTrip(game.mobility.ride);
 }
-else if(previewChapterTwo) {
+else if(previewChapterTwo&&!needsSaveRecovery) {
   game=chapterTwoPreview(today());
   place=game.place;
   position.set(game.position[0],0,game.position[1]);
@@ -333,15 +342,20 @@ const screenLabels={
   'diary-rewrite':'나비효과','diary-lens':'미래 렌즈','depth-log':'퀘스트 목록','depth-day':'하루 일정',
   'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'카드 내밀기','depth-papers':'서류 고르기',
   'c2-accident':'사고 카드 고르기','c2-ending':'2장 엔딩',finances:'나 확인하기',preset:'외모 꾸미기',
+  'save-recovery':'저장 복구','save-import':'백업 불러오기','save-reset':'처음부터 다시','player-settings':'설정',
 };
 const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
   bank:'은행',gallery:'사진첩',lens:'미래 렌즈',memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
-function recordScreen() {
-  if(!friendTest||['friend-survey','friend-settings','ending-share','player-settings'].includes(panel?.kind))return;
-  const area=byPlace[place]?.title??(game?districtOf(position.x,position.z):'시작');
+function currentScreen() {
   let screen=!panel?roomOpen?'내 방':view==='inside'?'건물 안':'동네':screenLabels[panel.kind]??(panel.kind.startsWith('c2-')?'2장 사건':'게임 창');
   if(panel?.kind==='phone')screen+=' · '+(phoneLabels[panel.section??panel.tab]??'홈');
   if(panel?.kind==='card')screen+=' · '+(cardsFor(game)[panel.id]?.t??'상세');
+  return screen;
+}
+function recordScreen() {
+  if(!friendTest||['friend-survey','friend-settings','ending-share','player-settings'].includes(panel?.kind))return;
+  const area=byPlace[place]?.title??(game?districtOf(position.x,position.z):'시작');
+  const screen=currentScreen();
   friendTest.screen(screen,area);
 }
 
@@ -2487,6 +2501,10 @@ sheet.addEventListener('click',event=>{
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
   if (name==='close') closePanel();
+  else if(name==='save-copy'&&game)copyIntoPanel(backupCode(writeSave(game)),'저장 백업 코드를 복사했어요.');
+  else if(name==='save-import')setPanel({kind:'save-import',back:panel});
+  else if(name==='save-reset')setPanel({kind:'save-reset',back:panel});
+  else if(name==='save-reset-confirm'&&['save-reset','save-recovery'].includes(panel.kind))resetSave();
   else if(name.startsWith('depth-'))depthAction(name.slice(6),value);
   else if(name.startsWith('campus-'))campusAction(name.slice(7),value);
   else if(name==='c2-leave-wage'&&diaryEnabled(game))setPanel({kind:'phone',tab:'future',section:'diary'});
@@ -2682,6 +2700,7 @@ sheet.addEventListener('click',event=>{
     setPanel({kind:'card',id:'pm',back:{kind:'scooter',id:panel.id}});
   }
   else if (name==='view-card') {
+    if(!game?.cards.includes(value)||!cardsFor(game)[value])return;
     if (value!==quests.rent.card) setPanel({kind:'card',id:value});
     else if (game.rentCheck.noticeRead) continueRentCheck();
     else showRentRumor();
@@ -2700,6 +2719,9 @@ sheet.addEventListener('input',event=>{
   else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
 });
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='save-import-form') {
+    event.preventDefault();loadBackup(event.target);return;
+  }
   if(event.target.id==='friend-survey'&&friendTest) {
     event.preventDefault();
     friendTest.answer(Object.fromEntries(new FormData(event.target)));
@@ -2743,6 +2765,34 @@ sheet.addEventListener('submit',event=>{
 function chooseProjectedLook() {
   playerLook='projection';
   try {localStorage.setItem(playerLookKey,playerLook);} catch { /* Use the selected look until this tab closes. */ }
+}
+
+function loadBackup(form) {
+  const imported=readSave(backupText(form.elements.backup.value));
+  const error=form.querySelector('.save-import-error');
+  if(!imported) {
+    error.hidden=false;error.textContent='백업 코드를 읽을 수 없어요. 코드 전체를 확인해 주세요.';return;
+  }
+  try {localStorage.setItem(key,writeSave(imported));}
+  catch {error.hidden=false;error.textContent='이 기기에 저장할 수 없어요.';return;}
+  location.reload();
+}
+
+function resetSave() {
+  try {localStorage.removeItem(key);}
+  catch {setPanel({...panel,message:'이 기기의 저장 공간을 열 수 없어요.'});return;}
+  if(previewChapterTwo) {
+    const next=new URL(location.href);next.searchParams.delete('preview');location.replace(next.href);
+    return;
+  }
+  setPanel(null);
+  game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
+  roomOpen=false;roomThird=false;roomTarget=null;roomNear='';
+  pendingLevel=false;pendingDiaryRewrite='';busTrip=null;impact=null;running=false;meters=0;
+  walkPath=[];guide='';routeCache=null;guidanceConnection=null;priorNear='';angleSnap=true;
+  position.set(byPlace.home.doorX,0,byPlace.home.doorZ);
+  addPlayer(defaultProfile());sceneFor('home');hud();updateGuide();
+  setPanel({kind:'identity'});
 }
 
 function friendShareUrl() {
@@ -2892,6 +2942,13 @@ window.addEventListener('keyup',event=>keyboard.delete(event.key.toLowerCase()))
 window.addEventListener('blur',()=>keyboard.clear());window.addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',()=>{fpsOrigin=0;fpsFrames=0;});
 if(friendTest) {
+  const reportError=message=>{
+    const profile=game?.personal, amounts=[profile?.monthlyIncome,profile?.assets].filter(Number.isFinite);
+    const privateValues=[profile?.name,...amounts,...amounts.map(value=>value.toLocaleString('ko-KR'))];
+    friendTest.error(message,currentScreen(),privateValues);
+  };
+  window.addEventListener('error',event=>{if(event.message)reportError(event.error?.message??event.message);});
+  window.addEventListener('unhandledrejection',event=>reportError(event.reason?.message??event.reason));
   for(const type of ['pointerdown','keydown','wheel','scroll'])root.addEventListener(type,friendTest.activity,{capture:true,passive:true});
   document.addEventListener('visibilitychange',friendTest.activity);
   setInterval(()=>{if(!document.hidden){recordScreen();friendTest.checkIdle();}},1000);
@@ -2962,20 +3019,18 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   street:()=>chapterFlow.openStreet(),
   panel:setPanel,
 };
-if (renderer) {
-  resize();requestAnimationFrame(tick);
-  if (!game) setPanel({kind:'identity'});
-  else {
-    if(!depthOf(game).morning){stampMorning();save();}
-    if(view!=='inside')showMapIntro();
-    if(depthOf(game).deathPending)setPanel({kind:'depth-death'});
-    else if(game.mobility.hospital) setPanel({kind:'hospital'});
-    else if(game.mobility.incident) setPanel({kind:'incident'});
-    else if(game.mobility.notice) setPanel({kind:'patrol'});
-    else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.openingSeen) showOpening();
-    else if(view==='inside'&&place===housingPlace(game.personal)&&['desk','phone','door'].includes(currentLesson(game)?.id))enterPersonalRoom();
-    else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.charged) setPanel({kind:'charger'});
-    else if(game.story.chapter2&&chapterFlow.start()) { /* Opening and committed chapter screens resume here. */ }
-    else if(!diaryEnabled(game)&&!cleared(game)&&!rideType()&&currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
-  }
+if(renderer){resize();requestAnimationFrame(tick);}
+if(!game)setPanel(needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
+else if(renderer) {
+  if(!depthOf(game).morning){stampMorning();save();}
+  if(view!=='inside')showMapIntro();
+  if(depthOf(game).deathPending)setPanel({kind:'depth-death'});
+  else if(game.mobility.hospital)setPanel({kind:'hospital'});
+  else if(game.mobility.incident)setPanel({kind:'incident'});
+  else if(game.mobility.notice)setPanel({kind:'patrol'});
+  else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.openingSeen)showOpening();
+  else if(view==='inside'&&place===housingPlace(game.personal)&&['desk','phone','door'].includes(currentLesson(game)?.id))enterPersonalRoom();
+  else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.charged)setPanel({kind:'charger'});
+  else if(game.story.chapter2&&chapterFlow.start()) { /* Opening and committed chapter screens resume here. */ }
+  else if(!diaryEnabled(game)&&!cleared(game)&&!rideType()&&currentQuest(game)?.giver==='sys'&&game.status[currentQuest(game).id]==='found')offer(currentQuest(game));
 }
