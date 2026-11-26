@@ -211,13 +211,14 @@ function mapPanel(map) {
     return `<circle cx="${tx}" cy="${tz}" r="8" fill="#914f3e" stroke="#fff4df" stroke-width="2"/><text x="${tx}" y="${tz+4}" text-anchor="middle" class="map-alert">${map.target.mark}</text>`;
   })() : '';
   const title=map.title || (map.guide==='objective'?'퀘스트 목적지':byPlace[map.guide]?.title);
+  const destination=map.selected&&map.path.length?mapPoint(map.selected.x,map.selected.z):null;
   const keyPlaces=['campus','newGate','hongikCampus','office','underpass','footbridge','station','stationBack','stop'];
   const placeButton=id=>button(byPlace[id].title,'guide',id,map.guide===id);
   return `${head('조치원','동네 지도')}${travelFilters(map.layers)}<div class="map-shell"><svg viewBox="0 0 ${mapWidth} ${mapHeight}" role="img" aria-label="OSM 도로와 건물, 조치원 철도, 퀘스트와 내 위치"><rect width="100%" height="100%" fill="#ebdfcc"/>${svgBase}
-    ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#315e56" stroke-width="2.8" stroke-dasharray="4 3"/>` : ''}
-    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#4c746a" stroke="#fff9ec" stroke-width="2"/></svg>${transportPins(map.layers,esc,labelPositions)}</div>
+    ${map.path.length ? `<polyline points="${points}" fill="none" stroke="#fff9ec" stroke-width="6" stroke-linejoin="round"/><polyline points="${points}" fill="none" stroke="#186285" stroke-width="3.5" stroke-linejoin="round"/>` : ''}
+    ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#186285" stroke="#fff9ec" stroke-width="2"/>${destination?`<circle cx="${destination[0]}" cy="${destination[1]}" r="6" fill="#9b3f35" stroke="#fff9ec" stroke-width="2"/>`:''}</svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
-    <div class="map-status">${title ? `${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
+    <div class="map-status">${title ? map.originTitle?`${esc(map.originTitle)} → ${esc(title)}`:`${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
     ${map.selected&&(map.walkEnabled||map.exitAndWalk) ? footer(button(map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기','walk-guidance','',true)) : ''}
     <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>

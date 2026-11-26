@@ -43,7 +43,7 @@ export function streetAt(x,z) {
     const {way,a,b,r}=entry;
     const d=distance(p,onSegment(p,a,b).point);
     if (d>r) continue;
-    const near={way,d,r};
+    const near={way,d,r,a,b};
     if (way.surface==='crossing') {
       if (!crossing||d<crossing.d) crossing=near;
     } else if (way.surface==='cycle'||way.surface==='edge-cycle') {
@@ -62,11 +62,13 @@ export function streetAt(x,z) {
   const ride=!!(dedicatedCycle ? cycle.way.ride : protectedFoot ? false : road?.way.ride||crossing?.way.ride);
   const sidewalk=!!(protectedFoot&&!dedicatedCycle || (crossing&&!road&&!crossing.way.ride) || (dedicatedCycle&&!cycle.way.ride&&cycle.way.walk));
   const carriageway=!!(road&&!protectedFoot&&!dedicatedCycle);
-  const onCrossing=!!(crossing?.way.walk||crossingsAt(x,z,road?.way.grade??0).length);
+  const crossingAreas=crossingsAt(x,z,road?.way.grade??0);
+  const onCrossing=!!(crossing?.way.walk||crossingAreas.length);
   const pedestrian=!!(onCrossing||walkway||dedicatedCycle&&cycle.way.walk);
   return {pedestrian,carriageway,ride,sidewalk,simulatedFoot:!!(protectedFoot&&foot.way.simulated),
     type:onCrossing ? 'crossing' : dedicatedCycle ? 'cycle' : protectedFoot ? 'sidewalk' : carriageway ? 'road' : 'outside',
-    roadGrade:road?.way.grade??0,roadKind:road?.way.kind};
+    roadGrade:road?.way.grade??0,roadKind:road?.way.kind,road,
+    mappedCrossing:crossingAreas.find(item=>!item.simulated)?.id??null};
 }
 
 export const clearWalking=(x,z)=>!terrainObstacle(x,z);

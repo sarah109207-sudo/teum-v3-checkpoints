@@ -4,6 +4,8 @@ import { crossings } from './crossings.mjs';
 import { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, safeGuidancePlan, safeGuidanceRoute } from './safe-guidance.mjs';
 import { byPlace } from './town.mjs';
 import { streetAt } from './street-access.mjs';
+import { terrainObstacle } from './terrain.mjs';
+import { walkLine } from './walking-grid-map.mjs';
 
 const point=({x,z})=>[x,z];
 const origin=doorApproach(byPlace.home), campus=doorApproach(byPlace.campus);
@@ -17,7 +19,7 @@ test('automatic walking goes from the apartment to campus without cutting across
   let from=origin;
   for(const next of route) {
     assert.equal(next.motion,'foot');
-    assert(guidanceLeg(point(from),point(next),'foot',streetAt(from.x,from.z).roadGrade));
+    assert(Number.isFinite(walkLine(point(from),point(next),{crossing:next.crossing})));
     from=next;
   }
 });
@@ -40,13 +42,14 @@ test('walking from the grass beside the tracks joins the network without telepor
   assert.deepEqual(point(safeGuidanceRoute(campus,office).at(-1)),point(office));
 });
 
-test('an interrupted network still offers a walk to a reachable point',()=>{
-  const from={x:54.58,z:-144.82};
-  const {complete,path}=safeGuidancePlan(from,office);
+test('a blocked destination still offers a walk to a reachable point',()=>{
+  const from=doorApproach(byPlace.office),wall={x:byPlace.office.x,z:byPlace.office.z};
+  assert.equal(terrainObstacle(wall.x,wall.z),'wall');
+  const {complete,path}=safeGuidancePlan(from,wall);
   assert(!complete);
   assert(path.length>1);
   const last=path.at(-1);
-  assert(Math.hypot(last.x-office.x,last.z-office.z)<Math.hypot(from.x-office.x,from.z-office.z));
+  assert(Math.hypot(last.x-wall.x,last.z-wall.z)<Math.hypot(from.x-wall.x,from.z-wall.z));
 });
 
 test('both automatic ride modes push where the route uses a crosswalk',()=>{

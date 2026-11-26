@@ -183,7 +183,7 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   let actor=createClayPlayer(root,profile),disposed=false;
   root.userData.modelMode='existing';
   const projected=mode==='projection'&&assets.projection;
-  const load=projected?createProjectedPlayer(new T.Group(),assets.projection):assets.model?loadPlayerModel(assets.model):null;
+  const load=projected?createProjectedPlayer(new T.Group(),assets.projection,{volume:1.6}):assets.model?loadPlayerModel(assets.model):null;
   const ready=load ? load.then(imported=>{
       if(disposed){imported.dispose();return;}
       actor.dispose();actor=imported;root.add(actor.root);

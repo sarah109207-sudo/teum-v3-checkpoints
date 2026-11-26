@@ -70,7 +70,7 @@ function binding(id,y) {
   return ['leg'+side,'knee'+side,smooth(y,964,1110)];
 }
 
-function shell(part,manifest,ids,hasRear) {
+function shell(part,manifest,ids,hasRear,volume) {
   const {id,bands,maps}=part;
   const position=[], uv=[], paint=[], skinIndex=[], skinWeight=[], front=[], back=[];
   const [atlasWidth,atlasHeight]=manifest.atlas;
@@ -82,7 +82,7 @@ function shell(part,manifest,ids,hasRear) {
     const [a,b,weight]=binding(id,y);
     skinIndex.push(ids[a],ids[b],0,0);
     skinWeight.push(1-weight,weight,0,0);
-    paint.push(side?0:.90*towardFront**.31);
+    paint.push(side?0:.90*towardFront**(volume===1?.31:.58));
   }
   for(const [y,left,right,...insets] of bands) {
     for(let side=0;side<2;side++) {
@@ -96,7 +96,7 @@ function shell(part,manifest,ids,hasRear) {
         const [middle,bulge,rear]=depth(id,y,right-left,inset);
         const offset=side ? -rear : Math.max(-72,bulge);
         const round=Math.sin(angle);
-        point(x,y,middle+offset*round**(id==='face'&&!side?.42:.92)*cap,side,round);
+        point(x,y,middle+offset*volume*round**(id==='face'&&!side?.42:volume===1?.92:.80)*cap,side,round);
       }
     }
   }
@@ -159,13 +159,13 @@ function projectionAssets(spec) {
   return cachedAssets;
 }
 
-export async function createProjectedPlayer(parent,spec) {
+export async function createProjectedPlayer(parent,spec,{volume=1}={}) {
   const materials=await projectionAssets(spec);
   const root=group(parent), pose=group(root);
   root.name='ProjectedPlayer';
   const rig=makeRig(pose);
   const meshes=spec.parts.map(part=>{
-    const mesh=new T.SkinnedMesh(shell(part,spec,rig.ids,!!spec.rear),materials);
+    const mesh=new T.SkinnedMesh(shell(part,spec,rig.ids,!!spec.rear,part.id==='face'?1:volume),materials);
     mesh.name=part.id;
     mesh.castShadow=true;
     mesh.frustumCulled=false;

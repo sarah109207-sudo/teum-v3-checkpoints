@@ -654,6 +654,11 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .help-grid div { padding:8px; border-bottom:1px solid #d7c9b6; }
 .help-grid dt { font-weight:800; }
 .help-grid dd { margin:2px 0; }
+.grid-debug-map { display:block; width:100%; aspect-ratio:420/500; height:auto; border:1px solid #d3c8b9; border-radius:10px; }
+.grid-debug-route { font-weight:700; font-size:14px; }
+.grid-debug-legend { display:flex; flex-wrap:wrap; gap:7px 12px; margin-top:9px; font-size:13px; }
+.grid-debug-legend span { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.grid-debug-legend i { width:11px; height:11px; border-radius:3px; background:var(--swatch); border:1px solid #443d332b; }
 @keyframes phone-power-off { from { background:#8aaeb8; } to { background:#04080c; } }
 @media(prefers-reduced-motion:reduce) {.depth-phone-out {animation:none} }
 @media(prefers-reduced-motion:reduce){.cut-art,.cut-notices .future-notice,.cut-memo p,.battery-out,.glitch-before,.glitch-after{animation:none!important}.glitch-before{display:none}}

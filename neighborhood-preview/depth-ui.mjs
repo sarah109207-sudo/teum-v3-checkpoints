@@ -132,7 +132,11 @@ export function depthOverlay(state,panel,ui) {
   if(panel.kind==='depth-finishing')return `${head('2장 · 종강','마지막 기록을 남길까?')}${footer(action('찬반 이야기 듣기','seek-main'),action('2장 마무리','skip-vote','',true))}`;
   if(panel.kind==='depth-developer')return `${head('설정','개발자 메뉴')}<div class="depth-quest-list">
     <button type="button" class="soft developer-option" data-action="toggle-fps" aria-pressed="${!!panel.fpsEnabled}">FPS 표시 ${panel.fpsEnabled?'켜짐':'꺼짐'}</button>
-    ${action('차도 사고 확률표','risk')}</div>`;
+    ${action('차도 사고 확률표','risk')}${action('보행 격자와 경로 보기','grid-debug')}</div>`;
+  if(panel.kind==='depth-grid-debug')return `${head('개발자 메뉴','보행 격자와 경로')}
+    <p class="grid-debug-route">${esc(panel.routeTitle)} · ${panel.complete?'도착 경로':'일부 구간'} · 격자 2m</p>
+    <canvas class="grid-debug-map" width="420" height="500" role="img" aria-label="보행 격자와 출발점부터 목적지까지 계산된 경로"></canvas>
+    <div class="grid-debug-legend">${panel.legend.map(([label,color])=>`<span><i style="--swatch:${color}"></i>${esc(label)}</span>`).join('')}</div>`;
   if(panel.kind==='depth-risk')return `${head('개발 기록 · 게임 확률','차도 사고 확률')}
     <table class="depth-risk-table"><thead><tr><th>노출</th><th>이전 0.8초 재추첨</th><th>새 노출당</th></tr></thead><tbody>${roadRiskRows.map(row=>`<tr>${row.map(item=>`<td>${item}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p>대부분은 급정거·경적. 충돌 뒤 경상·중상·드문 최악 결과로 나뉘어요.</p>

@@ -20,6 +20,6 @@
 
 `signals.json`은 같은 OSM 원본에서 신호 태그가 있는 지점을 가져온다. 안내 중 신호 주기는 게임 시간 기준이다. 압축 지도에서 보행로가 끊긴 곳의 게임용 연결 구간은 보행 안내에 쓰인다.
 
-`rail-crossing-approaches.json`은 OSM의 철길과 길이 공유하는 `railway=level_crossing/crossing` 지점의 통과 구간이다. `walking-network.json`은 같은 지도에서 인도·보행로·차도 가장자리와 연결 가능한 횡단 구간을 미리 계산한 안내용 데이터다. 저장소 루트에서 `node tools/build-guidance-network.mjs`로 다시 생성한다.
+`rail-crossing-approaches.json`은 OSM의 철길과 길이 공유하는 `railway=level_crossing/crossing` 지점의 통과 구간이다. `walking-grid.json`은 같은 지도와 충돌 윤곽을 실제 거리 2m 격자로 변환한 값이다. 저장소 루트에서 `node tools/build-walking-grid.mjs`로 다시 생성한다.
 
-압축된 게임 길의 연결용 횡단 구간에는 안내 중에만 민트색 표식이 나타난다. 상시 표시되는 횡단보도 줄무늬는 OSM 횡단 점을 따른다.
+보행 자동 이동은 OSM 횡단 지점을 사용한다. 같은 도로에 실제 거리 100m 이내의 횡단 지점이 없는 구간에는 차도를 가로지르는 짧은 연결을 허용한다. 상시 표시되는 횡단보도 줄무늬는 OSM 횡단 점을 따른다.

@@ -49,6 +49,7 @@ import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
+import { drawWalkingGrid,walkingGridLegend } from './walking-grid-debug.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -505,8 +506,9 @@ function mapState(refresh=false) {
       mode==='bus'?{path:[],complete:false}:safeGuidancePlan(origin,selected,eligible?mode:'walk');
     routeCache={...selected,fromX:origin.x,fromZ:origin.z,plan,mode,eligible};
   }
-  return {position,guide,target,selected,title:lead?.label??transit?.label,walkEnabled:view!=='inside'&&rideType()!=='bus',
-    exitAndWalk:!!game&&view==='inside'&&(!roomOpen||['diary','lens'].includes(kind)),
+  return {position:origin,guide,target,selected,title:lead?.label??transit?.label,originTitle:view==='inside'?byPlace[place]?.title:null,
+    walkEnabled:view!=='inside'&&rideType()!=='bus',
+    exitAndWalk:!!game&&view==='inside',
     layers:shownTransit,ride:mode,eligible,plan:selected?routeCache.plan:null,path:selected?routeCache.plan.path:[]};
 }
 
@@ -642,6 +644,7 @@ function updateGuide() {
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
 
 function statusLine() {
+  if(safeTrip?.waiting&&safeTrip.crossing<0)return '안전 경로로 가는 중 · 좌우 살피기';
   if(safeTrip?.waiting)return '안전 경로로 가는 중 · 횡단 대기';
   if(safeTrip?.path[0]?.joining)return '안전 경로로 가는 중 · 보행로에 합류';
   if(safeTrip)return '안전 경로로 가는 중';
@@ -672,7 +675,7 @@ function hud() {
   $('#look span').textContent=roomOpen?'방 시점':'둘러보기';
   $('#phone').hidden=!game?.story.charged;
   $('#friend-shortcut').hidden=!friendTest||!game||game.story.charged;
-  $('#map-button').hidden=roomOpen||!!lesson&&['desk','phone','door'].includes(lesson.id);
+  $('#map-button').hidden=!!lesson&&['desk','phone','door'].includes(lesson.id);
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
   $('#exit').hidden=!indoor;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
   const run=$('#run');
@@ -1075,6 +1078,7 @@ function setPanel(next) {
   sheet.dataset.kind=panel?.kind||'';
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook,test:friendTest?.data},mapState())}</section>` : '';
+  if(panel?.kind==='depth-grid-debug')drawWalkingGrid(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path);
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
@@ -1647,6 +1651,15 @@ function depthQuestAction(action,value) {
       game=acknowledgeMini(game,value);save();setPanel({...panel});break;
     case 'developer':body('developer',{back:panel});break;
     case 'risk':if(panel?.kind==='depth-developer')body('risk',{back:panel});break;
+    case 'grid-debug': {
+      if(panel?.kind!=='depth-developer')break;
+      const map=mapState(),target=map.selected??approaches.office;
+      const origin=view==='inside'?approaches[place]??position:position;
+      const {complete,path}=safeGuidancePlan(origin,target);
+      body('grid-debug',{back:panel,target,origin:{x:origin.x,z:origin.z},path,complete,legend:walkingGridLegend,
+        routeTitle:map.title??byPlace[map.guide]?.title??byPlace.office.title});
+      break;
+    }
     case 'rewind':rewindMorning();break;
     case 'log':body('log',{tab:'main',back:panel});tutorialMark('log');break;
     case 'log-tab':body('log',{tab:value,back:panel?.back});break;
@@ -1941,6 +1954,15 @@ function safeWaypoint() {
     hud();
   }
   if(session.waiting) {
+    if(session.crossing<0) {
+      const elapsed=guidanceTime-session.crossingAt;
+      const forward=Math.atan2(next.x-position.x,next.z-position.z);
+      if(elapsed<1.05) {
+        player.root.rotation.y=forward+(reduced.matches?0:Math.sin(elapsed/1.05*Math.PI*2)*.70);
+        return null;
+      }
+      player.root.rotation.y=forward;
+    }
     if(crossingWait(session.crossing,guidanceTime,session.crossingAt)||blockedCrossings.has(session.crossing))return null;
     session.waiting=false;hud();
   }
