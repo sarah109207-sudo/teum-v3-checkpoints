@@ -3,9 +3,11 @@ import test from 'node:test';
 import { crossings } from './crossings.mjs';
 import { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, safeGuidancePlan, safeGuidanceRoute } from './safe-guidance.mjs';
 import { byPlace } from './town.mjs';
+import { osm, worldBounds } from './osm-navigation.mjs';
 import { streetAt } from './street-access.mjs';
 import { terrainObstacle } from './terrain.mjs';
 import { walkLine } from './walking-grid-map.mjs';
+import { walkingOrigin } from './walking-grid.mjs';
 
 const point=({x,z})=>[x,z];
 const origin=doorApproach(byPlace.home), campus=doorApproach(byPlace.campus);
@@ -27,6 +29,7 @@ test('automatic walking goes from the apartment to campus without cutting across
 test('walking from the grass beside the tracks joins the network without teleporting',()=>{
   const grass={x:82.41,z:167.6};
   assert.equal(streetAt(grass.x,grass.z).type,'outside');
+  assert.deepEqual(walkingOrigin(grass),{point:grass,snapped:false});
   const {complete,path}=safeGuidancePlan(grass,office);
   assert(complete);
   assert(path[0].joining);
@@ -40,6 +43,23 @@ test('walking from the grass beside the tracks joins the network without telepor
   }
   assert.deepEqual(point(path.at(-1)),point(office));
   assert.deepEqual(point(safeGuidanceRoute(campus,office).at(-1)),point(office));
+});
+
+test('blocked and just-outside starts snap onto a walkable cell within 50 OSM meters',()=>{
+  const wall={x:byPlace.office.x,z:byPlace.office.z};
+  const outside={x:worldBounds.right+2*osm.scale,z:(worldBounds.back+worldBounds.front)/2};
+  for(const start of [wall,outside]) {
+    const resolved=walkingOrigin(start);
+    assert(resolved?.snapped);
+    assert(!terrainObstacle(resolved.point.x,resolved.point.z));
+    assert(Math.hypot(resolved.point.x-start.x,resolved.point.z-start.z)<=50*osm.scale);
+    const plan=safeGuidancePlan(start,office);
+    assert(plan.complete);
+    assert.deepEqual(plan.start,resolved.point);
+  }
+  const far={...outside,x:worldBounds.right+51*osm.scale};
+  assert.equal(walkingOrigin(far),null);
+  assert.deepEqual(safeGuidancePlan(far,office),{complete:false,path:[],needsCenter:true});
 });
 
 test('a blocked destination still offers a walk to a reachable point',()=>{

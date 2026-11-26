@@ -3,11 +3,12 @@ export { requestWalkingData,walkingData } from './walking-grid-data.mjs';
 import { distance,localGroundPath } from './osm-navigation.mjs';
 import { streetAt } from './street-access.mjs';
 import { terrainObstacle } from './terrain.mjs';
-import { back,cellAt,columns,inBounds,left,offsetsById,pointAt,rows,size,step,tile,unpackGrid,walkable,walkLine,weights } from './walking-grid-map.mjs';
+import { back,cellAt,columns,inBounds,left,offsets,offsetsById,pointAt,rows,size,step,tile,unpackGrid,walkable,walkLine,weights } from './walking-grid-map.mjs';
 
 const directionCost=[1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2,1,Math.SQRT2].map(n=>n*step);
 const point=({x,z})=>[x,z];
 const xy=([x,z])=>({x,z});
+const snapRadius=25*step; // 50 uncompressed OSM meters.
 let grid;
 function walkingGrid() {
   if(grid)return grid;
@@ -25,12 +26,30 @@ function walkingGrid() {
     invite(to,{to:from,a:b,b:a,price,crossing});
   }
   return grid={cells:unpackGrid(data.cells),edges:unpackGrid(data.edges),portals,
+    expanded:new Uint16Array(size),
     stamp:new Uint32Array(size),score:new Float32Array(size),previous:new Int32Array(size),run:0};
 }
 
 export function walkingGridView() {
   const {cells}=walkingGrid();
   return {columns,rows,left,back,step,cells};
+}
+
+export function walkingOrigin(start) {
+  const at=point(start);
+  if(inBounds(at)&&!terrainObstacle(...at))return {point:start,snapped:false};
+  const [x,z]=at;
+  const firstColumn=Math.max(0,Math.floor((x-snapRadius-left)/step));
+  const lastColumn=Math.min(columns-1,Math.floor((x+snapRadius-left)/step));
+  const firstRow=Math.max(0,Math.floor((z-snapRadius-back)/step));
+  const lastRow=Math.min(rows-1,Math.floor((z+snapRadius-back)/step));
+  let best=null,limit=snapRadius;
+  for(let row=firstRow;row<=lastRow;row++)for(let column=firstColumn;column<=lastColumn;column++) {
+    const candidate=pointAt(row*columns+column),gap=distance(at,candidate);
+    if(gap>limit||!inBounds(candidate)||terrainObstacle(...candidate))continue;
+    best=candidate;limit=gap;
+  }
+  return best?{point:xy(best),snapped:true}:null;
 }
 
 function push(queue,item) {
@@ -58,23 +77,23 @@ function pop(queue) {
   return first;
 }
 
-function endpointLinks(at,cells,edges,{departure=false}={}) {
+function endpointLinks(at,cells,edges,{departure=false,relaxed=false}={}) {
   const cell=cellAt(...at),column=cell%columns,row=Math.floor(cell/columns);
-  const line=(a,b)=>walkLine(a,b);
+  const line=(a,b)=>walkLine(a,b,{crossing:relaxed?-1:null});
   const open=(a,b)=>!Number.isFinite(line(a,b));
   const result=new Map();
   const nearby=radius=>{
     const points=[];
     for(let z=Math.max(0,row-radius);z<Math.min(rows,row+radius+1);z++)for(let x=Math.max(0,column-radius);x<Math.min(columns,column+radius+1);x++) {
       const id=x+z*columns;
-      if(!walkable(cells[id])||!edges[id])continue;
+      if(relaxed?!cells[id]:!walkable(cells[id])||!edges[id])continue;
       const p=pointAt(id);
       points.push({id,p,dist:distance(at,p)});
     }
     return points.sort((a,b)=>a.dist-b.dist);
   };
   const street=streetAt(...at);
-  if(departure&&street.carriageway&&street.mappedCrossing===null) {
+  if(!relaxed&&departure&&street.carriageway&&street.mappedCrossing===null) {
     for(const {id,p} of nearby(12)) {
       const price=walkLine(at,p,{crossing:-1});
       if(Number.isFinite(price)) {
@@ -107,18 +126,22 @@ function endpointLinks(at,cells,edges,{departure=false}={}) {
   return result;
 }
 
-function crossingAt(a,b) {
+function crossingAt(a,b,relaxed) {
   const count=Math.max(1,Math.ceil(distance(a,b)/.15));
+  let mapped=null;
   for(let i=0;i<=count;i++) {
     const street=streetAt(a[0]+(b[0]-a[0])*i/count,a[1]+(b[1]-a[1])*i/count);
-    if(street.carriageway&&street.mappedCrossing!==null)return street.mappedCrossing;
+    if(!street.carriageway)continue;
+    if(relaxed&&street.mappedCrossing===null)return -1;
+    mapped??=street.mappedCrossing;
+    if(!relaxed&&mapped!==null)return mapped;
   }
-  return null;
+  return mapped;
 }
 
-function smoothRun(points,path,joining=false) {
-  const costs=points.map((p,i)=>i?walkLine(points[i-1],p):0);
-  const crossing=points.map((p,i)=>i?crossingAt(points[i-1],p):null);
+function smoothRun(points,path,{joining=false,relaxed=false}={}) {
+  const costs=points.map((p,i)=>i?walkLine(points[i-1],p,{crossing:relaxed?-1:null}):0);
+  const crossing=points.map((p,i)=>i?crossingAt(points[i-1],p,relaxed):null);
   for(let i=0;i+1<points.length;) {
     let last=i+1;
     if(crossing[last]===null) {
@@ -136,12 +159,37 @@ function smoothRun(points,path,joining=false) {
 }
 
 export function walkingGridPlan(start,end) {
-  const empty={complete:false,path:[]},a=point(start),b=point(end);
-  if(!walkingData()||!inBounds(a)||!inBounds(b)||terrainObstacle(...a))return empty;
+  const a=point(start),b=point(end);
+  if(!walkingData()||!inBounds(a)||!inBounds(b)||terrainObstacle(...a))return {complete:false,path:[]};
+  const preferred=planGrid(a,b,false);
+  if(preferred.complete||terrainObstacle(...b))return preferred;
+  // Some open plots meet the road but have no connection in OSM's pedestrian
+  // network. Reuse the physical grid, with a high cost for carriageway cells.
+  const fallback=planGrid(a,b,true);
+  const gap=({path})=>distance(path.length?point(path.at(-1)):a,b);
+  return fallback.complete||gap(fallback)<gap(preferred)?fallback:preferred;
+}
+
+function expandedEdges(id,at,cells,edges,cache) {
+  if(cache[id])return cache[id]&255;
+  let mask=edges[id];
+  const column=id%columns;
+  for(let i=0;i<offsets.length;i++) {
+    if(mask&(1<<i))continue;
+    const x=column+offsets[i][0],next=id+offsetsById[i];
+    if(x<0||x>=columns||!cells[next])continue;
+    if(Number.isFinite(walkLine(at,pointAt(next),{crossing:-1})))mask|=1<<i;
+  }
+  cache[id]=256|mask;
+  return mask;
+}
+
+function planGrid(a,b,relaxed) {
+  const empty={complete:false,path:[]};
   const {cells,edges,portals,stamp,score,previous}=walkingGrid();
-  const sources=endpointLinks(a,cells,edges,{departure:true});
+  const sources=endpointLinks(a,cells,edges,{departure:true,relaxed});
   if(!sources.size)return empty;
-  const targets=terrainObstacle(...b)?new Map():endpointLinks(b,cells,edges);
+  const targets=terrainObstacle(...b)?new Map():endpointLinks(b,cells,edges,{relaxed});
   const version=++grid.run,queue=[],transitions=new Map();
   const goal=size;
   let endScore=Infinity,endParent=-1;
@@ -169,10 +217,13 @@ export function walkingGridPlan(start,end) {
     const p=pointAt(id),remaining=distance(p,b);
     if(remaining<gap){gap=remaining;closest=id;}
     if(targets.has(id))enter(goal,cost+targets.get(id).price,id);
-    const mask=edges[id],weight=weights[cells[id]];
+    const baseMask=edges[id],mask=relaxed?expandedEdges(id,p,cells,edges,grid.expanded):baseMask;
+    const weight=weights[cells[id]];
     for(let k=0;k<8;k++)if(mask&(1<<k)) {
       const next=id+offsetsById[k];
-      enter(next,cost+directionCost[k]*(weight+weights[cells[next]])*.5,id);
+      const price=baseMask&(1<<k)?directionCost[k]*(weight+weights[cells[next]])*.5:
+        walkLine(p,pointAt(next),{crossing:-1});
+      enter(next,cost+price,id);
     }
     for(const crossing of portals.get(id)??[])enter(crossing.to,cost+crossing.price,id,crossing);
   }
@@ -184,18 +235,18 @@ export function walkingGridPlan(start,end) {
   const path=[];
   const entry=sources.get(order[0]);
   if(entry.crossing)path.push({...xy(entry.path[0]),motion:'foot',crossing:entry.crossing});
-  else smoothRun([a,...entry.path],path,streetAt(...a).type==='outside');
+  else smoothRun([a,...entry.path],path,{joining:streetAt(...a).type==='outside',relaxed});
   let section=[pointAt(order[0])];
   for(const id of order.slice(1)) {
     const portal=transitions.get(id);
     if(portal) {
-      smoothRun([...section,portal.a],path);
+      smoothRun([...section,portal.a],path,{relaxed});
       path.push({...xy(portal.b),motion:'foot',crossing:portal.crossing});
       section=[portal.b];
     }
     section.push(pointAt(id));
   }
   if(complete)section.push(...targets.get(last).path.toReversed().slice(1),b);
-  smoothRun(section,path);
+  smoothRun(section,path,{relaxed});
   return {complete,path};
 }

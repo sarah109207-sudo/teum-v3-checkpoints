@@ -51,6 +51,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .bottom { right: 80px; left: 82px; bottom: calc(20px + env(safe-area-inset-bottom)); }
 .bottom .primary { padding-inline: 13px; font-size: 0.8125rem; }
 #actions { display: grid; justify-items: center; gap: 6px; }
+#follow-route { pointer-events:auto; max-width:100%; padding:4px 12px; text-wrap:balance; }
 .map-disclosure { margin:0; padding:4px 7px; border-radius:9px; background:#faf4e9ed; color:#415951; font-size:0.75rem; font-weight:750; word-break:keep-all; }
 .fps-readout { position:absolute; left:14px; bottom:calc(112px + env(safe-area-inset-bottom)); z-index:7; padding:4px 7px; border-radius:7px; background:#273733dc; color:#f5efdf; font:700 11px/1.1 ui-monospace, monospace; font-variant-numeric:tabular-nums; pointer-events:none; }
 .panel .map-footnote { color:#566a61; font-size:0.75rem; margin:6px 0 4px; }

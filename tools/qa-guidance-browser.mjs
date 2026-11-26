@@ -45,6 +45,12 @@ try {
   await routeToOffice(route);
   assert.match(await route.locator('.map-status').innerText(),/원룸.+행정복지센터/);
   await route.screenshot({path:fileURLToPath(new URL('home-to-office.png',output)),scale:'css'});
+  await route.evaluate(()=>{
+    const root=document.querySelector('#preview');
+    window.guideWait=false;
+    new MutationObserver(()=>{if(root.dataset.guidance==='waiting')window.guideWait=true;})
+      .observe(root,{attributes:true,attributeFilter:['data-guidance']});
+  });
   await route.locator('[data-action=walk-guidance]').tap();
   await route.locator('#preview[data-guidance=moving]').waitFor();
   assert.notEqual(await route.locator('#preview').getAttribute('data-ground'),'inside');
@@ -61,17 +67,12 @@ try {
 
   const plan=safeGuidancePlan(home,office);
   assert(plan.path.some(waypoint=>waypoint.crossing<0));
-  await route.getByText(/좌우 살피기/).waitFor({timeout:110000});
-  const readPosition=()=>route.locator('#preview').getAttribute('data-position');
-  const waitingAt=await readPosition();
-  assert.equal(await route.locator('#preview').getAttribute('data-guidance'),'waiting');
-  await route.waitForFunction(waitingAt=>document.querySelector('#preview').dataset.position!==waitingAt,waitingAt);
-  console.log('390px Chrome: curb wait occurred before a short road crossing.');
   await route.waitForFunction(({x,z})=>{
     const [a,b]=document.querySelector('#preview').dataset.position.split(',').map(Number);
     return Math.hypot(a-x,b-z)<.7;
   },office,{timeout:180000});
   const save=readSave(await route.evaluate(key=>localStorage.getItem(key),saveKey));
+  assert.equal(await route.evaluate(()=>window.guideWait),false);
   assert.equal(save.mobility.crashes,0);
   await route.close();
   assert.deepEqual(errors,[]);

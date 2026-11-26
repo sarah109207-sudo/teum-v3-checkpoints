@@ -194,7 +194,7 @@ function rentQuestion(panel) {
 
 function mapPanel(map) {
   const [x,z]=mapPoint(map.position.x,map.position.z);
-  const points=[map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
+  const points=[map.routeStart??map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
   const focus=campusBuildings.find(item=>item.id===map.guide)??campusBuildings
     .map(item=>({item,distance:Math.hypot(item.x-map.position.x,item.z-map.position.z)}))
     .filter(row=>row.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.item;
@@ -220,8 +220,9 @@ function mapPanel(map) {
     ${labels}${target}<circle cx="${x}" cy="${z}" r="5.5" fill="#186285" stroke="#fff9ec" stroke-width="2"/>${destination?`<circle cx="${destination[0]}" cy="${destination[1]}" r="6" fill="#9b3f35" stroke="#fff9ec" stroke-width="2"/>`:''}</svg>${transportPins(map.layers,esc,labelPositions)}</div>
     <p class="map-footnote">실제 지도를 바탕으로 줄인 체험 구역</p>
     <div class="map-status">${title ? map.originTitle?`${esc(map.originTitle)} → ${esc(title)}`:`${esc(title)} · 안내 중` : '장소를 고르면 길을 표시해요.'}</div>
-    ${map.routePending?`<p role="status">${map.routeError?'길을 불러오지 못했어요. 목적지를 다시 눌러 주세요.':'걷는 길을 불러오는 중이에요.'}</p>`:
-      map.selected&&(map.walkEnabled||map.exitAndWalk)?footer(button(map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기','walk-guidance','',true)):''}
+    ${map.routePending?`<p role="status">${map.routeError?'길 안내를 다시 시도하거나 다른 이동 수단을 고를 수 있어요.':'걷는 길을 불러오는 중이에요.'}</p>`:''}
+    ${map.canGuide?footer(button(map.needsCenter?'동네 중심으로 돌아가기':map.ride==='bus'?'하차 후 길 따라 가기':
+      map.exitAndWalk?'밖으로 나가 길 따라 가기':'길 따라 가기',map.needsCenter?'guide-return-center':'walk-guidance','',true)):''}
     <div class="mobility-map">${button('교통 장소 목록','transport-map')}</div>
     <div class="map-options">${map.target ? button('퀘스트 목적지','guide','objective',map.guide==='objective') : ''}${keyPlaces.map(placeButton).join('')}</div>
     <details class="map-more" ${campusBuildings.some(item=>item.id===map.guide)?'open':''}><summary>캠퍼스 건물</summary><div class="map-options">${campusBuildings.map(({id})=>placeButton(id)).join('')}</div><p class="map-footnote">${[...campusLocations,...hongikLocations].filter(item=>item.location_check).map(item=>esc((item.school==='hongik'?'홍익대 ':'')+item.name)).join(' · ')} · 위치 확인 필요</p></details>
@@ -314,15 +315,21 @@ export function overlayContent(state, panel, map) {
   }
   if (!panel) return '';
   const { kind } = panel;
+  if(kind==='guidance-loading')return `${head('길 따라 가기','경로 확인 중')}<p role="status">동네 길을 불러오는 중이에요.</p>`;
   if(kind==='guidance-alternative') {
     const scooter=panel.reason==='scooter',partial=panel.partialPath?.length;
     const line=scooter?'킥보드 자동 이동에는 면허와 헬멧이 필요해요.':
       panel.reason==='arrived'?'걸어서 갈 수 있는 지점에 도착했어요.':
       panel.reason==='transit'?'이 교통편은 여기서 이어지지 않아요.':
-      partial?'보행로가 끊기기 전까지 안내할 수 있어요.':'여기서는 다른 이동 수단을 골라요.';
+      panel.reason==='loading'?'아직 길을 불러오지 못했어요. 다시 시도할 수 있어요.':
+      panel.reason==='center'?'가까이에 걸을 수 있는 곳이 없어요. 조치원역 앞으로 돌아갈 수 있어요.':
+      partial?'걸어서 이어지는 데까지 갈 수 있어요.':'여기서는 다른 이동 수단을 골라요.';
     return `${head('길 따라 가기','어떻게 갈까요?')}<p>${line}</p><div class="transport-picks">
+      ${panel.reason==='loading'?button('길 안내 다시 시도','guidance-alternative','retry',true):''}
+      ${panel.reason==='center'?button('동네 중심으로 돌아가기','guide-return-center','',true):`
       ${scooter||panel.walkAvailable?button('걸어서','guidance-alternative','walk',true):partial?button('갈 수 있는 데까지 걸어서 안내','guidance-alternative','partial',true):''}
-      ${button('버스로 가기','guidance-alternative','bus')}${button('어울링으로 가기','guidance-alternative','bike')}</div>`;
+      ${button('버스로 가기','guidance-alternative','bus')}${button('어울링으로 가기','guidance-alternative','bike')}
+      ${button('동네 중심으로 돌아가기','guide-return-center')}`}</div>`;
   }
   if (kind==='opening') return openingCut(panel.index,panel.index===0?historyLine(state):'');
   if (kind==='charger') return chargerView();

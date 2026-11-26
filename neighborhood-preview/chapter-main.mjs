@@ -49,7 +49,7 @@ import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
-import { requestWalkingData,walkingData } from './walking-grid.mjs';
+import { requestWalkingData,walkingData,walkingOrigin } from './walking-grid.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { backupCode,backupText } from './save-format.mjs';
 import { playerAccessibility } from './accessibility.mjs';
@@ -155,6 +155,7 @@ let game, renderer, player, busTrip, pendingMount, busYielding=false;
 let needsSaveRecovery=false;
 let running=false,runDistance=0,bikePushing=false;
 let safeTrip=null, scooterPushing=false, safeThisFrame=false, guidanceTime=0, crossingOffer=[], guidanceConnection=null, blockedCrossings=new Set();
+let busExitTarget=null;
 const transitLayerKey='teum.transit.filters';
 let shownTransit=allTransitLayers;
 try {
@@ -523,7 +524,8 @@ function mapState(refresh=false) {
   const mode=rideType()??'walk';
   const eligible=mode!=='scooter'||canGuideScooter(game.mobility.ride,game.personal.license);
   const origin=view==='inside'?approaches[place]??position:position;
-  const routePending=!!selected&&mode!=='bus'&&!walkingData();
+  const start=mode==='bus'?null:walkingOrigin(origin),needsCenter=mode!=='bus'&&!start;
+  const routePending=!!selected&&!!start&&!walkingData();
   if(routePending&&!fetchingWalkingGrid&&!walkingGridError) {
     fetchingWalkingGrid=true;
     requestWalkingData().then(()=>{
@@ -534,17 +536,18 @@ function mapState(refresh=false) {
       if(panel?.kind==='map')setPanel(panel);
     });
   }
-  if(selected&&!routePending&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
+  if(selected&&start&&!routePending&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
       (refresh||!isMoving)&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>(refresh?.002:3))) {
     const plan=safeTrip?.target&&where(safeTrip.target,selected.x,selected.z)<.01?
       {path:safeTrip.path,complete:!safeTrip.partial}:
-      mode==='bus'?{path:[],complete:false}:safeGuidancePlan(origin,selected,eligible?mode:'walk');
+      safeGuidancePlan(start.point,selected,eligible?mode:'walk');
     routeCache={...selected,fromX:origin.x,fromZ:origin.z,plan,mode,eligible};
   }
-  return {position:origin,guide,target,selected,title:lead?.label??transit?.label,originTitle:view==='inside'?byPlace[place]?.title:null,
-    walkEnabled:view!=='inside'&&rideType()!=='bus',
+  const plan=selected&&start&&!routePending?routeCache?.plan:null;
+  return {position:origin,routeStart:start?.point??origin,guide,target,selected,title:lead?.label??transit?.label,
+    originTitle:view==='inside'?byPlace[place]?.title:null,canGuide:!!game,needsCenter,
     exitAndWalk:!!game&&view==='inside',routePending,routeError:routePending&&walkingGridError,
-    layers:shownTransit,ride:mode,eligible,plan:selected&&!routePending?routeCache?.plan:null,path:selected&&!routePending?routeCache?.plan.path??[]:[]};
+    layers:shownTransit,ride:mode,eligible,plan,path:plan?.path??[]};
 }
 
 function paintMap() {
@@ -669,7 +672,7 @@ function updateGuide() {
   targetLight.visible=!!target;
   if (target) targetLight.position.set(target.x,groundHeight(target.x,target.z)+.06,target.z);
   if (map.path.length) {
-    const nodes=[position,...map.path].map(p=>new T.Vector3(p.x,groundHeight(p.x,p.z)+.055,p.z));
+    const nodes=[map.routeStart,...map.path].map(p=>new T.Vector3(p.x,groundHeight(p.x,p.z)+.055,p.z));
     routeLine=new T.Line(new T.BufferGeometry().setFromPoints(nodes),routeMaterial);
     routeLine.renderOrder=4;routeLine.computeLineDistances();street.add(routeLine);
   }
@@ -679,13 +682,11 @@ function updateGuide() {
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
 
 function statusLine() {
-  if(safeTrip?.waiting&&safeTrip.crossing<0)return '안전 경로로 가는 중 · 좌우 살피기';
-  if(safeTrip?.waiting)return '안전 경로로 가는 중 · 횡단 대기';
-  if(safeTrip?.path[0]?.joining)return '안전 경로로 가는 중 · 보행로에 합류';
-  if(safeTrip)return '안전 경로로 가는 중';
+  if(safeTrip?.waiting)return '횡단 대기';
+  if(safeTrip)return '길 따라 가는 중';
   if (pendingMount) return '킥보드를 차도 가장자리로 옮기는 중';
   const ride=game?.mobility.ride;
-  if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':busYielding?'보행자 먼저':'가는 중'}`;
+  if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':busYielding?'보행자 먼저':'가는 중'}${busExitTarget?' · 하차 후 안내':''}`;
   if (ride?.type==='bike') return bikePushing?'어울링 · 내려서 끌기':'어울링 · 주행 중';
   if (ride?.type==='scooter') return ride.helmet ? '킥보드 · 헬멧 착용' : '킥보드 · 안전 확인 필요';
   const [parked]=view==='inside'?[]:nearParked();
@@ -713,6 +714,9 @@ function hud() {
   $('#map-button').hidden=!!lesson&&['desk','phone','door'].includes(lesson.id);
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
   $('#exit').hidden=!indoor;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
+  const follow=$('#follow-route');
+  follow.hidden=!game||indoor;
+  follow.textContent=safeTrip&&!safeTrip.manual?'안내 그만':'길 따라 가기';
   const run=$('#run');
   run.hidden=indoor||!!rideType()||!game||!available(game,'travel');
   run.setAttribute('aria-pressed',String(running));
@@ -815,6 +819,7 @@ function hud() {
 }
 
 function setBusTrip(ride) {
+  busExitTarget=null;
   busTrip=routeMeasure(busRoute(ride.from,ride.to).map(p=>[p.x,p.z]));
   busYielding=false;
   if (busTrip.length) {busTrip.gates=crossingGates(busTrip,0,at=>rightLane(at,.44,1,.57));return;}
@@ -1018,8 +1023,11 @@ function finishBusRide() {
   game=alightBus(game);busTrip=null;busYielding=false;
   position.set(stop.x,groundHeight(stop.x,stop.z),stop.z);
   angleSnap=true;priorNear='';
-  finishGuidanceConnection('bus',stop.id);
+  const next=busExitTarget;
+  busExitTarget=null;
   save();hud();updateGuide();
+  if(next) {guidanceConnection=null;startSafeTrip(next);}
+  else finishGuidanceConnection('bus',stop.id);
 }
 
 function placeMarkers() {
@@ -1874,6 +1882,7 @@ function stopSafeTrip() {
   safeTrip=null;
   guideCrossing.visible=false;
   priorNear='';
+  $('#follow-route').textContent='길 따라 가기';
   if(view!=='inside')$('#hint').textContent=statusLine();
 }
 
@@ -1896,21 +1905,67 @@ function showGuidanceOptions(target,path=[],reason='gap',walkAvailable=false) {
   setPanel({kind:'guidance-alternative',target,partialPath:path,reason,walkAvailable,back:{kind:'map'}});
 }
 
+function startMapGuidance() {
+  if(!guide&&worldObjective(undefined,true)?.point)guide='objective';
+  const {selected,exitAndWalk,plan,needsCenter}=mapState(true);
+  if(needsCenter){showGuidanceOptions(selected,[],'center');return;}
+  if(!selected) {
+    if(panel?.kind!=='map')setPanel({kind:'map'});
+    const first=sheet.querySelector('.map-options button');
+    first?.focus();
+    return;
+  }
+  setPanel(null);
+  if(exitAndWalk) {
+    const origin=approaches[place];
+    if(roomOpen)leave();
+    if(view==='inside')leave();
+    if(origin&&view!=='inside')setWalkPosition(origin.x,origin.z);
+  }
+  startSafeTrip(selected,plan);
+}
+
+function returnToTown() {
+  const target=panel?.target??mapState().selected;
+  setPanel(null);
+  if(roomOpen)leave();
+  if(view==='inside')leave();
+  stopSafeTrip();walkPath=[];guidanceConnection=null;
+  setWalkPosition(approaches.station.x,approaches.station.z);
+  angleSnap=true;priorNear='';save();hud();updateGuide();
+  if(target)startSafeTrip(target);
+  else setPanel({kind:'map'});
+}
+
 function startSafeTrip(target,savedPlan=null) {
-  if(!target||view==='inside'||rideType()==='bus')return false;
+  if(!target||view==='inside')return false;
+  if(rideType()==='bus') {
+    busExitTarget=target;
+    if(busArrived())finishBusRide();
+    else hud();
+    return true;
+  }
+  const origin=walkingOrigin(position);
+  if(!origin){showGuidanceOptions(target,[],'center');return false;}
   const mode=rideType()??'walk';
   if(mode==='scooter'&&!canGuideScooter(game.mobility.ride,game.personal.license)) {
     showGuidanceOptions(target,[],'scooter');
     return false;
   }
   if(!walkingData()) {
-    const state=game,from=position.clone();
-    showStreetNotice('보행 경로를 불러오는 중이에요.','story',2600);
-    requestWalkingData().then(()=>{if(game===state&&!panel&&position.distanceTo(from)<.5)startSafeTrip(target,savedPlan);})
-      .catch(()=>showStreetNotice('길을 불러오지 못했어요. 다시 눌러 주세요.','story',3000));
+    const pending={kind:'guidance-loading',back:{kind:'map'}};
+    setPanel(pending);
+    requestWalkingData().then(()=>{
+      if(panel!==pending)return;
+      setPanel(null);startSafeTrip(target);
+    }).catch(()=>{if(panel===pending)showGuidanceOptions(target,[],'loading');});
     return false;
   }
   cancelMount();stopSafeTrip();walkPath=[];
+  if(origin.snapped) {
+    setWalkPosition(origin.point.x,origin.point.z);
+    angleSnap=true;save();
+  }
   const plan=Array.isArray(savedPlan)?(savedPlan.length?{path:savedPlan,complete:true}:null):savedPlan;
   const {path,complete}=plan??safeGuidancePlan(position,target,mode);
   if(!complete) {
@@ -1921,15 +1976,16 @@ function startSafeTrip(target,savedPlan=null) {
   return true;
 }
 
-function followSafePath(route,target=null,partial=false) {
+function followSafePath(route,target=null,partial=false,manual=false) {
   walkPath=[];crossingOffer=[];
-  safeTrip={target,path:route.slice(),partial,crossing:null,waiting:false};
+  safeTrip={target,path:route.slice(),partial,manual,crossing:null,waiting:false};
   roadSeconds=0;roadTicket=null;priorNear='';running=false;
   hud();updateGuide();
 }
 
 function guideAlternative(mode) {
   const {target,partialPath}=panel;
+  if(mode==='retry'&&target){setPanel(null);startSafeTrip(target);return;}
   if(mode==='partial'&&target&&partialPath?.length) {
     setPanel(null);
     followSafePath(partialPath,target,true);
@@ -1953,6 +2009,7 @@ function guideAlternative(mode) {
 
 function followAlternative(mode,target) {
   if(mode==='walk') {startSafeTrip(target);return;}
+  if(!walkingData()) {showGuidanceOptions(target,[],'loading');return;}
   if(mode==='bike'&&game.mobility.parked?.bike) {
     showStreetNotice('세워 둔 어울링으로 돌아가 다시 타요.','story',3500);hud();
     return;
@@ -1999,19 +2056,10 @@ function safeWaypoint() {
     session.crossing=next.crossing;
     markGuideCrossing(next.crossing);
     session.crossingAt=guidanceTime;
-    session.waiting=next.crossing!==null;
+    session.waiting=session.manual&&next.crossing!==null;
     hud();
   }
   if(session.waiting) {
-    if(session.crossing<0) {
-      const elapsed=guidanceTime-session.crossingAt;
-      const forward=Math.atan2(next.x-position.x,next.z-position.z);
-      if(elapsed<1.05) {
-        player.root.rotation.y=forward+(reduced.matches?0:Math.sin(elapsed/1.05*Math.PI*2)*.70);
-        return null;
-      }
-      player.root.rotation.y=forward;
-    }
     if(crossingWait(session.crossing,guidanceTime,session.crossingAt)||blockedCrossings.has(session.crossing))return null;
     session.waiting=false;hud();
   }
@@ -2289,7 +2337,7 @@ function tick(t) {
   const steps=Math.max(1,Math.ceil(delta/.05));
   const before={x:position.x,z:position.z};
   safeThisFrame=!!safeTrip;
-  if(safeTrip&&!panel)guidanceTime+=delta;
+  if(safeTrip?.manual&&!panel)guidanceTime+=delta;
   moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
@@ -2323,7 +2371,7 @@ function tick(t) {
     const traffic=street.userData.update(position.x,position.z,qualityRadius,delta,occupied,
       roadOccupant?.type==='road' ? {x:position.x,z:position.z,grade:roadOccupant.roadGrade,seconds:roadSeconds} : null,rider);
     blockedCrossings=traffic.blocked;
-    if(safeTrip?.crossing!=null)for(const unit of patrols) {
+    if(safeTrip?.manual&&safeTrip.crossing!=null)for(const unit of patrols) {
       if(unit.spec.kind==='foot'||!unit.pose)continue;
       for(const crossing of crossingsAt(unit.pose.x,unit.pose.z,unit.pose.grade??0,.18))blockedCrossings.add(crossing.id);
     }
@@ -2506,12 +2554,16 @@ root.addEventListener('click',event=>{
   else if (chapter==='room') setPanel({kind:'room'});
   else if (chapter==='friend-settings'&&friendTest) setPanel({kind:'friend-settings'});
   else if (chapter==='rent-scooter'&&nearbyRental('scooter')?.id===value) openScooter(value);
+  else if (chapter==='follow-route') {
+    if(safeTrip&&!safeTrip.manual){stopSafeTrip();hud();updateGuide();}
+    else startMapGuidance();
+  }
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value,
     recommended:guidanceConnection?.mode==='bus'&&guidanceConnection.from.id===value?guidanceConnection.to.id:undefined});
   else if (chapter==='bike-rental'&&nearbyRental('bike')?.id===value) setPanel({kind:'bike-rental',id:value});
   else if (chapter==='rental-stop') requestRentalStop();
   else if (chapter==='rental-resume') remountRental(value);
-  else if (chapter==='push-crossing'&&rideType()==='scooter'&&crossingOffer.length) followSafePath(crossingOffer);
+  else if (chapter==='push-crossing'&&rideType()==='scooter'&&crossingOffer.length) followSafePath(crossingOffer,null,false,true);
   else if (chapter==='c2-street') chapterFlow.openStreet();
   else if (chapter==='c2-career'&&place===points.career.place) chapterFlow.interact('career');
   else if (chapter==='cancel-mount') cancelMount();
@@ -2676,17 +2728,8 @@ sheet.addEventListener('click',event=>{
     guidanceConnection=null;walkingGridError=false;guide=value;updateGuide();setPanel({kind:'map'});
     if(value==='office')tutorialMark('map');
   }
-  else if (name==='walk-guidance') {
-    const {selected,exitAndWalk,plan}=mapState(true);
-    setPanel(null);
-    if(exitAndWalk) {
-      const origin=approaches[place];
-      if(roomOpen)leave();
-      if(view==='inside')leave();
-      if(origin&&view!=='inside')setWalkPosition(origin.x,origin.z);
-    }
-    startSafeTrip(selected,plan);
-  }
+  else if (name==='walk-guidance')startMapGuidance();
+  else if (name==='guide-return-center')returnToTown();
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
   else if (name==='reveal') setPanel({kind:'card',id:value,found:true});
   else if (name==='finish-card') finishCard();
@@ -2844,7 +2887,7 @@ function resetSave() {
   setPanel(null);
   game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
   roomOpen=false;roomThird=false;roomTarget=null;roomNear='';
-  pendingLevel=false;pendingDiaryRewrite='';busTrip=null;impact=null;running=false;meters=0;
+  pendingLevel=false;pendingDiaryRewrite='';busTrip=null;busExitTarget=null;impact=null;running=false;meters=0;
   walkPath=[];guide='';routeCache=null;guidanceConnection=null;priorNear='';angleSnap=true;
   position.set(byPlace.home.doorX,0,byPlace.home.doorZ);
   addPlayer(defaultProfile());sceneFor('home');hud();updateGuide();
@@ -3074,9 +3117,16 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   resume:()=>chapterFlow.resume(),
   street:()=>chapterFlow.openStreet(),
   panel:setPanel,
+  guidancePosition({x,z},destination='') {
+    setPanel(null);stopSafeTrip();
+    roomOpen=false;place='';view='overhead';guide=destination;
+    position.set(x,groundHeight(x,z),z);routeCache=null;
+    priorNear='';angleSnap=true;hud();
+  },
+  guidanceTrip:()=>safeTrip&&{start:{x:position.x,z:position.z},path:safeTrip.path,target:safeTrip.target},
   layout(raw,definition){
     const state=raw?readSave(raw):game;
-    const selected=definition.kind==='map'?{position,guide:'',walkEnabled:true,layers:shownTransit,path:[]}:{};
+    const selected=definition.kind==='map'?{position,guide:'',canGuide:true,layers:shownTransit,path:[]}:{};
     sheet.dataset.kind=definition.kind;
     sheet.innerHTML=`<section class="panel ${definition.kind}" role="dialog">${overlayContent(state,definition,selected)}</section>`;
   },

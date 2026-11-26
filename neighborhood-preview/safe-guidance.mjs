@@ -3,7 +3,7 @@ import { distance, osm, worldBounds } from './osm-navigation.mjs';
 import { sidewalkPoint, streetAt } from './street-access.mjs';
 import { guidanceShoulders, streetLayout } from './street-layout.mjs';
 import { obstructionBetween, terrainObstacle } from './terrain.mjs';
-import { walkingGridPlan } from './walking-grid.mjs';
+import { walkingGridPlan, walkingOrigin } from './walking-grid.mjs';
 
 const cellSize=2;
 const sidewalkGap=15*osm.scale;
@@ -165,6 +165,13 @@ function mountedConnectors(at,depart,index) {
 }
 
 export function safeGuidancePlan(start,end,mode='walk') {
+  const origin=walkingOrigin(start);
+  if(!origin)return {complete:false,path:[],needsCenter:true};
+  const plan=planFromOpenPoint(origin.point,end,mode);
+  return origin.snapped?{...plan,start:origin.point}:plan;
+}
+
+function planFromOpenPoint(start,end,mode) {
   if(mode==='walk')return walkingGridPlan(start,end);
   const empty={complete:false,path:[]};
   const a=point(start),b=point(end);

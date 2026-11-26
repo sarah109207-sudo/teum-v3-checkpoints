@@ -1,0 +1,1468 @@
+{
+  "rows": [
+    {
+      "group": "grass",
+      "results": [
+        {
+          "point": {
+            "x": -142.62,
+            "z": -401.72
+          },
+          "distance": 54.431087983376116,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 143
+        },
+        {
+          "point": {
+            "x": -161.5,
+            "z": -370.66
+          },
+          "distance": 14.37513613553476,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 145
+        },
+        {
+          "point": {
+            "x": -203.46,
+            "z": -399.25
+          },
+          "distance": 193.1799731922246,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 140
+        },
+        {
+          "point": {
+            "x": -37.1,
+            "z": -464.17
+          },
+          "distance": 4.032646200009318,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 136
+        },
+        {
+          "point": {
+            "x": -46.18,
+            "z": -394.26
+          },
+          "distance": 63.410315392857484,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 122
+        },
+        {
+          "point": {
+            "x": 42.34,
+            "z": -442.24
+          },
+          "distance": 143.09490496164747,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 126
+        },
+        {
+          "point": {
+            "x": 22.53,
+            "z": -405.36
+          },
+          "distance": 8.091123083522456,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 120
+        },
+        {
+          "point": {
+            "x": 108.36,
+            "z": -416.93
+          },
+          "distance": 25.899867735836757,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 130
+        },
+        {
+          "point": {
+            "x": 80.3,
+            "z": -395.46
+          },
+          "distance": 132.31618832689682,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 125
+        },
+        {
+          "point": {
+            "x": 133.11,
+            "z": -399.88
+          },
+          "distance": 26.920446221770522,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 144
+        },
+        {
+          "point": {
+            "x": -156.16,
+            "z": -253.76
+          },
+          "distance": 23.596190722128423,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 286
+        },
+        {
+          "point": {
+            "x": -241.77,
+            "z": -310.48
+          },
+          "distance": 187.90844032122672,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 296
+        },
+        {
+          "point": {
+            "x": -83.66,
+            "z": -300.79
+          },
+          "distance": 70.04498599488069,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 129
+        },
+        {
+          "point": {
+            "x": -80.76,
+            "z": -309.2
+          },
+          "distance": 38.57344121786808,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 128
+        },
+        {
+          "point": {
+            "x": -195.94,
+            "z": -265.67
+          },
+          "distance": 25.012512228436748,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 295
+        },
+        {
+          "point": {
+            "x": 123.23,
+            "z": -323.69
+          },
+          "distance": 44.84861382371682,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 138
+        },
+        {
+          "point": {
+            "x": 26.07,
+            "z": -316.18
+          },
+          "distance": 2.760112356370795,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 134
+        },
+        {
+          "point": {
+            "x": 6.73,
+            "z": -315.07
+          },
+          "distance": 19.666115427406506,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 118
+        },
+        {
+          "point": {
+            "x": 109.75,
+            "z": -315.11
+          },
+          "distance": 17.96030141560465,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 132
+        },
+        {
+          "point": {
+            "x": 77.25,
+            "z": -322.16
+          },
+          "distance": 14.85408022179386,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 129
+        },
+        {
+          "point": {
+            "x": -57.27,
+            "z": -130.02
+          },
+          "distance": 14.371857551615882,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 224
+        },
+        {
+          "point": {
+            "x": -231.14,
+            "z": -167.38
+          },
+          "distance": 4.608397173449968,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 256
+        },
+        {
+          "point": {
+            "x": -164.92,
+            "z": -144.82
+          },
+          "distance": 38.40961002682553,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 238
+        },
+        {
+          "point": {
+            "x": -234.8,
+            "z": -186.55
+          },
+          "distance": 18.366970632067744,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 257
+        },
+        {
+          "point": {
+            "x": -114.33,
+            "z": -117.02
+          },
+          "distance": 22.705553027623434,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 226
+        },
+        {
+          "point": {
+            "x": 62.58,
+            "z": -190.24
+          },
+          "distance": 20.136115818640423,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 143
+        },
+        {
+          "point": {
+            "x": 135.24,
+            "z": -126.34
+          },
+          "distance": 14.517555057429798,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 131
+        },
+        {
+          "point": {
+            "x": 45.21,
+            "z": -182.26
+          },
+          "distance": 43.942287521966804,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 147
+        },
+        {
+          "point": {
+            "x": 168.5,
+            "z": -199.81
+          },
+          "distance": 40.577376589145445,
+          "button": true,
+          "route": false,
+          "assisted": true,
+          "offered": true,
+          "fromExactPoint": false,
+          "fallback": "길 따라 가기어떻게 갈까요?×걸어서 이어지는 데까지 갈 수 있어요.\n      \n      \n      갈 수 있는 데까지 걸어서 안내\n      버스로 가기어울링으로 가기\n      동네 중심으로 돌아가기",
+          "legs": 86
+        },
+        {
+          "point": {
+            "x": -17.92,
+            "z": -111.91
+          },
+          "distance": 13.871517709750096,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 202
+        },
+        {
+          "point": {
+            "x": -178.24,
+            "z": -50.47
+          },
+          "distance": 4.384640157341547,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 229
+        },
+        {
+          "point": {
+            "x": -217.17,
+            "z": 22.54
+          },
+          "distance": 15.738833707544037,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 209
+        },
+        {
+          "point": {
+            "x": -183.33,
+            "z": -76.35
+          },
+          "distance": 20.343421788719514,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 231
+        },
+        {
+          "point": {
+            "x": -163.04,
+            "z": -17.15
+          },
+          "distance": 20.07355719756875,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 208
+        },
+        {
+          "point": {
+            "x": -238.69,
+            "z": -73.71
+          },
+          "distance": 135.63096526198782,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 243
+        },
+        {
+          "point": {
+            "x": 47.32,
+            "z": -70.25
+          },
+          "distance": 67.99756452312582,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 133
+        },
+        {
+          "point": {
+            "x": 178.31,
+            "z": -44.34
+          },
+          "distance": 33.832303066351685,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 62
+        },
+        {
+          "point": {
+            "x": 19.21,
+            "z": -48.65
+          },
+          "distance": 13.15932521664367,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 178
+        },
+        {
+          "point": {
+            "x": 56.81,
+            "z": -26.37
+          },
+          "distance": 12.558608175609836,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 92
+        },
+        {
+          "point": {
+            "x": 106.9,
+            "z": -87.38
+          },
+          "distance": 11.597979198754977,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 104
+        },
+        {
+          "point": {
+            "x": -164.5,
+            "z": 54.15
+          },
+          "distance": 37.72466194219968,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 181
+        },
+        {
+          "point": {
+            "x": -237.03,
+            "z": 50.08
+          },
+          "distance": 32.55890942198017,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 221
+        },
+        {
+          "point": {
+            "x": -111.27,
+            "z": 114.14
+          },
+          "distance": 87.33425763701074,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 165
+        },
+        {
+          "point": {
+            "x": -52.97,
+            "z": 143.46
+          },
+          "distance": 2.3623893805309986,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 195
+        },
+        {
+          "point": {
+            "x": -31.36,
+            "z": 97.6
+          },
+          "distance": 4.499528717284278,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 140
+        },
+        {
+          "point": {
+            "x": 90.08,
+            "z": 91.05
+          },
+          "distance": 18.200233354009793,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 84
+        },
+        {
+          "point": {
+            "x": 131.26,
+            "z": 107.29
+          },
+          "distance": 9.468524096091903,
+          "button": true,
+          "route": false,
+          "assisted": true,
+          "offered": true,
+          "fromExactPoint": false,
+          "fallback": "길 따라 가기어떻게 갈까요?×걸어서 이어지는 데까지 갈 수 있어요.\n      \n      \n      갈 수 있는 데까지 걸어서 안내\n      버스로 가기어울링으로 가기\n      동네 중심으로 돌아가기",
+          "legs": 86
+        },
+        {
+          "point": {
+            "x": -22.7,
+            "z": 132.37
+          },
+          "distance": 25.428770054613235,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 179
+        },
+        {
+          "point": {
+            "x": 4.45,
+            "z": 120.97
+          },
+          "distance": 19.355408412941852,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 114
+        },
+        {
+          "point": {
+            "x": -17.87,
+            "z": 120.18
+          },
+          "distance": 19.444671114519263,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 179
+        }
+      ]
+    },
+    {
+      "group": "far",
+      "results": [
+        {
+          "point": {
+            "x": -45.29,
+            "z": -368.35
+          },
+          "distance": 37.001734299274084,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 123
+        },
+        {
+          "point": {
+            "x": -246.87,
+            "z": -392.64
+          },
+          "distance": 281.3282841797975,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 145
+        },
+        {
+          "point": {
+            "x": -176.1,
+            "z": -472.66
+          },
+          "distance": 120.0657247903472,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 160
+        },
+        {
+          "point": {
+            "x": -225.87,
+            "z": -373.45
+          },
+          "distance": 141.1456173957557,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 150
+        },
+        {
+          "point": {
+            "x": -207.25,
+            "z": -436.61
+          },
+          "distance": 99.2351630972308,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 145
+        },
+        {
+          "point": {
+            "x": 96.87,
+            "z": -495.5
+          },
+          "distance": 173.30678605605718,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 139
+        },
+        {
+          "point": {
+            "x": 27.6,
+            "z": -437.81
+          },
+          "distance": 79.44785790406577,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 126
+        },
+        {
+          "point": {
+            "x": 73.44,
+            "z": -409.46
+          },
+          "distance": 116.21844433122976,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 124
+        },
+        {
+          "point": {
+            "x": 117.98,
+            "z": -429.26
+          },
+          "distance": 32.967687381968595,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 131
+        },
+        {
+          "point": {
+            "x": 86.95,
+            "z": -408.7
+          },
+          "distance": 67.30920140281913,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 126
+        },
+        {
+          "point": {
+            "x": -232.81,
+            "z": -284.35
+          },
+          "distance": 164.55539831415354,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 294
+        },
+        {
+          "point": {
+            "x": -106.44,
+            "z": -314.57
+          },
+          "distance": 48.30267055260283,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 129
+        },
+        {
+          "point": {
+            "x": -129.51,
+            "z": -268.9
+          },
+          "distance": 30.448816927371052,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 281
+        },
+        {
+          "point": {
+            "x": -50.75,
+            "z": -230.83
+          },
+          "distance": 90.85037282023589,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 255
+        },
+        {
+          "point": {
+            "x": -136.17,
+            "z": -349.09
+          },
+          "distance": 39.26721524535315,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 130
+        },
+        {
+          "point": {
+            "x": 27.46,
+            "z": -249.68
+          },
+          "distance": 83.5991944894619,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 125
+        },
+        {
+          "point": {
+            "x": 81.48,
+            "z": -334.53
+          },
+          "distance": 58.42134651252366,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 128
+        },
+        {
+          "point": {
+            "x": 41.84,
+            "z": -255.34
+          },
+          "distance": 32.6365322806676,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 143
+        },
+        {
+          "point": {
+            "x": 123.35,
+            "z": -329.18
+          },
+          "distance": 53.08102771063222,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 138
+        },
+        {
+          "point": {
+            "x": 142.32,
+            "z": -345.7
+          },
+          "distance": 62.26222499429402,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 145
+        },
+        {
+          "point": {
+            "x": -216.25,
+            "z": -131.44
+          },
+          "distance": 40.77864544017114,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 240
+        },
+        {
+          "point": {
+            "x": -92.85,
+            "z": -171.87
+          },
+          "distance": 113.43157444270996,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 229
+        },
+        {
+          "point": {
+            "x": -212.05,
+            "z": -209
+          },
+          "distance": 168.95842967846835,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 247
+        },
+        {
+          "point": {
+            "x": -144.49,
+            "z": -123.94
+          },
+          "distance": 54.87917380813422,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 239
+        },
+        {
+          "point": {
+            "x": -35.74,
+            "z": -220.39
+          },
+          "distance": 61.530525473285,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 247
+        },
+        {
+          "point": {
+            "x": -23.46,
+            "z": -146.79
+          },
+          "distance": 96.43037224648923,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 205
+        },
+        {
+          "point": {
+            "x": 50.74,
+            "z": -200.63
+          },
+          "distance": 34.0524260091247,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 144
+        },
+        {
+          "point": {
+            "x": 167.69,
+            "z": -205.17
+          },
+          "distance": 41.75132083340451,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 142
+        },
+        {
+          "point": {
+            "x": 184.87,
+            "z": -207.89
+          },
+          "distance": 70.041879630992,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 143
+        },
+        {
+          "point": {
+            "x": 68.76,
+            "z": -181.59
+          },
+          "distance": 68.19498298737233,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 145
+        },
+        {
+          "point": {
+            "x": -246.8,
+            "z": -74.41
+          },
+          "distance": 128.90985878907642,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 236
+        },
+        {
+          "point": {
+            "x": -157.86,
+            "z": -39.13
+          },
+          "distance": 43.549034326138205,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 227
+        },
+        {
+          "point": {
+            "x": -226.21,
+            "z": 36.23
+          },
+          "distance": 30.770744360683803,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 206
+        },
+        {
+          "point": {
+            "x": -93.5,
+            "z": -48.43
+          },
+          "distance": 45.22326127584282,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 209
+        },
+        {
+          "point": {
+            "x": -87.39,
+            "z": -50.17
+          },
+          "distance": 40.099268622570655,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 206
+        },
+        {
+          "point": {
+            "x": 172.68,
+            "z": -52.64
+          },
+          "distance": 52.69817620369274,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 60
+        },
+        {
+          "point": {
+            "x": 49.2,
+            "z": -62.93
+          },
+          "distance": 66.40096637228426,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 133
+        },
+        {
+          "point": {
+            "x": 58.23,
+            "z": -58.54
+          },
+          "distance": 59.86473879060176,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 103
+        },
+        {
+          "point": {
+            "x": 126.28,
+            "z": -72.34
+          },
+          "distance": 43.26658168862144,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 100
+        },
+        {
+          "point": {
+            "x": 174.9,
+            "z": -53.42
+          },
+          "distance": 41.0647878683604,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 61
+        },
+        {
+          "point": {
+            "x": -181.29,
+            "z": 118.75
+          },
+          "distance": 44.77171699633507,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 176
+        },
+        {
+          "point": {
+            "x": -120.15,
+            "z": 134.92
+          },
+          "distance": 123.09607832809272,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 167
+        },
+        {
+          "point": {
+            "x": -207.98,
+            "z": 133.27
+          },
+          "distance": 79.18710822453232,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 180
+        },
+        {
+          "point": {
+            "x": -156.32,
+            "z": 164.09
+          },
+          "distance": 33.350941869228286,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 185
+        },
+        {
+          "point": {
+            "x": -219,
+            "z": 123.96
+          },
+          "distance": 33.00203281477734,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 182
+        },
+        {
+          "point": {
+            "x": 77.71,
+            "z": 153.33
+          },
+          "distance": 34.10123794315677,
+          "button": true,
+          "route": false,
+          "assisted": true,
+          "offered": true,
+          "fromExactPoint": false,
+          "fallback": "길 따라 가기어떻게 갈까요?×걸어서 이어지는 데까지 갈 수 있어요.\n      \n      \n      갈 수 있는 데까지 걸어서 안내\n      버스로 가기어울링으로 가기\n      동네 중심으로 돌아가기",
+          "legs": 86
+        },
+        {
+          "point": {
+            "x": 142.23,
+            "z": 180.09
+          },
+          "distance": 33.42712236184654,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 171
+        },
+        {
+          "point": {
+            "x": -17.04,
+            "z": 130.96
+          },
+          "distance": 36.29089471808675,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 179
+        },
+        {
+          "point": {
+            "x": 74.97,
+            "z": 99.77
+          },
+          "distance": 31.973749064063693,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 89
+        },
+        {
+          "point": {
+            "x": 4.39,
+            "z": 124.99
+          },
+          "distance": 36.64641181773202,
+          "button": true,
+          "route": true,
+          "assisted": false,
+          "offered": false,
+          "fromExactPoint": true,
+          "fallback": "",
+          "legs": 112
+        }
+      ]
+    }
+  ],
+  "recovery": {
+    "snapped": [
+      {
+        "point": {
+          "kind": "wall",
+          "x": -31.849999999999998,
+          "z": -54.635000000000005
+        },
+        "start": {
+          "x": -32.79999999999998,
+          "z": -54.599999999999966
+        }
+      },
+      {
+        "point": {
+          "kind": "water",
+          "x": -8.99,
+          "z": -488.87
+        },
+        "start": {
+          "x": -10,
+          "z": -489
+        }
+      },
+      {
+        "point": {
+          "kind": "rail",
+          "x": 28.05,
+          "z": -164.94
+        },
+        "start": {
+          "x": 27.600000000000023,
+          "z": -165
+        }
+      },
+      {
+        "point": {
+          "x": 190.4,
+          "z": -156,
+          "kind": "outside"
+        },
+        "start": {
+          "x": 189.60000000000002,
+          "z": -156.2
+        }
+      }
+    ],
+    "noTrip": null,
+    "centerOffered": true,
+    "centerStart": {
+      "x": 80.78,
+      "z": 109.23
+    }
+  }
+}

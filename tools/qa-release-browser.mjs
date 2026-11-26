@@ -61,7 +61,7 @@ try {
   await page.locator('#map-button').tap();
   await page.locator('[data-action=guide][data-value=office]').tap();
   await page.locator('[data-action=walk-guidance]').waitFor();
-  assert(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>/assets\/walking-grid-[^/]+\.js/.test(entry.name))));
+  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(entry=>/assets\/walking-grid-[^/]+\.js/.test(entry.name)));
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
   await page.waitForFunction(async()=>{
     const cache=await caches.open('teum-app-v1');
