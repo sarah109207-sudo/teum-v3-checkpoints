@@ -97,3 +97,12 @@
 - **캡처 경로** [3컷 · 옷 아래 빛](chapter-one-opening/opening-03.png), [5컷 · 두 대의 폰](chapter-one-opening/opening-05.png), [6컷 · 미래 폰 잠금화면](chapter-one-opening/opening-06.png), [10컷 · 방 3인칭](chapter-one-opening/opening-10.png), [호연학사 시작](chapter-one-opening/dorm-start.png), [본가 통학 시작](chapter-one-opening/commute-start.png)
 - **확인이 필요한 점** 호연학사는 기존 OSM 데이터에서 정확한 이름 좌표가 확인되지 않은 체험 위치를 썼다. 캡처는 Chrome 모바일 에뮬레이션에서 찍었다. 10컷처럼 기존 투영 아바타를 가까이 보면 가장자리가 일부 드러난다.
 - **이미지 교체** `neighborhood-preview/public/opening/teum-opening-01.png`부터 `teum-opening-10.png`까지 원하는 번호의 파일을 넣고 다시 빌드하면 해당 컷에만 이미지가 표시된다.
+
+## 3장 서울행
+
+- **상태** 완료
+- **구현 체크포인트** `a3be1ad`
+- **테스트 결과** Node 126개와 Vite 프로덕션 빌드 통과. 390×844 Chrome에서 2장 완료 저장으로 시작해 일반 기차와 지하철, 신림·여의도 보행, 전세 서류와 인턴 계약서, 가계부와 첫 저축, 마지막 일기부터 공유까지 확인했다. 새로고침 후 엔딩을 다시 열고 공유에 전달되는 현재 주소와 한 줄도 확인했다. 자동 테스트에서 나머지 승차권의 비용과 저장 후 중복 차감 방지, 기한을 놓친 판의 엔딩 진입, OSM 보행 경로를 검사했다.
+- **캡처 경로** [서울행 수단 선택](chapter-three-seoul/01-travel.png), [신림 거리](chapter-three-seoul/02-sillim.png), [전세 서류 퍼즐](chapter-three-seoul/03-lease.png), [인턴 계약서 퍼즐](chapter-three-seoul/04-intern.png), [마지막 일기](chapter-three-seoul/05-final-diary.png), [엔딩 공유](chapter-three-seoul/06-ending-share.png)
+- **지도 출처** OpenStreetMap 신림역 일대 건물 96개·길 선 135개, 여의도역 일대 건물 86개·길 선 51개에서 체험 구역을 만들었다. 역은 OSM 위치를 사용했고 매물·숙소·인턴 회사는 이야기용으로 배치했다.
+- **확인이 필요한 점** KTX는 정확한 현행 운임 대신 게임 비용 차이만 표시한다. 운임과 시간은 게임 안내이며 실제 예매 자료는 카드의 출처에서 따로 확인할 수 있다. 철도비 환급 퍼즐은 비활성화했다. 화면과 공유 API 검증은 Chrome 모바일 에뮬레이션에서 진행했다.
