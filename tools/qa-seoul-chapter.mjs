@@ -24,7 +24,7 @@ const panel=kind=>page.locator(`#overlays[data-kind="c3-${kind}"]`);
 const action=(name,value)=>page.locator(`#overlays [data-action="c3-${name}"]${value===undefined?'':`[data-value="${value}"]`}`);
 const tap=(name,value)=>action(name,value).first().tap();
 const stored=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),save);
-const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',uri)),scale:'css'});
+const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',uri)),scale:'css',animations:'disabled'});
 const heading=text=>page.getByRole('heading',{name:text,exact:true}).waitFor();
 
 async function record(clue) {
@@ -119,7 +119,9 @@ try {
 
   await phoneDiary();await tap('entry','d_final');
   await tap('rest');await tap('sleep-ahead');await tap('restore','d_final');
-  await heading('이 폰을 받는 너에게');await snap('05-final-diary');
+  await heading('이 폰을 받는 너에게');
+  await panel('final').getByText('이 폰을 받은 너는 이미 내가 아니야.',{exact:false}).waitFor();
+  await snap('05-final-diary');
   await tap('finale','0');await heading('3년 뒤의 나');await snap('06-ending-share');
   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.seoulSharedPhone=data;}}));
   await page.getByRole('button',{name:'이 폰을 친구에게 넘기기'}).tap();
