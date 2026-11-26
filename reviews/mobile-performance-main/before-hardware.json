@@ -1,0 +1,302 @@
+[
+  {
+    "first": {
+      "seconds": 14.96420000000298,
+      "shaders": 8,
+      "shaderMs": 10.5,
+      "textureMs": 211.50000001490116,
+      "uploads": 23,
+      "bufBytes": 1991592,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "stages": [
+        {
+          "name": "월드 씬 객체 초기화",
+          "ms": 1127
+        },
+        {
+          "name": "게임 모듈 평가 후 첫 조작",
+          "ms": 4990
+        },
+        {
+          "name": "시작 구역 메시 가져오기",
+          "ms": 1259
+        }
+      ],
+      "resources": [
+        {
+          "name": "/assets/index-DHIkA_vR.js",
+          "startMs": 255,
+          "ms": 734,
+          "bytes": 20084
+        },
+        {
+          "name": "/assets/index-DgTc9Ls2.css",
+          "startMs": 256,
+          "ms": 671,
+          "bytes": 16808
+        },
+        {
+          "name": "/assets/chapter-main--U1k6qmr.js",
+          "startMs": 257,
+          "ms": 4858,
+          "bytes": 319650
+        },
+        {
+          "name": "/assets/three.core-DZll88Uf.js",
+          "startMs": 257,
+          "ms": 1886,
+          "bytes": 71272
+        },
+        {
+          "name": "/assets/osm-navigation-BIbysd4q.js",
+          "startMs": 257,
+          "ms": 5047,
+          "bytes": 354329
+        },
+        {
+          "name": "/assets/walking-grid-DuDwS54b.js",
+          "startMs": 257,
+          "ms": 857,
+          "bytes": 24124
+        },
+        {
+          "name": "/assets/world--2_-2-DgFkVQHx.bin",
+          "startMs": 1217,
+          "ms": 1252,
+          "bytes": 44083
+        },
+        {
+          "name": "/assets/world-ground-BJnaBE4W.bin",
+          "startMs": 1218,
+          "ms": 614,
+          "bytes": 16202
+        },
+        {
+          "name": "/assets/wrap-mobile-BQUTgK9D.webp",
+          "startMs": 1364,
+          "ms": 1992,
+          "bytes": 96442
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 3376,
+          "ms": 185,
+          "bytes": 237
+        }
+      ]
+    },
+    "moving": {
+      "elapsed": 7008.300000000003,
+      "arrived": false,
+      "fps": 18.406746286545946,
+      "low": 11.520737327188916,
+      "draws": 38.27906976744186,
+      "bufBytes": 7103796,
+      "startPosition": "-39.23,-55.18",
+      "endPosition": "-38.00,5.00"
+    },
+    "guide": {
+      "ms": 4602.4000000059605,
+      "workers": [
+        {
+          "url": "/assets/guidance-worker-Chqv_wCY.js",
+          "ms": 17649
+        }
+      ]
+    },
+    "heapBefore": 55304312,
+    "heapAfter": 54945724,
+    "retained": 38638804,
+    "cpu": [
+      {
+        "part": "브라우저 실행",
+        "ms": 1809
+      },
+      {
+        "part": "three.module",
+        "ms": 1641
+      },
+      {
+        "part": "three.core",
+        "ms": 1566
+      },
+      {
+        "part": "도로 그래프와 공간 검색",
+        "ms": 1447
+      },
+      {
+        "part": "게임 화면 초기화와 프레임 루프",
+        "ms": 632
+      },
+      {
+        "part": "횡단보도·신호 계산",
+        "ms": 406
+      },
+      {
+        "part": "(garbage collector)",
+        "ms": 363
+      },
+      {
+        "part": "town",
+        "ms": 210
+      },
+      {
+        "part": "플레이어 모델 준비",
+        "ms": 193
+      },
+      {
+        "part": "도로·지형과 건물 준비",
+        "ms": 180
+      },
+      {
+        "part": "인도·차도 레이아웃",
+        "ms": 152
+      },
+      {
+        "part": "보행 공간과 주민 경로",
+        "ms": 149
+      },
+      {
+        "part": "render-budget",
+        "ms": 139
+      },
+      {
+        "part": "횡단보도 계산",
+        "ms": 136
+      },
+      {
+        "part": "도로 소품과 차량 초기화",
+        "ms": 125
+      },
+      {
+        "part": "RoundedBoxGeometry",
+        "ms": 114
+      },
+      {
+        "part": "도로 표지 계산",
+        "ms": 109
+      },
+      {
+        "part": "충돌 공간 인덱스",
+        "ms": 78
+      },
+      {
+        "part": "requestAnimationFrame",
+        "ms": 75
+      },
+      {
+        "part": "mobility-scene",
+        "ms": 61
+      }
+    ]
+  },
+  {
+    "first": {
+      "seconds": 14.51,
+      "shaders": 8,
+      "shaderMs": 11.799999952316284,
+      "textureMs": 199.79999999701977,
+      "uploads": 23,
+      "bufBytes": 1991592,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "stages": [
+        {
+          "name": "월드 씬 객체 초기화",
+          "ms": 1105
+        },
+        {
+          "name": "게임 모듈 평가 후 첫 조작",
+          "ms": 4093
+        },
+        {
+          "name": "시작 구역 메시 가져오기",
+          "ms": 855
+        }
+      ],
+      "resources": [
+        {
+          "name": "/assets/index-DHIkA_vR.js",
+          "startMs": 324,
+          "ms": 747,
+          "bytes": 20084
+        },
+        {
+          "name": "/assets/index-DgTc9Ls2.css",
+          "startMs": 330,
+          "ms": 678,
+          "bytes": 16808
+        },
+        {
+          "name": "/assets/three.core-DZll88Uf.js",
+          "startMs": 330,
+          "ms": 1767,
+          "bytes": 71272
+        },
+        {
+          "name": "/assets/chapter-main--U1k6qmr.js",
+          "startMs": 330,
+          "ms": 4874,
+          "bytes": 319650
+        },
+        {
+          "name": "/assets/walking-grid-DuDwS54b.js",
+          "startMs": 330,
+          "ms": 865,
+          "bytes": 24124
+        },
+        {
+          "name": "/assets/osm-navigation-BIbysd4q.js",
+          "startMs": 330,
+          "ms": 5060,
+          "bytes": 354329
+        },
+        {
+          "name": "/assets/world--2_-2-DgFkVQHx.bin",
+          "startMs": 1525,
+          "ms": 1191,
+          "bytes": 44083
+        },
+        {
+          "name": "/assets/world-ground-BJnaBE4W.bin",
+          "startMs": 1526,
+          "ms": 633,
+          "bytes": 16202
+        },
+        {
+          "name": "/assets/wrap-mobile-BQUTgK9D.webp",
+          "startMs": 1545,
+          "ms": 1981,
+          "bytes": 96442
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 3536,
+          "ms": 178,
+          "bytes": 237
+        }
+      ]
+    },
+    "moving": {
+      "elapsed": 7000.100000000002,
+      "arrived": false,
+      "fps": 50.71356123483949,
+      "low": 33.71677905593014,
+      "draws": 39.51830985915493,
+      "bufBytes": 7009512,
+      "startPosition": "-35.18,-52.75",
+      "endPosition": "-41.29,3.40"
+    },
+    "guide": {
+      "ms": 7904.9000000059605,
+      "workers": [
+        {
+          "url": "/assets/guidance-worker-Chqv_wCY.js",
+          "ms": 17140.79999999702
+        }
+      ]
+    },
+    "heapBefore": 56813784,
+    "heapAfter": 58766768,
+    "retained": 38429568
+  }
+]

@@ -1,6 +1,6 @@
 import osm from './osm-data/jochiwon.json' with {type:'json'};
 import { vehicleKind } from './street-layout.mjs';
-import compiledModes from './navigation-compiled.mjs';
+import compiledNavigation from './navigation-compiled.mjs';
 
 export {osm};
 export const worldBounds={left:osm.bounds[0],back:osm.bounds[1],right:osm.bounds[2],front:osm.bounds[3]};
@@ -8,19 +8,14 @@ export const walkSpeed=8.2;
 export const geoPoint=(lat,lon)=>[(lon-osm.origin[1])*osm.metersPerDegree[1],(osm.origin[0]-lat)*osm.metersPerDegree[0]];
 export const distance=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]);
 const gridSize=9;
-const grid=new Map();
 const key=(x,z)=>x+'/'+z;
 const cell=value=>Math.floor(value/gridSize);
-const neighbors=osm.nodes.map(()=>[]);
-const vehicleNeighbors=osm.nodes.map(()=>[]);
-const vehicleGrid=new Map();
-const footNeighbors=osm.nodes.map(()=>[]),footGrid=new Map();
-const scooterNeighbors=osm.nodes.map(()=>[]),scooterGrid=new Map();
+const vehicleMode=1,footMode=2,scooterMode=4;
 const edgeKey=(a,b,grade)=>[String(a),String(b)].sort().join('/')+'/'+grade;
-export function buildNavigationModes() {
+function buildNavigationModes() {
   const streetLinks=new Map();
   for (const [kind,,grade,line,use] of osm.roads) {
-    const mode=(vehicleKind(kind)?1:0)|(use.walk?2:0)|(use.ride?4:0);
+    const mode=(vehicleKind(kind)?vehicleMode:0)|(use.walk?footMode:0)|(use.ride?scooterMode:0);
     for (let i=1;i<line.length;i++) {
       const k=edgeKey(line[i-1],line[i],grade);
       streetLinks.set(k,(streetLinks.get(k)??0)|mode);
@@ -28,33 +23,43 @@ export function buildNavigationModes() {
   }
   return osm.edges.map(([a,b,,grade])=>streetLinks.get(edgeKey(osm.nodes[a],osm.nodes[b],grade))??0).join('');
 }
-const modes=compiledModes??buildNavigationModes();
-function insert(map,id,value) {
-  if (!map.has(id)) map.set(id,[]);
-  map.get(id).push(value);
+
+export function buildNavigationData() {
+  const grid={};
+  for(const [index,[i,j]] of osm.edges.entries()) {
+    const a=osm.nodes[i],b=osm.nodes[j];
+    for(let x=cell(Math.min(a[0],b[0])-2);x<=cell(Math.max(a[0],b[0])+2);x++) {
+      for(let z=cell(Math.min(a[1],b[1])-2);z<=cell(Math.max(a[1],b[1])+2);z++) {
+        (grid[key(x,z)]??=[]).push(index);
+      }
+    }
+  }
+  return {grid,modes:buildNavigationModes()};
 }
-for(const [index,[i,j,width,grade]] of osm.edges.entries()) {
-  const a=osm.nodes[i], b=osm.nodes[j], length=distance(a,b);
-  const cost=length*(width>=3.35?1.08:1);
-  const edge={i,j,a,b,width,grade,cost};
-  neighbors[i].push([j,cost]);neighbors[j].push([i,cost]);
-  const mode=modes.charCodeAt(index)-48;
-  const supported=[
-    [mode&1,vehicleNeighbors,vehicleGrid,length],
-    [mode&2,footNeighbors,footGrid,length],
-    [mode&4,scooterNeighbors,scooterGrid,length*(mode&1?1.13:1)],
-  ].filter(([allowed])=>allowed);
-  for (const [,links,,weight] of supported) {
+
+let navigation=compiledNavigation;
+const navigationData=()=>navigation??=buildNavigationData();
+const edges=new Array(osm.edges.length);
+function edgeAt(index) {
+  if(edges[index])return edges[index];
+  const [i,j,width,grade]=osm.edges[index],a=osm.nodes[i],b=osm.nodes[j],length=distance(a,b);
+  return edges[index]={i,j,a,b,width,grade,length,cost:length*(width>=3.35?1.08:1)};
+}
+
+const linksByMode=new Map();
+function routeLinks(mask) {
+  if(linksByMode.has(mask))return linksByMode.get(mask);
+  const links=osm.nodes.map(()=>[]),{modes}=navigationData();
+  for(const [index,[i,j,width]] of osm.edges.entries()) {
+    const mode=modes.charCodeAt(index)-48;
+    if(mask&&!(mode&mask))continue;
+    const length=distance(osm.nodes[i],osm.nodes[j]);
+    const weight=!mask?length*(width>=3.35?1.08:1):mask===scooterMode&&(mode&vehicleMode)?length*1.13:length;
     links[i].push([j,weight]);
     links[j].push([i,weight]);
   }
-  for(let x=cell(Math.min(a[0],b[0])-2);x<=cell(Math.max(a[0],b[0])+2);x++) {
-    for(let z=cell(Math.min(a[1],b[1])-2);z<=cell(Math.max(a[1],b[1])+2);z++) {
-      const id=key(x,z);
-      insert(grid,id,edge);
-      for (const [,,modeGrid] of supported) insert(modeGrid,id,edge);
-    }
-  }
+  linksByMode.set(mask,links);
+  return links;
 }
 
 export function onSegment(p,a,b) {
@@ -63,14 +68,16 @@ export function onSegment(p,a,b) {
   return {point:[a[0]+dx*t,a[1]+dz*t],t};
 }
 
-function nearestEdge(p,radius,edges=grid,permit) {
+function nearestEdge(p,radius,mask=0,permit) {
   let best=null, bestDistance=radius;
+  const {grid,modes}=navigationData();
   const span=Math.ceil(radius/gridSize);
   const seen=new Set();
   for(let x=cell(p[0])-span;x<=cell(p[0])+span;x++) for(let z=cell(p[1])-span;z<=cell(p[1])+span;z++) {
-    for(const edge of edges.get(key(x,z))||[]) {
-      if(seen.has(edge))continue;
-      seen.add(edge);
+    for(const index of grid[key(x,z)]??[]) {
+      if(mask&&!(mask&(modes.charCodeAt(index)-48))||seen.has(index))continue;
+      seen.add(index);
+      const edge=edgeAt(index);
       const {point,t}=onSegment(p,edge.a,edge.b),d=distance(point,p);
       if(d<bestDistance&&(!permit||permit(edge.a,edge.b))){bestDistance=d;best={edge,point,t};}
     }
@@ -86,8 +93,11 @@ export function walkPoint(x,z,radius=20) {
 export function isWalkable(x,z) {
   if(x<worldBounds.left||x>worldBounds.right||z<worldBounds.back||z>worldBounds.front) return false;
   const p=[x,z];
-  return (grid.get(key(cell(x),cell(z)))||[]).some(edge=>
-    distance(p,onSegment(p,edge.a,edge.b).point)<=Math.max(.55,edge.width/2+.21));
+  const {grid}=navigationData();
+  return (grid[key(cell(x),cell(z))]??[]).some(index=>{
+    const edge=edgeAt(index);
+    return distance(p,onSegment(p,edge.a,edge.b).point)<=Math.max(.55,edge.width/2+.21);
+  });
 }
 
 function enqueue(queue,item) {
@@ -161,16 +171,16 @@ export function localGroundPath(start,end,obstruction,spacing=.75) {
 }
 
 export function vehiclePoint(x,z,permit) {
-  const stop=nearestEdge([x,z],permit?12:6,vehicleGrid,permit);
+  const stop=nearestEdge([x,z],permit?12:6,vehicleMode,permit);
   return stop ? {x:stop.point[0],z:stop.point[1]} : null;
 }
 
 export function pathBetween(start,end,{vehicle=false,mode='all',radius=12,permit}={}) {
-  const [edges,links]=vehicle ? [vehicleGrid,vehicleNeighbors]
-    : mode==='foot' ? [footGrid,footNeighbors] : mode==='scooter' ? [scooterGrid,scooterNeighbors] : [grid,neighbors];
-  const from=nearestEdge([start.x,start.z],radius,edges,permit),to=nearestEdge([end.x,end.z],radius,edges,permit);
+  const mask=vehicle?vehicleMode:mode==='foot'?footMode:mode==='scooter'?scooterMode:0;
+  const from=nearestEdge([start.x,start.z],radius,mask,permit),to=nearestEdge([end.x,end.z],radius,mask,permit);
   if(!from||!to||(mode==='all'&&!vehicle&&!isWalkable(end.x,end.z)))return [];
   if(from.edge===to.edge) return [{x:from.point[0],z:from.point[1]},{x:to.point[0],z:to.point[1]},end];
+  const links=routeLinks(mask);
   const goal=osm.nodes.length;
   const lengths=new Float64Array(goal+1).fill(Infinity);
   const prior=new Int32Array(goal+1).fill(-1);

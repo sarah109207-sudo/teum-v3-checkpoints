@@ -9,6 +9,7 @@ import { registerFlowerbed } from './terrain.mjs';
 import { crossingGates, yieldDistance } from './crossings.mjs';
 import { crossingMarkings } from './crossing-markings.mjs';
 import { followRoute, routeMeasure, trafficContact } from './street-motion.mjs';
+import compiledTraffic from './traffic-compiled.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
 const canopy=['#8ca575','#93ac7c','#a5b37d','#819f77','#a5aa70'];
@@ -174,7 +175,7 @@ export function vehicle(scene,paint,isBus) {
   }
   return rig;
 }
-export function traffic(scene) {
+export function buildTrafficPrograms() {
   const presets=[
     ['home','#bd968d',false,.75],
     ['campus','#aabb9b',true,1.40],
@@ -200,39 +201,47 @@ export function traffic(scene) {
     const laneGates=[1,-1].map(sign=>crossingGates(best.route,best.grade,at=>rightLane(at,.27*best.width,sign,halfWidth)));
     const nearbyGate=laneGates[0].find(gate=>Math.abs(gate.min-(phase-4.8))<3.4);
     const start=nearbyGate ? Math.min(phase-4.8,nearbyGate.min-3.9) : phase-4.8;
-    vehicles.push({id,rig:vehicle(scene,clay(shade),bus),road:best,speed,halfWidth,halfLength:bus ? 1.19 : .80,
+    vehicles.push({id,shade,bus,road:best,speed,halfWidth,halfLength:bus ? 1.19 : .80,
       distance:Math.max(0,start),direction:1,laneGates});
   }
+  return vehicles;
+}
+
+export function traffic(scene) {
+  const vehicles=(compiledTraffic??buildTrafficPrograms()).map(program=>({...program}));
   return (x,z,delta,occupied,pedestrian,rider)=>{
     let near=null,riderHit=null;
     const yielding=[],blocked=new Set();
-    for(const vehicle of vehicles) {
-      const {id,rig,road,speed,halfWidth,halfLength,laneGates}=vehicle;
+    for(const unit of vehicles) {
+      const {id,road,speed,halfWidth,halfLength,laneGates}=unit;
       const end=road.route.length;
-      if (vehicle.distance<=.002&&vehicle.direction<0||vehicle.distance>=end-.002&&vehicle.direction>0) vehicle.direction*=-1;
-      const before=followRoute(road.route,vehicle.distance);
-      const lane=rightLane(before,.27*road.width,vehicle.direction,halfWidth)??before;
+      if (unit.distance<=.002&&unit.direction<0||unit.distance>=end-.002&&unit.direction>0) unit.direction*=-1;
+      const before=followRoute(road.route,unit.distance);
+      const lane=rightLane(before,.27*road.width,unit.direction,halfWidth)??before;
       const dx=x-lane.x,dz=z-lane.z;
-      const ahead=(dx*before.dx+dz*before.dz)*vehicle.direction;
+      const ahead=(dx*before.dx+dz*before.dz)*unit.direction;
       const urgent=pedestrian?.grade===road.grade&&ahead>-.25&&ahead<4.4&&Math.abs(dx*before.dz-dz*before.dx)<1.4;
       const braking=urgent&&pedestrian.seconds<2.1;
       const throttle=braking ? 0 : urgent ? .47 : 1;
-      const desired=Math.max(0,Math.min(end,vehicle.distance+vehicle.direction*speed*delta*throttle));
-      const gates=laneGates[vehicle.direction>0 ? 0 : 1];
-      vehicle.distance=yieldDistance(vehicle.distance,desired,gates,occupied,halfLength);
+      const desired=Math.max(0,Math.min(end,unit.distance+unit.direction*speed*delta*throttle));
+      const gates=laneGates[unit.direction>0 ? 0 : 1];
+      unit.distance=yieldDistance(unit.distance,desired,gates,occupied,halfLength);
       for(const gate of gates) {
-        if(vehicle.distance+halfLength>=gate.min&&vehicle.distance-halfLength<=gate.max)blocked.add(gate.id);
+        if(unit.distance+halfLength>=gate.min&&unit.distance-halfLength<=gate.max)blocked.add(gate.id);
       }
-      const waiting=Math.abs(desired-vehicle.distance)>.002;
-      const p=followRoute(road.route,vehicle.distance);
-      const car=rightLane(p,.27*road.width,vehicle.direction,halfWidth);
-      if (!car) {rig.visible=false;continue;}
+      const waiting=Math.abs(desired-unit.distance)>.002;
+      const p=followRoute(road.route,unit.distance);
+      const car=rightLane(p,.27*road.width,unit.direction,halfWidth);
+      if(!car) {if(unit.rig)unit.rig.visible=false;continue;}
       const separation=Math.hypot(x-car.x,z-car.z);
-      rig.visible=separation<29;
-      rig.position.set(car.x,.058,car.z);
-      rig.rotation.y=Math.atan2(p.dx*vehicle.direction,p.dz*vehicle.direction);
-      rig.rotation.x=braking ? .045 : 0;
-      if (rig.visible&&waiting) yielding.push(id);
+      const visible=separation<29;
+      if(visible) {
+        const rig=unit.rig??=vehicle(scene,clay(unit.shade),unit.bus);
+        rig.visible=true;rig.position.set(car.x,.058,car.z);
+        rig.rotation.y=Math.atan2(p.dx*unit.direction,p.dz*unit.direction);
+        rig.rotation.x=braking ? .045 : 0;
+        if(waiting)yielding.push(id);
+      } else if(unit.rig)unit.rig.visible=false;
       if ((!waiting||braking)&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade,braking};
       if(rider&&rider.grade===road.grade&&separation<5&&!riderHit&&
         trafficContact(rider,lane,{...car,dx:p.dx,dz:p.dz},halfWidth,halfLength))riderHit=id;

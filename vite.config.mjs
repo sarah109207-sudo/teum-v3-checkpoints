@@ -11,6 +11,7 @@ const walkId='\0teum-walking-grid';
 const worldId='\0teum-world-assets';
 const routeId='\0teum-guidance-worker';
 const patrolId='\0teum-patrol-data';
+const trafficId='\0teum-traffic-data';
 const navId='\0teum-navigation-mode-data';
 const mapId='\0teum-map-image';
 
@@ -31,6 +32,7 @@ export default defineConfig(({command})=>({
       if(id==='teum-world-assets')return worldId;
       if(id==='teum-guidance-worker')return routeId;
       if(id==='./patrol-compiled.mjs'&&command==='build')return patrolId;
+      if(id==='./traffic-compiled.mjs'&&command==='build')return trafficId;
       if(id==='./navigation-compiled.mjs'&&command==='build')return navId;
       if(id==='./map-compiled.mjs'&&command==='build')return mapId;
       if(id==='./walking-grid-data.mjs'&&importer?.endsWith('walking-grid.mjs'))return walkId;
@@ -60,9 +62,13 @@ export default defineConfig(({command})=>({
         const {buildPatrolPrograms}=await import('./neighborhood-preview/patrol.mjs');
         return 'export default '+JSON.stringify(buildPatrolPrograms());
       }
+      if(id===trafficId) {
+        const {buildTrafficPrograms}=await import('./neighborhood-preview/osm-street-decor.mjs');
+        return `export default JSON.parse(${JSON.stringify(JSON.stringify(buildTrafficPrograms()))});`;
+      }
       if(id===navId) {
-        const {buildNavigationModes}=await import('./neighborhood-preview/osm-navigation.mjs');
-        return 'export default '+JSON.stringify(buildNavigationModes());
+        const {buildNavigationData}=await import('./neighborhood-preview/osm-navigation.mjs');
+        return `export default JSON.parse(${JSON.stringify(JSON.stringify(buildNavigationData()))});`;
       }
       if(id===mapId) {
         const {mapImage}=await import('./neighborhood-preview/osm-map.mjs');

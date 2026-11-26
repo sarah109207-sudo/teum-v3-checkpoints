@@ -2,19 +2,29 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { SourceMapConsumer } from 'source-map-js';
 import { serveBuild } from './local-build-server.mjs';
 import { startChapter, writeSave } from '../neighborhood-preview/chapter.mjs';
 import { doorApproach } from '../neighborhood-preview/safe-guidance.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
 
-const [directory,label,runs='2']=process.argv.slice(2);
-assert(directory&&['before','after'].includes(label),'usage: node tools/qa-mobile-performance.mjs DIRECTORY before|after [runs]');
+const [directory,label,runs='2',sample='early']=process.argv.slice(2);
+assert(directory&&['before','after'].includes(label)&&['early','route'].includes(sample),
+  'usage: node tools/qa-mobile-performance.mjs DIRECTORY before|after [runs] [early|route]');
 const host=await serveBuild(directory);
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
+const useHardware=process.env.TEUM_PERF_GPU==='hardware';
+const cpuRate=Number(process.env.TEUM_PERF_CPU??4);
+assert(Number.isFinite(cpuRate)&&cpuRate>=1,'the CPU throttle must be at least 1');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const output=new URL('../reviews/mobile-performance/',import.meta.url);
+  args:useHardware?['--enable-webgl']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const review=process.env.TEUM_PERF_REVIEW??'mobile-performance';
+assert(/^[a-z-]+$/.test(review),'use a short review folder name');
+const output=new URL(`../reviews/${review}/`,import.meta.url);
+const tag=process.env.TEUM_PERF_TAG??'';
+assert(/^[a-z-]*$/.test(tag),'use a short measurement tag');
+const name=label+(tag?'-'+tag:'');
 
 async function profileRows(profile) {
   const consumers=new Map(),nodes=new Map(profile.nodes.map(node=>[node.id,node])),rows=new Map();
@@ -68,7 +78,7 @@ try {
     await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
     await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:200000,
       uploadThroughput:93750,connectionType:'cellular4g'});
-    await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpuRate});
     await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:6});
     const home=doorApproach(byPlace.home);
     const game=startChapter({seed:42,date:'2026-11-26'});
@@ -77,7 +87,13 @@ try {
     await page.addInitScript(raw=>{
       localStorage.setItem('teum.chapter1.v1',raw);
       const gl=WebGL2RenderingContext.prototype;
-      const stats=window.teumBench={draws:0,shaders:0,shaderMs:0,textureMs:0,uploads:0,bufBytes:0};
+      const stats=window.teumBench={draws:0,shaders:0,shaderMs:0,textureMs:0,uploads:0,bufBytes:0,workers:[]};
+      window.Worker=class extends Worker {
+        constructor(url,options) {
+          super(url,options);
+          stats.workers.push({url:String(url),ms:performance.now()});
+        }
+      };
       let measured=null;
       const counted=new WeakMap(),bound=new Map();
       function wrap(name,fn) {
@@ -113,19 +129,35 @@ try {
     await page.waitForFunction(()=>window.teumBenchFirst?.(),{},{timeout:120000});
     let cpu;
     if(!i)cpu=await profileRows((await cdp.send('Profiler.stop')).profile);
-    const first=await page.evaluate(()=>({
-      ...window.teumBenchFirst(),stages:performance.getEntriesByType('measure').map(({name,duration})=>({name,ms:Math.round(duration)})),
-      resources:performance.getEntriesByType('resource').map(({name,startTime,duration,encodedBodySize})=>({
-        name:new URL(name).pathname,startMs:Math.round(startTime),ms:Math.round(duration),bytes:encodedBodySize,
-      })),
-    }));
+    const first=await page.evaluate(()=>{
+      const gl=document.querySelector('#world canvas')?.getContext('webgl2');
+      const debug=gl?.getExtension('WEBGL_debug_renderer_info');
+      return {
+        ...window.teumBenchFirst(),gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):null,
+        stages:performance.getEntriesByType('measure').map(({name,duration})=>({name,ms:Math.round(duration)})),
+        resources:performance.getEntriesByType('resource').map(({name,startTime,duration,encodedBodySize})=>({
+          name:new URL(name).pathname,startMs:Math.round(startTime),ms:Math.round(duration),bytes:encodedBodySize,
+        })),
+      };
+    });
+    if(useHardware)assert(first.gpu&&!/swiftshader|software/i.test(first.gpu),'hardware WebGL should be active');
     await page.waitForTimeout(1200);
     await page.locator('#map-button').tap();
     await page.locator('[data-action=guide][data-value=office]').tap();
+    const requestedAt=await page.evaluate(()=>performance.now());
     await page.locator('[data-action=walk-guidance]').tap();
     await page.locator('#preview[data-guidance=moving]').waitFor({timeout:120000});
+    const guide=await page.evaluate(requested=>({
+      ms:performance.now()-requested,workers:window.teumBench.workers,
+    }),requestedAt);
+    if(review!=='mobile-performance'&&label==='after') {
+      assert(guide.workers.some(worker=>worker.url.includes('guidance-worker')&&worker.ms>=first.seconds*1000),
+        'the walking worker should start after the first interactive frame');
+      assert(!first.resources.some(item=>/\/assets\/(?:walking-grid|safe-guidance)-/.test(item.name)),
+        'the opening screen should not download pathfinding code');
+    }
     const heapBefore=(await cdp.send('Runtime.getHeapUsage')).usedSize;
-    const moving=await page.evaluate(()=>new Promise(resolve=>{
+    const moving=await page.evaluate(fullRoute=>new Promise(resolve=>{
       const root=document.querySelector('#preview'),stats=window.teumBench;
       const startPosition=root.dataset.position;
       const rates=[];
@@ -135,21 +167,27 @@ try {
         else {frames++;bucketFrames++;}
         const elapsed=now-begin;
         if(now-lastBucket>=1000) {rates.push(1000*bucketFrames/(now-lastBucket));lastBucket=now;bucketFrames=0;}
-        if(elapsed>=7000)resolve({fps:1000*frames/elapsed,low:Math.min(...rates),draws:(stats.draws-startDraws)/Math.max(1,frames),
+        const arrived=root.dataset.guidance==='';
+        if(fullRoute?arrived||elapsed>=90000:elapsed>=7000)resolve({elapsed,arrived,fps:1000*frames/elapsed,
+          low:Math.min(...rates),draws:(stats.draws-startDraws)/Math.max(1,frames),
           bufBytes:stats.bufBytes,startPosition,endPosition:root.dataset.position});
         else requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
-    }));
+    }),sample==='route');
+    if(sample==='route')assert(moving.arrived,'the full route should reach its destination');
     assert.deepEqual(errors,[]);
     const [ax,az]=moving.startPosition.split(',').map(Number),[bx,bz]=moving.endPosition.split(',').map(Number);
     assert(Math.hypot(bx-ax,bz-az)>12,'performance course did not travel far enough');
     const heapAfter=(await cdp.send('Runtime.getHeapUsage')).usedSize;
     await cdp.send('HeapProfiler.collectGarbage');
     const retained=(await cdp.send('Runtime.getHeapUsage')).usedSize;
-    cases.push({first,moving,heapBefore,heapAfter,retained,cpu});
+    cases.push({cpuRate,first,moving,guide,heapBefore,heapAfter,retained,cpu});
     console.log(label,i+1,JSON.stringify({seconds:first.seconds,fps:moving.fps,low:moving.low,draws:moving.draws,heapAfter,cpu:cpu?.slice(0,5)}));
+    if(!i&&review!=='mobile-performance'&&sample==='early'&&(!tag||tag==='hardware')) {
+      await page.screenshot({path:fileURLToPath(new URL(name+'-walk-390.png',output)),scale:'css'});
+    }
     await page.close();
   }
-  await writeFile(new URL(label+'.json',output),JSON.stringify(cases,null,2)+'\n');
+  await writeFile(new URL(name+(sample==='route'?'-route':'')+'.json',output),JSON.stringify(cases,null,2)+'\n');
 } finally {await browser.close();host.close();}

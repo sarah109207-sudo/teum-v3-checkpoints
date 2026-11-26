@@ -7,7 +7,7 @@ import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
 import { crossingGates, crossings, crossingsAt, occupiedCrossings, yieldDistance } from './crossings.mjs';
-import { canGuideScooter, crossingWait, doorApproach, manualCrossing, scooterPullOver } from './safe-guidance.mjs';
+import { canGuideScooter, crossingWait, doorApproach, manualCrossing, scooterPullOver } from './guidance-controls.mjs';
 import { pedestrianRun, rightLane, scooterLaunch, scooterRoute, scooterSurface, sidewalkPoint, slowsScooter, streetAt, surfaceUnder, walkingRoute } from './street-access.mjs';
 import { nearestOpen, terrainStep } from './terrain.mjs';
 import { groundFeedback } from './ground-feedback.mjs';
@@ -92,8 +92,7 @@ street.add(playerRim);
 const mobilityProps=createMobilityProps(street);
 const rideRig=new T.Group();
 street.add(rideRig);
-const playerScooter=scooter(rideRig),playerBicycle=bicycle(rideRig);
-playerScooter.visible=playerBicycle.visible=false;
+let playerScooter,playerBicycle;
 const avatars = new Map();
 const playerShadow = contact(street,1.28,.92,0,0,.76);
 const coachArrow=new T.Mesh(new T.ShapeGeometry(new T.Shape().moveTo(0,.55).lineTo(-.31,-.04)
@@ -2118,6 +2117,7 @@ function tableActive() {
 }
 
 function faceCamera(delta) {
+  const previousFov=camera.fov;
   if(view==='shoulder'||zoom>=1.5)player.detail?.();
   zoomShown=reduced.matches?zoom:T.MathUtils.damp(zoomShown,zoom,12,delta);
   if(view!=='inside'&&!panel&&orbitVelocity) {
@@ -2186,7 +2186,9 @@ function faceCamera(delta) {
   // Ease the tracked point without blending the orbit with the last camera pose.
   if(followPositionOnly)camera.position.copy(eye).sub(aim).add(focus);
   else camera.position.lerp(eye,ease);
-  camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
+  camera.lookAt(focus);
+  if(camera.fov!==previousFov)camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();angleSnap=false;
 }
 
 function stride(delta) {
@@ -2206,7 +2208,7 @@ function stride(delta) {
     scooterPushing=riding;bikePushing=bike;
     return false;
   }
-  const ground=surfaceUnder(position.x,position.z);
+  const ground=riding?surfaceUnder(position.x,position.z):null;
   const pushing=at=>!at.ride&&at.type!=='crossing';
   scooterPushing=riding&&!!waypoint&&waypoint.motion!=='ride';
   bikePushing=bike&&(waypoint?waypoint.motion!=='ride':pushing(streetAt(position.x,position.z)));
@@ -2251,7 +2253,7 @@ function stride(delta) {
   if (moved>.0001) {
     const start=[position.x,position.z];
     position.set(x,groundHeight(x,z),z);
-    groundEffects.pass(position,moved,ground,riding&&!scooterPushing,audioContext,!reduced.matches);
+    groundEffects.pass(position,moved,ground??surfaceUnder(...start),riding&&!scooterPushing,audioContext,!reduced.matches);
     if (riding) {
       const type=scooterSurface(start,[x,z]);
       game.mobility.ride.distance+=moved;
@@ -2275,13 +2277,16 @@ function stride(delta) {
       }
     }
   }
+  return moved>.0001;
+}
+
+function updateNearbyActions() {
   const [leadKind,leadId,leadStep]=guide.split(':');
   const rental=nearestRentalSite(rideType(),position);
   const spot=[closeTarget()?.target,nearbyDoor()?.id,nearbyRental('scooter')?.id,nearSite(busStops)?.id,nearbyRental('bike')?.id,
     rental?.near&&rental.site.id,...nearParked().map(([type])=>type),
     leadKind==='diary'&&nearDiaryScene(leadId,leadStep),leadKind==='lens'&&nearDiaryLens(leadId)].join('/');
   if (spot!==priorNear) {priorNear=spot;hud();}
-  return moved>.0001;
 }
 
 function pedestrianTraffic(delta) {
@@ -2388,7 +2393,7 @@ function tick(t) {
   moveBlock='';
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
-  if(moving){lastInput=t;friendTest?.activity();}
+  if(moving){lastInput=t;friendTest?.activity();if(!panel)updateNearbyActions();}
   const occupied=view==='inside' ? null : pedestrianTraffic(delta);
   const walkingOrPushing=!rideType()||rideType()==='bike'&&bikePushing;
   const roadOccupant=!safeThisFrame&&view!=='inside'&&walkingOrPushing ? streetAt(position.x,position.z) : null;
@@ -2404,7 +2409,7 @@ function tick(t) {
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
-      const narrow=modestDevice||fpsAverage>46||(reducedDetail&&fpsAverage>32);
+      const narrow=modestDevice||fpsAverage<(reducedDetail?46:32);
       if(narrow!==reducedDetail) {
         reducedDetail=narrow;
         renderer.setPixelRatio(renderRatio());
@@ -2441,15 +2446,21 @@ function tick(t) {
     const ridingBus=rideType()==='bus';
     const firstPersonLens=panel?.kind==='diary-lens';
     player.root.visible=!ridingBus&&!firstPersonLens;
-    playerRim.visible=!ridingBus&&!firstPersonLens;
-    playerRim.position.set(position.x+.68,position.y+2.11,position.z-.61);
+    playerRim.visible=!reducedDetail&&!ridingBus&&!firstPersonLens;
+    if(playerRim.visible)playerRim.position.set(position.x+.68,position.y+2.11,position.z-.61);
     rideRig.position.copy(position);
     rideRig.rotation.y=player.root.rotation.y;
-    playerScooter.visible=hasScooter&&!impact;
-    playerScooter.position.set(scooterPushing?.46:0,0,scooterPushing?.12:0);
-    playerBicycle.visible=cycling&&!impact;
-    playerBicycle.position.set(bikePushing?.49:0,0,.13);
-    mobilityProps.bus.visible=ridingBus&&panel?.kind!=='bus-window';
+    if(hasScooter)playerScooter??=scooter(rideRig);
+    if(playerScooter) {
+      playerScooter.visible=hasScooter&&!impact;
+      playerScooter.position.set(scooterPushing?.46:0,0,scooterPushing?.12:0);
+    }
+    if(cycling)playerBicycle??=bicycle(rideRig);
+    if(playerBicycle) {
+      playerBicycle.visible=cycling&&!impact;
+      playerBicycle.position.set(bikePushing?.49:0,0,.13);
+    }
+    mobilityProps.showBus(ridingBus&&panel?.kind!=='bus-window');
     player.root.position.copy(position);
     if (mounted||mountedBike) player.root.position.y+=.155;
     playerShadow.visible=!ridingBus&&!firstPersonLens;

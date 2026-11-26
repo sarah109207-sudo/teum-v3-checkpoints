@@ -1,0 +1,199 @@
+[
+  {
+    "first": {
+      "seconds": 12.92029999999702,
+      "shaders": 8,
+      "shaderMs": 7.0999999940395355,
+      "textureMs": 227.7000000178814,
+      "uploads": 23,
+      "bufBytes": 1991592,
+      "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+      "stages": [
+        {
+          "name": "월드 씬 객체 초기화",
+          "ms": 696
+        },
+        {
+          "name": "게임 모듈 평가 후 첫 조작",
+          "ms": 3637
+        },
+        {
+          "name": "시작 구역 메시 가져오기",
+          "ms": 939
+        }
+      ],
+      "resources": [
+        {
+          "name": "/assets/index-DHIkA_vR.js",
+          "startMs": 274,
+          "ms": 707,
+          "bytes": 20084
+        },
+        {
+          "name": "/assets/index-DgTc9Ls2.css",
+          "startMs": 277,
+          "ms": 674,
+          "bytes": 16808
+        },
+        {
+          "name": "/assets/chapter-main--U1k6qmr.js",
+          "startMs": 277,
+          "ms": 4866,
+          "bytes": 319650
+        },
+        {
+          "name": "/assets/three.core-DZll88Uf.js",
+          "startMs": 277,
+          "ms": 1841,
+          "bytes": 71272
+        },
+        {
+          "name": "/assets/osm-navigation-BIbysd4q.js",
+          "startMs": 278,
+          "ms": 5050,
+          "bytes": 354329
+        },
+        {
+          "name": "/assets/walking-grid-DuDwS54b.js",
+          "startMs": 279,
+          "ms": 857,
+          "bytes": 24124
+        },
+        {
+          "name": "/assets/world--2_-2-DgFkVQHx.bin",
+          "startMs": 1000,
+          "ms": 1135,
+          "bytes": 44083
+        },
+        {
+          "name": "/assets/world-ground-BJnaBE4W.bin",
+          "startMs": 1002,
+          "ms": 556,
+          "bytes": 16202
+        },
+        {
+          "name": "/assets/wrap-mobile-BQUTgK9D.webp",
+          "startMs": 2938,
+          "ms": 1614,
+          "bytes": 96442
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 4575,
+          "ms": 179,
+          "bytes": 237
+        },
+        {
+          "name": "/assets/world--2_-3-DeYxmCmC.bin",
+          "startMs": 13113,
+          "ms": 1114,
+          "bytes": 31528
+        }
+      ]
+    },
+    "moving": {
+      "elapsed": 7025.0999999999985,
+      "arrived": false,
+      "fps": 15.088753185008045,
+      "low": 10.667614899102164,
+      "draws": 38.14150943396226,
+      "bufBytes": 7135656,
+      "startPosition": "-40.36,-55.86",
+      "endPosition": "-37.10,4.02"
+    },
+    "guide": {
+      "ms": 7029.9000000059605,
+      "workers": [
+        {
+          "url": "/assets/guidance-worker-Chqv_wCY.js",
+          "ms": 15443.20000000298
+        }
+      ]
+    },
+    "heapBefore": 67114328,
+    "heapAfter": 66435508,
+    "retained": 38620360,
+    "cpu": [
+      {
+        "part": "render-budget",
+        "ms": 1927
+      },
+      {
+        "part": "브라우저 실행",
+        "ms": 1465
+      },
+      {
+        "part": "three.core",
+        "ms": 1330
+      },
+      {
+        "part": "도로 그래프와 공간 검색",
+        "ms": 1278
+      },
+      {
+        "part": "three.module",
+        "ms": 1136
+      },
+      {
+        "part": "게임 화면 초기화와 프레임 루프",
+        "ms": 489
+      },
+      {
+        "part": "횡단보도·신호 계산",
+        "ms": 359
+      },
+      {
+        "part": "(garbage collector)",
+        "ms": 264
+      },
+      {
+        "part": "town",
+        "ms": 182
+      },
+      {
+        "part": "플레이어 모델 준비",
+        "ms": 155
+      },
+      {
+        "part": "횡단보도 계산",
+        "ms": 139
+      },
+      {
+        "part": "인도·차도 레이아웃",
+        "ms": 115
+      },
+      {
+        "part": "보행 공간과 주민 경로",
+        "ms": 106
+      },
+      {
+        "part": "충돌 공간 인덱스",
+        "ms": 105
+      },
+      {
+        "part": "RoundedBoxGeometry",
+        "ms": 100
+      },
+      {
+        "part": "도로 표지 계산",
+        "ms": 95
+      },
+      {
+        "part": "주민 모델·텍스처 준비",
+        "ms": 75
+      },
+      {
+        "part": "도로 소품과 차량 초기화",
+        "ms": 71
+      },
+      {
+        "part": "mobility-scene",
+        "ms": 70
+      },
+      {
+        "part": "BufferGeometryUtils",
+        "ms": 63
+      }
+    ]
+  }
+]

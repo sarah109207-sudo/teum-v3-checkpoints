@@ -49,7 +49,12 @@ export function scooter(parent,paint=mint) {
 }
 
 export function createMobilityProps(street) {
-  const racks=scooterRacks.map((rack,index)=>{
+  const racks=scooterRacks.map((site,index)=>({site,create:()=>makeRack(site,index)}));
+  const bikeDocks=bicycleStations.map((site,index)=>({site,create:()=>makeDock(site,index)}));
+  const stands=[...racks,...bikeDocks],rentals={};
+  let bus,bikeSign;
+
+  function makeRack(rack,index) {
     const stand=group(street);
     const {mapX:x,mapZ:z}=rack;
     stand.position.set(x,groundHeight(x,z)-.044,z);
@@ -63,46 +68,64 @@ export function createMobilityProps(street) {
       model.scale.setScalar(.89);
     }
     return stand;
-  });
-  const rentals={bike:bicycle(street),scooter:scooter(street)};
-  for(const model of Object.values(rentals))model.visible=false;
-  const bikeDocks=bicycleStations.map((dock,index)=>{
+  }
+
+  function makeDock(dock,index) {
     const stand=group(street,dock.mapX,groundHeight(dock.mapX,dock.mapZ),dock.mapZ);
     stand.rotation.y=index%2?.30:-.48;
     block(stand,ochre,[.080,1.02,.080],[.40,.51,0],.018);
     const sign=block(stand,ochre,[.43,.29,.055],[.40,1.12,0],.04);
-    const panel=document.createElement('canvas');panel.width=150;panel.height=88;
-    const ctx=panel.getContext('2d');
-    ctx.fillStyle='#f0c667';ctx.fillRect(0,0,150,88);
-    ctx.font='800 27px sans-serif';ctx.textAlign='center';ctx.fillStyle='#473723';ctx.fillText('어울링',75,54);
-    const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
-    object(stand,new T.PlaneGeometry(.38,.24),new T.MeshBasicMaterial({map}),.40,1.12,.03).castShadow=false;
+    if(!bikeSign) {
+      const panel=document.createElement('canvas');panel.width=150;panel.height=88;
+      const ctx=panel.getContext('2d');
+      ctx.fillStyle='#f0c667';ctx.fillRect(0,0,150,88);
+      ctx.font='800 27px sans-serif';ctx.textAlign='center';ctx.fillStyle='#473723';ctx.fillText('어울링',75,54);
+      const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
+      bikeSign=new T.MeshBasicMaterial({map});
+    }
+    object(stand,new T.PlaneGeometry(.38,.24),bikeSign,.40,1.12,.03).castShadow=false;
     sign.castShadow=false;
     for(const offset of [-.42,-.04]) {
       tube(stand,mint,[[offset,.02,-.26],[offset,.32,-.26],[offset,.41,0],[offset,.32,.26],[offset,.02,.26]],.027);
     }
     return stand;
-  });
-  const bus=vehicle(street,clay('#7e9e83'),true);
-  for (const side of [-1,1]) {
-    const face=side*.425;
-    block(bus,cream,[.050,.45,.38],[face,.458,.36],.024);
-    for (const z of [.277,.447]) block(bus,graphite,[.020,.27,.134],[face+side*.027,.509,z],.010);
-    block(bus,cream,[.023,.047,.55],[face+side*.015,.33,-.37],.012);
   }
-  block(bus,graphite,[.37,.085,.048],[0,.69,1.185],.02);
-  block(bus,cream,[.27,.026,.018],[0,.695,1.214],.008);
-  bus.scale.set(1.55,1.74,1.60);
-  bus.visible=false;
+
+  function makeBus() {
+    const model=vehicle(street,clay('#7e9e83'),true);
+    for (const side of [-1,1]) {
+      const face=side*.425;
+      block(model,cream,[.050,.45,.38],[face,.458,.36],.024);
+      for (const z of [.277,.447]) block(model,graphite,[.020,.27,.134],[face+side*.027,.509,z],.010);
+      block(model,cream,[.023,.047,.55],[face+side*.015,.33,-.37],.012);
+    }
+    block(model,graphite,[.37,.085,.048],[0,.69,1.185],.02);
+    block(model,cream,[.27,.026,.018],[0,.695,1.214],.008);
+    model.scale.set(1.55,1.74,1.60);
+    model.visible=false;
+    return model;
+  }
+
   return {
-    bus,
+    get bus() { return bus??=makeBus(); },
+    showBus(visible) {
+      if(visible)bus??=makeBus();
+      if(bus)bus.visible=visible;
+    },
     nearby(x,z,parked) {
-      for (const rack of racks) rack.visible=Math.hypot(rack.position.x-x,rack.position.z-z)<22;
-      for (const dock of bikeDocks) dock.visible=Math.hypot(dock.position.x-x,dock.position.z-z)<22;
-      for(const [type,model] of Object.entries(rentals)) {
+      for(const stand of stands) {
+        const visible=Math.hypot(stand.site.mapX-x,stand.site.mapZ-z)<22;
+        if(visible)stand.model??=stand.create();
+        if(stand.model)stand.model.visible=visible;
+      }
+      for(const type of ['bike','scooter']) {
         const saved=parked?.[type];
-        model.visible=!!saved&&Math.hypot(saved.x-x,saved.z-z)<22;
-        if(model.visible) {
+        const visible=!!saved&&Math.hypot(saved.x-x,saved.z-z)<22;
+        if(visible)rentals[type]??=type==='bike'?bicycle(street):scooter(street);
+        const model=rentals[type];
+        if(!model)continue;
+        model.visible=visible;
+        if(visible) {
           model.position.set(saved.x,groundHeight(saved.x,saved.z),saved.z);
           model.rotation.y=saved.yaw;
         }

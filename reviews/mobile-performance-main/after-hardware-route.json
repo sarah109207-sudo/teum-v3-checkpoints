@@ -1,0 +1,194 @@
+[
+  {
+    "cpuRate": 4,
+    "first": {
+      "seconds": 13.10989999999106,
+      "shaders": 8,
+      "shaderMs": 12.000000029802322,
+      "textureMs": 235.60000002384186,
+      "uploads": 23,
+      "bufBytes": 1991592,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "stages": [
+        {
+          "name": "월드 씬 객체 초기화",
+          "ms": 191
+        },
+        {
+          "name": "게임 모듈 평가 후 첫 조작",
+          "ms": 3726
+        },
+        {
+          "name": "시작 구역 메시 가져오기",
+          "ms": 1141
+        }
+      ],
+      "resources": [
+        {
+          "name": "/assets/index-CeoZWFMy.js",
+          "startMs": 222,
+          "ms": 731,
+          "bytes": 20084
+        },
+        {
+          "name": "/assets/index-DgTc9Ls2.css",
+          "startMs": 224,
+          "ms": 665,
+          "bytes": 16808
+        },
+        {
+          "name": "/assets/chapter-main-C_e1ohZS.js",
+          "startMs": 225,
+          "ms": 4863,
+          "bytes": 323122
+        },
+        {
+          "name": "/assets/three.core-DZll88Uf.js",
+          "startMs": 225,
+          "ms": 1822,
+          "bytes": 71272
+        },
+        {
+          "name": "/assets/osm-navigation-B17QPifK.js",
+          "startMs": 226,
+          "ms": 5326,
+          "bytes": 412735
+        },
+        {
+          "name": "/assets/guidance-origin-s6mUZLLE.js",
+          "startMs": 226,
+          "ms": 804,
+          "bytes": 22019
+        },
+        {
+          "name": "/assets/world--2_-2-DgFkVQHx.bin",
+          "startMs": 1244,
+          "ms": 1225,
+          "bytes": 44083
+        },
+        {
+          "name": "/assets/world-ground-BJnaBE4W.bin",
+          "startMs": 1244,
+          "ms": 616,
+          "bytes": 16202
+        },
+        {
+          "name": "/assets/wrap-mobile-BQUTgK9D.webp",
+          "startMs": 1398,
+          "ms": 1950,
+          "bytes": 96442
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 3379,
+          "ms": 156,
+          "bytes": 233
+        }
+      ]
+    },
+    "moving": {
+      "elapsed": 34641.6,
+      "arrived": true,
+      "fps": 28.636090711745418,
+      "low": 16.44418649642104,
+      "draws": 42.22883064516129,
+      "bufBytes": 9408728,
+      "startPosition": "-45.41,-57.40",
+      "endPosition": "110.62,33.08"
+    },
+    "guide": {
+      "ms": 9049.20000000298,
+      "workers": [
+        {
+          "url": "/assets/guidance-worker-DFWDu2w8.js",
+          "ms": 15736.699999988079
+        }
+      ]
+    },
+    "heapBefore": 64183160,
+    "heapAfter": 45765200,
+    "retained": 34323592,
+    "cpu": [
+      {
+        "part": "브라우저 실행",
+        "ms": 1433
+      },
+      {
+        "part": "three.module",
+        "ms": 1308
+      },
+      {
+        "part": "도로 그래프와 공간 검색",
+        "ms": 1242
+      },
+      {
+        "part": "three.core",
+        "ms": 1087
+      },
+      {
+        "part": "게임 화면 초기화와 프레임 루프",
+        "ms": 532
+      },
+      {
+        "part": "횡단보도·신호 계산",
+        "ms": 334
+      },
+      {
+        "part": "(garbage collector)",
+        "ms": 215
+      },
+      {
+        "part": "플레이어 모델 준비",
+        "ms": 198
+      },
+      {
+        "part": "town",
+        "ms": 188
+      },
+      {
+        "part": "render-budget",
+        "ms": 145
+      },
+      {
+        "part": "보행 공간과 주민 경로",
+        "ms": 144
+      },
+      {
+        "part": "도로 표지 계산",
+        "ms": 143
+      },
+      {
+        "part": "충돌 공간 인덱스",
+        "ms": 122
+      },
+      {
+        "part": "인도·차도 레이아웃",
+        "ms": 104
+      },
+      {
+        "part": "도로·지형과 건물 준비",
+        "ms": 96
+      },
+      {
+        "part": "횡단보도 계산",
+        "ms": 84
+      },
+      {
+        "part": "RoundedBoxGeometry",
+        "ms": 74
+      },
+      {
+        "part": "requestAnimationFrame",
+        "ms": 56
+      },
+      {
+        "part": "주민 모델·텍스처 준비",
+        "ms": 54
+      },
+      {
+        "part": "avatar",
+        "ms": 46
+      }
+    ]
+  }
+]

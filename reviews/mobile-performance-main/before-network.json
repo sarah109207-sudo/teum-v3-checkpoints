@@ -1,0 +1,194 @@
+[
+  {
+    "cpuRate": 1,
+    "first": {
+      "seconds": 7.344,
+      "shaders": 8,
+      "shaderMs": 4.299999997019768,
+      "textureMs": 46.00000001490116,
+      "uploads": 23,
+      "bufBytes": 1991592,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "stages": [
+        {
+          "name": "월드 씬 객체 초기화",
+          "ms": 138
+        },
+        {
+          "name": "게임 모듈 평가 후 첫 조작",
+          "ms": 1333
+        },
+        {
+          "name": "시작 구역 메시 가져오기",
+          "ms": 169
+        }
+      ],
+      "resources": [
+        {
+          "name": "/assets/index-DHIkA_vR.js",
+          "startMs": 181,
+          "ms": 746,
+          "bytes": 20084
+        },
+        {
+          "name": "/assets/index-DgTc9Ls2.css",
+          "startMs": 182,
+          "ms": 667,
+          "bytes": 16808
+        },
+        {
+          "name": "/assets/three.core-DZll88Uf.js",
+          "startMs": 182,
+          "ms": 2022,
+          "bytes": 71272
+        },
+        {
+          "name": "/assets/chapter-main--U1k6qmr.js",
+          "startMs": 182,
+          "ms": 4880,
+          "bytes": 319650
+        },
+        {
+          "name": "/assets/osm-navigation-BIbysd4q.js",
+          "startMs": 182,
+          "ms": 5064,
+          "bytes": 354329
+        },
+        {
+          "name": "/assets/walking-grid-DuDwS54b.js",
+          "startMs": 182,
+          "ms": 856,
+          "bytes": 24124
+        },
+        {
+          "name": "/assets/world--2_-2-DgFkVQHx.bin",
+          "startMs": 934,
+          "ms": 1316,
+          "bytes": 44083
+        },
+        {
+          "name": "/assets/world-ground-BJnaBE4W.bin",
+          "startMs": 934,
+          "ms": 616,
+          "bytes": 16202
+        },
+        {
+          "name": "/assets/wrap-mobile-BQUTgK9D.webp",
+          "startMs": 1100,
+          "ms": 2052,
+          "bytes": 96442
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 3160,
+          "ms": 168,
+          "bytes": 237
+        }
+      ]
+    },
+    "moving": {
+      "elapsed": 7000.0999999999985,
+      "arrived": false,
+      "fps": 119.99828573877518,
+      "low": 119.9400299850075,
+      "draws": 38.82857142857143,
+      "bufBytes": 7080760,
+      "startPosition": "-37.12,-53.91",
+      "endPosition": "-37.93,4.92"
+    },
+    "guide": {
+      "ms": 12078.60000000894,
+      "workers": [
+        {
+          "url": "/assets/guidance-worker-Chqv_wCY.js",
+          "ms": 9846.5
+        }
+      ]
+    },
+    "heapBefore": 50178916,
+    "heapAfter": 60591328,
+    "retained": 39151484,
+    "cpu": [
+      {
+        "part": "three.module",
+        "ms": 934
+      },
+      {
+        "part": "브라우저 실행",
+        "ms": 263
+      },
+      {
+        "part": "도로 그래프와 공간 검색",
+        "ms": 236
+      },
+      {
+        "part": "three.core",
+        "ms": 236
+      },
+      {
+        "part": "render-budget",
+        "ms": 164
+      },
+      {
+        "part": "(garbage collector)",
+        "ms": 77
+      },
+      {
+        "part": "게임 화면 초기화와 프레임 루프",
+        "ms": 67
+      },
+      {
+        "part": "횡단보도·신호 계산",
+        "ms": 47
+      },
+      {
+        "part": "town",
+        "ms": 36
+      },
+      {
+        "part": "플레이어 모델 준비",
+        "ms": 32
+      },
+      {
+        "part": "횡단보도 계산",
+        "ms": 30
+      },
+      {
+        "part": "보행 공간과 주민 경로",
+        "ms": 28
+      },
+      {
+        "part": "RoundedBoxGeometry",
+        "ms": 25
+      },
+      {
+        "part": "도로 표지 계산",
+        "ms": 25
+      },
+      {
+        "part": "인도·차도 레이아웃",
+        "ms": 23
+      },
+      {
+        "part": "주민 모델·텍스처 준비",
+        "ms": 13
+      },
+      {
+        "part": "충돌 공간 인덱스",
+        "ms": 13
+      },
+      {
+        "part": "도로 소품과 차량 초기화",
+        "ms": 13
+      },
+      {
+        "part": "도로·지형과 건물 준비",
+        "ms": 12
+      },
+      {
+        "part": "BufferGeometryUtils",
+        "ms": 10
+      }
+    ]
+  }
+]

@@ -1,9 +1,11 @@
-import { crossings, crossingsAt } from './crossings.mjs';
+import { crossings } from './crossings.mjs';
 import { distance, osm, worldBounds } from './osm-navigation.mjs';
-import { sidewalkPoint, streetAt } from './street-access.mjs';
+import { streetAt } from './street-access.mjs';
 import { guidanceShoulders, streetLayout } from './street-layout.mjs';
 import { obstructionBetween, terrainObstacle } from './terrain.mjs';
 import { walkingGridPlan, walkingOrigin } from './walking-grid.mjs';
+import { guidanceLeg } from './guidance-controls.mjs';
+export { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, scooterPullOver } from './guidance-controls.mjs';
 
 const cellSize=2;
 const sidewalkGap=15*osm.scale;
@@ -21,19 +23,6 @@ const tile=(p,r,index)=>{
   return values;
 };
 let mountedGraph;
-export function doorApproach(door) {
-  const at={x:door.doorX,z:door.doorZ};
-  if(!streetAt(at.x,at.z).carriageway)return at;
-  const near=sidewalkPoint(...door.visualDoor,3.5,true)??sidewalkPoint(at.x,at.z,2.1,true);
-  return near&&distance(point(at),point(near))<3.25&&!obstructionBetween(point(at),point(near))?near:at;
-}
-
-export function scooterPullOver(start) {
-  if(!streetAt(start.x,start.z).carriageway)return start;
-  const curb=sidewalkPoint(start.x,start.z,1.5,true);
-  return curb&&!obstructionBetween(point(start),point(curb))?curb:start;
-}
-
 function buildMountedGraph() {
   const nodes=[],index=new Map(),unique=new Set();
   const add=(p,grade,heading)=>{
@@ -74,23 +63,6 @@ function buildMountedGraph() {
 }
 
 const walkSurface=surface=>!surface.carriageway||surface.type==='crossing';
-
-export function guidanceLeg(a,b,mode,grade=0) {
-  const length=distance(a,b),steps=Math.max(1,Math.ceil(length/.16));
-  let crossing=null;
-  for(let i=0;i<=steps;i++) {
-    const p=a.map((v,j)=>v+(b[j]-v)*i/steps),surface=streetAt(...p);
-    if(surface.type==='crossing') {
-      if(mode==='ride')return null;
-      const here=crossingsAt(...p,grade,.10).find(item=>!item.simulated);
-      if(here)crossing??=here.id;
-    }
-    if(mode==='ride'&&!surface.ride)return null;
-    if(mode==='foot'&&surface.carriageway&&surface.mappedCrossing===null)return null;
-  }
-  if(obstructionBetween(a,b))return null;
-  return {motion:mode,crossing,length};
-}
 
 function rideEdges(node,index) {
   if(node.rideEdges)return node.rideEdges;
@@ -217,40 +189,4 @@ function planFromOpenPoint(start,end,mode) {
 export function safeGuidanceRoute(start,end,mode='walk') {
   const plan=safeGuidancePlan(start,end,mode);
   return plan.complete?plan.path:[];
-}
-
-// Only offer a manual dismount at one of the two curb ends. The displayed
-// crossing and the guided walk use the same OSM strip.
-export function manualCrossing(start,heading) {
-  const a=point(start),grade=streetAt(...a).roadGrade;
-  const options=[];
-  for(const crossing of crossingsAt(...a,grade,1.35))for(const reverse of [false,true]) {
-    const from=reverse?crossing.b:crossing.a,to=reverse?crossing.a:crossing.b;
-    const axis=crossing.axis.map(v=>v*(reverse?-1:1));
-    if(distance(a,from)>1.55||axis[0]*heading[0]+axis[1]*heading[1]<.20)continue;
-    const outside=[.32,.60,.88,1.2].map(d=>offset(to,axis,d)).find(p=>{
-      const at=streetAt(...p);return !at.carriageway&&at.type!=='crossing'&&!terrainObstacle(...p);
-    });
-    if(!outside||obstructionBetween(a,from)||!guidanceLeg(from,outside,'foot',grade))continue;
-    const leg=guidanceLeg(a,from,'foot',grade);
-    if(!leg)continue;
-    options.push({distance:distance(a,from),path:[coordinates(from,{motion:'foot',crossing:crossing.id}),
-      coordinates(outside,{motion:'foot',crossing:crossing.id})]});
-  }
-  return options.sort((a,b)=>a.distance-b.distance)[0]?.path??[];
-}
-
-const crossingById=new Map(crossings.map(item=>[item.id,item]));
-export function crossingWait(id,now,arrived) {
-  const crossing=crossingById.get(id);
-  if(!crossing)return false;
-  if(crossing.signal<0)return now-arrived<.48;
-  // The compressed neighborhood uses a short game signal cycle. Do not enter
-  // late in the pedestrian phase when there is no time left to clear it.
-  const step=(now+crossing.signal*.51)%7;
-  return now-arrived<.48||step<3||step>5.9;
-}
-
-export function canGuideScooter(ride,license) {
-  return ride?.type==='scooter'&&ride.helmet&&['원동기','2종 보통','1종 보통'].includes(license);
 }
