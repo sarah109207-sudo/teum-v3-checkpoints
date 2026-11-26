@@ -4,7 +4,7 @@ import rentCardSource from './teum-card-rent.json' with { type: 'json' };
 import { canChooseQuestStatus, deserialize, newGame, progressOf, rewardQuest, serialize } from '../simulation/engine.mjs';
 import { predict } from '../simulation/forecast.mjs';
 import { playerPreset } from './player-presets.mjs';
-import { byPlace, departments, gamePoint, housingPlace, points } from './town.mjs';
+import { byPlace, departments, gamePoint, housingPlace, points, startsAtStation, stationArrival } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
@@ -67,9 +67,11 @@ export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
   const sample = { ...base, name:personal.name, age:personal.age,school:personal.school, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
-  const place=housingPlace(personal);
+  const commuting=startsAtStation(personal),place=commuting?'street':housingPlace(personal);
+  const depth=newDepth();
+  if(personal.housing==='기숙사')Object.assign(depth.room,{wall:'mist',floor:'ash',lamp:'day'});
   return { version:saveVersion, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    story:newStory(),mobility:newMobility(),depth:newDepth(), messages:[['집주인 아주머니','이사 왔으면 복도에서 잠깐 얘기 좀 하자.']], place, position:spawnAt(place), meters:0 };
+    story:newStory(),mobility:newMobility(),depth, messages:[], place, position:commuting?[stationArrival.x,stationArrival.z]:spawnAt(place), meters:0 };
 }
 
 export function readSave(text) {

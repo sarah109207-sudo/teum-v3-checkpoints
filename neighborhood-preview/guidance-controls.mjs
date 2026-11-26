@@ -8,7 +8,7 @@ const offset=(origin,axis,t)=>[origin[0]+axis[0]*t,origin[1]+axis[1]*t];
 const coordinates=([x,z],extra)=>({x,z,...extra});
 
 export function doorApproach(door) {
-  const at={x:door.doorX,z:door.doorZ};
+  const at=door.approach??{x:door.doorX,z:door.doorZ};
   if(!streetAt(at.x,at.z).carriageway)return at;
   const near=sidewalkPoint(...door.visualDoor,3.5,true)??sidewalkPoint(at.x,at.z,2.1,true);
   return near&&distance(point(at),point(near))<3.25&&!obstructionBetween(point(at),point(near))?near:at;

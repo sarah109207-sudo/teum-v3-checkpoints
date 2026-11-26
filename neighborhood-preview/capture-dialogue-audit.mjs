@@ -111,9 +111,9 @@ try {
     if(clue==='rent')await page.screenshot({path:fileURLToPath(new URL('01-cafe-yuri-rumor.png',output)),animations:'disabled'});
     await overlay.locator('.close').tap();
   }
-  await stage();
+  await stage(base,'street','landlord');
   await page.locator('#actions [data-chapter="target"][data-value="landlord"]').tap();
-  await dialogue('1장 · 복도 / 집주인에게 말 걸기','landlord-tutorial',true);
+  await dialogue('1장 · 집 앞 / 집주인에게 말 걸기','landlord-tutorial',true);
   const hand=()=>panel('depth-present',{npc:'landlord',q:quests.q1});
   await hand();await action('depth-present',cardHand('landlord',base.brain.seed).ids.find(id=>id!=='jeonip')).tap();
   await dialogue('1장 · 전입신고 / 틀린 카드','present-wrong');
@@ -149,7 +149,7 @@ try {
     await dialogue(label+' / 완료','quest-complete');
   }
 
-  await stage(side('rent','accepted'));
+  await stage(side('rent','accepted'),'street','landlord');
   await open('interact','landlord','rent');
   await dialogue('1장 · 월세 퀘스트 / 집주인','rent-done',true);
   await dialogue('1장 · 월세 퀘스트 / 모집 소문','rent-reversal',true);
@@ -166,7 +166,8 @@ try {
       const npc=scene[step][0];
       await stage(state,gamePoint(npc,state.personal).place,npc);
       await open('diary',id,step);
-      await dialogue(chapter+'장 · '+scene.name+(step==='rumor'?' / 소문':' / 사람 단서'),'diary-'+step);
+      const entry=id==='d1_yuri_deposit'&&step==='rumor'?'landlord-tutorial':'diary-'+step;
+      await dialogue(chapter+'장 · '+scene.name+(step==='rumor'?' / 소문':' / 사람 단서'),entry);
     }
   }
   await stage();

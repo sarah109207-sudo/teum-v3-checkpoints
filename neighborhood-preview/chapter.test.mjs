@@ -3,8 +3,22 @@ import test from 'node:test';
 import { ageVerdict, alternateRoute, answerRentQuestion, cards, cardVerdict, chooseJob, cleared, complete, confirmRentNotice, defaultProfile, futureOf, level,
   nextRentQuestion, objective, questDecision, readSave, recruit, rentQuestAvailable, rentRetryFields, retryRentAnswer, roomOf, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import rentCardSource from './teum-card-rent.json' with { type: 'json' };
-import { byPlace, groundHeight, isWalkable, pathBetween, places, points, walkSpeed } from './town.mjs';
+import { byPlace, groundHeight, isWalkable, pathBetween, places, points, stationArrival, walkSpeed } from './town.mjs';
 import { osm } from './osm-navigation.mjs';
+import { doorApproach } from './guidance-controls.mjs';
+import { requestWalkingData, walkingGridPlan } from './walking-grid.mjs';
+
+test('new housing choices spawn in their room or at the station with a walkable route home and an outdoor landlord',async()=>{
+  for(const [housing,place] of [['월세','home'],['기숙사','kusDorm'],['본가·통학','street']]) {
+    const game=startChapter({profile:{housing},seed:42,date:'2026-11-25'});
+    assert.equal(game.place,place);
+    assert.deepEqual(game.position,place==='street'?[stationArrival.x,stationArrival.z]:[byPlace[place].doorX,byPlace[place].doorZ]);
+    assert.equal(objective(game).point.place,'street');
+    assert.equal(game.story.commuteSeen,false);
+  }
+  await requestWalkingData();
+  assert(walkingGridPlan(stationArrival,doorApproach(byPlace.familyHome)).complete);
+});
 
 function run(profile = {}, option = 0) {
   let state = startChapter({ profile, seed:42, date:'2026-11-25' });

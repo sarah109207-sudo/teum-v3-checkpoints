@@ -112,9 +112,11 @@ function identity(test=false) {
   const sample = defaultProfile();
   const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
   const list = (...values) => values.map(value => [value,value]);
+  const school=`<label>학교<select name="school"><option>${esc(schoolChoice.kus)}</option>
+    ${[schoolChoice.hongik,schoolChoice.other].map(name=>`<option disabled>${esc(name)} · 준비 중</option>`).join('')}</select></label>`;
   return `${head(test?'틈 · 친구 테스트':'틈 · 1장', '나 확인하기',false)}${test?`<div class="friend-entry"><p class="friend-test-note">플레이 기록은 이 기기 안에만 저장돼요.</p>${button('테스트 설정','friend-settings')}</div>`:''}<form class="identity" id="identity" autocomplete="off"><div class="fields">
-    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${select('school','학교',list(...Object.values(schoolChoice)))}
-    ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','집',list('월세','전세','기숙사','본가·통학','모름'))}
+    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${school}
+    ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','사는 곳',[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']])}
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
     ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(sample.playerOutfit)}</div>
@@ -345,7 +347,16 @@ export function overlayContent(state, panel, map) {
       ${button('버스로 가기','guidance-alternative','bus')}${button('어울링으로 가기','guidance-alternative','bike')}
       ${button('동네 중심으로 돌아가기','guide-return-center')}`}</div>`;
   }
-  if (kind==='opening') return openingCut(panel.index,panel.index===0?historyLine(state):'');
+  if (kind==='opening') {
+    const dorm=state.personal.housing==='기숙사',commuter=state.personal.housing?.startsWith('본가');
+    return openingCut(panel.index,{
+      title:dorm?'호연학사 첫날':commuter?'내 방 · 통학 첫날':'서창리 · 자취 첫날',
+      history:panel.index===0?historyLine(state):'',
+      subtitle:panel.index===0?(dorm?'드디어 기숙사 입실.':commuter?'짐부터 챙겨 둘까.':null):null,
+      image:panel.image,
+    });
+  }
+  if (kind==='commute') return openingCut(-1,{title:'조치원역 · 본가 통학'});
   if (kind==='charger') return chargerView();
   if (kind==='glitch') return glitchView(state,panel.event);
   if (kind==='blackout') return '<h2 id="panel-title" class="sr-only">잠시 후</h2>';
@@ -416,7 +427,7 @@ export function overlayContent(state, panel, map) {
 
 export function readProfile(form) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...data, age:data.age ? Number(data.age) : defaultProfile().age, ageProvided:!!data.age, ...readFinances(form) };
+  return { ...data,school:schoolChoice.kus,age:data.age ? Number(data.age) : defaultProfile().age, ageProvided:!!data.age, ...readFinances(form) };
 }
 
 export function readFinances(form, profile) {
@@ -444,4 +455,9 @@ export function refreshFinanceInput(input) {
   input.form.querySelector(`#${input.name}-warning`).hidden=units===null||units<financeFields[input.name].warning;
 }
 
-export function refreshIdentity(form) { form.querySelector('#fallback').hidden = !alternateRoute(readProfile(form)); }
+export function refreshIdentity(form) {
+  form.querySelector('#fallback').hidden = !alternateRoute(readProfile(form));
+  form.querySelector('button[type=submit]').textContent={
+    '월세':'내 집에서 시작','기숙사':'호연학사에서 시작','본가·통학':'조치원역에서 시작',
+  }[form.elements.housing.value]??'시작하기';
+}

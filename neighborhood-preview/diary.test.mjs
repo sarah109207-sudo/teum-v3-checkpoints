@@ -15,6 +15,14 @@ const start=()=>activateDiary(startChapter({seed:37,date:'2026-11-26'}));
 const deposit='d1_yuri_deposit', loan='d2_loan', career='d3_career';
 const reload=game=>readSave(writeSave(game));
 
+test('a saved first meeting supplies the same rumor when the deposit page is opened later',()=>{
+  const fresh=start();
+  const met=reload({...fresh,story:{...fresh.story,landlordMet:true}});
+  const opened=restoreDiaryPage(met,deposit);
+  assert.equal(diaryStage(opened,deposit),'clues');
+  assert.deepEqual(diaryPage(opened,deposit).clues,[]);
+});
+
 test('each recovered crisis needs the rumor and three different sources before its date can be acted on',()=>{
   const fresh=start();
   assert.equal(diaryStage(fresh,deposit),'broken');

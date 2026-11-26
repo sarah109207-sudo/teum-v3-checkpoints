@@ -67,7 +67,8 @@ function writePage(state,id,page,patch={}) {
 export function restoreDiaryPage(state,id,{practice=false}={}) {
   const row=diaryEntry(id),d=diaryOf(state);
   if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open||!d.charge)return state;
-  return writePage(state,id,{open:true,clues:[]},{charge:d.charge-Number(!practice)});
+  return writePage(state,id,{open:true,clues:[],...(id==='d1_yuri_deposit'&&state.story.landlordMet?{rumor:true}:{})},
+    {charge:d.charge-Number(!practice)});
 }
 
 export function rechargeDiary(state) {

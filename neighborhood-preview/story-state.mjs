@@ -9,7 +9,7 @@ export const story=content;
 export const futurePhoneName='3년 뒤 내 폰';
 const kosaf='https://www.kosaf.go.kr/ko/notice.do?mode=view&seqNo=21508';
 export const scholarshipCard={...now,src:[['한국장학재단 · 2027년 1학기 1차 신청 공고',kosaf],...now.src]};
-export const newStory=()=>({openingSeen:false,charged:false,updates:[],scholarship:null,deposit:false,endingBeat:0});
+export const newStory=()=>({openingSeen:false,commuteSeen:false,landlordMet:false,charged:false,updates:[],scholarship:null,deposit:false,endingBeat:0});
 const progressIds={q1:'q1_jeonip',rent:'rent_card',q4:'q4_professor',q2:'q2_kpass',q3:'q3_culture_twist',q5:'q5_supporters'};
 const seoulDate=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
 export const today=()=>seoulDate.format();

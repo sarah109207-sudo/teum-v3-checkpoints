@@ -19,7 +19,7 @@ import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, bus
   safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
 import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
-import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
+import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, startsAtStation, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
@@ -33,6 +33,7 @@ import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, f
   hiddenQuests, investigations, namedFriends, noteFailure, presentCard, readInternet, roomAt, roomLabel,
   spendTime, strengthen } from './depth-state.mjs';
 import { cellUnder, personalRoom, roomSpots, updateRoomEdit } from './personal-room.mjs';
+import openingImages from './opening-images.mjs';
 import { cafeTable } from './cafe-table.mjs';
 import { cardHand } from './card-hand.mjs';
 import { impactSeverity, ragdollAt } from './incident-motion.mjs';
@@ -172,7 +173,7 @@ let view='inside', place='home', outsideView='overhead', panel=null, pendingLeve
 let roomOpen=false,roomThird=false,roomScene,roomDraft,roomPlayer,roomFacing=0,roomTarget=null,roomNear='';
 let pendingDiaryRewrite='';
 let roomCell=null, datingScene;
-let coachKey='',coachNode,lastInput=performance.now(),questAt=lastInput,questHint='',hintGiven=false,npcCoach,nextLearning=0;
+let coachKey='',coachNode,lastInput=performance.now(),questAt=lastInput,questHint='',hintGiven=false,nextLearning=0;
 let orbitLessonStart=0,zoomLessonStart=0;
 const roomPosition=new T.Vector3(0,0,1.69);
 const cameraKey='teum.camera.zoom';
@@ -181,7 +182,7 @@ try {zoom=zoomShown=clampZoom(Number(localStorage.getItem(cameraKey))||1);}catch
 let width=1, height=1, yaw=defaultCameraYaw, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 const cameraTouches=new Map();
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
-let keyTimer, openingTimer, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
+let keyTimer, openingTimer, openingDirector, openingLoad, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
 let roadEntry=false, roadSeconds=0, nextRisk=0, recoveryUntil=0, hornAt=-Infinity, gaveHorn=false, hornCount=0, streetMessageTimer;
 let roadTicket=null,impact=null;
 let moveBlock='';
@@ -209,6 +210,13 @@ function actor(id, scene) {
   avatars.set(id,model);
 }
 actor('yuri',street);
+actor('landlord',street);
+permanentStreet.push(avatars.get('landlord').root.position);
+function placeLandlord() {
+  const model=avatars.get('landlord'),home=byPlace[housingPlace(game?.personal)];
+  model.root.position.set(...gamePoint('landlord',game?.personal).at);
+  model.root.rotation.y=home.angle+.48;
+}
 const busGrandma=createProjectedCast(street,'grandma');
 const stopX=byPlace.stop.doorX+1.2,stopZ=byPlace.stop.doorZ+.5;
 const busBench=sidewalkPoint(stopX,stopZ,7)??{x:stopX,z:stopZ};
@@ -257,6 +265,7 @@ try {
   }
 } catch { /* Storage can be disabled. */ }
 if (game) {
+  placeLandlord();
   initializePatrols();
   place=insidePlaces.some(item=>item.id===game.place) ? game.place : '';
   view=place?'inside':'overhead';
@@ -359,7 +368,7 @@ function recordProgress() {
 }
 
 const screenLabels={
-  identity:'나 확인하기',opening:'오프닝',charger:'충전기',phone:'폰',map:'동네 지도',dialogue:'대화',card:'현실 카드',
+  identity:'나 확인하기',opening:'오프닝',commute:'통학 첫날',charger:'충전기',phone:'폰',map:'동네 지도',dialogue:'대화',card:'현실 카드',
   quest:'퀘스트',clear:'1장 엔딩','diary-end':'일기 마지막 페이지','diary-quest':'일기 퀘스트','diary-choice':'일기 선택',
   'diary-rewrite':'나비효과','diary-lens':'미래 렌즈','depth-log':'퀘스트 목록','depth-day':'하루 일정',
   'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'카드 내밀기','depth-papers':'서류 고르기',
@@ -401,9 +410,6 @@ function rewindMorning() {
 }
 
 function destinationFor(target) {
-  if(target==='landlord'&&tutorialHost()) {
-    const at=tutorialHost().at;return {x:at[0],z:at[2]};
-  }
   const point=gamePoint(target,game?.personal);
   if (!point) return null;
   if (point.place==='street') return {x:point.at[0],z:point.at[2]};
@@ -440,10 +446,7 @@ const worldObjective=(id,tracked=false)=>{
 
 function tutorialHost() {
   if(!game||view==='inside'||!['orbit','npc','card'].includes(currentLesson(game)?.id))return null;
-  const door=byPlace[housingPlace(game.personal)];
-  const x=door.doorX+Math.cos(door.angle)*.83,z=door.doorZ-Math.sin(door.angle)*.83;
-  const at=nearestOpen({x,z})??{x:door.doorX,z:door.doorZ};
-  return {...points.landlord,place:'street',at:[at.x,groundHeight(at.x,at.z),at.z]};
+  return gamePoint('landlord',game.personal);
 }
 
 function paintCoach() {
@@ -495,11 +498,6 @@ function updateLearning(t) {
   const signature=[lesson?.id,target?.q.id,target?.target,game.chapterTwo?.phase].join('/');
   if(signature!==questHint){questHint=signature;questAt=t;hintGiven=false;}
   if(lesson?.id==='desk'&&roomOpen&&closestRoomSpot()==='desk'){tutorialMark('desk');hud();}
-  if(npcCoach)npcCoach.root.visible=!!tutorialHost();
-  if(tutorialHost()&&!npcCoach) {
-    const point=tutorialHost();npcCoach=createProjectedCast(street,'landlord');
-    npcCoach.root.position.set(...point.at);
-  }
   const selected=mapState().selected??(target?.point?destinationFor(target.target):null);
   coachArrow.visible=t-lastInput>=15000&&view!=='inside'&&!panel&&!!selected&&!rideType();
   if(coachArrow.visible) {
@@ -736,7 +734,7 @@ function hud() {
   if (!indoor) $('#hint').textContent=statusLine();
   const tracker=$('#tracker');tracker.hidden=!game;
   const diaryGoal=game&&diaryEnabled(game)&&!diaryOf(game).playing&&recommendedDiary(game);
-  if (game) tracker.innerHTML=lesson?`<b>${esc(lesson.name)}</b><small>지금 추천</small>`:diaryGoal?
+  if (game) tracker.innerHTML=commuteNeedsRoom()?`<b>본가에서 충전기 찾기</b><small>조치원역 · 집까지 길 보기</small>`:lesson?`<b>${esc(lesson.name)}</b><small>지금 추천</small>`:diaryGoal?
     `<b>${esc(diaryPage(game,diaryGoal.id).open?diaryGoal.quest:'미래 일기에서 다음 기록 복구')}</b><small>지금 추천 · ${diaryPage(game,diaryGoal.id).open?deadlineLabel(daysUntil(game,diaryGoal)):futurePhoneName}</small>`:
     game.chapterTwo ? `<b>${esc(quest?.q.title??(game.chapterTwo.chapter3?'2장 클리어':'2장 · 종강'))}</b><small>지금 추천 · ${esc(quest?.point?.name??futurePhoneName)}</small>` :
     !game.story.charged ? '<b>첫 목표 · 충전기 찾기</b>' : quest ? `<b>${esc(quest.q.title)}</b><small>${game.status[quest.q.id]==='accepted'?'진행 중':'다음'} · ${quest.member ? `${esc(npcName(quest.member))} (${game.party.length}/2)` : esc(quest.point?.name || '학과 공지')} · Lv ${level(game)}</small>` : `<b>1장 클리어</b><small>${game.story.chapter2?'2장 · 종강 열림':futurePhoneName} · Lv ${level(game)}</small>`;
@@ -752,6 +750,11 @@ function hud() {
     }
     else if (rideType()==='bus') $('#actions').innerHTML=busArrived() ? button('버스 내리기','alight-bus') : '';
     else {
+      if(commuteNeedsRoom()&&!door)$('#actions').insertAdjacentHTML('beforeend',button('집까지 길 보기','commute-home'));
+      if(game&&available(game,'side')&&closeTarget('rent')) {
+        const label=game.status.rent==='accepted'?'월세 지원 물어보기':'월세 이야기 듣기';
+        $('#actions').insertAdjacentHTML('beforeend',button(label,'rent-quest'));
+      }
       if (bike&&available(game,'travel')&&!game.mobility.parked?.bike) $('#actions').insertAdjacentHTML('afterbegin',button('어울링 빌리기','bike-rental',bike.id));
       if (stop&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
       if (rack&&available(game,'travel')&&!game.mobility.parked?.scooter) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
@@ -770,20 +773,16 @@ function hud() {
     }
   }
   if (indoor && place===housingPlace(game?.personal)&&!roomOpen) {
-    if (game && available(game,'side')&&rentQuestAvailable(game)) {
-      const label=game.status.rent==='accepted' ? '월세 지원 물어보기' : '월세 이야기 듣기';
-      $('#actions').insertAdjacentHTML('beforeend',button(label,'rent-quest'));
-    }
     if(game&&(available(game,'room')||!game.story.charged||diaryEnabled(game)))$('#actions').insertAdjacentHTML('beforeend',button('내 방에 들어가기','depth-room'));
     if(game&&available(game,'room'))$('#actions').insertAdjacentHTML('beforeend',button('방 기록','room'));
   }
   if(indoor&&!roomOpen&&game&&place!=='home'&&place===roomAt(game.personal))$('#actions').insertAdjacentHTML('beforeend',button('내 방에 들어가기','depth-room'));
-  if(!indoor&&game&&!rideType()&&roomAt(game.personal)!=='home'&&where(byPlace[roomAt(game.personal)],position.x,position.z)<2.8) {
+  if(!indoor&&game?.story.openingSeen&&!rideType()&&roomAt(game.personal)!=='home'&&where(byPlace[roomAt(game.personal)],position.x,position.z)<2.8) {
     $('#actions').insertAdjacentHTML('afterbegin',button('내 방에 들어가기','depth-room'));
   }
   if(roomOpen) {
     const near=closestRoomSpot();
-    const action=near==='desk'&&!game.story.charged?['충전기 꽂기','depth-plug']:
+    const action=!game.story.charged?(near==='desk'?['충전기 꽂기','depth-plug']:null):
       near==='desk'&&available(game,'internet')?['책상 PC 열기','depth-pc']:
       available(game,'day')||diaryEnabled(game)?{bed:['침대에서 하루 끝내기','depth-sleep'],seat:['잠깐 쉬기','depth-rest']}[near]:null;
     $('#actions').innerHTML=(action?button(...action):'')+(available(game,'room')?button('방 꾸미기','depth-decor'):'');
@@ -1038,7 +1037,7 @@ function finishBusRide() {
 function placeMarkers() {
   const overview=view==='overhead'&&zoom<=.51;
   for (const [id, el] of markerControls) {
-    const point=points[id], model=id==='landlord'&&tutorialHost()?npcCoach:avatars.get(id);
+    const point=points[id], model=avatars.get(id);
     if(point.type==='npc'&&!model){el.hidden=true;continue;}
     if (point.type==='npc') projected.copy(model.root.position).addScaledVector(T.Object3D.DEFAULT_UP,(model.root.userData.actorHeight??1.88)*model.root.scale.y+.16);
     else projected.set(...point.at);
@@ -1114,6 +1113,11 @@ function setPanel(next) {
   clearTimeout(openingTimer);
   if (next?.kind!=='key') freezeUntil=0;
   const open=!!panel,previous=panel?.kind;
+  if(previous==='opening'&&next?.kind!=='opening') {
+    openingDirector?.dispose();openingDirector=null;
+    delete sheet.dataset.openingRenderer;
+    delete sheet.dataset.openingPerspective;
+  }
   if(previous!==next?.kind&&['depth-decor','campus-dating'].some(kind=>[previous,next?.kind].includes(kind)))angleSnap=true;
   const trayScroll=previous==='depth-decor'&&next?.kind===previous&&panel.tab===next.tab?
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
@@ -1148,20 +1152,57 @@ function setPanel(next) {
   paintCoach();
 }
 
-const cutTimes=[2700,2900,3900,3000,3000,4100,2500,4200,4500,3300];
+const cutMotionTimes=[2700,2900,3900,3000,3000,4100,2500,4200,4500,4250];
 function showOpening(index=0) {
-  setPanel({kind:'opening',index});
+  setPanel({kind:'opening',index,startedAt:performance.now(),image:openingImages[index+1]});
+  if(!openingDirector&&!openingLoad) {
+    const personal=game.personal;
+    openingLoad=import('./opening-scene.mjs').then(({roomOpening})=>{
+      if(panel?.kind!=='opening'||game?.personal!==personal)return;
+      const room=getPersonalRoom();
+      openingDirector=roomOpening(room,roomPlayer.root,{date:game.brain.date,outfit:personal.playerOutfit});
+    }).catch(error=>console.warn('3D 오프닝을 불러오지 못했어요.',error)).finally(()=>{openingLoad=null;});
+  }
   if(index===0||index===2||index===6) playCutSound(index);
-  openingTimer=setTimeout(nextCut,cutTimes[index]);
 }
+function commuteNeedsRoom() {
+  return game&&view!=='inside'&&startsAtStation(game.personal)&&!game.story.openingSeen;
+}
+
+function showCommute() {
+  const arrival={kind:'commute',startedAt:performance.now()};
+  setPanel(arrival);angleSnap=true;
+  street.userData.prepare(position.x,position.z).then(()=>{
+    if(panel===arrival)openingTimer=setTimeout(endCommute,3000);
+  });
+}
+
+function endCommute() {
+  if(panel?.kind!=='commute')return;
+  game={...game,story:{...game.story,commuteSeen:true}};
+  guide=housingPlace(game.personal);
+  angleSnap=true;setPanel(null);save();hud();updateGuide();
+}
+
+function guideCommuteHome() {
+  if(!commuteNeedsRoom())return;
+  guide=housingPlace(game.personal);updateGuide();setPanel({kind:'map'});
+}
+
 function nextCut() {
-  if(panel.kind==='opening'&&panel.index+1<story.opening.shots.length) showOpening(panel.index+1);
+  if(panel?.kind==='commute'){endCommute();return;}
+  if(panel?.kind!=='opening')return;
+  if(panel.index+1<story.opening.shots.length)showOpening(panel.index+1);
   else endOpening();
 }
 function endOpening() {
+  if(panel?.kind!=='opening')return;
   game={...game,story:{...game.story,openingSeen:true}};
   save();
-  if(!tutorialOf(game))startLessons();else setPanel({kind:'charger'});
+  if(!tutorialOf(game)){
+    startLessons();
+    roomThird=true;roomPosition.set(.06,0,-.51);angleSnap=true;hud();
+  } else setPanel({kind:'charger'});
 }
 function playCutSound(index) {
   try {
@@ -1211,7 +1252,8 @@ function openDiaryLens(id) {
 function diaryLocation(id,step) {
   const scene=diaryScenes[id];
   if(!scene||step==='search'||step==='board'&&scene.boardSite==='gaps'||step==='final'&&!scene.finalSite)return null;
-  const npc=step==='rumor'?scene.rumor[0]:step==='person'?scene.person[0]:null;
+  const npc=step==='rumor'?scene.rumor[0]:step==='person'?scene.person[0]:
+    step==='final'&&scene.finalSite==='landlord'?'landlord':null;
   const location=npc?gamePoint(npc,game.personal).place:
     step==='bed'?'home':step==='board'?scene.boardSite:scene.finalSite;
   if(location==='street')return {...destinationFor(npc),indoor:false,label:points[npc].name};
@@ -1252,7 +1294,9 @@ function playDiaryScene(id,step) {
   const scene=diaryScenes[id],stage=diaryStage(game,id);
   if(!scene||diaryLocation(id,step)&&!nearDiaryScene(id,step))return;
   if(step==='rumor'&&stage==='rumor') {
-    say('diary-rumor',[scene.rumor],()=>{game=hearDiaryRumor(game,id);save();openDiaryQuest(id);});return;
+    if(id==='d1_yuri_deposit')meetLandlord(()=>openDiaryQuest(id));
+    else say('diary-rumor',[scene.rumor],()=>{game=hearDiaryRumor(game,id);save();openDiaryQuest(id);});
+    return;
   }
   if(['person','board'].includes(step)&&stage==='clues') {
     game=findDiaryClue(game,id,step);save();
@@ -1497,7 +1541,18 @@ function showRentRetry(card, fields) {
   setPanel(field ? {kind:'rent-question',field,retry:{card,remaining}} : card);
 }
 
+function meetLandlord(finish) {
+  const advance=()=>{
+    game={...game,story:{...game.story,landlordMet:true}};
+    game=hearDiaryRumor(game,'d1_yuri_deposit');
+    save();finish();
+  };
+  if(game.story.landlordMet||diaryPage(game,'d1_yuri_deposit').rumor||depthOf(game).presented.landlord){advance();return;}
+  say('landlord-tutorial',[quests.q1.offer[0],diaryScenes.d1_yuri_deposit.rumor],advance);
+}
+
 function interactWith(id, questId) {
+  if(id==='landlord'&&view==='inside')return;
   const goal=worldObjective(questId);
   if (goal?.target!==id) return;
   const close=closeTarget(questId);
@@ -1508,11 +1563,10 @@ function interactWith(id, questId) {
   const q=goal.q;
   if(q.id.startsWith('c2_')) {chapterFlow.interact(id);return;}
   const coached=['desk','phone','door','orbit','npc','card'].includes(currentLesson(game)?.id);
-  if(q.id==='q1'&&id==='landlord'&&(coached||!depthOf(game).presented.landlord)) {
+  if(q.id==='q1'&&id==='landlord') {
     if(coached)tutorialMark('npc');
     if(!coached||!diaryEnabled(game))game=addCard(game,'jeonip');
-    save();
-    say('landlord-tutorial',[['landlord','전입신고는 하지 말고 그냥 살아~']],()=>setPanel({kind:'depth-present',npc:'landlord',q}));
+    meetLandlord(()=>setPanel(!coached&&depthOf(game).presented.landlord?{kind:'quest',q}:{kind:'depth-present',npc:'landlord',q}));
     return;
   }
   if(q.id==='q1'&&id==='clerk'&&depthOf(game).presented.landlord&&!depthOf(game).papers) {
@@ -1634,7 +1688,9 @@ function walkRoom(delta,elapsed) {
   getPersonalRoom();
   roomPlayer.root.visible=roomThird&&panel?.kind!=='depth-decor';
   roomPlayer.root.position.copy(roomPosition);
-  roomPlayer.root.rotation.y=walk.lengthSq()>.01?Math.atan2(walk.x,walk.y):Math.PI-roomFacing;
+  const facing=walk.lengthSq()>.01?Math.atan2(walk.x,walk.y):.42-roomFacing;
+  const turn=facing-roomPlayer.root.rotation.y;
+  roomPlayer.root.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-delta*12));
   roomPlayer.animate(delta,elapsed,walk.lengthSq()>.01);
   const near=closestRoomSpot();
   if(near!==roomNear){roomNear=near;hud();}
@@ -1776,7 +1832,8 @@ function depthQuestAction(action,value) {
         if(value!=='skip')tutorialMark('card');
         save();
         say('present-landlord',[['landlord',value===correct?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
-          if(game.status.q1==='completed'||tutorialOf(game)?.practice||diaryEnabled(game)&&lesson)setPanel(null);else offer(q);
+          if(game.status.q1==='completed'||tutorialOf(game)?.practice||diaryEnabled(game)&&lesson)setPanel(null);
+          else setPanel({kind:'quest',q});
         });
       } else if(value===correct&&npc==='boss')chapterFlow.action('contract','ask',back);
       else if(value===correct&&npc==='wage')chapterFlow.action('review-slip','',back);
@@ -2127,7 +2184,12 @@ function faceCamera(delta) {
   }
   const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
   let followPositionOnly=false;
-  if(lens?.anchor&&!lens.indoor&&view!=='inside') {
+  if(panel?.kind==='commute') {
+    const station=byPlace.station,drift=reduced.matches?0:Math.min(1,(performance.now()-panel.startedAt)/2600);
+    eye.set(station.x+5.5-drift*.8,2.32,station.z+3.7-drift*.24);
+    aim.set(station.x-1.0,1.25,station.z-.26);
+    camera.fov=47;
+  } else if(lens?.anchor&&!lens.indoor&&view!=='inside') {
     const [x,z]=lens.anchor;
     const [eyeX,eyeZ]=panel.vantage??[lens.x,lens.z];
     eye.set(eyeX,2.05,eyeZ);
@@ -2144,7 +2206,7 @@ function faceCamera(delta) {
   } else if(roomOpen) {
     const fx=Math.sin(roomFacing),fz=-Math.cos(roomFacing);
     eye.set(roomPosition.x,1.52,roomPosition.z);
-    if(roomThird)eye.set(T.MathUtils.clamp(roomPosition.x-fx*1.35,-2.02,2.02),1.92,Math.min(2.71,roomPosition.z-fz*1.35));
+    if(roomThird)eye.set(T.MathUtils.clamp(roomPosition.x-fx*2.58-fz*.63,-2.02,2.02),2.31,Math.min(2.71,roomPosition.z-fz*2.58+fx*.63));
     aim.set(roomPosition.x+fx,1.27,roomPosition.z+fz);
     camera.fov=63;
   } else if (view==='inside'&&place==='cafe') {
@@ -2369,6 +2431,17 @@ function animatePatrol(delta,elapsed) {
   siren.update(audioContext,document.hidden?Infinity:closest,elapsed*1000);
 }
 
+function finishLoadingFrame() {
+  if(!modelReady||!initialWorldReady||loadingScreen.hidden)return;
+  loadingScreen.querySelector('progress').value=100;
+  loadingScreen.hidden=true;
+  street.userData.warmSurroundings();
+  animateTown=true;
+  performance.measure('게임 모듈 평가 후 첫 조작','game-module');
+  window.dispatchEvent(new Event('teum-ready'));
+  setTimeout(()=>{warmGuidance().catch(()=>{});},2500);
+}
+
 function tick(t) {
   const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
@@ -2383,6 +2456,13 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
+  if(openingDirector&&panel?.kind==='opening') {
+    const progress=Math.max(0,(t-panel.startedAt)/cutMotionTimes[panel.index]);
+    sheet.dataset.openingPerspective=openingDirector.render(renderer,camera.aspect,panel.index,progress,reduced.matches);
+    sheet.dataset.openingRenderer='three';
+    finishLoadingFrame();
+    requestAnimationFrame(tick);return;
+  }
   if(t>=nextLearning){nextLearning=t+110;updateLearning(t);}
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
@@ -2509,15 +2589,7 @@ function tick(t) {
     }
   }
   renderer.render(scene,camera);placeMarkers();
-  if(modelReady&&initialWorldReady&&!loadingScreen.hidden) {
-    loadingScreen.querySelector('progress').value=100;
-    loadingScreen.hidden=true;
-    street.userData.warmSurroundings();
-    animateTown=true;
-    performance.measure('게임 모듈 평가 후 첫 조작','game-module');
-    window.dispatchEvent(new Event('teum-ready'));
-    setTimeout(()=>{warmGuidance().catch(()=>{});},2500);
-  }
+  finishLoadingFrame();
   if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
@@ -2576,6 +2648,7 @@ coach.addEventListener('click',event=>{
   if(event.target.closest('[data-coach="skip"]'))tutorialMark('skip');
 });
 $('#tracker').addEventListener('click',()=>{
+  if(commuteNeedsRoom()){guideCommuteHome();return;}
   const lesson=game&&currentLesson(game);
   if(lesson) {
     if(lesson.id==='log')depthAction('log','');
@@ -2612,7 +2685,8 @@ root.addEventListener('click',event=>{
   else if(chapter==='depth-room')enterPersonalRoom();
   else if(chapter.startsWith('depth-')) depthAction(chapter.slice(6),value);
   else if(chapter.startsWith('campus-'))campusAction(chapter.slice(7),value);
-  else if (chapter==='rent-quest'&&view==='inside'&&place===housingPlace(game.personal)) interactWith('landlord','rent');
+  else if (chapter==='rent-quest'&&view!=='inside') interactWith('landlord','rent');
+  else if (chapter==='commute-home') guideCommuteHome();
   else if (chapter==='room') setPanel({kind:'room'});
   else if (chapter==='friend-settings'&&friendTest) setPanel({kind:'friend-settings'});
   else if (chapter==='rent-scooter'&&nearbyRental('scooter')?.id===value) openScooter(value);
@@ -2685,7 +2759,7 @@ sheet.addEventListener('click',event=>{
   else if(name.startsWith('c2-'))chapterFlow.action(name.slice(3),value,panel);
   else if(name==='chapter-two-start')chapterFlow.start();
   else if (name==='next-shot') nextCut();
-  else if (name==='skip-opening') endOpening();
+  else if (name==='skip-opening') panel.kind==='commute'?endCommute():endOpening();
   else if (name==='plug-phone') {
     game={...game,story:{...game.story,charged:true}};
     save();hud();showStreetNotice(story.opening.after.joke.replace(/^.*'(.+)'$/,'$1'),'story',3000);
@@ -2940,9 +3014,12 @@ sheet.addEventListener('submit',event=>{
   const date=today();
   game=activateDiary(startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date}));
   if(game.personal.preset)chooseProjectedLook();
-  place=game.place;position.set(game.position[0],0,game.position[1]);sceneFor(place);
-  initializePatrols();
-  stampMorning();addPlayer(game.personal);save();hud();updateGuide();showOpening();
+  place=game.place==='street'?'':game.place;view=place?'inside':'overhead';angleSnap=true;
+  if(place){position.set(game.position[0],0,game.position[1]);sceneFor(place);}
+  else setWalkPosition(...game.position);
+  initializePatrols();placeLandlord();
+  stampMorning();addPlayer(game.personal);save();hud();updateGuide();
+  if(place)showOpening();else showCommute();
 });
 
 function chooseProjectedLook() {
@@ -3231,6 +3308,8 @@ else if(renderer) {
   else if(game.mobility.hospital)setPanel({kind:'hospital'});
   else if(game.mobility.incident)setPanel({kind:'incident'});
   else if(game.mobility.notice)setPanel({kind:'patrol'});
+  else if(commuteNeedsRoom()&&!game.story.commuteSeen)showCommute();
+  else if(commuteNeedsRoom()){guide=housingPlace(game.personal);updateGuide();hud();}
   else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.openingSeen)showOpening();
   else if(view==='inside'&&place===housingPlace(game.personal)&&['desk','phone','door'].includes(currentLesson(game)?.id))enterPersonalRoom();
   else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.charged)setPanel({kind:'charger'});

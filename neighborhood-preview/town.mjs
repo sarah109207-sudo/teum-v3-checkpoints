@@ -1,6 +1,7 @@
 import { distance, geoPoint, onSegment, osm, walkPoint } from './osm-navigation.mjs';
 import { campusEntranceOverride } from './osm-data/placement.mjs';
 import { sidewalkPoint } from './street-access.mjs';
+import { nearestOpen } from './terrain.mjs';
 export { isWalkable, pathBetween, worldBounds, walkSpeed, walkPoint } from './osm-navigation.mjs';
 
 const thoroughfares=osm.roads.filter(([kind,,grade])=>grade===0&&['primary','secondary','tertiary','residential'].includes(kind))
@@ -69,9 +70,10 @@ function makePlace(id, landmark) {
     [Math.max(...outline.map(p=>p[0])),Math.max(...outline.map(p=>p[1]))]);
   const goal=walkPoint(...visualDoor,28);
   if(!goal)throw new Error('OSM route missing near '+id);
+  const approach=id==='familyHome'?nearestOpen(goal):undefined;
   const facing=face?.road||[goal.x,goal.z];
   const angle=distance(facing,visualDoor)>.1 ? Math.atan2(facing[0]-visualDoor[0],facing[1]-visualDoor[1]) : id==='stationBack'?-Math.PI/2:Math.PI/2;
-  return {id,osmId:landmark.id,title,short,color,x,z,doorX:goal.x,doorZ:goal.z,visualDoor,angle:landmark.angle??angle,span:face?.span||2.5,interior,
+  return {id,osmId:landmark.id,title,short,color,x,z,doorX:goal.x,doorZ:goal.z,approach,visualDoor,angle:landmark.angle??angle,span:face?.span||2.5,interior,
     campusCode:landmark.code,location_check:!!landmark.location_check};
 }
 const definitions={
@@ -112,6 +114,9 @@ export const studentHall=personal=>schoolArea(personal)==='hongik'?'hongik-G':sc
 export const housingPlace=personal=>personal?.housing?.startsWith('본가')?'familyHome':
   personal?.housing==='기숙사'?(schoolArea(personal)==='hongik'?'hongikDorm':'kusDorm'):
   schoolArea(personal)==='hongik'?'hongikHome':'home';
+export const startsAtStation=personal=>housingPlace(personal)==='familyHome';
+export const stationArrival=nearestOpen({x:byPlace.station.doorX+2.2,z:byPlace.station.doorZ-1})??
+  {x:byPlace.station.doorX,z:byPlace.station.doorZ};
 export const professorPlace=personal=>schoolArea(personal)==='hongik'?'hongik-B':schoolArea(personal)==='other'?'generalHall':
   byPlace[personal?.department]?.interior&&Object.values(facultyBuildings).includes(personal.department) ? personal.department : 'faculty';
 const mapOrder=['campus','newGate','hongikCampus','office','station','stationBack','underpass','footbridge','railBridge','home','faculty','hall','stop','cafe','mart','cornerShop',libraryId,'kusDorm','familyHome','hongikHome','hongikDorm','generalHall'];
@@ -130,8 +135,16 @@ export const districtOf=(x,z)=>{
 };
 const yuriLocation=sidewalkPoint(86,100,3,true)??walkPoint(86,100);
 
+function landlordPosition(home) {
+  const door=byPlace[home];
+  const x=door.doorX+Math.cos(door.angle)*.83,z=door.doorZ-Math.sin(door.angle)*.83;
+  const at=nearestOpen({x,z})??{x:door.doorX,z:door.doorZ};
+  return [at.x,groundHeight(at.x,at.z),at.z];
+}
+const landlordSpots=Object.fromEntries(['home','familyHome','kusDorm','hongikHome','hongikDorm'].map(id=>[id,landlordPosition(id)]));
+
 export const points = {
-  landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39] },
+  landlord: { place: 'street', type: 'npc', name: '집주인 아주머니', at: landlordSpots.home },
   clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
   prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77] },
   yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z] },
@@ -148,7 +161,7 @@ export function gamePoint(id,personal) {
   const point=points[id];
   if(!point)return undefined;
   if(id==='prof')return {...point,place:professorPlace(personal)};
-  if(id==='landlord')return {...point,place:housingPlace(personal)};
+  if(id==='landlord')return {...point,at:landlordSpots[housingPlace(personal)]};
   if(id==='board'||id==='cboard')return {...point,place:studentHall(personal)};
   return point;
 }

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { readdir } from 'node:fs/promises';
 import { defineConfig, normalizePath } from 'vite';
 import { characterAssetModule, readCharacterAssets, webCharacterAssetModule } from './neighborhood-preview/character-assets-build.mjs';
 import { existingRoomSource } from './neighborhood-preview/room-build-source.mjs';
@@ -14,6 +15,7 @@ const patrolId='\0teum-patrol-data';
 const trafficId='\0teum-traffic-data';
 const navId='\0teum-navigation-mode-data';
 const mapId='\0teum-map-image';
+const openingImageId='\0teum-opening-images';
 
 export default defineConfig(({command})=>({
   root,
@@ -31,6 +33,7 @@ export default defineConfig(({command})=>({
       if(id==='teum-existing-room')return roomId;
       if(id==='teum-world-assets')return worldId;
       if(id==='teum-guidance-worker')return routeId;
+      if(id==='./opening-images.mjs')return openingImageId;
       if(id==='./patrol-compiled.mjs'&&command==='build')return patrolId;
       if(id==='./traffic-compiled.mjs'&&command==='build')return trafficId;
       if(id==='./navigation-compiled.mjs'&&command==='build')return navId;
@@ -38,6 +41,15 @@ export default defineConfig(({command})=>({
       if(id==='./walking-grid-data.mjs'&&importer?.endsWith('walking-grid.mjs'))return walkId;
     },
     async load(id) {
+      if(id===openingImageId) {
+        const directory=resolve(root,'public','opening');
+        const files=await readdir(directory).catch(error=>{if(error.code==='ENOENT')return [];throw error;});
+        const images=Object.fromEntries(files.flatMap(name=>{
+          const match=/^teum-opening-(0[1-9]|10)\.png$/.exec(name);
+          return match?[[Number(match[1]),'/opening/'+name]]:[];
+        }));
+        return 'export default '+JSON.stringify(images);
+      }
       if(id===characterId)return command==='build'?webCharacterAssetModule(file=>this.emitFile(file)):readCharacterAssets().then(characterAssetModule);
       if(id===walkId) {
         const grid=normalizePath(resolve(root,'osm-data/walking-grid.json'));
