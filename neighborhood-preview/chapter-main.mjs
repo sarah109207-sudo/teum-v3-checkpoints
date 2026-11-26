@@ -1,7 +1,8 @@
 import * as T from 'three';
-import { createCastMember } from './projected-cast.mjs';
+import { createProjectedCast } from './projected-cast.mjs';
+import { createAvatar } from './avatar.mjs';
 import { createPlayerVisual } from './player-model.mjs';
-import { dialogueMood, portraitStage } from './dialogue-portrait.mjs';
+import { portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
@@ -100,24 +101,24 @@ glow.position.y=1.43;
 targetLight.add(glow,ring);
 street.add(targetLight);
 const ambient = [
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
-  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.office, offset:[2,10], speed:.94 },
-  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.station, offset:[9,4], speed:.89 },
-  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.campus, start:[-5.8,-3.2], offset:[-3.8,-5.2], speed:.88 },
-  { model:createCastMember(street,'boy',{}, {shadow:false}), place:byPlace.office, offset:[-9,4], speed:.81 },
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.hall, offset:[7,10], speed:1.16 },
-  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.home, offset:[12,6], speed:.70 },
-  { model:createCastMember(street,'girl',{}, {shadow:false}), place:byPlace.campus, start:[-7.1,-9.7], offset:[-5.1,-11.7], speed:1.05 },
-  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.campus, start:[4.6,-5.8], offset:[6.6,-7.8], speed:.96 },
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.campus, start:[5.9,-9.7], offset:[7.9,-11.7], speed:.84 },
-  { model:createCastMember(street,'boy',{}, {shadow:false}), place:byPlace.station, offset:[-14,5], speed:.85 },
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.home, offset:[1,-10], speed:1.09 },
-  { model:createCastMember(street,'elder',{}, {shadow:false}), place:byPlace.office, offset:[-5,7], speed:.82 },
-  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
-  { model:createCastMember(street,'girl',{}, {shadow:false}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
-  { model:createCastMember(street,'youngMan',{}, {shadow:false}), place:byPlace.business, start:[1,4], offset:[-9,5], speed:.98 },
-  { model:createCastMember(street,'youngWoman',{}, {shadow:false}), place:byPlace.hall, start:[4,-5], offset:[8,-12], speed:.91 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.home, offset:[-7,-2], speed:1.04 },
+  { model:createProjectedCast(street,'youngMan', {shadow:false}), place:byPlace.office, offset:[2,10], speed:.94 },
+  { model:createProjectedCast(street,'elder', {shadow:false}), place:byPlace.station, offset:[9,4], speed:.89 },
+  { model:createProjectedCast(street,'youngMan', {shadow:false}), place:byPlace.campus, start:[-5.8,-3.2], offset:[-3.8,-5.2], speed:.88 },
+  { model:createProjectedCast(street,'boy', {shadow:false}), place:byPlace.office, offset:[-9,4], speed:.81 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.hall, offset:[7,10], speed:1.16 },
+  { model:createProjectedCast(street,'elder', {shadow:false}), place:byPlace.home, offset:[12,6], speed:.70 },
+  { model:createProjectedCast(street,'girl', {shadow:false}), place:byPlace.campus, start:[-7.1,-9.7], offset:[-5.1,-11.7], speed:1.05 },
+  { model:createProjectedCast(street,'youngMan', {shadow:false}), place:byPlace.campus, start:[4.6,-5.8], offset:[6.6,-7.8], speed:.96 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.campus, start:[5.9,-9.7], offset:[7.9,-11.7], speed:.84 },
+  { model:createProjectedCast(street,'boy', {shadow:false}), place:byPlace.station, offset:[-14,5], speed:.85 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.home, offset:[1,-10], speed:1.09 },
+  { model:createProjectedCast(street,'elder', {shadow:false}), place:byPlace.office, offset:[-5,7], speed:.82 },
+  { model:createProjectedCast(street,'youngMan', {shadow:false}), place:byPlace.railBridge, start:[-5,-3], offset:[3,5], speed:.94 },
+  { model:createProjectedCast(street,'girl', {shadow:false}), place:byPlace.railBridge, start:[5,6], offset:[-2,-2], speed:.83 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.underpass, start:[8,0], offset:[16,4], speed:1.02 },
+  { model:createProjectedCast(street,'youngMan', {shadow:false}), place:byPlace.business, start:[1,4], offset:[-9,5], speed:.98 },
+  { model:createProjectedCast(street,'youngWoman', {shadow:false}), place:byPlace.hall, start:[4,-5], offset:[8,-12], speed:.91 },
 ];
 for (const [index, actor] of ambient.entries()) {
   const {doorX,doorZ}=actor.place;
@@ -174,14 +175,14 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height);
 
 function actor(id, scene) {
   const point=points[id];
-  const model=createCastMember(scene,id,point);
+  const model=point.coat?createAvatar(scene,point):createProjectedCast(scene,id);
   model.root.position.set(...point.at);
   if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
   avatars.set(id,model);
 }
 actor('yuri',street);
-const busGrandma=createCastMember(street,'grandma',{hair:'silver',mature:true,garment:'cardigan'});
+const busGrandma=createProjectedCast(street,'grandma');
 const stopX=byPlace.stop.doorX+1.2,stopZ=byPlace.stop.doorZ+.5;
 const busBench=sidewalkPoint(stopX,stopZ,7)??{x:stopX,z:stopZ};
 busGrandma.root.position.set(busBench.x,groundHeight(busBench.x,busBench.z),busBench.z);
@@ -194,7 +195,7 @@ function sceneFor(id) {
     for (const [name,point] of Object.entries(points)) if (name!=='prof'&&gamePoint(name,game?.personal).place===id&&point.type==='npc') actor(name,scene);
     if (id===professorPlace(game?.personal)) actor('prof',scene);
     if (id==='cafe') {
-      const yuri=createCastMember(scene,'yuri',points.yuri);
+      const yuri=createProjectedCast(scene,'yuri');
       yuri.root.position.set(-.69,0,-1.07);yuri.root.rotation.y=.20;
       avatars.get('minji').root.position.set(1.43,0,-1.43);
       avatars.get('taeo').root.rotation.y=-.17;
@@ -445,7 +446,7 @@ function updateLearning(t) {
   if(lesson?.id==='desk'&&roomOpen&&closestRoomSpot()==='desk'){tutorialMark('desk');hud();}
   if(npcCoach)npcCoach.root.visible=!!tutorialHost();
   if(tutorialHost()&&!npcCoach) {
-    const point=tutorialHost();npcCoach=createCastMember(street,'landlord',point);
+    const point=tutorialHost();npcCoach=createProjectedCast(street,'landlord');
     npcCoach.root.position.set(...point.at);
   }
   const selected=mapState().selected??(target?.point?destinationFor(target.target):null);
@@ -1058,6 +1059,7 @@ function setPanel(next) {
     if (pendingMount) {pendingMount=null;hud();}
   }
   sheet.dataset.kind=panel?.kind||'';
+  if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${overlayContent(game,{...panel,fpsEnabled,playerLook,test:friendTest?.data},mapState())}</section>` : '';
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
@@ -1066,10 +1068,7 @@ function setPanel(next) {
     heading?.insertAdjacentHTML('afterend',`<aside class="mini-coach"><i aria-hidden="true">☞</i><p>${esc(mini)}</p><button type="button" data-action="depth-mini" data-value="${panel.kind}" aria-label="안내 닫기">×</button></aside>`);
     heading?.parentElement.querySelector('button:not(.close):not([data-action="depth-mini"]):not(:disabled)')?.classList.add('coach-target');
   }
-  if(panel?.kind==='dialogue') {
-    const [speaker,line]=panel.lines[panel.index];
-    portraits.attach(sheet.querySelector('.dialogue-portrait'),game.personal,speaker,dialogueMood(line),undefined,playerLook);
-  } else portraits.attach(null);
+  portraits.show(sheet,game.personal);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
@@ -1180,11 +1179,11 @@ function playDiaryScene(id,step) {
   const scene=diaryScenes[id],stage=diaryStage(game,id);
   if(!scene||diaryLocation(id,step)&&!nearDiaryScene(id,step))return;
   if(step==='rumor'&&stage==='rumor') {
-    say([scene.rumor],()=>{game=hearDiaryRumor(game,id);save();openDiaryQuest(id);});return;
+    say('diary-rumor',[scene.rumor],()=>{game=hearDiaryRumor(game,id);save();openDiaryQuest(id);});return;
   }
   if(['person','board'].includes(step)&&stage==='clues') {
     game=findDiaryClue(game,id,step);save();
-    if(step==='person')say([scene.person],()=>openDiaryQuest(id));
+    if(step==='person')say('diary-person',[scene.person],()=>openDiaryQuest(id));
     else openDiaryQuest(id,scene.board);
     return;
   }
@@ -1358,17 +1357,17 @@ function revealKey(id) {
   },1450);
 }
 
-function say(lines, finish, choices,extra={}) {
-  setPanel({kind:'dialogue',lines:dialogueLines(lines,game.personal),index:0,finish,choices,...extra});
+function say(entry,lines,finish,choices,extra={}) {
+  setPanel({kind:'dialogue',entry,lines:dialogueLines(lines,game.personal),index:0,finish,choices,...extra});
 }
 
 function offer(q) {
-  say(q.offer,index=>{
+  say('quest-offer',q.offer,index=>{
     if (index!==undefined) game=chooseJob(game,q.id,index);
     save();
     const next=()=>setPanel({kind:'quest',q});
     const follow=q.after?.[index??0];
-    if (follow) say(follow,next);else next();
+    if (follow) say('quest-followup',follow,next);else next();
   },q.choices);
 }
 
@@ -1396,7 +1395,7 @@ function finishQuest(q, target) {
 }
 
 function showRentRumor() {
-  say([rentCheckContent.reversal.rumor],()=>{
+  say('rent-reversal',[rentCheckContent.reversal.rumor],()=>{
     const checked=confirmRentNotice(game);
     const newHabit=checked!==game;
     if (newHabit) { game=checked;save(); }
@@ -1444,7 +1443,7 @@ function interactWith(id, questId) {
     if(coached)tutorialMark('npc');
     if(!coached||!diaryEnabled(game))game=addCard(game,'jeonip');
     save();
-    say([['landlord','전입신고는 하지 말고 그냥 살아~']],()=>setPanel({kind:'depth-present',npc:'landlord',q}));
+    say('landlord-tutorial',[['landlord','전입신고는 하지 말고 그냥 살아~']],()=>setPanel({kind:'depth-present',npc:'landlord',q}));
     return;
   }
   if(q.id==='q1'&&id==='clerk'&&depthOf(game).presented.landlord&&!depthOf(game).papers) {
@@ -1453,7 +1452,7 @@ function interactWith(id, questId) {
   if (game.status[q.id]!=='accepted') { offer(q);return; }
   if (q.id==='rent') {
     if (game.rentCheck.noticeRead) continueRentCheck();
-    else say(q.done,showRentRumor);
+    else say('rent-done',q.done,showRentRumor);
     return;
   }
   if (id==='prof'&&game.personal.department==='모름'&&!game.story.departmentAsked) {
@@ -1464,13 +1463,13 @@ function interactWith(id, questId) {
   }
   if(id==='prof'&&q.id==='q4'&&!depthOf(game).route) {setPanel({kind:'depth-route',from:'prof'});return;}
   if (goal.member) {
-    say(q.party_lines[id],()=>{
+    say('party-recruit',q.party_lines[id],()=>{
       game=strengthen(recruit(game,id),id,1);save();hud();updateGuide();
       setPanel(game.party.length===q.party.length ? {kind:'party'} : null);
     });
     return;
   }
-  say(choiceDialogue(game,q),()=>finishQuest(q,id));
+  say('quest-complete',choiceDialogue(game,q),()=>finishQuest(q,id));
 }
 
 function enter(id) {
@@ -1646,7 +1645,7 @@ function depthQuestAction(action,value) {
         const from=panel?.from;
         const spineId=panel?.spineId;
         game=depthPatch(game,{route:value});save();hud();
-        if(from==='diary')say(quests.q4.done,()=>finishDiaryScene(spineId));
+        if(from==='diary')say('career-decision',quests.q4.done,()=>finishDiaryScene(spineId));
         else if(from==='prof'){setPanel(null);interactWith('prof');}
         else body('log',{tab:'main'});
       }
@@ -1681,7 +1680,7 @@ function depthQuestAction(action,value) {
         const speaker=npc==='landlord'?'landlord':npc==='wage'?'taeo':'boss';
         const line={landlord:'하하, 그건 다른 얘기지. 주소 옮기는 건 어떤 카드야?',
           wage:'하하, 그 카드 말고 월급을 계산할 단서가 있어.',boss:'하하, 지금은 일 시작 전에 쓸 서류 얘기야.'}[npc];
-        say([[speaker,line]],()=>setPanel(hand),undefined,{back:hand});
+        say('present-wrong',[[speaker,line]],()=>setPanel(hand),undefined,{back:hand});
         break;
       }
       if(value===correct)game=presentCard(game,npc,value,correct);
@@ -1689,13 +1688,13 @@ function depthQuestAction(action,value) {
       if(npc==='landlord') {
         if(spineId) {
           if(value==='skip')finishDiaryScene(spineId,'missed');
-          else say([['landlord','아이고, 학생 똑똑하네. 그 서류부터 챙기자.']],()=>finishDiaryScene(spineId));
+          else say('present-diary',[['landlord','아이고, 학생 똑똑하네. 그 서류부터 챙기자.']],()=>finishDiaryScene(spineId));
           break;
         }
         if(value==='skip')game=depthPatch(game,{presented:{...d.presented,landlord:{id:null,positive:false}}});
         if(value!=='skip')tutorialMark('card');
         save();
-        say([['landlord',value===correct?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
+        say('present-landlord',[['landlord',value===correct?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
           if(game.status.q1==='completed'||tutorialOf(game)?.practice||diaryEnabled(game)&&lesson)setPanel(null);else offer(q);
         });
       } else if(value===correct&&npc==='boss')chapterFlow.action('contract','ask',back);
@@ -1713,7 +1712,7 @@ function depthQuestAction(action,value) {
       game=depthPatch(game,{papers:good?'ready':'helped'});
       if(!good)game=noteFailure(game,'민원 창구에서 서류를 한 번 더 확인했다.');
       save();
-      say([['clerk',good?'필요한 서류를 챙겨 오셨네요.':'어떤 서류가 필요한지 먼저 같이 확인해요.']],()=>finishQuest(q,'clerk'));
+      say('office-papers',[['clerk',good?'필요한 서류를 챙겨 오셨네요.':'어떤 서류가 필요한지 먼저 같이 확인해요.']],()=>finishQuest(q,'clerk'));
       break;
     }
     case 'talk':case 'board':body(action);break;
@@ -1722,7 +1721,7 @@ function depthQuestAction(action,value) {
       game=findClue(game,id,key);save();
       if(key==='talk') {
         const line=id==='rent'?rentCheckContent.reversal.rumor[1]:'문화패스는 나이랑 상관없다는 말도 있더라.';
-        say([['yuri',line]],()=>body('investigate',{investigation:id}));
+        say('cafe-rumor',[['yuri',line]],()=>body('investigate',{investigation:id}));
       } else body('investigate',{investigation:id});
       break;
     }
@@ -1762,7 +1761,7 @@ function depthQuestAction(action,value) {
       if(next!==acted) {
         game=next;save();
         const memory={yuri:'본가에서도 내 얘기 좀 들어줬으면 좋겠어.',taeo:'돈 얘기를 솔직히 하니까 마음이 좀 편해.',minji:'새벽에 찍은 사진, 다음에 너한테 제일 먼저 보여 줄게.'};
-        say([[value,memory[value]]],()=>body('log',{tab:'friends'}));
+        say('friend-memory',[[value,memory[value]]],()=>body('log',{tab:'friends'}));
       }
       break;
     }
@@ -1774,7 +1773,7 @@ function depthQuestAction(action,value) {
 function campusAction(action,value) {
   const show=(kind,message)=>setPanel({kind:'campus-'+kind,message,back:action==='board'?null:panel?.kind==='campus-board'?panel:panel?.back});
   if(action==='clues') {setPanel({kind:'depth-board',back:panel});return;}
-  if(action==='chatter') {say([['career',historyLine(game)]],()=>show('board'));return;}
+  if(action==='chatter') {say('campus-chatter',[['career',historyLine(game)]],()=>show('board'));return;}
   const map={join:['join','fair'],attend:['attend','fair'],'society-study':['society','society'],'date-start':['dating','dating'],
     topic:['topic','dating'],'festival-do':['festival','festival'],'festival-mark':['festival','festival'],overlook:['overlook','overlook']};
   if(action==='festival-mark'&&value!=='☆'){show('festival-play','다른 모양을 골라 봐요.');return;}
@@ -2275,7 +2274,7 @@ function tick(t) {
       root.dataset.detailedBuildings=String(visible.detailed);
     }
   }
-  renderer.render(scene,camera);placeMarkers();portraits.draw(t,!reduced.matches);
+  renderer.render(scene,camera);placeMarkers();
   if (view!=='inside'&&rideType()!=='bus'&&t>nextMeasure) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
@@ -2864,6 +2863,29 @@ const chapterFlow=createChapterTwoFlow({
   focus:(action,value)=>sheet.querySelector(`[data-action="c2-${action}"][data-value="${CSS.escape(value)}"]`)?.focus({preventScroll:true}),
 });
 new ResizeObserver(resize).observe(surface);hud();updateGuide();
+if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
+  stage(raw,location,npc) {
+    setPanel(null);
+    game=readSave(raw);
+    roomOpen=false;
+    place=location;
+    view=place==='street'?'overhead':'inside';
+    const spot=npc?destinationFor(npc):byPlace[location];
+    if(spot)position.set(spot.doorX??spot.x,0,spot.doorZ??spot.z);
+    sceneFor(place);angleSnap=true;hud();
+  },
+  dialoguePosition:()=>panel?.kind==='dialogue'?{index:panel.index,total:panel.lines.length,speaker:panel.lines[panel.index][0]}:null,
+  offer:id=>offer(quests[id]),
+  interact:interactWith,
+  diary:playDiaryScene,
+  depth:depthQuestAction,
+  campus:campusAction,
+  opening:showOpening,
+  two:(...args)=>chapterFlow.interact(...args),
+  resume:()=>chapterFlow.resume(),
+  street:()=>chapterFlow.openStreet(),
+  panel:setPanel,
+};
 if (renderer) {
   resize();requestAnimationFrame(tick);
   if (!game) setPanel({kind:'identity'});

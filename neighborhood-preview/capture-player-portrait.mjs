@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { complete, questDecision, recruit, startChapter, writeSave } from './chapter.mjs';
@@ -25,24 +25,19 @@ try{
   await page.goto(url.href);
   await page.locator('#actions [data-chapter="target"][data-value="board"]').tap();
   await page.getByRole('heading',{name:'민지'}).waitFor();
-  await page.locator('.dialogue-portrait[data-source="3d"]').waitFor();
+  await page.locator('.dialogue-portrait[data-source="character-sheet"]').waitFor();
   await page.locator('[data-action="next-line"]').tap();
   await page.getByRole('heading',{name:'태오'}).waitFor();
   await page.locator('[data-action="next-line"]').tap();
   await page.getByRole('heading',{name:'고세종'}).waitFor();
   await page.getByText('그럼 그때까지 우리 영상 하나 만들어 두자!',{exact:true}).waitFor();
-  const slot=page.locator('.dialogue-portrait[data-source="2d"][data-mood="neutral"]');
+  const slot=page.locator('.dialogue-portrait[data-source="character-sheet"][data-model="ProjectedCast:sheet-f3"]');
   await slot.waitFor();
-  const img=slot.locator('img');
-  await img.evaluate(image=>image.decode());
-  const png=await readFile(new URL('./character-assets/portraits/player/neutral.png',import.meta.url));
-  assert.equal(await img.getAttribute('src'),'data:image/png;base64,'+png.toString('base64'));
-  assert(await img.isVisible());
-  assert.equal(await slot.locator('canvas').isVisible(),false);
+  assert(await slot.locator('canvas').isVisible());
   assert.deepEqual(errors,[]);
   await page.screenshot({path:fileURLToPath(new URL('01-dialogue-portrait.png',out)),animations:'disabled'});
   await page.close();
-  console.log('390 × 844 game screenshot uses the exact A-pose crop in the player dialogue.');
+  console.log('390 × 844 game screenshot uses the default character-sheet preset in the player dialogue.');
 }finally{
   await browser.close();
 }

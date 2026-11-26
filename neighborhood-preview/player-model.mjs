@@ -6,7 +6,7 @@ import { avatarBounds, createClayPlayer, playerHeight } from './clay-player.mjs'
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
 import { createProjectedPlayer } from './projected-player.mjs';
-import { createCastMember } from './projected-cast.mjs';
+import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
 
 const clipNames={
@@ -176,7 +176,7 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   const root=group(parent);
   const preset=mode!=='existing'?playerPreset(profile?.preset):null;
   if(preset&&assets.cast?.figures[preset.cast]) {
-    const actor=createCastMember(root,preset.cast);
+    const actor=createProjectedCast(root,preset.cast);
     root.userData.modelMode='sheet';
     return {...actor,root,projectedBounds:camera=>avatarBounds(actor.root,camera),dispose:()=>root.removeFromParent()};
   }

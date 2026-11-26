@@ -2,6 +2,7 @@ import scenes from './chapter-two-scenes.json' with {type:'json'};
 import { chapterTwo, chapterTwoCards, chapterTwoEndingNotice, insuranceIds, olderThanSixMonths, streetEvents, wageAmounts } from './chapter-two.mjs';
 import { treatmentCost } from './mobility.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
+import { portraitSlot } from './dialogue-portrait.mjs';
 
 const [job,contract,payslip,commute,party]=chapterTwo.quests;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
@@ -46,7 +47,7 @@ export function chapterTwoOverlay(state,panel,ui) {
     case 'c2-opening': {
       const item=chapterTwo.opening.beats[data.beat];
       if(item.type==='system')return `${head(openingTitle,'방학 생활비',false)}<p>${esc(item.text)}</p>${next('퀘스트 확인','opening')}`;
-      return `${head(openingTitle,'미래에서 온 알림',false)}<div class="future-lock">${lockFace()}<article class="future-notice"><b>${esc(item.app)}</b><p>${esc(item.text)}</p></article></div>${next('다음','opening')}`;
+      return `${head(openingTitle,'미래에서 온 알림',false)}<div class="future-lock">${lockFace()}<article class="future-notice">${portraitSlot(item.app)}<div><b>${esc(item.app)}</b><p>${esc(item.text)}</p></div></article></div>${next('다음','opening')}`;
     }
     case 'c2-job':
       return `${head(openingTitle,job.title)}${sub('모퉁이 편의점')}${note(job.boss_line)}
@@ -59,7 +60,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         return enabled?action(choice.label,'contract',value,true):
           `<button type="button" class="soft" disabled>${esc(choice.label)}<small>${signed?'계약서를 받았어요':i===2?'계약서가 필요해요':''}</small></button>`;
       }).join('');
-      return `${head(openingTitle,contract.title)}<div class="c2-reversal"><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p>
+      return `${head(openingTitle,contract.title)}<div class="c2-reversal"><div class="c2-quote">${portraitSlot(contract.twist.rumor_by)}<div><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p></div></div>
         ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):button('카드 내밀기','depth-offer-card','boss')}</div>
         <div class="c2-options">${options}</div>${signed?next('내 계약서만 챙긴다','contract','continue'):''}`;
     }
@@ -140,7 +141,7 @@ export function chapterTwoOverlay(state,panel,ui) {
     case 'c2-street': {
       const item=streetEvents.find(row=>row.id===panel.id);
       if(!item)return '';
-      return `${head('길거리 사건',streetTitle(item.id))}<div class="${item.id==='se_flyer'?'c2-flyer':'paper'}"><p>${esc(item.text)}</p></div>
+      return `${head('길거리 사건',streetTitle(item.id))}<div class="${item.id==='se_flyer'?'c2-flyer':'paper'}"><div class="c2-quote">${portraitSlot(({se_classmate:'classmate',se_grandma:'grandma'})[item.id])}<p>${esc(item.text)}</p></div></div>
         <div class="c2-options">${item.choice.map((choice,index)=>action(choice,'street-answer',index,index===0)).join('')}
         ${item.choice.length===1?action('지나친다','street-answer',-1):''}</div>`;
     }
@@ -151,7 +152,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       const title=beat===0?item.text:beat===4?'3장 서울행 해금':beat===2?'내 메모':`${item.app} · 3년 뒤 알림`;
       const line=beat===0?'종강 주간의 시작과 지금':beat===1?chapterTwoEndingNotice(state):item.text.replace(/^\[시스템\] /,'');
       return `${head('2장 · 종강',title)}${beat===0?`<div class="clear-future">${lockFace()}${metersPanel(futureStory(state).meters,data.baseline)}</div>`:''}
-        <div class="ending-beat"><p>${esc(line)}</p></div>
+        <div class="ending-beat c2-quote">${item.type==='future_notice'?portraitSlot(item.app):''}<p>${esc(line)}</p></div>
         ${beat<4?next('다음 기록','ending'):`<p class="ending-name">${endingHeading} · ${esc(storyEnding(state))}</p>`+
           footer(button('친구에게 공유','share-ending'),action('3년 뒤 내 폰','future','lock',true),action('동네로 돌아가기','dismiss'))}`;
     }

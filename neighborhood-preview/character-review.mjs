@@ -13,21 +13,20 @@ async function drawReview() {
   if(dialogue) {
     compare.hidden=true;dialogs.hidden=false;
     document.querySelector('#title').textContent='대화창 상반신 초상화';
-    document.querySelector('#subtitle').textContent='기본 / 웃음 / 당황';
+    document.querySelector('#subtitle').textContent='캐릭터 시트 프리셋';
     const portrait=portraitStage(), profile={playerOutfit:'cardigan'};
-    for(const [mood,label,line] of [
-      ['neutral','기본','유리야, 오늘 수업 끝났어?'],
-      ['smile','웃음','좋아, 오늘은 같이 가자.'],
-      ['surprise','당황','어라? 날짜가 왜 3년 뒤야?'],
+    for(const [preset,label,line] of [
+      ['', '기본','유리야, 오늘 수업 끝났어?'],
+      ['f1','여성 1','좋아, 오늘은 같이 가자.'],
+      ['m3','남성 3','어라? 날짜가 왜 3년 뒤야?'],
     ]){
       const item=document.createElement('article');item.className='dialog-example';
       item.innerHTML=`<h2>${label}</h2><div class="dialog-preview"><img class="game-shot" alt="">
-        <section class="panel dialogue">${dialogueCard('고세종',line,['<button type="button" class="primary">계속</button>'])}</section></div>`;
+        <section class="panel dialogue">${dialogueCard('me','고세종',line,['<button type="button" class="primary">계속</button>'])}</section></div>`;
       dialogs.append(item);
-      portrait.attach(item.querySelector('.dialogue-portrait'),profile,'me',mood);
-      await portrait.ready();
-      portrait.draw(970,false);
+      await portrait.show(item,{...profile,preset});
     }
+    portrait.dispose();
     return;
   }
   const renderer=new T.WebGLRenderer({antialias:true});

@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 
@@ -27,17 +27,6 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
     const path=resolve(root,'face',name+'.png');
     return [name,png(await asset(path,true),path)];
   })));
-  const dirs=await readdir(resolve(root,'portraits'),{withFileTypes:true}).catch(error=>{
-    if(error.code!=='ENOENT')throw error;
-    return [];
-  });
-  const portraits=Object.fromEntries(await Promise.all(dirs.filter(dir=>dir.isDirectory()).map(async dir=>{
-    const entries=await Promise.all(['neutral','smile','surprise'].map(async mood=>{
-      const path=resolve(root,'portraits',dir.name,mood+'.png'), data=await asset(path);
-      return [mood,data?png(data,path):null];
-    }));
-    return [dir.name,Object.fromEntries(entries.filter(([,value])=>value))];
-  })));
   let model=null;
   for(const type of ['vrm','glb']) {
     const data=await asset(resolve(root,'model','player.'+type));
@@ -63,7 +52,7 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
   const castSpec=await asset(resolve(castRoot,'cast.json'));
   const cast=castSpec?{...JSON.parse(castSpec),'map':'data:image/webp;base64,'+
     (await asset(resolve(castRoot,'atlas.webp'),true)).toString('base64')}:null;
-  return JSON.stringify({face,portraits,model,projection,cast}).replaceAll('<','\\u003c');
+  return JSON.stringify({face,model,projection,cast}).replaceAll('<','\\u003c');
 }
 
 export const characterSignature=json=>createHash('sha256').update(json).digest('hex');

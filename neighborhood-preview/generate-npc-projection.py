@@ -86,7 +86,19 @@ def isolate(image, box, center):
     solid = Image.fromarray(body.astype('uint8') * 255).filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.MinFilter(3))
     padded = ImageOps.expand(solid, border=1, fill=0)
     ImageDraw.floodfill(padded, (0, 0), 127)
-    return rgb.astype('uint8'), np.asarray(padded)[1:-1, 1:-1] != 127
+    filled = np.asarray(padded)[1:-1, 1:-1] != 127
+    # Wisps can enclose a patch of paper. Keep these patches transparent, even
+    # when there is no contiguous path from the patch to the crop boundary.
+    interior = np.asarray(Image.fromarray(filled.astype('uint8')*255).filter(ImageFilter.MinFilter(13))) > 0
+    hair_gap = (y < height*.36) & ~body & ~interior & (score < 50)
+    head_edge = (y < height*.34) & ((y < height*.20) | (np.abs(x-seed[0]) > width*.235))
+    crown = rgb[round(height*.065):round(height*.105), seed[0]-9:seed[0]+9]
+    # Dark hair cannot include a patch of the neutral paper, including
+    # anti-aliased pixels still attached to the foreground mask.
+    if np.median(crown) < 150:
+        hair_gap |= head_edge & ~interior & (score < 84) & (warmth < 30)
+    filled &= ~hair_gap
+    return rgb.astype('uint8'), filled
 
 
 def bands(mask, start, end):
@@ -99,7 +111,7 @@ def bands(mask, start, end):
 
 
 def edge_colors(rgb, mask):
-    """Remove background color spill from the two-pixel texture margin."""
+    """Replace matte-contaminated contour pixels with nearby interior colors."""
     matte = Image.fromarray(mask.astype('uint8') * 255)
     core = np.pad(np.asarray(matte.filter(ImageFilter.MinFilter(5))) > 0, 4)
     colors = np.pad(rgb, ((4, 4), (4, 4), (0, 0)), mode='edge')
@@ -114,6 +126,14 @@ def edge_colors(rgb, mask):
         result[transfer] = colors[source][transfer]
         filled |= transfer
     return result
+
+
+def upscale(rgb, alpha):
+    """Upscale the paint and alpha separately so paper cannot bleed into hair."""
+    size = (alpha.width * 2, alpha.height * 2)
+    paint = Image.fromarray(rgb).resize(size, Image.Resampling.LANCZOS).convert('RGBA')
+    paint.putalpha(alpha.resize(size, Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(.65)))
+    return paint
 
 
 def rear_colors(rgb, mask, name):
@@ -146,7 +166,9 @@ def rear_colors(rgb, mask, name):
 
 def compile_sheet(source, target):
     image = Image.open(source).convert('RGB')
-    atlas = Image.new('RGBA', (1536, ((len(FIGURES)+3)//4)*436))
+    # Five columns keep the doubled atlas below a mobile 4096px texture limit.
+    logical_size = (5*384, ((len(FIGURES)+4)//5)*436)
+    atlas = Image.new('RGBA', tuple(size*2 for size in logical_size))
     figures = {}
     for i, (name, (box, center, split)) in enumerate(FIGURES.items()):
         rgb, mask = isolate(image, box, center)
@@ -154,15 +176,13 @@ def compile_sheet(source, target):
         hip = round(height * split)
         knee = round(hip + (height - hip) * .53)
         axis = center - box[0]
-        alpha = Image.fromarray(mask.astype('uint8') * 255).filter(ImageFilter.GaussianBlur(.48))
+        alpha = Image.fromarray(mask.astype('uint8') * 255)
         rgb = edge_colors(rgb, mask)
-        front = Image.fromarray(rgb).convert('RGBA')
-        front.putalpha(alpha)
-        rear = rear_colors(rgb, mask, name).convert('RGBA')
-        rear.putalpha(alpha)
-        x, y = (i%4)*384+5, (i//4)*436+5
-        atlas.paste(front, (x, y))
-        atlas.paste(rear, (x+192, y))
+        front = upscale(rgb, alpha)
+        rear = upscale(np.asarray(rear_colors(rgb, mask, name)), alpha)
+        x, y = (i%5)*384+5, (i//5)*436+5
+        atlas.paste(front, (x*2, y*2))
+        atlas.paste(rear, ((x+192)*2, y*2))
         left, right = mask.copy(), mask.copy()
         left[:, axis+2:] = False
         right[:, :axis-1] = False
@@ -176,7 +196,7 @@ def compile_sheet(source, target):
         }
     target.mkdir(parents=True, exist_ok=True)
     atlas.save(target / 'atlas.webp', quality=95, method=6)
-    (target / 'cast.json').write_text(json.dumps({"atlas": atlas.size, "figures": figures}, separators=(',', ':')), encoding='utf-8')
+    (target / 'cast.json').write_text(json.dumps({"atlas": logical_size, "textureScale": 2, "figures": figures}, separators=(',', ':')), encoding='utf-8')
 
 
 if __name__ == '__main__':

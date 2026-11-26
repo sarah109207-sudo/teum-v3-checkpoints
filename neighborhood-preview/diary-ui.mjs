@@ -24,6 +24,8 @@ const apps={
 const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${apps[id][1]}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
 
+import { portraitSlot } from './dialogue-portrait.mjs';
+
 export function batteryBadge({charge,capacity}) {
   const slots=Array.from({length:capacity},(_,i)=>`<i data-filled="${i<charge}"></i>`).join('');
   return `<div class="spine-battery"><b>배터리</b><span aria-hidden="true">${slots}</span><strong>${charge} / ${capacity}</strong></div>`;
@@ -50,7 +52,8 @@ export function diaryPhone(state,panel,{esc,button}) {
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
           ${open?`<h3>${esc(row.quest)}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true"><span>복구 전</span> ${esc(row.locked_preview)}</p>`:''}
-          <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
+          ${open&&row.id==='d1_yuri_deposit'&&!page.result?`<div class="c2-quote">${portraitSlot('yuri')}<p class="spine-page-copy">${esc(diaryText(state,row))}</p></div>`:
+            `<p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>`}
           ${firstLesson?button('첫 페이지 복구','diary-restore',row.id,true):open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
             diary.charge?button('복구 · 배터리 1','diary-restore',row.id):'<button type="button" class="soft" disabled>배터리 충전 필요</button>'}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
@@ -79,7 +82,7 @@ export function diaryPhone(state,panel,{esc,button}) {
     }
     case 'messages': {
       const notices=diary.messages.length?diary.messages:futureStory(state).notifications;
-      content=`<div class="spine-app-list">${notices.map(row=>`<article><b>${esc(row.from??row.app)}</b><p>${esc(row.text)}</p></article>`).join('')}</div>`;
+      content=`<div class="spine-app-list">${notices.map(row=>`<article>${portraitSlot(row.from??row.app)}<div><b>${esc(row.from??row.app)}</b><p>${esc(row.text)}</p></div></article>`).join('')}</div>`;
       break;
     }
     case 'bank': {

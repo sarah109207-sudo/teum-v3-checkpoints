@@ -1,103 +1,100 @@
 import * as T from 'three';
 import assets from 'teum-character-assets';
-import { createPlayerVisual } from './player-model.mjs';
-import { createCastMember } from './projected-cast.mjs';
-import { points } from './town.mjs';
+import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
 
-export function dialogueMood(line) {
-  if(/어라|헉|잠깐|설마|진짜로|왜 이래|떴어[?!]|어쩌/.test(line))return 'surprise';
-  if(/고마|좋아|다행|반갑|웃|하하|ㅋㅋ|좋지|해냈|고생했/.test(line))return 'smile';
-  return 'neutral';
+const castAliases={clerk:'sheet-m3',boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6'};
+const speakerNames=Object.freeze({
+  '집주인 아주머니':'landlord','민원 주무관':'clerk','정 교수님':'prof','유리':'yuri',
+  '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','모퉁이 편의점':'boss',
+  '경력개발센터 직원':'career','순찰 경찰':'patrol','미래의 나':'me','3년 뒤의 나':'me',
+  '할머니':'grandma','동기':'classmate',
+});
+
+export function portraitSlot(sender) {
+  const speaker=speakerNames[sender]??sender;
+  if(!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(speaker??'')||speaker==='sys')return '';
+  return `<div class="dialogue-portrait" aria-hidden="true" data-speaker="${speaker}"><canvas width="224" height="284"></canvas></div>`;
 }
 
 export function portraitStage() {
-  let renderer, model, key, mount, mode, last=-Infinity, ready=Promise.resolve();
+  let renderer, generation=0;
+  const frames=new Map();
   const stage=new T.Scene();
   stage.background=new T.Color('#e4d8c6');
-  const subject=new T.Group();
-  stage.add(subject);
   stage.add(new T.HemisphereLight('#fff5e7','#b3a097',2.05));
   const light=new T.DirectionalLight('#fff3e6',2.45);
   light.position.set(-3,4,5);stage.add(light);
   const rim=new T.DirectionalLight('#ffe8c5',2.08);
   rim.position.set(3,3,-5);stage.add(rim);
   const camera=new T.OrthographicCamera(-1,1,1,-1,.1,12);
-  const bounds=new T.Box3();
-  function frame() {
-    bounds.setFromObject(model.root);
+
+  function frame(root) {
+    const bounds=new T.Box3().setFromObject(root);
     const height=bounds.max.y-bounds.min.y;
-    const half=Math.max(height*.263,(bounds.max.x-bounds.min.x)*.54*284/224,.26);
+    const half=Math.max(height*.262,(bounds.max.x-bounds.min.x)*.54*284/224,.26);
     const wide=half*224/284;
     const center=(bounds.min.x+bounds.max.x)*.5;
     const aim=bounds.max.y+height*.059-half;
     camera.left=-wide;camera.right=wide;camera.top=half;camera.bottom=-half;
-    camera.position.set(center+.18,aim+.05,5);
+    camera.position.set(center+.04,aim+.025,5);
     camera.lookAt(center,aim,0);
     camera.updateProjectionMatrix();
   }
-  function attach(container,profile,speaker,mood,appearance=points[speaker],playerLook='projection') {
-    mount=container;mode=mood;last=-Infinity;
-    if(!mount)return;
-    const personKey=speaker==='me'?'player':speaker;
-    const selected=speaker==='me'&&playerLook!=='existing'&&playerPreset(profile?.preset);
-    const projected=!!assets.cast?.figures[selected?.cast??speaker];
-    const hasActor=speaker==='me'||projected||appearance?.type==='npc';
-    mount.hidden=!hasActor;
-    if(!hasActor)return;
-    mount.dataset.mood=mood;
-    mount.dataset.speaker=speaker;
-    const variants=selected?null:assets.portraits[personKey];
-    const dedicated=variants?.[mood];
-    const source=dedicated??(speaker==='me'?variants?.neutral:null);
-    delete mount.dataset.portraitEffect;
-    if(source){
-      const photo=mount.querySelector('img');
-      photo.src=source;photo.hidden=false;
-      mount.querySelector('canvas').hidden=true;
-      mount.dataset.source='2d';
-      if(!dedicated&&mood!=='neutral')mount.dataset.portraitEffect=mood;
-      ready=photo.decode().catch(()=>{});
-      return;
-    }
-    mount.querySelector('img').hidden=true;
-    mount.querySelector('canvas').hidden=false;
-    if(key?.speaker!==speaker||speaker==='me'&&(key?.profile!==profile||key?.playerLook!==playerLook)) {
-      model?.dispose?.();
-      subject.clear();
-      model=speaker==='me'?createPlayerVisual(subject,profile,{mode:playerLook}):createCastMember(subject,speaker,appearance??{}, {shadow:false});
-      ready=model.ready??Promise.resolve();
-      model.root.rotation.y=.05;
-      key={profile,speaker,playerLook};
-      frame();
-      // A loaded custom player can replace the interim mesh.
-      const current=model;
-      if(speaker==='me')ready.then(()=>{if(model===current)frame();});
-    }
-    mount.dataset.source='3d';
-    mount.dataset.model=projected?'projected-cast':'clay';
-    if(!renderer) {
-      try {
+
+  function portrait(key) {
+    if(frames.has(key))return frames.get(key);
+    const task=(async()=>{
+      if(!renderer) {
         renderer=new T.WebGLRenderer({antialias:true});
         renderer.setSize(224,284,false);
-        renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NeutralToneMapping;
-      } catch {
-        return;
+        renderer.outputColorSpace=T.SRGBColorSpace;
+        renderer.toneMapping=T.NeutralToneMapping;
       }
-    }
+      // Never put a world actor or world geometry in this scene.
+      const model=createProjectedCast(stage,key,{shadow:false});
+      stage.remove(model.root);
+      await model.ready;
+      stage.add(model.root);
+      try {
+        frame(model.root);
+        renderer.render(stage,camera);
+        const canvas=document.createElement('canvas');
+        canvas.width=224;canvas.height=284;
+        canvas.getContext('2d').drawImage(renderer.domElement,0,0);
+        return {canvas,id:model.root.name};
+      } finally {
+        stage.remove(model.root);
+        model.root.traverse(node=>node.skeleton?.dispose());
+      }
+    })();
+    frames.set(key,task);
+    task.catch(()=>frames.delete(key));
+    return task;
   }
-  function draw(t,speaking=true) {
-    if(!mount?.isConnected||mount.hidden||mount.dataset.source!=='3d'||!renderer||t-last<60)return;
-    const delta=Number.isFinite(last)?Math.min(.12,(t-last)/1000):.07;
-    last=t;
-    model.animate(delta,t/1000,false,speaking,null,{look:-.05,lift:.028,mood:mode});
-    renderer.render(stage,camera);
-    const canvas=mount.querySelector('canvas');
-    canvas.getContext('2d').drawImage(renderer.domElement,0,0,canvas.width,canvas.height);
+
+  async function show(container,profile) {
+    const current=++generation;
+    await Promise.all(Array.from(container.querySelectorAll('.dialogue-portrait[data-speaker]'),async mount=>{
+      const speaker=mount.dataset.speaker;
+      const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
+      try {
+        const art=await portrait(key);
+        if(current!==generation)return;
+        mount.firstElementChild.getContext('2d').drawImage(art.canvas,0,0);
+        mount.dataset.source='character-sheet';
+        mount.dataset.model=art.id;
+      } catch(error) {
+        if(current!==generation)return;
+        mount.dataset.portraitError=error.message;
+        console.error(error);
+      }
+    }));
   }
-  return {attach,draw,ready:()=>ready,dispose(){
-    if(model?.dispose)model.dispose();
-    subject.clear();
+
+  return {show,dispose(){
+    ++generation;
+    frames.clear();
     renderer?.dispose();
   }};
 }

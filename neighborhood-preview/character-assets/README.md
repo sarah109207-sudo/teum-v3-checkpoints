@@ -25,7 +25,7 @@
 
 ## 대화 초상화
 
-`portraits/player/neutral.png`는 플레이어의 A포즈 기준 그림에서 머리부터 가슴까지 자른 이미지다. 같은 폴더의 `smile.png`와 `surprise.png`를 추가하면 해당 표정에 사용한다. 그전에는 기본 사진을 살짝 확대하거나 짧게 흔들어 표현한다. 시스템의 움직임 줄이기 설정을 따른다. NPC는 `portraits/landlord/`, `portraits/yuri/`처럼 인물 ID를 쓰고, 이미지가 없는 표정은 3D로 표시한다.
+대화 초상화는 `cast/atlas.webp`의 캐릭터 시트를 별도 Three.js 장면에서 렌더한다. 플레이어는 선택한 시트 프리셋을 쓴다. `portraits/player/neutral.png`는 보존한 A포즈 원본 크롭이다.
 
 ## 캐릭터 모델
 

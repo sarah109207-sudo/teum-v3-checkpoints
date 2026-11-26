@@ -8,7 +8,6 @@ import { characterAssets } from './character-assets-build.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'playwright');
 const root=import.meta.dirname, input=resolve(root,'character-assets','face');
-const defaultPortrait=resolve(root,'character-assets','portraits','player','neutral.png');
 const texture='data:image/png;base64,'+(await readFile(resolve(input,'blush.png'))).toString('base64');
 
 function fixture(type,walk) {
@@ -81,31 +80,19 @@ try{
   for(const [type,walk] of [['glb',true],['glb',false],['vrm',false]]){
     const files=resolve(root,'dist','character-fixtures',type+(walk?'-walk':'')), assets=resolve(files,'assets');
     await mkdir(resolve(assets,'model'),{recursive:true});
-    await mkdir(resolve(assets,'portraits','player'),{recursive:true});
     await cp(input,resolve(assets,'face'),{recursive:true});
     await copyFile(resolve(input,'eyes-smile.png'),resolve(assets,'face','eyes-open.png'));
-    await copyFile(resolve(input,'blush.png'),resolve(assets,'portraits','player','smile.png'));
-    await copyFile(defaultPortrait,resolve(assets,'portraits','player','neutral.png'));
     await writeFile(resolve(assets,'model','player.'+type),fixture(type,walk));
     const built=await build({stdin:{resolveDir:root,contents:`
       import * as T from 'three';
       import assets from 'teum-character-assets';
       import { createPlayerVisual } from './player-model.mjs';
-      import { portraitStage } from './dialogue-portrait.mjs';
       (async()=>{
         const model=createPlayerVisual(new T.Scene(),{playerOutfit:'cardigan'});
         await model.ready;
         model.animate(.016,1,false,true,null,{mood:'smile'});
-        const portrait=portraitStage(), holder=document.querySelector('#holder');
-        portrait.attach(holder,{playerOutfit:'cardigan'},'me','smile');
-        await portrait.ready();
-        const smileFromOwnAsset=holder.querySelector('img').src===assets.portraits.player.smile && !holder.dataset.portraitEffect;
-        portrait.attach(holder,{playerOutfit:'cardigan'},'me','surprise');
-        await portrait.ready();
-        const result={type:assets.model.type,model:model.root.children[0].name,portrait:holder.dataset.source,
-          width:holder.querySelector('img').naturalWidth,eye:assets.face['eyes-open']===assets.face['eyes-smile'],
-          fallback:holder.querySelector('img').src===assets.portraits.player.neutral && holder.dataset.portraitEffect,
-          smileFromOwnAsset};
+        const result={type:assets.model.type,model:model.root.children[0].name,
+          eye:assets.face['eyes-open']===assets.face['eyes-smile']};
         if(assets.model.type==='glb'){
           const bounds=new T.Box3().setFromObject(model.root);
           const mesh=model.root.getObjectByProperty('isSkinnedMesh',true);
@@ -126,12 +113,12 @@ try{
     page.on('pageerror',error=>console.error(error));
     await page.goto(pathToFileURL(path).href);
     await page.waitForFunction(()=>window.result);
-    const expected={type,model:'ImportedPlayer',portrait:'2d',width:1024,eye:true,fallback:'surprise',smileFromOwnAsset:true};
+    const expected={type,model:'ImportedPlayer',eye:true};
     if(type==='glb')expected.glb={normalized:true,matte:true,maps:true,idle:true,authoredWalk:walk,fallbackWalk:!walk};
     assert.deepEqual(await page.evaluate(()=>window.result),expected);
     await page.close();
   }
   assert((await readFile(resolve(input,'eyes-open.png'))).length>0);
   console.log('GLB: height, original texture + normal, matte material, authored idle/walk, and rigged fallback walk.');
-  console.log('VRM and portrait slots: replacement art, exact expression, and neutral image fallback.');
+  console.log('VRM and face slots: imported player and replacement eye artwork.');
 }finally{await browser.close();}

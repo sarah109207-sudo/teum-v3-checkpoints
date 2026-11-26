@@ -1,6 +1,5 @@
 import * as T from 'three';
 import assets from 'teum-character-assets';
-import { createAvatar } from './avatar.mjs';
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
 
@@ -11,13 +10,13 @@ let material, textureReady;
 function castMaterial() {
   if(material)return material;
   let texture;
-  textureReady=new Promise(resolve=>{
-    texture=new T.TextureLoader().load(assets.cast.map,resolve,undefined,resolve);
+  textureReady=new Promise((resolve,reject)=>{
+    texture=new T.TextureLoader().load(assets.cast.map,resolve,undefined,()=>reject(new Error('Could not load character-sheet atlas.')));
   });
   texture.colorSpace=T.SRGBColorSpace;
   texture.flipY=false;
   texture.anisotropy=4;
-  material=new T.MeshStandardMaterial({map:texture,alphaTest:.47,roughness:.92,metalness:0,
+  material=new T.MeshStandardMaterial({map:texture,alphaTest:.28,alphaToCoverage:true,roughness:.92,metalness:0,
     emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.18});
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float sourcePaint; varying float vSourcePaint;\n'+shader.vertexShader
@@ -81,8 +80,8 @@ function buildShells(key) {
   return result;
 }
 
-export function createCastMember(parent,key,fallback,{seated=false,shadow=true}={}) {
-  if(!assets.cast?.figures[key])return createAvatar(parent,fallback);
+export function createProjectedCast(parent,key,{seated=false,shadow=true}={}) {
+  if(!assets.cast?.figures[key])throw new Error('Missing character-sheet figure: '+key);
   const spec=buildShells(key), root=group(parent), pose=group(root);
   root.name='ProjectedCast:'+key;
   root.userData.actorHeight=1.88*spec.scale;

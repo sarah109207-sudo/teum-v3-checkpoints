@@ -19,7 +19,7 @@ export function createChapterTwoFlow(world) {
 
   function opening() {
     const beat=chapterTwo.opening.beats[current().beat];
-    if(beat.type==='dialogue')say([[beat.who,beat.text]],nextOpening,undefined,{mandatory:true});
+    if(beat.type==='dialogue')say('chapter-two-opening',[[beat.who,beat.text]],nextOpening,undefined,{mandatory:true});
     else show('c2-opening');
   }
   function nextOpening() {
@@ -54,15 +54,15 @@ export function createChapterTwoFlow(world) {
     if(!data)return false;
     if(target==='career') {
       change('work');
-      say([['career',chapterTwoScenes.work_dialogue]],finish);
+      say('work-experience',[['career',chapterTwoScenes.work_dialogue]],finish);
       return true;
     }
     switch(data.phase) {
       case 'job':
-        say([['boss',job.boss_line]],view('c2-job'));
+        say('job-interview',[['boss',job.boss_line]],view('c2-job'));
         break;
       case 'contract-rumor':
-        say([['yuri',contract.twist.rumor]],()=>{
+        say('contract-rumor',[['yuri',contract.twist.rumor]],()=>{
           change('rumor');show('c2-contract');
         });
         break;
@@ -71,7 +71,7 @@ export function createChapterTwoFlow(world) {
         break;
       case 'party':
         if(data.partyArrived)show('c2-vote');
-        else say(chapterTwoScenes.party_dialogue,()=>{
+        else say('closing-party',chapterTwoScenes.party_dialogue,()=>{
           change('enter-party');show('c2-vote');
         });
         break;
@@ -126,7 +126,7 @@ export function createChapterTwoFlow(world) {
       case 'contract':
         if(!change('contract',value))break;
         if(value==='tell')commit(strengthen(state(),'taeo',2));
-        if(value==='ask')say([['boss',contract.choices[1].boss_line]],view('c2-contract'));
+        if(value==='ask')say('contract-answer',[['boss',contract.choices[1].boss_line]],view('c2-contract'));
         else glitch({id:contract.id},view(value==='skip'?'c2-contract-feedback':'c2-payslip'));
         break;
       case 'open-payslip':show('c2-payslip');break;

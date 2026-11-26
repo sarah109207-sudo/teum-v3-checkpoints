@@ -3,6 +3,7 @@ import { careerRoutes, depthOf, dayParts, hiddenQuests, investigationKeys, inves
 import { chapterTwo, chapterTwoCards } from './chapter-two.mjs';
 import { story } from './story-state.mjs';
 import { cardsFor, quests, rentCheckContent } from './chapter.mjs';
+import { portraitSlot } from './dialogue-portrait.mjs';
 import { cardFreshness, schoolCardIds } from './school-cards.mjs';
 import { roadRiskRows } from './incident-motion.mjs';
 import { available, currentLesson, lessons } from './tutorial.mjs';
@@ -149,7 +150,7 @@ export function depthOverlay(state,panel,ui) {
   if(panel.kind==='depth-internet') {
     const tab=panel.tab??'gaps';
     const q=chapterTwo.quests;
-    const storyLine=(name,line)=>`<article><b>${esc(name)}</b><p>${esc(line)}</p></article>`;
+    const storyLine=(name,line)=>`<article>${portraitSlot(name==='조치원 영상팟'?'taeo':name)}<div><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
     const topics={
       gaps:()=>[storyLine('익명 · 캠퍼스',q[1].twist.rumor)+(state.chapterTwo?action('근로계약서 현실 카드','school-card','labor_contract'):''),
         storyLine('익명 · 자취',rentCheckContent.reversal.rumor[1])+action('청년월세 글을 단서로','clue','rent:internet'),

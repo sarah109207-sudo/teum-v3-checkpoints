@@ -34,7 +34,7 @@ try {
   await show(game,'orbit');
   await game.locator('#actions [data-chapter="target"][data-value="landlord"]').tap();
   await overlay(game,'dialogue').waitFor();await hide(game);
-  const portrait=game.locator('.dialogue-portrait[data-model="projected-cast"][data-speaker="landlord"]');
+  const portrait=game.locator('.dialogue-portrait[data-model="ProjectedCast:landlord"][data-speaker="landlord"]');
   await portrait.waitFor();
   await portrait.locator('canvas').evaluate(canvas=>new Promise(resolve=>{
     const ready=()=>{
@@ -82,7 +82,7 @@ try {
     assert(Number(item.background.split(',').at(-1))===255,item.id);
     assert(item.fill>.08&&item.fill<.86,item.id+': '+item.fill);
   }
-  assert.equal(stats.filter(item=>item.model==='projected-cast').length,12);
+  assert(stats.every(item=>item.model.startsWith('ProjectedCast:')));
   await screenshot(gallery,'02-npc-portraits',{fullPage:true});
   assert.deepEqual(errors,[]);
   console.log('390px landlord scene: orbit bypass, modal visibility, card and map return checked.');

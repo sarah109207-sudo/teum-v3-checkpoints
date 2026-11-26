@@ -56,10 +56,10 @@ try{
 
   const indoor=await pageAt(gameURL,undefined,charged);
   await indoor.locator('#actions [data-chapter="target"][data-value="landlord"]').tap();
-  await indoor.locator('.dialogue-portrait[data-source="3d"]').waitFor();
+  await indoor.locator('.dialogue-portrait[data-source="character-sheet"]').waitFor();
   assert(await indoor.locator('.dialogue-portrait canvas').isVisible());
   await indoor.locator('[data-action="next-line"]').tap();
-  await indoor.locator('.dialogue-portrait[data-source="3d"]').waitFor();
+  await indoor.locator('.dialogue-portrait[data-source="character-sheet"]').waitFor();
   await indoor.close();
 
   const board=await pageAt(reviewURL,{width:1206,height:1050});
@@ -73,17 +73,12 @@ try{
   await example.locator('html[data-ready="true"]').waitFor();
   await putImages(example,{game:gameShot});
   const portraits=example.locator('.dialogue-portrait');
-  assert.deepEqual(await portraits.evaluateAll(nodes=>nodes.map(node=>node.dataset.mood)),
-    ['neutral','smile','surprise']);
-  for(const portrait of await portraits.all()){
-    const source=await portrait.getAttribute('data-source');
-    if(source==='2d')assert(await portrait.locator('img').evaluate(image=>image.complete&&image.naturalWidth>0));
-    else assert(await portrait.locator('canvas').isVisible());
-  }
+  assert.deepEqual(await portraits.evaluateAll(nodes=>nodes.map(node=>node.dataset.model)),
+    ['ProjectedCast:sheet-f3','ProjectedCast:sheet-f1','ProjectedCast:sheet-m3']);
   await example.locator('main').screenshot({path:fileURLToPath(new URL('02-dialogue-portrait.png',out)),animations:'disabled'});
   await example.close();
   assert.deepEqual(errors,[]);
-  console.log(`Actual 390px game height ${(playerHeight*100).toFixed(1)}%, outfit persistence, dialogue and all three portrait expressions checked.`);
+  console.log(`Actual 390px game height ${(playerHeight*100).toFixed(1)}%, outfit persistence, dialogue and all three portrait presets checked.`);
 }finally{
   await browser.close();
 }

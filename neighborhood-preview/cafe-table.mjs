@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createCastMember } from './projected-cast.mjs';
+import { createProjectedCast } from './projected-cast.mjs';
 import { block, clay, group, object } from './model.mjs';
 
 const wood=clay('#9b6957'), latte=clay('#cf9e7e'), stool=clay('#93a388'), mug=clay('#faf0df');
@@ -29,7 +29,7 @@ export function cafeTable() {
     block(chair,stool,[.46,.11,.43],[0,.443,0],.052);
     block(chair,stool,[.46,.35,.075],[0,.63,-.19],.036);
     for(const dx of [-.153,.153])for(const dz of [-.142,.142])block(chair,wood,[.052,.43,.052],[dx,.22,dz],.012);
-    const model=createCastMember(scene,id,{}, {seated:true,shadow:false});
+    const model=createProjectedCast(scene,id, {seated:true,shadow:false});
     model.root.position.set(x,.50-(model.sitHeight??.78),z);
     model.root.rotation.y=angle;
     models.push(model);

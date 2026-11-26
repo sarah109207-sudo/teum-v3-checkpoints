@@ -136,7 +136,6 @@ function face(parent, m, appearance) {
   oval(head, m.skin, [.031, .019, .023], [0, -.036, .240]);
   tube(head, m.lip, [[-.037, -.101, .218], [-.017, -.109, .225], [.010, -.108, .225], [.035, -.097, .218]], .004);
   oval(head, m.skin, [.023, .007, .012], [0, -.120, .220]);
-  const mouth = oval(head, m.lip, [.022,.004,.007], [0,-.106,.226]);
   sculptHair(head,m,appearance.hair);
   addHeadwear(head,appearance.gear);
   if (appearance.face === 'glasses') {
@@ -147,7 +146,7 @@ function face(parent, m, appearance) {
   if (appearance.face === 'freckles') for (const side of [-1,1]) for (let i=0;i<3;i++) {
     oval(head,m.brow,[.005,.004,.003],[side*(.117 + i*.013), -.033 - i*.012,.208 - i*.010]);
   }
-  return { head, eyes, mouth };
+  return { head, eyes };
 }
 
 function arm(parent, side, m) {
@@ -220,8 +219,7 @@ export function createAvatar(parent, appearance = {}) {
   oval(body, m.skin, [.092,.109,.077], [0,.560,.006]);
   if (appearance.garment==='cardigan') loft(body,m.knit,[[.026,.029,.020,.136],[.342,.047,.036,.136],[.466,.090,.045,.113],[.505,.077,.020,.091]]);
   const bag=appearance.garment ? addGarment(body,m,appearance) : playerJacket(body,m);
-  const { head, eyes, mouth } = face(body, m, appearance);
-  const mouthHeight=mouth.scale.y;
+  const { head, eyes } = face(body, m, appearance);
   const helmet=appearance.rideReady ? group(head) : null;
   if (helmet) {
     const shell=clay('#d7dbcb'),trim=clay('#496a73');
@@ -273,8 +271,6 @@ export function createAvatar(parent, appearance = {}) {
     body.rotation.x = .063 * motion;
     head.rotation.y = Math.sin(gait * .5) * .060 * motion+look;
     head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
-    const surprise=mood==='surprise', smile=mood==='smile';
-    mouth.scale.y = mouthHeight*(surprise ? 2.8 : smile ? 1.3 : speaking ? .85+Math.abs(Math.sin(elapsed * 15))*.85 : 1);
     if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
@@ -294,7 +290,7 @@ export function createAvatar(parent, appearance = {}) {
       legs.forEach(({hip,knee,shoe},i)=>{hip.rotation.x=i ? .27 : -.13;knee.rotation.x=.18;shoe.rotation.x=-.12;});
     }
     const blink = elapsed % 4.25;
-    for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : surprise ? 1.22 : smile ? .54 : 1;
+    for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : mood==='surprise' ? 1.22 : mood==='smile' ? .54 : 1;
   }
 
   return { root, animate, projectedBounds };

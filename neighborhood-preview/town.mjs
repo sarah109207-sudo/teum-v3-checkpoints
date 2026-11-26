@@ -131,15 +131,15 @@ export const districtOf=(x,z)=>{
 const yuriLocation=sidewalkPoint(86,100,3,true)??walkPoint(86,100);
 
 export const points = {
-  landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39], coat: '#a87581', hair: 'perm', shape: 'round', mature: true, garment: 'apron', apron: '#c9ac83', trousers: '#66564d' },
+  landlord: { place: 'home', type: 'npc', name: '집주인 아주머니', at: [.37, .078, -.39] },
   clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
-  prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77], coat: '#9e806e', face: 'glasses', hair: 'silver', shape: 'long', mature: true, garment: 'cardigan', trousers: '#6d6a63' },
-  yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z], coat: '#e2cfab', face: 'freckles', hair: 'long', shape: 'slim', garment: 'apron', apron: '#56796c', trousers: '#71635b' },
+  prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77] },
+  yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z] },
   board: { place: 'hall', type: 'object', name: '학생회관 게시판', at: [-.86, 1.99, -1.80] },
   cboard: { place: 'hall', type: 'object', name: '동네 문화 게시판', at: [.86, 1.99, -1.80] },
   bus: { place: 'stop', type: 'object', name: '정류장 안내판', at: [byPlace.stop.x, 1.74, byPlace.stop.z] },
-  minji: { place: 'cafe', type: 'npc', name: '민지', at: [-.61, 0, -1.16], coat: '#a99abd', face: 'freckles', hair: 'bob', shape: 'round', garment: 'sweatshirt', gear: 'headphones', trousers: '#846e70' },
-  taeo: { place: 'cafe', type: 'npc', name: '태오', at: [.68, 0, -1.33], coat: '#aeb899', hair: 'parted', shape: 'long', garment: 'shirt', gear: 'camera', trousers: '#656270' },
+  minji: { place: 'cafe', type: 'npc', name: '민지', at: [-.61, 0, -1.16] },
+  taeo: { place: 'cafe', type: 'npc', name: '태오', at: [.68, 0, -1.33] },
   boss: { place:'cornerShop',type:'npc',name:'편의점 사장님',at:[.24,0,-1.45],coat:'#a39279',hair:'parted',shape:'round',mature:true,garment:'apron',apron:'#58756c',trousers:'#5e5f63' },
   career: { place:libraryId,type:'npc',name:'경력개발센터 직원',at:[.27,0,-1.45],coat:'#b2c5ce',hair:'bob',shape:'long',garment:'shirt',gear:'badge',trousers:'#717167' },
 };

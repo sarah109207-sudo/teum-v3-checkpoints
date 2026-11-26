@@ -1,0 +1,29 @@
+{
+  "entries": [
+    "cafe-rumor",
+    "campus-chatter",
+    "career-decision",
+    "chapter-two-opening",
+    "closing-party",
+    "contract-answer",
+    "contract-rumor",
+    "diary-person",
+    "diary-rumor",
+    "friend-memory",
+    "job-interview",
+    "landlord-tutorial",
+    "office-papers",
+    "party-recruit",
+    "present-diary",
+    "present-landlord",
+    "present-wrong",
+    "quest-complete",
+    "quest-followup",
+    "quest-offer",
+    "rent-done",
+    "rent-reversal",
+    "work-experience"
+  ],
+  "scenes": 77,
+  "frames": 118
+}

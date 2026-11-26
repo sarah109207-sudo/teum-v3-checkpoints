@@ -2,6 +2,7 @@ import { story, futureStory, futurePhoneName, threeYearsLater } from './story-st
 import { chapterTwo, chapterTwoGlitch } from './chapter-two.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { diaryDate, diaryOf } from './diary-state.mjs';
+import { portraitSlot } from './dialogue-portrait.mjs';
 
 const phoneShell=(body,side='')=>`<div class="mystery-phone ${side}"><div class="earpiece"></div>${body}</div>`;
 export const lockFace=state=>{
@@ -9,7 +10,7 @@ export const lockFace=state=>{
   const battery=state?diaryOf(state).charge:3;
   return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div><div class="screen-fracture" aria-hidden="true"></div>`;
 };
-const notices=items=>items.map(item=>`<article class="future-notice"><b>${item.app}</b><p>${item.text}</p></article>`).join('');
+const notices=items=>items.map(item=>`<article class="future-notice">${portraitSlot(item.app)}<div><b>${item.app}</b><p>${item.text}</p></div></article>`).join('');
 
 function roomView(shot) {
   const open=shot>=3,light=open ? '#dbf9f2' : '#b68864';
@@ -60,7 +61,7 @@ export function openingCut(index,history='') {
   if(index===9)center=`<div class="cut-system">${story.opening.system}</div>`;
   return `<div class="cut-view" data-shot="${shot.n}">${index===0?'':roomView(shot.n)}
     <div class="cut-center">${center}</div><div class="cut-top"><h2 id="panel-title">자취 첫날</h2><button type="button" data-action="skip-opening">건너뛰기</button></div>
-    <button type="button" class="cut-tap" aria-label="다음 컷" data-action="next-shot"></button><div class="cut-bottom"><p>${shot.sub||''}</p>${history?`<small>${history}</small>`:''}<span>${shot.n} / ${story.opening.shots.length} · 탭해서 넘기기</span></div></div>`;
+    <button type="button" class="cut-tap" aria-label="다음 컷" data-action="next-shot"></button><div class="cut-bottom">${shot.sub?portraitSlot('me'):''}<div><p>${shot.sub||''}</p>${history?`<small>${history}</small>`:''}<span>${shot.n} / ${story.opening.shots.length} · 탭해서 넘기기</span></div></div></div>`;
 }
 
 export function chargerView() {

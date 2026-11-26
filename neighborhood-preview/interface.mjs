@@ -6,6 +6,7 @@ import assets from 'teum-character-assets';
 import { licenseOptions, rentalLabels, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
+import { portraitSlot } from './dialogue-portrait.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
 import { presetGroups } from './player-presets.mjs';
@@ -57,8 +58,8 @@ export function dialogueLines(source, personal) {
   });
 }
 
-export function dialogueCard(name,line,buttons) {
-  return `<div class="dialogue-layout"><div class="dialogue-portrait" aria-hidden="true"><canvas width="224" height="284"></canvas><img alt="" hidden></div>
+export function dialogueCard(speaker,name,line,buttons) {
+  return `<div class="dialogue-layout">${portraitSlot(speaker)}
     <div class="dialogue-copy">${head('대화',name)}<p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
 }
 
@@ -172,7 +173,7 @@ function cardPanel(state, panel) {
 
 function rentNotice(panel) {
   const {notice,reversal} = rentCheckContent;
-  const message = ([who,line])=>`<article><b>${esc(npcName(who))}</b><p>${esc(line)}</p></article>`;
+  const message = ([who,line])=>`<article>${portraitSlot(who)}<div><b>${esc(npcName(who))}</b><p>${esc(line)}</p></div></article>`;
   return `${head('내 폰 · 검색','청년월세 공지 확인')}<div class="phone-list rent-notice-lines">${message(reversal.rumor)}<article class="verified"><b>공식 공지</b><p>${esc(notice)}.</p></article>${message(reversal.reply)}</div>
     <p class="rent-habit">${esc(panel.newHabit ? reversal.reward : '확인하는 습관 · 기록됨')}</p>${footer(button('내 조건 확인','rent-check','',true))}`;
 }
@@ -229,7 +230,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 function phone(state, panel) {
   const tab = panel.tab;
   let content;
-  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button(panel.test?'설정':'캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article><b>${esc(who)}</b><p>${esc(line)}</p></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
+  if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button(panel.test?'설정':'캐릭터 설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}`);
@@ -345,7 +346,7 @@ export function overlayContent(state, panel, map) {
     const [speaker,line] = panel.lines[panel.index];
     const name = speaker === 'me' ? state.personal.name : npcName(speaker);
     const picks = panel.index === panel.lines.length-1 && panel.choices;
-    return dialogueCard(name,line,picks ? picks.map(([text],i)=>button(text,'choice',i,i===0))
+    return dialogueCard(speaker,name,line,picks ? picks.map(([text],i)=>button(text,'choice',i,i===0))
       : [button(panel.index === panel.lines.length-1?'계속':'다음','next-line','',true)]);
   }
   if (kind === 'key') return `<div class="key-spark" aria-hidden="true"><svg viewBox="0 0 96 74" width="96" height="74" fill="none"><path d="M30 43a14 14 0 1 1 12 7l-9 9-7-1-1 6-11 1 1-11 16-14" fill="#e3a365" stroke="#814e39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="45" cy="35" r="5" fill="#ffe9bc" stroke="#814e39" stroke-width="2"/><path d="M68 12v13m-6-6h12M75 40v9m-4.5-4.5h9M21 15v9m-4.5-4.5h9M55 56l4 4" stroke="#ac693f" stroke-width="2.5" stroke-linecap="round"/></svg></div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
@@ -356,7 +357,7 @@ export function overlayContent(state, panel, map) {
     const future=futureStory(state),item=story.chapter_end.beats[beat];
     const end='<div class="clear-future">'+lockFace(state)+metersPanel(future.meters,true)+'</div>';
     return `${head('1장 클리어',endingHeading)}<p class="ending-name">${esc(ending)}</p>${end}
-      <div class="ending-beat">${beat===0?'<b>1장 전후 비교</b><p>회복한 칸 '+Object.values(future.meters).filter(n=>n===2).length+'개</p>':`<b>${esc(item.app||(['','미래 메모','','시스템'][beat]))}</b><p>${esc(item.text.replace(/^\[시스템\] /,''))}</p>`}</div>
+      <div class="ending-beat c2-quote">${beat===0?'<b>1장 전후 비교</b><p>회복한 칸 '+Object.values(future.meters).filter(n=>n===2).length+'개</p>':`${portraitSlot(item.app)}<div><b>${esc(item.app||(['','미래 메모','','시스템'][beat]))}</b><p>${esc(item.text.replace(/^\[시스템\] /,''))}</p></div>`}</div>
       ${beat<story.chapter_end.beats.length-1 ? footer(button('다음 기록','ending-next','',true)) : footer(button('공유','share-ending'),button(futurePhoneName,'phone-tab','future'),button('2장 시작','chapter-two-start','',true))+(panel.test?friendSurvey(panel.test,esc):'')}`;
   }
   if (kind === 'phone') return phone(state,panel);
