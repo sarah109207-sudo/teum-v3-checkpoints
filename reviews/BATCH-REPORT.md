@@ -106,3 +106,11 @@
 - **캡처 경로** [서울행 수단 선택](chapter-three-seoul/01-travel.png), [신림 거리](chapter-three-seoul/02-sillim.png), [전세 서류 퍼즐](chapter-three-seoul/03-lease.png), [인턴 계약서 퍼즐](chapter-three-seoul/04-intern.png), [마지막 일기](chapter-three-seoul/05-final-diary.png), [엔딩 공유](chapter-three-seoul/06-ending-share.png)
 - **지도 출처** OpenStreetMap 신림역 일대 건물 96개·길 선 135개, 여의도역 일대 건물 86개·길 선 51개에서 체험 구역을 만들었다. 역은 OSM 위치를 사용했고 매물·숙소·인턴 회사는 이야기용으로 배치했다.
 - **확인이 필요한 점** KTX는 정확한 현행 운임 대신 게임 비용 차이만 표시한다. 운임과 시간은 게임 안내이며 실제 예매 자료는 카드의 출처에서 따로 확인할 수 있다. 철도비 환급 퍼즐은 비활성화했다. 화면과 공유 API 검증은 Chrome 모바일 에뮬레이션에서 진행했다.
+
+## 사는 곳 세 갈래
+
+- **상태** 완료
+- **구현 체크포인트** `0949f00`
+- **테스트 결과** Node 132개와 Vite 빌드 통과. 390×844 Chrome에서 원룸의 10컷과 실외 집주인 첫 만남, 기숙사 룸메이트 대화와 생활관 안내, 기숙사 퇴사 후 전입신고·확정일자 카드와 원룸 이사, 본가 현관·기차·조치원역과 통학 카드, 1회 택시비와 이사 후 집주인 대화를 확인했다. 기숙사와 통학의 첫 퀘스트를 마친 뒤 장학금과 진로 일기를 거쳐 같은 1장 끝이 열리는 경우 및 이전 저장의 원룸 이전도 자동 테스트에 포함했다.
+- **캡처 경로** [원룸 시작](housing-starts/01-rental-start.png), [기숙사 시작](housing-starts/02-dorm-start.png), [본가 통학 시작](housing-starts/03-commute-start.png), [유리 첫 대화](housing-starts/04-yuri-roommate.png), [본가 현관 첫 컷](housing-starts/05-home-entrance.png), [기숙사 퇴사 선택](housing-starts/06-dorm-checkout.png)
+- **확인이 필요한 점** 호연학사는 기존 체험 위치를 사용했다. 생활관비, 외박 신청, 벌점, 퇴사·짐 보관 안내에는 학교 공지를 받기 전까지 `{확인 필요}`를 표시한다. 택시비는 게임 내 지출이다. 캡처는 Chrome 모바일 에뮬레이션에서 찍었다.
