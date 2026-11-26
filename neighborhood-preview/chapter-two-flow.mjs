@@ -79,7 +79,14 @@ export function createChapterTwoFlow(world) {
     }
     return true;
   }
-  function accident(next) {
+  function accident(next,onStreet=false) {
+    if(onStreet&&next!==state()&&next.chapterTwo.accident.method!=='bus') {
+      return world.streetImpact(
+        ()=>commit(next,{quietFeedback:true}),
+        ()=>{world.recover();show('c2-accident');},
+        state().brain.money.balance-next.brain.money.balance,
+      );
+    }
     if(!commit(next))return false;
     world.recover();
     show('blackout');
@@ -89,14 +96,14 @@ export function createChapterTwoFlow(world) {
   function traffic() {
     const data=current(),method=world.method();
     if(data?.phase!=='commute'||data.method!==method)return false;
-    return accident(startCommuteAccident(state(),method,method==='walk'));
+    return accident(startCommuteAccident(state(),method,method==='walk'),true);
   }
   function tick(seconds,{moving,mode,road,safe=false,nearPatrol}) {
     const data=current();
     if(!data)return;
     if(data.phase==='commute'&&data.method===mode&&moving&&!safe) {
       const next=advanceCommute(state(),seconds,mode,road);
-      if(next.chapterTwo.phase==='accident'){accident(next);return;}
+      if(next.chapterTwo.phase==='accident'){accident(next,true);return;}
       if(next!==state())world.transient(next);
     }
     if(moving&&mode==='walk') {

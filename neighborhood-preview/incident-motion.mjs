@@ -18,8 +18,14 @@ export function impactSeverity(draw,{major,fast=false,scooter=false,helmet=true}
   return 'minor';
 }
 
-export function ragdollAt(elapsed,reduced=false) {
-  const duration=reduced?.28:.96,t=Math.max(0,Math.min(1,elapsed/duration));
-  return {done:t===1,along:t*(reduced?.12:1.24),height:Math.sin(Math.PI*t)*(reduced?.015:.83),
-    roll:t*(reduced?.08:1.40),pitch:Math.sin(Math.PI*t*.66)*(reduced?.07:.48)};
+export const hitStopSeconds=.08;
+export const treatmentAtSeconds=.29;
+export const standAtSeconds=treatmentAtSeconds+1.5;
+export function trafficPose(elapsed,reduced=false) {
+  if(!reduced&&elapsed<hitStopSeconds)return {phase:'hitstop',roll:0,charge:false};
+  const falls=reduced?1:Math.max(0,Math.min(1,(elapsed-hitStopSeconds)/.19));
+  const rises=elapsed<standAtSeconds?0:reduced?1:Math.min(1,(elapsed-standAtSeconds)/.22);
+  const lean=falls*(1-rises);
+  const phase=rises===1?'standing':rises>0?'rise':falls<1?'fall':'down';
+  return {phase,roll:lean*1.52,charge:reduced||elapsed>=treatmentAtSeconds};
 }

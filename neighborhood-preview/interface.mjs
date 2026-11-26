@@ -62,8 +62,9 @@ export function dialogueLines(source, personal) {
 }
 
 export function dialogueCard(speaker,name,line,buttons,close=true) {
-  return `<div class="dialogue-layout">${portraitSlot(speaker)}
-    <div class="dialogue-copy">${head('대화',name,close)}<p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
+  return `<div class="dialogue-layout"><h2 id="panel-title" class="speaker-tab">${esc(name)}</h2>
+    ${close?'<button type="button" class="close speaker-close" data-action="close" aria-label="닫기">×</button>':''}
+    ${portraitSlot(speaker)}<div class="dialogue-copy"><p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
 }
 
 function financeField(key, amount) {
@@ -175,7 +176,7 @@ function cardPanel(state, panel) {
       `<div class="transit-vote">${button('찬성','diary-pm-vote','yes',state.chapterTwo.vote==='yes')}${button('반대','diary-pm-vote','no',state.chapterTwo.vote==='no')}</div>`:''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
     ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}</article>
-    ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? '도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+    ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? panel.stamped?'계속':'도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
 }
 
 function rentNotice(panel) {
@@ -403,6 +404,16 @@ export function overlayContent(state, panel, map) {
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if (kind === 'quest') return questPanel(panel.q);
+  if(kind==='counter-ticket')return `${head(panel.title,'번호표',false)}<div class="counter-slip"><b>0127</b><span aria-hidden="true">→</span><strong>2번 창구</strong></div>${footer(button('창구로 가기','ticket-next','',true))}`;
+  if(kind==='room-action') {
+    if(panel.action==='bed')return `${head('내 방 · 침대','쉴까?')}${footer(button('잠깐 쉬기','room-rest'),button('하루 끝내기','room-sleep','',true))}`;
+    if(panel.action==='phone')return `${head('내 방 · 폰','전화')}${footer(button('유리에게 전화','room-call','yuri'),button('부재중과 메시지 보기','phone-tab','messages',true))}`;
+    const documents=['jeonip','fixed_date','youth-rent','labor_contract'].filter(id=>state.cards.includes(id)&&cardsFor(state)[id]);
+    return `${head('내 방 · 서랍','계약서·고지서')}<div class="phone-list">
+      ${state.chapterTwo?.contract==='signed'?button('근로계약서','c2-contract-photo'):''}
+      ${documents.map(id=>button(cardsFor(state)[id].t,'room-document',id)).join('')}
+      ${!documents.length&&state.chapterTwo?.contract!=='signed'?'<article>아직 넣어 둔 서류가 없어요.</article>':''}</div>`;
+  }
   if (kind === 'card') return cardPanel(state,panel);
   if (kind === 'rent-notice') return rentNotice(panel);
   if (kind === 'rent-question') return rentQuestion(panel);
@@ -414,7 +425,9 @@ export function overlayContent(state, panel, map) {
       [button(panel.index===panel.lines.length-1?'계속':'다음','next-line','',true)];
     return dialogueCard(speaker,name,line,controls,!(panel.entry==='housing-roommate'&&panel.mandatory));
   }
-  if (kind === 'key') return `<div class="key-spark" aria-hidden="true"><svg viewBox="0 0 96 74" width="96" height="74" fill="none"><path d="M30 43a14 14 0 1 1 12 7l-9 9-7-1-1 6-11 1 1-11 16-14" fill="#e3a365" stroke="#814e39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="45" cy="35" r="5" fill="#ffe9bc" stroke="#814e39" stroke-width="2"/><path d="M68 12v13m-6-6h12M75 40v9m-4.5-4.5h9M21 15v9m-4.5-4.5h9M55 56l4 4" stroke="#ac693f" stroke-width="2.5" stroke-linecap="round"/></svg></div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
+  if (kind === 'key') return `${head('현실 열쇠 발견',cardsFor(state)[panel.id]?.t??cards[panel.id]?.t??'현실 카드',false)}
+    <div class="key-stamp" aria-label="카드 획득!">카드 획득!</div>
+    ${footer(button('도감에 담기','reveal',panel.id,true))}`;
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;
   if (kind === 'party') return `${head('파티 결성','조치원 영상팟',false)}<div class="party-members">${[[state.personal.name,'영상'],['민지','디자인'],['태오','촬영']].map(([name,role])=>`<div><b>${esc(name)}</b><small>${role}</small></div>`).join('')}</div><p>학생회관 게시판으로 돌아가자.</p>${footer(button('확인','close','',true))}`;
   if (kind === 'clear') {

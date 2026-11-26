@@ -5,6 +5,14 @@ import { roomFinishes } from './depth-state.mjs';
 export const roomSpots={
   desk:[1.27,0,-1.03],bed:[-1.30,0,-.86],seat:[0,0,-.28],
 };
+export const roomActions={
+  bed:{label:'쉬기',anchor:[-1.32,.78,-.70]},
+  desk:{label:'검색',anchor:[1.45,1.33,-1.45]},
+  kitchen:{label:'밥 해 먹기',anchor:[-1.88,1.10,1.08]},
+  phone:{label:'전화',anchor:[-.37,1.16,-1.63]},
+  papers:{label:'계약서·고지서',anchor:[.87,.84,.38]},
+  door:{label:'나가기',anchor:[.04,.37,2.15]},
+};
 const wood=clay('#a88066'),cream=clay('#f4e9d7'),lilac=clay('#a39dbb'),green=clay('#789b84'),dark=clay('#324951');
 const roomFloor=new T.PlaneGeometry(4.42,4.40);
 const color=(type,id)=>roomFinishes[type].find(row=>row[0]===id)?.[2]??roomFinishes[type][0][2];
@@ -96,10 +104,20 @@ export function personalRoom(sceneState,poster,{dorm=false}={}) {
   const base=object(scene,roomFloor,floor,0,-.04,.13);base.rotation.x=-Math.PI/2;
   block(scene,wall,[4.53,2.75,.13],[0,1.36,-2.04],.026);
   block(scene,wallBase,[4.34,.095,.035],[0,.045,-1.962],.018);
-  for(const s of [-1,1]){
-    block(scene,wall,[.14,2.75,4.37],[s*2.24,1.36,.10],.026);
-    block(scene,wallBase,[.037,.095,4.26],[s*2.15,.045,.14],.018);
-  }
+  block(scene,wall,[.14,2.75,4.37],[-2.24,1.36,.10],.026);
+  block(scene,wallBase,[.037,.095,4.26],[-2.15,.045,.14],.018);
+  const front=group(scene),right=group(scene);
+  front.visible=right.visible=false;
+  const door=group(front,.05,0,2.32);
+  block(right,wall,[.14,2.66,4.37],[2.24,1.42,.10],.026);
+  for(const x of [-1.37,1.42])block(front,wall,[1.62,2.66,.13],[x,1.42,2.34],.026);
+  block(front,wall,[1.12,.61,.13],[.04,2.44,2.34],.026);
+  block(door,wood,[.87,2.04,.10],[0,1.11,.005],.025);
+  block(door,cream,[.075,.055,.04],[.32,1.07,-.06],.016);
+  block(scene,wallBase,[.14,.13,4.37],[2.24,.033,.10],.026);
+  for(const x of [-1.37,1.42])block(scene,wallBase,[1.62,.13,.13],[x,.033,2.34],.026);
+  block(scene,cream,[.91,.065,.18],[.05,.014,2.27],.018);
+  scene.userData.cutWalls=[front,right];
   const window=group(scene,.11,1.70,-1.95);
   block(window,dark,[1.16,.88,.06],[0,0,0],.035);
   block(window,clay('#a2c8d0'),[1.04,.76,.07],[0,0,.032],.028);
@@ -136,6 +154,25 @@ export function personalRoom(sceneState,poster,{dorm=false}={}) {
     const glow=new T.PointLight(color('lamp',sceneState.lamp),1.7,1.9,1.8);
     glow.position.set(.43,1.09,-.12);desk.add(glow);
   }
+  const kitchen=group(scene,-1.85,0,1.25);
+  block(kitchen,green,[.59,.77,1.06],[0,.40,0],.034);
+  block(kitchen,cream,[.63,.09,1.10],[0,.82,0],.025);
+  block(kitchen,dark,[.40,.022,.43],[0,.88,.20],.029);
+  oval(kitchen,wood,[.127,.043,.127],[0,.918,.20]);
+  block(kitchen,clay('#b7c0b4'),[.29,.02,.27],[0,.879,-.27],.035);
+  block(kitchen,cream,[.06,.12,.05],[-.155,.928,-.29],.015);
+  const phoneTable=group(scene,-.37,0,-1.69);
+  block(phoneTable,wood,[.43,.67,.40],[0,.35,0],.040);
+  block(phoneTable,dark,[.128,.031,.24],[.02,.715,.054],.021);
+  block(phoneTable,clay('#a8c2c3'),[.104,.01,.201],[.02,.735,.054],.011);
+  const drawer=group(scene,.86,0,.36);
+  block(drawer,wood,[.64,.66,.46],[0,.34,0],.035);
+  for(const y of [.24,.47]) {
+    block(drawer,cream,[.56,.17,.035],[0,y,.232],.018);
+    block(drawer,wood,[.17,.036,.034],[0,y,.263],.012);
+  }
+  block(drawer,clay('#e5bb91'),[.30,.023,.25],[.04,.681,-.025],.015);
+  block(drawer,cream,[.24,.020,.18],[.035,.701,-.02],.011);
   if(poster) {
     block(scene,wood,[.67,.44,.08],[-1.23,1.55,-1.94],.026);
     object(scene,new T.PlaneGeometry(.60,.37),cardLabel(poster),-1.23,1.55,-1.891);

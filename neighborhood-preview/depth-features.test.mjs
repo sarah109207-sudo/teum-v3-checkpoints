@@ -4,7 +4,7 @@ import { addCard, advanceRoom, depthOf, depthPatch, decideRumor, findClue, finis
   presentCard, spendTime, strengthen } from './depth-state.mjs';
 import { mainCleared, cleared, complete, questDecision, startChapter, readSave, writeSave } from './chapter.mjs';
 import { cardFreshness, schoolCards, schoolVerdict } from './school-cards.mjs';
-import { encounterRisk, impactSeverity, ragdollAt } from './incident-motion.mjs';
+import { encounterRisk, impactSeverity, trafficPose } from './incident-motion.mjs';
 import { checkRoadRisk, roadAccident } from './mobility.mjs';
 import { startChapterTwo, advanceChapterTwo, startCommuteAccident } from './chapter-two.mjs';
 import { futureStory } from './story-state.mjs';
@@ -80,7 +80,12 @@ test('one exposure reuses its ticket and severe outcomes remain rare and non-gra
   assert.equal(impactSeverity(.002,{major:true,fast:true,scooter:true,helmet:false}),'fatal');
   assert.equal(impactSeverity(.002,{major:true,fast:true,scooter:true,helmet:true}),'severe');
   assert.equal(impactSeverity(.002,{major:false,fast:true,scooter:true,helmet:false}),'minor');
-  assert(ragdollAt(.45).height>0&&ragdollAt(1).done);
+  assert.equal(trafficPose(.079).phase,'hitstop');
+  assert.deepEqual(trafficPose(.28),{phase:'down',roll:1.52,charge:false});
+  assert.equal(trafficPose(.30).charge,true);
+  assert.equal(trafficPose(1.90).phase,'rise');
+  assert.deepEqual(trafficPose(2.02),{phase:'standing',roll:0,charge:true});
+  assert.deepEqual(trafficPose(0,true),{phase:'down',roll:1.52,charge:true});
   const injured=roadAccident(start(),[0,0],'severe');
   assert.equal(injured.mobility.hospital.hours,720);
   assert.equal(futureStory(injured).meters.school,0);

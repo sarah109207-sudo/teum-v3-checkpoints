@@ -19,7 +19,7 @@ const openingImageId='\0teum-opening-images';
 
 export default defineConfig(({command})=>({
   root,
-  define:{__TEUM_PORTRAIT_AUDIT__:'false'},
+  define:{__TEUM_PORTRAIT_AUDIT__:JSON.stringify(process.env.TEUM_FEEL_QA==='1')},
   build:{
     outDir:resolve(repo,'dist'),
     emptyOutDir:true,
