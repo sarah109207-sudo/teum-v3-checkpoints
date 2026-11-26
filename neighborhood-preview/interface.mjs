@@ -24,6 +24,7 @@ import { transportPins, transitCardControls, transitOverlay, travelFilters } fro
 import { depletedBattery, diaryEndView, diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
 import { diaryEnabled, diaryOf } from './diary-state.mjs';
 import { lensOverlay, lensScene } from './diary-lens.mjs';
+import { chapterThreeOverlay } from './chapter-three-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -140,11 +141,12 @@ function cardPanel(state, panel) {
   const pm=panel.id==='pm';
   const scholarship=panel.id==='national_scholarship';
   const second=Object.hasOwn(chapterTwoCards,panel.id);
+  const third=!!state.chapterThree&&Object.hasOwn(lockedSeoulCards,panel.id);
   const school=Object.hasOwn(schoolCards,panel.id);
   const transit=Object.hasOwn(transportCards,panel.id), debate=card.status==='debate';
   const freshness=cardFreshness(panel.id,card,at);
   const current=scholarship&&scholarshipOpen(at);
-  const reason=rent||pm||scholarship||second||school||transit&&!debate ? verdict.line : card.vr;
+  const reason=rent||pm||scholarship||second||third||school||transit&&!debate ? verdict.line : card.vr;
   const next=rent ? verdict.next : scholarship&&!current ? '다음 모집 공지를 확인해요.' : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
@@ -159,7 +161,7 @@ function cardPanel(state, panel) {
     ${second&&card.status==='closed'?'<p class="card-timing">현재 모집 종료</p>':''}
     ${scholarship ? `<p class="now-badge">${current?story.quest_links.national_scholarship.real_world_badge.replace(' (카드의 기간 안일 때만)',''):'신청 기간을 확인해요'}</p>` : ''}
     ${rent ? '' : support}
-    ${(second||transit)&&debate?'':`<div class="verdict"><span>${rent||pm||scholarship||second||transit ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${(second||transit)&&debate?'':`<div class="verdict"><span>${rent||pm||scholarship||second||third||transit ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${verdict.note ? `<small class="verdict-note">${esc(verdict.note)}</small>` : ''}
     ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
@@ -300,6 +302,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind.startsWith('c3-'))return chapterThreeOverlay(state,panel,{esc,head,button,footer});
   if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
   if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
   if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(storyEnding(state))}</p>

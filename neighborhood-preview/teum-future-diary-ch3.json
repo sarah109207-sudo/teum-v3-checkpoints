@@ -1,0 +1,55 @@
+{
+  "_설명": "3장 '서울행' 미래 일기·검색 기록·미래 렌즈. teum-story-spine.md 3장, teum-cards-ch3-seoul.json과 같이 사용. 1·2장 형식과 같음.",
+  "diary": [
+    {
+      "id": "d9_minji_jeonse", "chapter": 3, "main": true, "dday_game": 5,
+      "locked_preview": "■지가 보■■ ■■■ ■ 날렸■",
+      "before": "민지가 신림 빌라 전세 보증금을 날렸다. 집주인이 계약 한 달 뒤 집을 팔고 사라졌다고. 민지는 엑셀로 다 정리하는 애인데, 등기부등본 한 장을 안 떼 봤다. 나도 그날 같이 있었는데.",
+      "after": "민지는 그 빌라 대신 조금 낡은 원룸에 들어갔다. 보증보험 가입이 안 된다는 집은 피하자고 우긴 게 나였다. 민지가 그 얘기를 아직도 한다.",
+      "quest": "민지 계약일에 같이 가기", "cards": ["jeonse_check", "hug_guarantee", "jeonip"], "meter": "people"
+    },
+    {
+      "id": "d10_intern_contract", "chapter": 3, "main": true, "dday_game": 7,
+      "locked_preview": "인■ ■■ ■습이라■ ■■%",
+      "before": "인턴 첫 달 월급이 생각보다 훨씬 적었다. '수습이라 70%'라고 했다. 야근수당은 포괄이라 없다고. 그땐 원래 다 그런 줄 알았다.",
+      "after": "첫 출근 전날 계약서를 민지랑 같이 읽었다. 이상한 줄을 물어봤더니 인사팀이 고쳐 줬다. 인턴도 근로자라는 걸 그때 알았다.",
+      "quest": "첫 출근 전에 계약서 읽기", "cards": ["intern_wage", "labor_contract", "min_wage"], "meter": "school"
+    },
+    {
+      "id": "d11_seoul_money", "chapter": 3, "main": false,
+      "locked_preview": "서울 첫 ■, 통장 ■■",
+      "before": "서울 첫 달, 통장이 바닥났다. 방값, 교통비, 밥값. 서울 청년 지원은 서울 토박이만 되는 줄 알고 찾아보지도 않았다.",
+      "after": "서울로 전입하고 교통패스부터 바꿨다. 이사비 지원 공고도 달력에 적어 뒀다. 서울도 생각보다 살 만했다.",
+      "quest": "서울 한 달 가계부 짜기", "cards": ["climate_pass", "seoul_moving_support", "seoul_rent_support", "buttimok_youth"], "meter": "money"
+    },
+    {
+      "id": "d12_first_savings", "chapter": 3, "main": false,
+      "locked_preview": "적■이라■ 시■■■■",
+      "before": "인턴 월급을 다 썼다. 적금이라도 시작했으면 지금쯤 목표 저금통이 반은 찼을 텐데.",
+      "after": "인턴 첫 월급날 청년 적금 가입 자격을 조회했다. 한 달 50만 원은 못 넣었지만, 넣은 만큼 쌓였다.",
+      "quest": "첫 월급으로 저축 시작하기", "cards": ["youth_future_savings"], "meter": "money"
+    },
+    {
+      "id": "d_final", "chapter": 3, "main": true, "dday_game": 14,
+      "locked_preview": "■ 폰을 받■ ■에게",
+      "before": "(복구되기 전까지 비어 있음)",
+      "after": "이 폰을 받은 너는 이미 내가 아니야. 넌 다르게 살았으니까. 이제 이 폰은 필요 없어. 다음 사람에게 넘겨 줘.",
+      "hidden_all_diaries": "사실 나도 3년 전에 이 폰을 받았었어. 그때 난 무시했지.",
+      "quest": "마지막 일기 복구하기", "cards": [], "meter": "all"
+    }
+  ],
+  "search_history": [
+    {"text": "등기부등본 보는 법 근저당", "hint_card": "jeonse_check", "unlock_with": "d9_minji_jeonse"},
+    {"text": "전세보증보험 가입 안 되는 집", "hint_card": "hug_guarantee", "unlock_with": "d9_minji_jeonse"},
+    {"text": "인턴 수습 월급 70% 합법", "hint_card": "intern_wage", "unlock_with": "d10_intern_contract"},
+    {"text": "포괄임금 야근수당", "hint_card": "labor_contract", "unlock_with": "d10_intern_contract"},
+    {"text": "서울 이사 청년 지원", "hint_card": "seoul_moving_support", "unlock_with": "d11_seoul_money"},
+    {"text": "청년도약계좌 신규 가입", "hint_card": "youth_future_savings", "unlock_with": "d12_first_savings"}
+  ],
+  "future_lens": [
+    {"place": "신림 빌라(민지가 보러 간 집)", "future_view": "현관에 '경매 진행 중' 안내문, 우편함에 법원 등기", "clue_for": "d9_minji_jeonse"},
+    {"place": "여의도 인턴 회사 로비", "future_view": "밤 11시에도 불 켜진 층, 퇴근 못 한 인턴들", "clue_for": "d10_intern_contract"},
+    {"place": "신림역 출구", "future_view": "3년 뒤에도 같은 자리의 붕어빵 트럭(가격만 오름)", "clue_for": "fun"}
+  ],
+  "start_scene": "2장 끝 민지 메시지 → 방학 → 조치원역/조치원버스터미널에서 서울행 수단 고르기(teum-intercity.json) → 서울 도착 컷 → 민지와 신림역에서 만남"
+}

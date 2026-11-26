@@ -23,3 +23,9 @@
 `rail-crossing-approaches.json`은 OSM의 철길과 길이 공유하는 `railway=level_crossing/crossing` 지점의 통과 구간이다. `walking-grid.json`은 같은 지도와 충돌 윤곽을 실제 거리 2m 격자로 변환한 값이다. 저장소 루트에서 `node tools/build-walking-grid.mjs`로 다시 생성한다.
 
 보행 자동 이동은 OSM 횡단 지점을 사용한다. 같은 도로에 실제 거리 100m 이내의 횡단 지점이 없는 구간에는 차도를 가로지르는 짧은 연결을 허용한다. 상시 표시되는 횡단보도 줄무늬는 OSM 횡단 점을 따른다.
+
+### 3장 서울
+
+`seoul.json`은 2026-11-27에 OpenStreetMap API의 신림역·여의도역 추출본을 `tools/build-seoul-osm.ps1`로 가공했다. 각 원본의 경계는 파일의 `bbox`에 있다. 길과 건물 윤곽, 표기된 높이와 장소 이름을 가져오고 길과 높이를 게임에 맞게 축소했다. 역 위치는 OSM 노드이며 매물·숙소·인턴 회사는 이야기용 위치다. 보행 격자는 이 파일의 건물과 도로에서 구역을 처음 열 때 계산한다.
+
+© OpenStreetMap contributors. 지도 데이터는 [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/)를 따른다. [저작권과 출처](https://www.openstreetmap.org/copyright)

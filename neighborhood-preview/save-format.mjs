@@ -3,6 +3,7 @@ const backupPrefix='TEUM:';
 const maximumSaveLength=2_000_000;
 const chapterTwoPhases=new Set(['opening','job','contract-rumor','contract','contract-friend','payslip','evidence',
   'payslip-result','commute','accident','mystery','party','vote-result','ending','complete']);
+const seoulPhases=new Set(['vacation','travel','transfer','window','arrival','subway','world','ending']);
 const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const strings=value=>Array.isArray(value)&&value.every(item=>typeof item==='string');
 const records=value=>Array.isArray(value)&&value.every(record);
@@ -18,7 +19,7 @@ function validShape(state) {
     region:value=>typeof value==='string',housing:value=>typeof value==='string'}))return false;
   if(!validOptional(state,{cards:strings,titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
     messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
-    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record}))return false;
+    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record}))return false;
   if(!validOptional(state.story,{updates:records}))return false;
   if(!validOptional(state.rentCheck,{answers:record}))return false;
   if(!validOptional(state.mobility,{parked:record,transit:record,accidentHistory:records,
@@ -32,6 +33,13 @@ function validShape(state) {
   if(!validOptional(diary,{rows:record,chapterDays:record,charge:nonnegative,capacity:nonnegative,fragments:Array.isArray,lens:record,messages:records,batteries:strings})||
       (diary?.capacity!=null&&(diary.capacity<3||diary.capacity>5||diary.charge>diary.capacity)))return false;
   if(diary?.rows&&Object.values(diary.rows).some(row=>!record(row)||!validOptional(row,{clues:strings})))return false;
+  const third=state.chapterThree;
+  if(third&&(!state.chapterTwo||!seoulPhases.has(third.phase)||!['sillim','yeouido'].includes(third.area)||
+    !record(third.positions)||!Object.values(third.positions).every(point)||!record(third.documents)||
+    !Object.values(third.documents).every(strings)||!strings(third.intern)||!record(third.baseline)||
+    !positiveDay(diary?.chapterDays?.[3])||
+    (['transfer','window','arrival','subway','world','ending'].includes(third.phase)&&!['itx','ktx','bus','deluxe'].includes(third.ticket))||
+    (third.phase==='subway'&&!['sillim','yeouido'].includes(third.nextArea))))return false;
   const second=state.chapterTwo;
   return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
     smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),

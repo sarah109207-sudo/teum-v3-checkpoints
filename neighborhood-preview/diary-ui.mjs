@@ -204,9 +204,9 @@ export function diaryEndView(state,panel,{head,button,footer,esc,friendSurvey}) 
       ${chapter===2&&older?`<p>${esc(older)}</p>`:''}
       <p data-fragment="${chapter}" class="${panel.recovered?'spine-rewrite-new':''}">${text?esc(text):'■■■■. ■■■ ■■…'}</p>
       ${chapter===1?'<p class="spine-last-hand">다른 글씨 · 넘겨받은 날 ______</p>':''}
-      ${chapter===2&&text?'<p class="spine-last-hand">민지 · “서울에서 보증금을 못 받았어.”</p><div class="spine-chapter-lock">다음 장 · 잠김</div>':''}</section>
+      ${chapter===2&&text?'<p class="spine-last-hand">민지 · “서울에서 보증금을 못 받았어.”</p>':''}</section>
     ${text?footer(button('친구에게 공유','share-ending'),
-      chapter===1?button('2장 시작','diary-start-chapter','',true):button('폰 홈으로','future-tab','home',true)):
+      chapter===1?button('2장 시작','diary-start-chapter','',true):button('3장 서울행','c3-start','',true)):
       diaryChapterSettled(state)?footer(button('한 줄 복구','diary-fragment',chapter,true)):footer(button('일기로 돌아가기','future-tab','diary'))}
     ${text&&chapter===1&&panel.test?friendSurvey(panel.test,esc):''}`;
 }

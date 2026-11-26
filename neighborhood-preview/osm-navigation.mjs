@@ -125,11 +125,11 @@ function dequeue(queue) {
 }
 
 // A short detour off the street graph, around an actual map obstacle.
-export function localGroundPath(start,end,obstruction,spacing=.75) {
+export function localGroundPath(start,end,obstruction,spacing=.75,maxLength=36) {
   const a=[start.x,start.z], b=[end.x,end.z];
   if(!obstruction(a,b))return [end];
   const length=distance(a,b);
-  if(length>36)return [];
+  if(length>maxLength)return [];
   const padding=Math.min(8,4+length*.19);
   const origin=[Math.min(a[0],b[0])-padding,Math.min(a[1],b[1])-padding];
   const cols=Math.ceil((Math.abs(a[0]-b[0])+2*padding)/spacing)+1;

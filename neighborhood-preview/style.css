@@ -721,3 +721,59 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 [data-reduced-motion='true'] #preview button:active { transform:none; }
 [data-reduced-motion='true'] #preview #road-edge { transition:none; }
 @keyframes phone-power-off { from { background:#8aaeb8; } to { background:#04080c; } }
+
+#preview[data-seoul] :is(.heading,.bottom,#map-button,.camera-tools,#markers,#building-labels,#joystick,#look-actions,#run,#coach,#walk-guide,#rental-guide) {
+  visibility:hidden;
+}
+#preview[data-seoul-cut] .osm-credit { visibility:hidden; }
+#overlays[data-kind^="c3-"] .panel { --seoul-ink:#253d38; --seoul-soft:#eef1e7; color:var(--seoul-ink); }
+#overlays[data-kind^="c3-"] .panel:not(.c3-world) { background:#faf6e8; }
+#overlays:is([data-kind="c3-world"],[data-kind="c3-lens"]),#preview[data-seoul-cut] #overlays {
+  padding:0; background:transparent;
+}
+#overlays .panel.c3-world,#preview[data-seoul-cut] #overlays .panel {
+  position:relative; width:100%; max-width:none; height:100%; max-height:none; border:0; border-radius:0;
+  padding:0; overflow:hidden; background:transparent!important; box-shadow:none;
+}
+.seoul-walk { position:absolute; inset:0; touch-action:none; cursor:crosshair; }
+.seoul-hud { position:absolute; top:max(14px,env(safe-area-inset-top)); left:14px; right:14px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; }
+.seoul-hud > div { max-width:66%; padding:9px 14px; border:1px solid #f9f1d9; border-radius:16px; background:#faf6e9f5; box-shadow:0 4px 12px #454c3f25; }
+.seoul-hud h2 { font-size:1.05rem; line-height:1.2; margin:2px 0 0; }
+.seoul-hud small { color:#4f645b; font-weight:780; }
+.seoul-minimap { pointer-events:auto; width:108px; height:84px; background:#ddd8ba; border:4px solid #fff4da; border-radius:16px; overflow:hidden; padding:0; }
+.seoul-minimap svg,.seoul-large-map svg { display:block; width:100%; height:100%; background:#d9dbba; }
+.seoul-large-map { height:45dvh; min-height:190px; border:1px solid #c7c9ae; border-radius:12px; overflow:hidden; }
+.seoul-large-map text { font-size:3px; font-weight:850; fill:#283f37; paint-order:stroke; stroke:#fff2d8; stroke-width:.6px; }
+.seoul-objective { position:absolute; left:14px; top:86px; margin:0; max-width:min(54%,240px); padding:8px 13px; border-radius:12px;
+  background:#324942; color:#fff5dc; font-weight:800; font-size:.82rem; line-height:1.35; pointer-events:none; }
+.seoul-world-actions { position:absolute; right:12px; bottom:max(30px,env(safe-area-inset-bottom)); left:12px; display:flex; justify-content:flex-end; gap:7px; flex-wrap:wrap; }
+.seoul-world-actions button { min-height:44px; box-shadow:0 4px 9px #2d382833; }
+.seoul-walk-hint { position:absolute; left:14px; bottom:max(89px,calc(env(safe-area-inset-bottom) + 60px));
+  border-radius:8px; padding:5px 9px; font-size:.78rem; font-weight:750; background:#f9f2deec; pointer-events:none; }
+.seoul-location-list,.seoul-tabs,.seoul-doc-tabs { display:flex; gap:6px; flex-wrap:wrap; margin-block:10px; }
+.seoul-tabs button { flex:1 0 28%; }
+.seoul-doc-tabs button { flex:1 0 30%; padding-inline:6px; font-size:.80rem; }
+.seoul-fares,.seoul-entry-actions,.seoul-diary-list,.seoul-card-hand,.seoul-phone-body { display:grid; gap:8px; margin-block:10px; }
+.seoul-fares button,.seoul-diary-list button,.seoul-line { min-height:44px; text-align:left; display:grid; width:100%; gap:3px; padding:10px 12px; border-radius:10px;
+  border:1px solid #aabfb0; background:#eef1e7; color:#253d38; box-shadow:none; font:inherit; line-height:1.34; cursor:pointer; }
+.seoul-fares button b { font-size:1.02rem; }
+.seoul-fares button :is(span,small),.seoul-diary-list button span { font-size:.83rem; color:#465c54; }
+.seoul-diary-list button[data-recovered=false],.seoul-noise { background:#e2ebe7; }
+.seoul-diary-list button[data-recovered=false] b { letter-spacing:.05em; }
+.seoul-note,.seoul-meta { font-size:.88rem; line-height:1.47; color:#4a5950; margin:8px 0; }
+.seoul-log,.seoul-quote,.seoul-paper { padding:12px; border:1px solid #d6c49f; border-radius:10px; background:#fffaf0; margin-block:8px; }
+.seoul-quote { display:flex; align-items:center; gap:11px; }
+.seoul-quote p,.seoul-paper p,.seoul-log p { margin:5px 0 0; line-height:1.56; }
+.seoul-paper .seoul-line { margin-top:7px; background:#f0eddf; border-color:#c9c6af; }
+.seoul-paper .seoul-line[aria-pressed=true] { background:#cbded5; border:2px solid #55776a; padding:9px 11px; font-weight:760; }
+.seoul-found { display:block; padding:7px 10px; border:1px solid #9aac98; border-radius:8px; font-weight:750; }
+.seoul-budget { margin:0; display:grid; gap:5px; padding:12px; border-radius:10px; background:#edf1e7; }
+.seoul-budget div { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+.seoul-budget dd { margin:0; font-weight:800; font-variant-numeric:tabular-nums; }
+.seoul-cut { position:absolute; inset:0; border-block:62px solid #162422; }
+.seoul-cut-top,.seoul-cut-bottom { position:absolute; display:flex; gap:12px; align-items:center; justify-content:space-between; left:0; right:0;
+  padding:10px 15px; min-height:62px; color:#fcf1db; background:#162422; }
+.seoul-cut-top { top:-62px; }
+.seoul-cut-bottom { bottom:-62px; }
+.seoul-cut h2 { font-size:1rem; margin:0; }
+.seoul-cut button { color:#fff4db; background:#344d45; border:1px solid #6f9280; }

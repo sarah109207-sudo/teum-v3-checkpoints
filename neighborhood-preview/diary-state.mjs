@@ -1,13 +1,15 @@
 import source from './teum-future-diary.json' with {type:'json'};
+import seoul from './teum-future-diary-ch3.json' with {type:'json'};
+import seoulScenes from './chapter-three-scenes.json' with {type:'json'};
 import { depthOf, depthPatch } from './depth-state.mjs';
 import { diaryScenes, extraDiary, extraSearch } from './diary-stories.mjs';
 
 export const diarySource=source;
-export const diaryEntries=[...source.diary,...extraDiary].sort((a,b)=>diaryNumber(a.id)-diaryNumber(b.id));
-function diaryNumber(id){return Number(id.match(/^d(\d+)/)[1]);}
-export const diarySearch=[...source.search_history,...extraSearch];
+export const diaryEntries=[...source.diary,...extraDiary,...seoul.diary].sort((a,b)=>a.chapter-b.chapter||diaryNumber(a.id)-diaryNumber(b.id));
+function diaryNumber(id){return Number(id.match(/^d(\d+)/)?.[1]??Infinity);}
+export const diarySearch=[...source.search_history,...extraSearch,...seoul.search_history];
 export const diaryEntry=id=>diaryEntries.find(item=>item.id===id);
-export const diaryChapter=state=>state.chapterTwo?2:1;
+export const diaryChapter=state=>state.chapterThree?3:state.chapterTwo?2:1;
 export const newDiary=()=>({rows:{},charge:3,capacity:3,chapterDays:{1:1},messages:[],fragments:[],lens:{}});
 function batteryCapacity(state,batteries=[]) {
   const tutorial=diaryChapter(state)===1&&depthOf(state).day<=2;
@@ -31,10 +33,10 @@ export function activateDiary(state) {
   return diaryPatch(state,{enabled:true,capacity,charge:capacity});
 }
 
-export function markDiaryChapter(state,chapter) {
+export function markDiaryChapter(state,chapter,day=depthOf(state).day+1) {
   const {chapterDays}=diaryOf(state);
   if(!diaryEnabled(state)||chapterDays[chapter])return state;
-  return diaryPatch(state,{chapterDays:{...chapterDays,[chapter]:depthOf(state).day+1}});
+  return diaryPatch(state,{chapterDays:{...chapterDays,[chapter]:day}});
 }
 const routeNames={job:'취업',grad:'대학원',undecided:'아직 모름'};
 const writers={d1_yuri_deposit:'유리',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
@@ -102,7 +104,7 @@ export function diaryStage(state,id) {
 }
 
 export function hearDiaryRumor(state,id) {
-  if(!diaryScenes[id]||diaryStage(state,id)!=='rumor')return state;
+  if(!diaryScenes[id]&&!seoul.diary.some(row=>row.id===id&&id!=='d_final')||diaryStage(state,id)!=='rumor')return state;
   return writePage(state,id,{rumor:true});
 }
 
@@ -192,7 +194,8 @@ export function rewriteDiary(state,id,result='after',extra={}) {
     text:result==='missed'?'그날 기록은 그대로 남아 있다. 다음 날은 아직 남았어.':
       result==='covered'?'학교로 돌아오면 그때 같이 밥 먹자.':
       result==='avoided'&&extra.method!=='bus'?'늦어도 괜찮아. 무사히 와서 다행이야.':
-      result==='partial'?'그래도 챙겨 둔 게 있어서 하나는 건졌어.':resultMessages[id]??'기록이 달라졌다.'};
+      result==='partial'?'그래도 챙겨 둔 게 있어서 하나는 건졌어.':resultMessages[id]??seoulScenes[id]?.notice?.split(' · ')[1]??'기록이 달라졌다.'};
+  if(seoulScenes[id]?.notice&&result==='after')message.from=seoulScenes[id].notice.split(' · ')[0];
   return writePage(state,id,{open:true,result,route:depthOf(state).route,...extra},{messages:[...d.messages,message]});
 }
 
@@ -200,7 +203,7 @@ export function diaryMeters(state,base) {
   const meters={...base};
   for(const row of visibleDiary(state)) {
     const result=diaryPage(state,row.id).result;
-    if(!row.meter)continue;
+    if(!Object.hasOwn(meters,row.meter))continue;
     if(result==='after'||result==='avoided')meters[row.meter]=Math.max(meters[row.meter]??0,2);
     else if(result==='partial'||result==='covered')meters[row.meter]=Math.max(meters[row.meter]??0,1);
   }

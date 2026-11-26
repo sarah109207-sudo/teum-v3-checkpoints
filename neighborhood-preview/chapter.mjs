@@ -12,15 +12,16 @@ import { restoreDepth, newDepth } from './depth-state.mjs';
 import { schoolCardIds, schoolCards, schoolVerdict } from './school-cards.mjs';
 import { transportCards } from './transit-map.mjs';
 import { transitVerdict } from './transit-state.mjs';
-import seoul from './teum-cards-ch3-seoul.json' with {type:'json'};
+import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
-export const lockedSeoulCards=Object.freeze({...seoul.now_cards,...seoul.housing_cards,...seoul.work_cards});
+export const lockedSeoulCards=seoulCards;
 export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+  ...(state.chapterThree?seoulCards:{}),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
@@ -237,6 +238,7 @@ function awardChapterQuest(state,q) {
 }
 
 export function cardVerdict(state,id,at=policyDate(state)) {
+  if(state.chapterThree&&Object.hasOwn(seoulCards,id))return seoulVerdict(state,id);
   if(Object.hasOwn(transportCards,id))return transitVerdict(state,id,at);
   if(Object.hasOwn(schoolCards,id))return schoolVerdict(state,id,at);
   if(Object.hasOwn(chapterTwoCards,id))return chapterTwoVerdict(state,id);

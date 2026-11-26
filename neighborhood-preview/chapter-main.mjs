@@ -20,9 +20,11 @@ import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, bus
 import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, startsAtStation, studentHall, walkSpeed } from './town.mjs';
-import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
+import { futurePhoneName, futureStory, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
+import { createSeoulFlow } from './chapter-three-flow.mjs';
+import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
 import { streetTitle } from './chapter-two-ui.mjs';
 import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue, chooseJob, cleared, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
@@ -378,7 +380,7 @@ const screenLabels={
 const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
   bank:'은행',gallery:'사진첩',lens:'미래 렌즈',memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
 function currentScreen() {
-  let screen=!panel?roomOpen?'내 방':view==='inside'?'건물 안':'동네':screenLabels[panel.kind]??(panel.kind.startsWith('c2-')?'2장 사건':'게임 창');
+  let screen=!panel?roomOpen?'내 방':view==='inside'?'건물 안':'동네':screenLabels[panel.kind]??(panel.kind.startsWith('c3-')?'3장 서울행':panel.kind.startsWith('c2-')?'2장 사건':'게임 창');
   if(panel?.kind==='phone')screen+=' · '+(phoneLabels[panel.section??panel.tab]??'홈');
   if(panel?.kind==='card')screen+=' · '+(cardsFor(game)[panel.id]?.t??'상세');
   return screen;
@@ -1123,6 +1125,8 @@ function setPanel(next) {
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
   if (!open && next) returnFocus=document.activeElement;
   panel=next;
+  root.toggleAttribute('data-seoul',!!game?.chapterThree);
+  root.toggleAttribute('data-seoul-cut',!!panel?.cinematic);
   if(friendTest) {
     recordScreen();
     if(panel?.kind==='diary-end'&&diaryChapter(game)===1&&diaryFragment(game,1)||
@@ -2456,6 +2460,10 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
+  if(seoulFlow.draw(renderer,camera.aspect,t,reduced.matches)) {
+    finishLoadingFrame();
+    requestAnimationFrame(tick);return;
+  }
   if(openingDirector&&panel?.kind==='opening') {
     const progress=Math.max(0,(t-panel.startedAt)/cutMotionTimes[panel.index]);
     sheet.dataset.openingPerspective=openingDirector.render(renderer,camera.aspect,panel.index,progress,reduced.matches);
@@ -2648,6 +2656,9 @@ coach.addEventListener('click',event=>{
   if(event.target.closest('[data-coach="skip"]'))tutorialMark('skip');
 });
 $('#tracker').addEventListener('click',()=>{
+  if(seoulUnlocked(game)&&!game.chapterThree) {
+    setPanel({kind:diaryEnabled(game)&&diaryFragment(game,2)?'diary-end':'c2-ending'});return;
+  }
   if(commuteNeedsRoom()){guideCommuteHome();return;}
   const lesson=game&&currentLesson(game);
   if(lesson) {
@@ -2712,6 +2723,7 @@ root.addEventListener('click',event=>{
 });
 
 function closePanel() {
+  if (panel.kind.startsWith('c3-')) return;
   if(chapterFlow.close(panel))return;
   if(panel.kind==='bus-window'){closeBusWindow();return;}
   if(panel.kind==='depth-death')return;
@@ -2728,13 +2740,19 @@ sheet.addEventListener('click',event=>{
     if(info.matches('a'))friendTest.click(info.hasAttribute('data-test-today')?'today':'source',card);
     else if(!info.parentElement.open)friendTest.click('more',card);
   }
+  if(event.target.matches('.seoul-walk')&&panel?.kind==='c3-world') {
+    const rect=surface.getBoundingClientRect();
+    seoulFlow.walkPoint((event.clientX-rect.left)/rect.width,(event.clientY-rect.top)/rect.height);
+    return;
+  }
   const action=event.target.closest('[data-action]');if(!action||!panel) return;
   const {action:name,value}=action.dataset;
   if(miniLessons[panel.kind]&&!['close','depth-mini'].includes(name)) {
     const next=acknowledgeMini(game,panel.kind);
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
-  if (name==='close') closePanel();
+  if(name.startsWith('c3-'))seoulFlow.action(name.slice(3),value,panel);
+  else if (name==='close') closePanel();
   else if(name==='app-info'&&panel.kind==='player-settings') {
     const current=panel;
     import('./release-info.mjs').then(({infoScreen})=>{
@@ -2832,12 +2850,13 @@ sheet.addEventListener('click',event=>{
     save();setPanel({kind:'clear',beat});
   } else if (name==='share-ending') {
     const url=friendShareUrl();
-    if(url&&navigator.share)navigator.share({title:'틈',text:'3년 뒤의 내 폰을 받았어. 다음 일기는 네가 열어 봐.',url})
+    if(url&&navigator.share)navigator.share({title:'틈',text:game.chapterThree?.line??'3년 뒤의 내 폰을 받았어. 다음 일기는 네가 열어 봐.',url})
       .catch(error=>{if(error.name!=='AbortError')setPanel({kind:'ending-share',back:panel});});
     else setPanel({kind:'ending-share',back:panel});
   } else if(name==='share-link-copy') {
     const url=friendShareUrl();
-    if(url)copyIntoPanel(`틈 · 3년 뒤의 나 · ${storyEnding(game)}\n다음 일기는 네가 열어 봐.\n${url}`,'공유 링크를 복사했어요.');
+    const third=game.chapterThree?.phase==='ending';
+    if(url)copyIntoPanel(`틈 · 3년 뒤의 나 · ${third?seoulEndingName(game):storyEnding(game)}\n${third?game.chapterThree.line:'다음 일기는 네가 열어 봐.'}\n${url}`,'공유 링크를 복사했어요.');
     else reportCopyStatus('웹 주소에서 열면 공유 링크를 복사할 수 있어요.');
   } else if(name==='friend-end'&&friendTest) {
     friendTest.finish();setPanel({kind:'friend-survey',back:panel});
@@ -3047,6 +3066,7 @@ function resetSave() {
   }
   setPanel(null);
   game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
+  root.removeAttribute('data-seoul');
   roomOpen=false;roomThird=false;roomTarget=null;roomNear='';
   pendingLevel=false;pendingDiaryRewrite='';busTrip=null;busExitTarget=null;impact=null;running=false;meters=0;
   walkPath=[];guide='';routeCache=null;guidanceConnection=null;priorNear='';angleSnap=true;
@@ -3163,6 +3183,7 @@ window.addEventListener('keydown',enableWorldAudio,{once:true});
 window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const id=event.key.toLowerCase();
+  if(seoulFlow.key(id,true)){event.preventDefault();return;}
   if(panel){
     if(panel.kind==='depth-decor'&&panel.placing&&['arrowup','arrowdown','arrowleft','arrowright','enter'].includes(id)&&
       (id!=='enter'||event.target===sheet.querySelector('.panel'))) {
@@ -3198,7 +3219,11 @@ window.addEventListener('keydown',event=>{
   else if(id==='escape'&&view==='inside')leave();else return;
   event.preventDefault();
 });
-window.addEventListener('keyup',event=>keyboard.delete(event.key.toLowerCase()));
+window.addEventListener('keyup',event=>{
+  const key=event.key.toLowerCase();
+  seoulFlow.key(key,false);keyboard.delete(key);
+});
+window.addEventListener('blur',()=>seoulFlow.clearsKeys());
 window.addEventListener('blur',()=>keyboard.clear());window.addEventListener('pagehide',save);
 document.addEventListener('visibilitychange',()=>{fpsOrigin=0;fpsFrames=0;});
 if(friendTest) {
@@ -3255,6 +3280,14 @@ const chapterFlow=createChapterTwoFlow({
   afterBlackout:callback=>{openingTimer=setTimeout(callback,1000);},
   focus:(action,value)=>sheet.querySelector(`[data-action="c2-${action}"][data-value="${CSS.escape(value)}"]`)?.focus({preventScroll:true}),
 });
+const seoulFlow=createSeoulFlow({
+  get:()=>game,look:()=>playerLook,day:()=>seoulDayNumber(game),
+  set:next=>{game=next;save();},
+  baseline:()=>futureStory(game).meters,
+  show:setPanel,panel:()=>panel,key:playKeySound,
+  card:(id,back)=>setPanel({kind:'card',id,back}),
+  updateMap:html=>{if(html){const mini=sheet.querySelector('.seoul-minimap');if(mini)mini.innerHTML=html;}},
+});
 new ResizeObserver(resize).observe(surface);hud();updateGuide();
 if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   stage(raw,location,npc) {
@@ -3304,7 +3337,8 @@ if(!game)setPanel(needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:
 else if(renderer) {
   if(!depthOf(game).morning){stampMorning();save();}
   if(view!=='inside')showMapIntro();
-  if(depthOf(game).deathPending)setPanel({kind:'depth-death'});
+  if(game.chapterThree)seoulFlow.resume();
+  else if(depthOf(game).deathPending)setPanel({kind:'depth-death'});
   else if(game.mobility.hospital)setPanel({kind:'hospital'});
   else if(game.mobility.incident)setPanel({kind:'incident'});
   else if(game.mobility.notice)setPanel({kind:'patrol'});

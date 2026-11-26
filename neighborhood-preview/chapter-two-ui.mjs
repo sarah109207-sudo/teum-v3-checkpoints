@@ -155,7 +155,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       return `${head('2장 · 종강',title)}${beat===0?`<div class="clear-future">${lockFace()}${metersPanel(futureStory(state).meters,data.baseline)}</div>`:''}
         <div class="ending-beat c2-quote">${item.type==='future_notice'?portraitSlot(item.app):''}<p>${esc(line)}</p></div>
         ${beat<4?next('다음 기록','ending'):`<p class="ending-name">${endingHeading} · ${esc(storyEnding(state))}</p>`+
-          footer(button('친구에게 공유','share-ending'),action('3년 뒤 내 폰','future','lock',true),action('동네로 돌아가기','dismiss'))}`;
+          footer(button('친구에게 공유','share-ending'),button('3장 서울행','c3-start','',true),action('동네로 돌아가기','dismiss'))}`;
     }
     default:return null;
   }
