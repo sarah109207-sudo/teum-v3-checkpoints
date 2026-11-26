@@ -211,6 +211,7 @@ export function traffic(scene) {
   const vehicles=(compiledTraffic??buildTrafficPrograms()).map(program=>({...program}));
   return (x,z,delta,occupied,pedestrian,rider)=>{
     let near=null,riderHit=null;
+    let engineDistance=Infinity;
     const yielding=[],blocked=new Set();
     for(const unit of vehicles) {
       const {id,road,speed,halfWidth,halfLength,laneGates}=unit;
@@ -234,6 +235,7 @@ export function traffic(scene) {
       const car=rightLane(p,.27*road.width,unit.direction,halfWidth);
       if(!car) {if(unit.rig)unit.rig.visible=false;continue;}
       const separation=Math.hypot(x-car.x,z-car.z);
+      engineDistance=Math.min(engineDistance,separation);
       const visible=separation<29;
       if(visible) {
         const rig=unit.rig??=vehicle(scene,clay(unit.shade),unit.bus);
@@ -242,10 +244,10 @@ export function traffic(scene) {
         rig.rotation.x=braking ? .045 : 0;
         if(waiting)yielding.push(id);
       } else if(unit.rig)unit.rig.visible=false;
-      if ((!waiting||braking)&&separation<5.2&&(!near||separation<near.distance)) near={...car,distance:separation,grade:road.grade,braking};
+      if ((!waiting||braking)&&separation<5.2&&(!near||separation<near.distance)) near={...car,id,distance:separation,grade:road.grade,braking};
       if(rider&&rider.grade===road.grade&&separation<5&&!riderHit&&
         trafficContact(rider,lane,{...car,dx:p.dx,dz:p.dz},halfWidth,halfLength))riderHit=id;
     }
-    return {near,yielding,riderHit,blocked};
+    return {near,yielding,riderHit,blocked,engineDistance};
   };
 }

@@ -18,7 +18,7 @@ import { acceptHelmetTask, acknowledgePatrol, alightBus, boardBus, busRoute, bus
   hireScooter, leaveHospital, nearestRentalSite, parkRental, rentalLabels, rentalRadius, resumeRental, returnRental, roadAccident,
   safeStreakExp, scooterContact, scooterRacks, scooterSpeedMultiplier, setLicense, settleIncident } from './mobility.mjs';
 import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
-import { distantSiren, patrolModels } from './patrol-scene.mjs';
+import { patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, futureStory, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
@@ -40,6 +40,7 @@ import { cafeTable } from './cafe-table.mjs';
 import { cardHand } from './card-hand.mjs';
 import { hitStopSeconds, impactSeverity, trafficPose } from './incident-motion.mjs';
 import { createFeedback, gameWon } from './play-feedback.mjs';
+import { carEnforcement, createGameAudio } from './game-audio.mjs';
 import { thoughts } from './inner-thought.mjs';
 import { roomExitTransition } from './room-transition.mjs';
 import { chance } from '../simulation/rules.mjs';
@@ -74,6 +75,10 @@ let modelReady=false;
 const coach=$('#coach');
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
 const reduced=playerAccessibility(document.documentElement,safeStorage());
+const audio=createGameAudio(safeStorage());
+audio.backgrounded(document.hidden);
+const soundToggle=$('#sound-toggle');
+const quietPanels=new Set(['dialogue','phone','c3-phone','sound-settings']);
 usePresetTexture(root);
 const params=new URLSearchParams(location.search);
 const testMode=params.get('test')==='1';
@@ -161,8 +166,7 @@ function wakeResident(person,index) {
   person.model=createProjectedCast(street,person.cast,{shadow:false});
   person.model.root.scale.setScalar(index?.83:.87);
 }
-let patrols=[],policeModels;
-const siren=distantSiren();
+let patrols=[],policeModels,enforcement,patrolReview=false;
 const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
 let game, renderer, player, busTrip, pendingMount, busYielding=false;
@@ -190,7 +194,7 @@ try {zoom=zoomShown=clampZoom(Number(localStorage.getItem(cameraKey))||1);}catch
 let width=1, height=1, yaw=defaultCameraYaw, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 const cameraTouches=new Map();
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
-let openingTimer, openingDirector, openingLoad, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
+let openingTimer, openingDirector, openingLoad, freezeUntil=0, nextRideSave=0;
 let housingCutDraw,housingCutLoad;
 let roadEntry=false, roadSeconds=0, nextRisk=0, recoveryUntil=0, hornAt=-Infinity, gaveHorn=false, hornCount=0;
 let roadTicket=null,impact=null;
@@ -915,6 +919,22 @@ function hud() {
   paintCoach();
 }
 
+function syncSoundControls() {
+  const settings=audio.settings();
+  soundToggle.setAttribute('aria-pressed',String(settings.enabled));
+  soundToggle.title=settings.enabled?'소리 끄기':'소리 켜기';
+  const toggle=sheet.querySelector('[data-action="sound-toggle"]');
+  if(toggle) {
+    toggle.setAttribute('aria-pressed',String(settings.enabled));
+    toggle.querySelector('span').textContent=settings.enabled?'켜짐':'꺼짐';
+  }
+  for(const input of sheet.querySelectorAll('[data-sound-volume]')) {
+    const value=`${settings[input.dataset.soundVolume]}%`;
+    input.setAttribute('aria-valuetext',value);
+    input.parentElement.querySelector('output').textContent=value;
+  }
+}
+
 function setBusTrip(ride) {
   busExitTarget=null;
   busTrip=routeMeasure(busRoute(ride.from,ride.to).map(p=>[p.x,p.z]));
@@ -1224,6 +1244,7 @@ function setPanel(next) {
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
   if(newNotice)phoneNotice=null;
   panel=isPhone?{...next,incoming}:next;
+  audio.duck(quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
   const checkingOut=panel?.kind==='housing-checkout'||panel?.back?.kind==='housing-checkout';
   if(checkingOut!==root.hasAttribute('data-checkout-open')) {
     root.toggleAttribute('data-checkout-open',checkingOut);
@@ -1245,10 +1266,12 @@ function setPanel(next) {
   }
   sheet.dataset.kind=panel?.kind||'';
   sheet.toggleAttribute('data-housing-wake',panel?.entry==='housing-roommate'&&panel.mandatory);
+  sheet.toggleAttribute('data-car-stop',panel?.kind==='patrol'&&game?.mobility.notice?.officer?.kind==='car');
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
-  const content=panel?overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data},mapState()):'';
+  const content=panel?overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings()},mapState()):'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status"><b>${esc(incoming[0])}</b><span>${esc(incoming[1])}</span></aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
+  syncSoundControls();
   if(newNotice) {
     clearTimeout(phoneNoticeTimer);
     phoneNoticeTimer=setTimeout(()=>{
@@ -1281,7 +1304,7 @@ function showOpening(index=0) {
       openingDirector=roomOpening(room,roomPlayer.root,{date:game.brain.date,outfit:personal.playerOutfit});
     }).catch(error=>console.warn('3D 오프닝을 불러오지 못했어요.',error)).finally(()=>{openingLoad=null;});
   }
-  if(index===0||index===2||index===6) playCutSound(index);
+  if(index===0||index===2||index===6) audio.cut(index);
 }
 function resumeHousingIntro() {
   const step=game.housingStory.intro;
@@ -1405,17 +1428,6 @@ function endOpening() {
     startLessons();
     roomThird=true;roomPosition.set(.06,0,-.51);angleSnap=true;hud();
   } else setPanel({kind:'charger'});
-}
-function playCutSound(index) {
-  try {
-    const audio=worldAudio();if(!audio) return;
-    const hz=[115,88,190][index===0?0:index===2?1:2];
-    const tone=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
-    tone.type=index===2?'triangle':'square';tone.frequency.setValueAtTime(hz,now);
-    tone.frequency.exponentialRampToValueAtTime(hz*.7,now+.18);
-    gain.gain.setValueAtTime(.023,now);gain.gain.exponentialRampToValueAtTime(.001,now+.22);
-    tone.connect(gain).connect(audio.destination);tone.start(now);tone.stop(now+.23);
-  } catch { /* Cutscene still plays if sound is unavailable. */ }
 }
 function showGlitch(event,finish) {
   if(pendingDiaryRewrite) {
@@ -1551,55 +1563,7 @@ function answerDiary(id,value) {
   } else if(value==='finish')finishDiaryScene(id);
 }
 
-function worldAudio() {
-  const Audio=window.AudioContext||window.webkitAudioContext;
-  if (!Audio) return null;
-  audioContext ||= new Audio();
-  if (audioContext.state==='suspended') audioContext.resume().catch(()=>{});
-  return audioContext;
-}
-
-function playKeySound() {
-  try {
-    const audio=worldAudio();
-    if (!audio) return;
-    const now=audio.currentTime;
-    for (const [index,hz] of [523.25,659.25,880].entries()) {
-      const oscillator=audio.createOscillator(), gain=audio.createGain();
-      const at=now+index*.072;
-      oscillator.type='sine';
-      oscillator.frequency.value=hz;
-      gain.gain.setValueAtTime(.001,at);
-      gain.gain.exponentialRampToValueAtTime(.045,at+.012);
-      gain.gain.exponentialRampToValueAtTime(.001,at+.19);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(at);
-      oscillator.stop(at+.21);
-    }
-  } catch { /* The visuals remain available when browser audio is disabled. */ }
-}
-
-function soundHorn() {
-  try {
-    const audio=worldAudio();
-    if (audio?.state!=='running') return false;
-    const now=audio.currentTime;
-    hornOutput=audio.createGain();
-    hornOutput.connect(audio.destination);
-    const output=hornOutput;
-    for (const [index,hz] of [345,415].entries()) {
-      const oscillator=audio.createOscillator(),gain=audio.createGain();
-      oscillator.type='triangle';oscillator.frequency.value=hz;
-      gain.gain.setValueAtTime(.001,now);
-      gain.gain.linearRampToValueAtTime(.065,now+.030);
-      gain.gain.exponentialRampToValueAtTime(.001,now+.26);
-      oscillator.connect(gain).connect(output);
-      if (index===1) oscillator.onended=()=>{output.disconnect();if(hornOutput===output) hornOutput=null;};
-      oscillator.start(now);oscillator.stop(now+.27);
-    }
-    return true;
-  } catch {return false;}
-}
+const playKeySound=audio.keyChime;
 
 function showStreetNotice(line,type) {
   feedback.announce(line,type);
@@ -1608,7 +1572,7 @@ function showStreetNotice(line,type) {
 function watchRoad(near,t) {
   if(impact||exitTransition.active)return;
   const street=view==='inside'?null:streetAt(position.x,position.z);
-  const walking=!safeThisFrame&&!!street&&!rideType()&&street.type==='road';
+  const walking=!safeThisFrame&&panel?.kind!=='patrol'&&!!street&&!rideType()&&street.type==='road';
   root.dataset.streetSurface=street?.type??'inside';
   root.toggleAttribute('data-road-warning',walking);
   if (walking&&!roadEntry) {
@@ -1618,12 +1582,13 @@ function watchRoad(near,t) {
       save();showStreetNotice('차도예요. 가까운 인도로 이동해요.','road');
     }
   }
-  if (walking&&!gaveHorn&&near&&street.roadGrade===near.grade&&t-hornAt>3400&&soundHorn()) {
+  if(walking&&near)audio.followHorn(near.distance/osm.scale,near.id);
+  else if(roadEntry)audio.followHorn();
+  if (walking&&!gaveHorn&&near&&street.roadGrade===near.grade&&t-hornAt>3400&&audio.horn(near.distance/osm.scale,near.id)) {
     gaveHorn=true;hornAt=t;
     root.dataset.hornCount=String(++hornCount);
   }
   if (!walking&&roadEntry) {
-    if (hornOutput) hornOutput.gain.setTargetAtTime(0,audioContext.currentTime,.015);
     feedback.dismiss('road');
   }
   if(!walking)roadTicket=null;
@@ -2512,6 +2477,7 @@ function faceCamera(delta) {
     orbitVelocity=next.velocity;
   }
   const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
+  const stoppingCar=panel?.kind==='patrol'&&enforcement&&patrols.find(unit=>unit.spec.id===enforcement.id)?.pose;
   let followPositionOnly=false;
   if(roomOpen&&panel?.entry==='housing-roommate'&&roommate) {
     const woke=reduced.matches||!panel.wakeAt?1:Math.min(1,(performance.now()-panel.wakeAt)/650);
@@ -2523,6 +2489,11 @@ function faceCamera(delta) {
     eye.set(eyeX,2.05,eyeZ);
     aim.set(x,1.72,z);
     camera.fov=48;
+  } else if(stoppingCar&&view!=='inside'&&where(stoppingCar,position.x,position.z)<8) {
+    const sx=Math.sin(yaw),cz=Math.cos(yaw);
+    aim.set(stoppingCar.x*.7+position.x*.3+sx*1.15,position.y+.1,stoppingCar.z*.7+position.z*.3+cz*1.15);
+    eye.set(aim.x+sx*6.4,aim.y+6.1,aim.z+cz*6.4);
+    camera.fov=44;
   } else if(tableActive()) {
     eye.set(.29,3.84,5.68);
     aim.set(0,.83,1.00);
@@ -2645,7 +2616,7 @@ function stride(delta) {
   if (moved>.0001) {
     const start=[position.x,position.z];
     position.set(x,groundHeight(x,z),z);
-    groundEffects.pass(position,moved,ground??surfaceUnder(...start),riding&&!scooterPushing,audioContext,!reduced.matches);
+    groundEffects.pass(position,moved,ground??surfaceUnder(...start),riding&&!scooterPushing,audio,!reduced.matches);
     if (riding) {
       const type=scooterSurface(start,[x,z]);
       game.mobility.ride.distance+=moved;
@@ -2694,7 +2665,7 @@ function pedestrianTraffic(delta) {
   for (const person of ambient) if (person.visible&&person.track?.pose) pedestrians.push(person.track.pose);
   const occupied=occupiedCrossings(pedestrians.map(p=>({x:p.x,z:p.z,grade:groundHeight(p.x,p.z)>.36 ? 1 : 0})));
   if(safeTrip?.crossing!=null)occupied.add(safeTrip.crossing);
-  if(!panel&&!document.hidden)advancePatrols(patrols,delta,occupied,pedestrians.filter(person=>!officers.includes(person)));
+  if(!panel&&!document.hidden&&!patrolReview)advancePatrols(patrols,delta,occupied,pedestrians.filter(person=>!officers.includes(person)));
   return occupied;
 }
 
@@ -2737,20 +2708,28 @@ function checkPatrol(type) {
   const target={x:position.x,z:position.z,y:position.y,grade:streetAt(position.x,position.z).roadGrade};
   const next=encounterPatrol(game,patrols,target,type);
   if(next===game)return;
-  game=next;save();hud();setPanel({kind:'patrol'});
+  const officer=next.mobility.notice.officer;
+  enforcement=officer.kind==='car'?{id:officer.id,start:performance.now()}:null;
+  game=next;save({quietFeedback:!!enforcement});hud();setPanel({kind:'patrol'});
 }
 
 function initializePatrols() {
   patrols=createPatrols(game.brain.seed,game.mobility.patrol);
+  enforcement=null;
   policeModels??=patrolModels(street,patrols);
 }
 
 function animatePatrol(delta,elapsed) {
-  let closest=Infinity;
+  const now=elapsed*1000;
+  const active=carEnforcement(enforcement,now);
+  let engine=Infinity,siren=null;
   for (const patrol of patrols) {
     const at=patrol.pose, model=policeModels.get(at.id);
     const dist=where(at,position.x,position.z);
-    if(at.kind==='car')closest=Math.min(closest,dist);
+    const on=active===at.id;
+    if(at.kind==='car')engine=Math.min(engine,dist/osm.scale);
+    if(on)siren={id:at.id,elapsed:now-enforcement.start,distance:dist/osm.scale};
+    model.beacon?.(on,now-(enforcement?.start??now),reduced.matches);
     model.root.visible=dist<29;
     if (model.root.visible) {
       model.root.position.set(at.x,at.y,at.z);
@@ -2758,7 +2737,8 @@ function animatePatrol(delta,elapsed) {
       model.animate?.(delta,elapsed,at.moving);
     }
   }
-  siren.update(audioContext,document.hidden?Infinity:closest,elapsed*1000);
+  root.toggleAttribute('data-car-enforcement',!!active);
+  return {engine,siren};
 }
 
 function finishLoadingFrame() {
@@ -2776,6 +2756,9 @@ function tick(t) {
   const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
   feedback.animate(t);
+  audio.music(!!game);
+  if(view==='inside'||game?.chapterThree||panel?.cinematic)
+    audio.world({outside:panel?.kind==='c3-world',people:panel?.kind==='c3-world'?1:0});
   if(fpsEnabled&&!document.hidden) {
     if(fpsOrigin)fpsFrames++;
     else fpsOrigin=t;
@@ -2833,7 +2816,7 @@ function tick(t) {
     updateRoomEdit(scene,{shown:panel?.kind==='depth-decor',placing:panel?.placing,cell:roomCell,selected:panel?.selected});
   }
   faceCamera(delta);
-  let trafficNear;
+  let trafficNear,vehicle=Infinity,patrolAudio;
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
     if(t>nextQuality) {
@@ -2865,10 +2848,10 @@ function tick(t) {
       }
     }
     else if(rider&&!moving)checkPatrol('road');
-    trafficNear=traffic.near;
+    trafficNear=traffic.near;vehicle=traffic.engineDistance/osm.scale;
     root.dataset.yielding=traffic.yielding.concat(busYielding?['ride-bus']:[]).join(' ');
     mobilityProps.nearby(position.x,position.z,game?.mobility.parked);
-    animatePatrol(delta,elapsed);
+    patrolAudio=animatePatrol(delta,elapsed);
     const hasScooter=rideType()==='scooter',mounted=hasScooter&&!scooterPushing;
     const cycling=rideType()==='bike',mountedBike=cycling&&!bikePushing;
     const ridingBus=rideType()==='bus';
@@ -2915,7 +2898,10 @@ function tick(t) {
     groundEffects.update(delta);
     if ((mounted||ridingBus||cycling)&&t>nextRideSave) {save();nextRideSave=t+1700;}
     glow.material.opacity=.21+Math.sin(elapsed*2.3)*.055;
-  } else siren.update(audioContext,Infinity,t);
+  }
+  if(patrolAudio&&!game?.chapterThree&&!panel?.cinematic)audio.world({
+    outside:!!game,vehicle:Math.min(vehicle,patrolAudio.engine),people:Number(root.dataset.ambient??0),siren:patrolAudio.siren,
+  });
   watchRoad(trafficNear,t);
   if(view!=='inside'&&!panel&&rideType()==='scooter'&&!safeTrip) {
     const facing=player.root.rotation.y;
@@ -3004,6 +2990,7 @@ roomActionLayer.addEventListener('click',event=>{
   else roomSelection={id:control.dataset.roomAction,at:roomPosition.clone()};
 });
 $('#walk-info').addEventListener('click',()=>feedback.announce(statusLine(),'story',{hold:1900}));
+soundToggle.addEventListener('click',()=>{audio.toggle();syncSoundControls();});
 $('#phone').addEventListener('click',()=>{
   if(!game?.story.charged)return;
   tutorialMark('phone-open');
@@ -3164,6 +3151,8 @@ sheet.addEventListener('click',event=>{
   else if(name==='c3-start'&&checkoutDue(game))showDormCheckout();
   else if(name.startsWith('c3-'))seoulFlow.action(name.slice(3),value,panel);
   else if (name==='close') closePanel();
+  else if(name==='sound-settings')setPanel({kind:'sound-settings',back:panel});
+  else if(name==='sound-toggle'&&panel.kind==='sound-settings') {audio.toggle();syncSoundControls();}
   else if(name==='app-info'&&panel.kind==='player-settings') {
     const current=panel;
     import('./release-info.mjs').then(({infoScreen})=>{
@@ -3351,7 +3340,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='toggle-fps') toggleFPS();
-  else if (name==='player-settings') setPanel({kind:'player-settings',back:{kind:'phone',tab:'messages'}});
+  else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
   else if(name==='long-trip-prompt'&&panel.kind==='player-settings') {
     game=setLongTripPrompt(game,!!transitOf(game).skipLongTripPrompt);
     save();setPanel(panel);
@@ -3433,7 +3422,10 @@ function finishCard() {
 }
 
 sheet.addEventListener('input',event=>{
-  if(event.target.form?.id==='friend-survey')friendTest?.answer(Object.fromEntries(new FormData(event.target.form)));
+  if(event.target.matches('[data-sound-volume]')) {
+    audio.setVolume(event.target.dataset.soundVolume,event.target.valueAsNumber);syncSoundControls();
+  }
+  else if(event.target.form?.id==='friend-survey')friendTest?.answer(Object.fromEntries(new FormData(event.target.form)));
   else if (event.target.matches('[data-finance]')) refreshFinanceInput(event.target);
   else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
 });
@@ -3621,9 +3613,9 @@ joystick.addEventListener('pointerdown',event=>{if(panel||view==='inside'&&!room
 joystick.addEventListener('pointermove',event=>{if(event.pointerId===stickId)setStick(event);});
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,event=>{if(event.pointerId===stickId){stickId=undefined;stick.set(0,0);joystick.firstElementChild.style.transform='';}});
 
-const enableWorldAudio=()=>{ try { worldAudio(); } catch { /* Audio is optional. */ } };
-root.addEventListener('pointerdown',enableWorldAudio,{once:true});
-window.addEventListener('keydown',enableWorldAudio,{once:true});
+root.addEventListener('pointerdown',audio.unlock,{capture:true,passive:true});
+root.addEventListener('pointerup',audio.unlock,{capture:true,passive:true});
+window.addEventListener('keydown',audio.unlock,{capture:true});
 
 window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
@@ -3669,8 +3661,14 @@ window.addEventListener('keyup',event=>{
   seoulFlow.key(key,false);keyboard.delete(key);
 });
 window.addEventListener('blur',()=>seoulFlow.clearsKeys());
-window.addEventListener('blur',()=>keyboard.clear());window.addEventListener('pagehide',save);
-document.addEventListener('visibilitychange',()=>{fpsOrigin=0;fpsFrames=0;});
+window.addEventListener('blur',()=>keyboard.clear());
+window.addEventListener('pagehide',()=>{enforcement=null;audio.backgrounded(true);save();});
+window.addEventListener('pageshow',()=>audio.backgrounded(document.hidden));
+document.addEventListener('visibilitychange',()=>{
+  fpsOrigin=0;fpsFrames=0;
+  if(document.hidden)enforcement=null;
+  audio.backgrounded(document.hidden);
+});
 if(friendTest) {
   const reportError=message=>{
     const profile=game?.personal, amounts=[profile?.monthlyIncome,profile?.assets].filter(Number.isFinite);
@@ -3779,6 +3777,32 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   save,
   finishQuest,
   key:revealKey,
+  audio:()=>audio.inspect(),
+  audioProbes:audio,
+  patrolScene(raw,{car,target,kind='car',zoom=1.2,heading=4.56}) {
+    setPanel(null);stopSafeTrip();
+    game=readSave(raw);view='overhead';place='';roomOpen=false;
+    initializePatrols();patrolReview=true;
+    for(const unit of patrols) {
+      const chosen=unit.spec.kind===kind&&(unit.spec.id==='campus-car'||kind==='foot');
+      const at=chosen?car:{x:target.x+90,z:target.z+90,dx:0,dz:1};
+      unit.pose={...at,id:unit.spec.id,kind:unit.spec.kind,y:groundHeight(at.x,at.z),grade:0,moving:true};
+    }
+    position.set(target.x,groundHeight(target.x,target.z),target.z);
+    yaw=heading;zoomShown=zoom;setZoom(zoom);
+    feedback.update(null);feedback.update(game,{quiet:true});
+    angleSnap=true;placeLandlord();hud();updateGuide();
+  },
+  patrolStop() {
+    game={...game,mobility:{...game.mobility,ride:{...game.mobility.ride,helmet:false}}};
+    checkPatrol('road');
+  },
+  patrolLights:()=>[...policeModels??[]].filter(([,model])=>model.root.userData.beacon).map(([id])=>id),
+  patrolFrame() {
+    const car=policeModels.get('campus-car').root;
+    const screen=car.localToWorld(new T.Vector3(0,.78,0)).project(camera);
+    return {x:(screen.x+1)/2,y:(1-screen.y)/2,visible:car.visible};
+  },
   guidancePosition({x,z},destination='') {
     setPanel(null);stopSafeTrip();
     roomOpen=false;place='';view='overhead';guide=destination;

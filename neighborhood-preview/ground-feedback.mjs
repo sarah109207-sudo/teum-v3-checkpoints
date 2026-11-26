@@ -17,23 +17,8 @@ export function groundFeedback(scene) {
     mark.rotation.x=-Math.PI/2;mark.visible=false;scene.add(mark);
     return mark;
   });
-  let distance=0, index=0, lastSound=-Infinity, noise;
+  let distance=0, index=0;
 
-  function sound(audio,cue) {
-    if(audio?.state!=='running'||audio.currentTime-lastSound<.12)return;
-    if(!noise) {
-      noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.09),audio.sampleRate);
-      const data=noise.getChannelData(0);
-      for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
-    }
-    const time=audio.currentTime, tick=audio.createBufferSource(), filter=audio.createBiquadFilter(), level=audio.createGain();
-    filter.type='bandpass';filter.frequency.value=cue.frequency;filter.Q.value=.88;
-    level.gain.setValueAtTime(.028,time);
-    level.gain.exponentialRampToValueAtTime(.001,time+cue.duration);
-    tick.buffer=noise;tick.connect(filter).connect(level).connect(audio.destination);
-    tick.start(time);tick.stop(time+cue.duration);
-    lastSound=time;
-  }
 
   function pass(position,traveled,kind,riding,audio,visuals) {
     distance+=traveled;
@@ -41,7 +26,7 @@ export function groundFeedback(scene) {
     if(distance<pace)return;
     distance%=pace;
     const cue=cues[kind];
-    if(!riding)sound(audio,cue);
+    if(!riding)audio.step(cue);
     if(!visuals||riding&&(kind==='paved'||kind==='parking'))return;
     const mark=marks[index++%marks.length];
     mark.position.copy(position);

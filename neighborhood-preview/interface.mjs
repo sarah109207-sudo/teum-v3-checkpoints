@@ -6,6 +6,7 @@ import assets from 'teum-character-assets';
 import { licenseOptions, rentalLabels, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
+import { soundChannels, soundDefaults } from './game-audio.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
@@ -397,7 +398,16 @@ export function overlayContent(state, panel, map) {
   if (kind === 'save-reset') return `${head('기기 저장','처음부터 다시 시작할까요?')}<p>이 기기에 저장된 이번 게임의 진행 기록이 지워져요.</p>
     ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('취소','close'),button('처음부터 다시','save-reset-confirm','',true))}`;
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
+  if(kind==='sound-settings') {
+    const sound=panel.sound??soundDefaults;
+    return `${head('설정','소리')}<div class="sound-controls">
+      <button type="button" class="soft motion-option" data-action="sound-toggle" aria-pressed="${sound.enabled}">전체 소리 <span>${sound.enabled?'켜짐':'꺼짐'}</span></button>
+      <p class="sound-master">전체 음량 ${sound.master}%</p>
+      ${Object.entries(soundChannels).map(([id,label])=>`<label class="sound-level" for="sound-${id}"><span>${label}</span><output for="sound-${id}">${sound[id]}%</output><input type="range" id="sound-${id}" data-sound-volume="${id}" min="0" max="100" value="${sound[id]}" aria-label="${label}" aria-valuetext="${sound[id]}%"></label>`).join('')}
+      </div>`;
+  }
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
+    ${button('소리 설정','sound-settings')}
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
     ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="reduced-motion" aria-pressed="${!!panel.reduceMotion}">움직임 줄이기 <span>${panel.reduceMotion?'켜짐':'꺼짐'}</span></button>

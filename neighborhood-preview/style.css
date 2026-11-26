@@ -950,6 +950,22 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .map-tools .transport-chip { min-width:44px; min-height:44px; padding:0; }
 .map-place-dot { fill:#58776a; stroke:#fffae9; stroke-width:1; cursor:pointer; }
 .map-name { pointer-events:none; }
+#sound-toggle { position:absolute; z-index:9; right:14px; top:max(15px,env(safe-area-inset-top)); min-height:44px; border-radius:13px; }
+#sound-toggle[aria-pressed="true"] .sound-off,#sound-toggle[aria-pressed="false"] .sound-on { display:none; }
+#sound-toggle[aria-pressed="false"] { background:#eee6d9; color:#566764; }
+#preview .heading .location,.seoul-hud>div { max-width:calc(100% - 52px); }
+#preview:has(#overlays:is([data-kind="opening"],[data-kind="housing-cut"],[data-kind="commute"],[data-kind="bus-window"])) #sound-toggle,
+#preview[data-seoul-cut] #sound-toggle { visibility:hidden; }
+#preview:has(#overlays[data-kind="sound-settings"]) #sound-toggle { visibility:hidden; }
+.sound-controls { display:grid; gap:12px; }
+.sound-master { margin:0; color:#4c6458; font-size:.8125rem; }
+.sound-level { display:grid; grid-template-columns:1fr auto; align-items:center; gap:2px 10px; color:#253d34; font-weight:730; }
+.sound-level output { font-size:.8125rem; font-variant-numeric:tabular-nums; color:#4a6558; }
+.sound-level input { grid-column:1/-1; width:100%; min-height:44px; margin:0; accent-color:#3f7562; }
+#overlays[data-kind="patrol"][data-car-stop] {
+  align-items:end; background:linear-gradient(transparent 24%,#1a29294a 60%,#1a29298f);
+}
+#overlays[data-car-stop] .panel.patrol { max-height:min(60dvh,505px); }
 .seoul-hud>div { display:flex; align-items:baseline; max-width:100%; gap:5px; padding:6px 9px; font-size:.8125rem; white-space:nowrap; }
 .seoul-hud h2 { font-size:.875rem; margin:0; }
 .seoul-hud .seoul-minimap { position:absolute; right:0; top:40px; }
