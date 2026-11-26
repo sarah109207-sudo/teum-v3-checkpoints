@@ -114,3 +114,11 @@
 - **테스트 결과** Node 132개와 Vite 빌드 통과. 390×844 Chrome에서 원룸의 10컷과 실외 집주인 첫 만남, 기숙사 룸메이트 대화와 생활관 안내, 기숙사 퇴사 후 전입신고·확정일자 카드와 원룸 이사, 본가 현관·기차·조치원역과 통학 카드, 1회 택시비와 이사 후 집주인 대화를 확인했다. 기숙사와 통학의 첫 퀘스트를 마친 뒤 장학금과 진로 일기를 거쳐 같은 1장 끝이 열리는 경우 및 이전 저장의 원룸 이전도 자동 테스트에 포함했다.
 - **캡처 경로** [원룸 시작](housing-starts/01-rental-start.png), [기숙사 시작](housing-starts/02-dorm-start.png), [본가 통학 시작](housing-starts/03-commute-start.png), [유리 첫 대화](housing-starts/04-yuri-roommate.png), [본가 현관 첫 컷](housing-starts/05-home-entrance.png), [기숙사 퇴사 선택](housing-starts/06-dorm-checkout.png)
 - **확인이 필요한 점** 호연학사는 기존 체험 위치를 사용했다. 생활관비, 외박 신청, 벌점, 퇴사·짐 보관 안내에는 학교 공지를 받기 전까지 `{확인 필요}`를 표시한다. 택시비는 게임 내 지출이다. 캡처는 Chrome 모바일 에뮬레이션에서 찍었다.
+
+## 손맛 다듬기
+
+- **상태** 완료
+- **구현 체크포인트** `e66ba99`
+- **테스트 결과** Node 132개와 Vite 빌드 통과. Chrome 390×844에서 사고의 세 프레임, 치료비 한 번 차감, 60ms 진동 요청 한 번, 중상 결과 화면, 속마음에서 길 안내 시작, 44px 이상인 가구 라벨 6개의 겹침 여부, 방 전환, 일기에서 현실 카드 획득 후 도감 저장, 행정복지센터·미래 은행 번호표, 폰 알림과 움직임 줄이기를 확인했다.
+- **캡처 경로** [쓰러짐](game-feel/01-impact-fall.png), [결과 알림](game-feel/02-impact-notice.png), [일어남](game-feel/03-impact-stand.png), [속마음](game-feel/04-thought.png), [방 가구](game-feel/05-room-actions.png), [방에서 동네로](game-feel/06-room-exit.png), [카드 도장](game-feel/07-card-stamp.png)
+- **확인이 필요한 점** 은행 번호표는 기존 미래 은행 앱 진입에 연결했다. 사고 프레임은 검증용 빌드에서 시점을 고정해 찍었고, 진동은 호출을 검사했다. 진동의 체감은 기기와 브라우저 지원에 따라 다르다.
