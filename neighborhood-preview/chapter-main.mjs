@@ -21,10 +21,10 @@ import { advancePatrols, createPatrols, patrolSnapshot } from './patrol.mjs';
 import { distantSiren, patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
-import { chapterTwoObjective, chooseDiaryCommute, wageAmounts } from './chapter-two.mjs';
+import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { streetTitle } from './chapter-two-ui.mjs';
-import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue, chooseJob, cleared, complete, completeDiaryQuest, confirmRentNotice, currentQuest, defaultProfile, level,
+import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue, chooseJob, cleared, complete, confirmRentNotice, currentQuest, defaultProfile, level,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity, usePresetTexture } from './interface.mjs';
@@ -42,14 +42,15 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, markSubscription, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, awardDiaryBattery, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
-  diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, expireDiary, findDiaryClue, hearDiaryRumor,
-  prepareDiary, readDiarySearch, rechargeDiary, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
+import { activateDiary, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
+  diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, findDiaryClue, hearDiaryRumor,
+  readDiarySearch, recommendedDiary, recoverDiaryFragment, restoreDiaryPage } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
 import { drawWalkingGrid,walkingGridLegend } from './walking-grid-debug.mjs';
+import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -1219,9 +1220,7 @@ function playDiaryScene(id,step) {
 
 function finishDiaryScene(id,result='after',done) {
   if(!diaryByDeadline(game,id))return;
-  const scene=diaryScenes[id];
-  if(result==='after'&&scene.original)game=completeDiaryQuest(game,scene.original);
-  game=awardDiaryBattery(rewriteDiary(game,id,result),id);
+  game=finishDiaryQuest(game,id,result);
   if(id==='d1_yuri_deposit'&&result==='after')game={...game,story:storyUpdate({...game.story,deposit:true},'yuri_deposit')};
   guide='';save();hud();updateGuide();showDiaryRewrite(id,done);
 }
@@ -1229,10 +1228,8 @@ function finishDiaryScene(id,result='after',done) {
 function answerDiary(id,value) {
   if(!diaryByDeadline(game,id))return;
   if(id==='d2_loan'&&value==='submit') {
-    const ok=panel.picked?.length===2&&panel.picked.includes('enrollment')&&panel.picked.includes('consent');
-    if(ok)game=recordScholarship(depthPatch(game,{national:'applied'}),'yes');
-    else game=depthPatch(game,{national:'missed'});
-    finishDiaryScene(id,ok?'after':'partial');
+    game=submitDiaryLoan(game,panel.picked??[]);
+    guide='';save();hud();updateGuide();showDiaryRewrite(id);
   } else if(id==='d4_transport') {
     if(value==='annual')finishDiaryScene(id);
     else setPanel({...panel,message:'태오: 그건 한 달치야. 열두 달을 더해 봐.'});
@@ -1618,12 +1615,12 @@ function depthAction(action,value) {
   if(panel?.kind==='depth-decor'&&action==='pick-furniture') {
     roomCell=null;setPanel({...panel,tab:'furniture',selected:value,placing:false,message:null});return;
   }
-  const next=advanceRoom(game,action==='market-buy'?'buy':action==='grid'?'place':action,
+  const next=action==='sleep'?sleepThroughDiaryDay(game):advanceRoom(game,action==='market-buy'?'buy':action==='grid'?'place':action,
     action==='grid'?Number(value):value,panel?.selected);
   const changed=next!==game;
   if(changed){
     game=next;
-    if(action==='sleep'){game=rechargeDiary(expireDiary(game));stampMorning();hud();updateGuide();}
+    if(action==='sleep'){stampMorning();hud();updateGuide();}
     save();
   }
   const message=changed?'배치를 저장했어요.':'지금은 이 변경을 할 수 없어요.';
@@ -2539,7 +2536,7 @@ sheet.addEventListener('click',event=>{
   }
   else if(name==='diary-collect'&&panel.kind==='diary-quest'&&panel.id===value&&diaryStage(game,value)==='cards') {
     const shown=cardsFor(game), row=diaryEntry(value);
-    game=addCard(prepareDiary(game,value),...row.cards.filter(id=>shown[id]));save();
+    game=collectDiaryCards(game,value);save();
     if(row.cards.some(id=>shown[id])){playKeySound();openDiaryQuest(value,'현실 열쇠 발견. 카드가 도감에 저장됐어요.');}
     else openDiaryQuest(value,'면담 전에 물어볼 것을 정리했어요.');
   }
@@ -2906,15 +2903,9 @@ const chapterFlow=createChapterTwoFlow({
     if(next===game)return false;
     const phaseChanged=game.chapterTwo?.phase!==next.chapterTwo?.phase;
     const newStreet=game.chapterTwo?.street.pending!==next.chapterTwo?.street.pending;
-    game=next;
-    if(diaryEnabled(game)&&phaseChanged&&game.chapterTwo.phase==='payslip-result'&&diaryOf(game).playing==='d6_taeo_wage') {
-      game=diaryPatch(rewriteDiary(game,'d6_taeo_wage',game.chapterTwo.paid===wageAmounts().shortage?'after':'partial'),{playing:null});
-      pendingDiaryRewrite='d6_taeo_wage';
-    }
-    if(diaryEnabled(game)&&phaseChanged&&diaryOf(game).playing==='d7_accident') {
-      if(game.chapterTwo.phase==='mystery'&&diaryPage(game,'d7_accident').result==='covered')pendingDiaryRewrite='d7_accident';
-      if(game.chapterTwo.phase==='party')game=diaryPatch(game,{playing:null});
-    }
+    const diary=updateDiaryAfterChapterTwo(game,next);
+    game=diary.state;
+    if(diary.rewritten)pendingDiaryRewrite=diary.rewritten;
     if(phaseChanged)guide=chapterTwoObjective(game)?'objective':'';
     save();
     if(phaseChanged||newStreet){hud();updateGuide();}
