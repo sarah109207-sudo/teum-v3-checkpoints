@@ -142,9 +142,15 @@ function landlordPosition(home) {
   return [at.x,groundHeight(at.x,at.z),at.z];
 }
 const landlordSpots=Object.fromEntries(['home','familyHome','kusDorm','hongikHome','hongikDorm'].map(id=>[id,landlordPosition(id)]));
+const neighborSpot=(()=>{
+  const [x,,z]=landlordSpots.home,door=byPlace.home;
+  const at=nearestOpen({x:x+Math.cos(door.angle)*2.6,z:z-Math.sin(door.angle)*2.6})??{x:x+1,z};
+  return [at.x,groundHeight(at.x,at.z),at.z];
+})();
 
 export const points = {
   landlord: { place: 'street', type: 'npc', name: '집주인 아주머니', at: landlordSpots.home },
+  neighbor: { place:'street',type:'npc',name:'옆방 사람',at:neighborSpot },
   clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
   prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77] },
   yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z] },

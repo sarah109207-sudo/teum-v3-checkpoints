@@ -11,6 +11,8 @@ import { cardHand } from './card-hand.mjs';
 import { roomTray } from './room-tray.mjs';
 import { daysUntil, deadlineLabel, diaryChapter, diaryEnabled, diaryPage, recommendedDiary, visibleDiary } from './diary-state.mjs';
 import { policyDate } from './policy-clock.mjs';
+import { diaryLabel } from './diary-ui.mjs';
+import { housingKind } from './housing-story.mjs';
 
 const apps=[['gaps','틈새','◇'],['work','오늘알바','◫'],['market','이웃장터','⌑'],['news','정책 뉴스','▤'],['chat','단톡방','◎']];
 const label=Object.fromEntries(apps.map(([id,name])=>[id,name]));
@@ -54,7 +56,7 @@ export function depthOverlay(state,panel,ui) {
       const recommended=recommendedDiary(state)?.id;
       const entries=visibleDiary(state).filter(item=>item.main&&item.chapter===diaryChapter(state)).map(entry=>{
         const page=diaryPage(state,entry.id);
-        return row(page.open?entry.quest:'깨진 미래 일기',page.result?'기록 남김':page.open?deadlineLabel(daysUntil(state,entry)):'일기에서 복구하기',
+        return row(page.open?diaryLabel(state,entry):'깨진 미래 일기',page.result?'기록 남김':page.open?deadlineLabel(daysUntil(state,entry)):'일기에서 복구하기',
           page.open?'diary-quest':'diary-list',entry.id,recommended===entry.id);
       }).join('');
       return `${head('내 폰','퀘스트 목록')}<nav class="depth-web-nav">${action('메인','log-tab','main',true)}
@@ -69,7 +71,7 @@ export function depthOverlay(state,panel,ui) {
       if(stageTwo)body+=row('갈라진 미래 기록','종강 전에 기억해야 할 한 장','seek-main','');
       if(depths.route)body+=row('내 진로',careerRoutes[depths.route].name,'route', 'change');
     } else if(tab==='side') {
-      body=(diaryEnabled(state)?['rent','q5']:['rent','q3','q5']).map(task).join('');
+      body=(diaryEnabled(state)?['rent','q5']:['rent','q3','q5']).filter(id=>id!=='rent'||housingKind(state.personal)==='rent').map(task).join('');
       if(diaryEnabled(state))body+=visibleDiary(state).filter(item=>!item.main).map(entry=>{
         const page=diaryPage(state,entry.id);
         return row(page.open?entry.quest:'깨진 자율 일기',page.result?'일기 기록 남김':'미래 일기에서 시작',page.open?'diary-quest':'diary-list',entry.id,false,['future']);
@@ -79,7 +81,7 @@ export function depthOverlay(state,panel,ui) {
         ${row('교통 통합안에 한 표','이응패스와 모두의 카드, 어떻게 생각해?','transport-card','ieung_debate',false,['card'])}
         ${row('어울링 대여소 찾기','일일권이나 이응패스로 자전거를 빌려요.','transport-card','eoulling',false,['card'])}</section>`;
       body+=row('문화패스 소문 확인',hooks.culture,'investigate','culture',false,['card']);
-      body+=row('청년월세 모집 조사',hooks.rentCheck,'investigate','rent',false,['card']);
+      if(housingKind(state.personal)==='rent')body+=row('청년월세 모집 조사',hooks.rentCheck,'investigate','rent',false,['card']);
       if(stageTwo)body+=row('태오의 편의점 알바',hooks.job,'seek-main','',false,['card','future']);
       const at=policyDate(state);
       body+=['national_scholarship',...schoolCardIds(state.personal)].filter(id=>id!=='kus_special'||depths.hidden.includes('shop')).map(id=>{

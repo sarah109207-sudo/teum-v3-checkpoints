@@ -777,3 +777,17 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .seoul-cut-bottom { bottom:-62px; }
 .seoul-cut h2 { font-size:1rem; margin:0; }
 .seoul-cut button { color:#fff4db; background:#344d45; border:1px solid #6f9280; }
+
+#overlays[data-kind=housing-cut] { padding:0; background:transparent; }
+#overlays .panel.housing-cut { height:100%; width:100%; max-height:none; max-width:none; padding:0; border:0; border-radius:0;
+  background:transparent; box-shadow:none; overflow:hidden; }
+#preview:has(#overlays[data-kind=housing-cut]) :is(.heading,.bottom,#map-button,.camera-tools,#markers,#building-labels,#joystick,#look-actions,#run,#fps-readout,.osm-credit) { visibility:hidden; }
+#preview:has(#overlays[data-housing-wake]) :is(.heading,.bottom,#map-button,.camera-tools,#markers,#joystick,#look-actions,.osm-credit) { visibility:hidden; }
+.housing-cut-view .cut-bottom { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.housing-cut-view .cut-bottom button { position:relative; z-index:3; flex:none; }
+.housing-cut-view .cut-bottom p { color:#fff4e4; }
+.housing-cut-view .cut-bottom span { color:#dfc9af; }
+.housing-check-list { display:grid; gap:7px; }
+.housing-check-list button,.housing-check-detail button { min-height:44px; }
+.housing-check-detail { margin-block:10px; }
+.housing-check-detail button { margin:4px 5px 0 0; }

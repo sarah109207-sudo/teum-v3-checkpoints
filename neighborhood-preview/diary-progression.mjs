@@ -1,7 +1,7 @@
 import { cardsFor,completeDiaryQuest } from './chapter.mjs';
 import { wageForGame } from './chapter-two.mjs';
 import { addCard,advanceRoom,depthPatch } from './depth-state.mjs';
-import { awardDiaryBattery,diaryByDeadline,diaryEnabled,diaryEntry,diaryOf,diaryPage,diaryPatch,diaryStage,
+import { awardDiaryBattery,diaryByDeadline,diaryCardIds,diaryEnabled,diaryEntry,diaryOf,diaryPage,diaryPatch,diaryStage,
   expireDiary,prepareDiary,rechargeDiary,rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { recordScholarship } from './story-state.mjs';
@@ -11,7 +11,7 @@ export const sleepThroughDiaryDay=state=>rechargeDiary(expireDiary(advanceRoom(s
 export function collectDiaryCards(state,id) {
   if(diaryStage(state,id)!=='cards')return state;
   const available=cardsFor(state);
-  return addCard(prepareDiary(state,id),...diaryEntry(id).cards.filter(card=>available[card]));
+  return addCard(prepareDiary(state,id),...diaryCardIds(state,diaryEntry(id)).filter(card=>available[card]));
 }
 
 export function finishDiaryQuest(state,id,result='after') {

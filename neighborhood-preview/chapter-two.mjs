@@ -7,6 +7,7 @@ import { points } from './town.mjs';
 import { diaryByDeadline, diaryEnabled, diaryOf, diaryPatch, markDiaryChapter, rewriteDiary } from './diary-state.mjs';
 import { busFare, busWaitMinutes } from './transit-map.mjs';
 import { policyDate,seoulTimestamp } from './policy-clock.mjs';
+import { hasSejongRegistration } from './housing-story.mjs';
 
 export const chapterTwo=narrative;
 const [job,contract,payslip,commute,party]=narrative.quests;
@@ -151,7 +152,7 @@ export function commuteVariant(state,method,road) {
   return road?'walk_road':'walk_hitrun';
 }
 
-const sejongAddress=state=>state.personal.region==='세종'&&state.status.q1==='completed';
+const sejongAddress=hasSejongRegistration;
 const safeHistory=state=>state.mobility.helmet&&validLicense(state.personal.license)&&
   !state.mobility.accidentHistory.some(event=>event.unlicensed||event.helmet===false);
 

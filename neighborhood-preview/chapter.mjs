@@ -15,6 +15,7 @@ import { transitVerdict } from './transit-state.mjs';
 import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
+import { housingKind,newHousingStory } from './housing-story.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
@@ -66,12 +67,14 @@ export const defaultProfile = () => ({ ...base });
 
 export function startChapter({ profile, seed, date }) {
   const personal = normalizeProfile(profile);
-  const sample = { ...base, name:personal.name, age:personal.age,school:personal.school, status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
+  const sample = { ...base, name:personal.name, age:personal.age,school:personal.school,region:personal.region,
+    housing:personal.housing,status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
   const commuting=startsAtStation(personal),place=commuting?'street':housingPlace(personal);
   const depth=newDepth();
   if(personal.housing==='기숙사')Object.assign(depth.room,{wall:'mist',floor:'ash',lamp:'day'});
   return { version:saveVersion, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
+    housingStory:newHousingStory(housingKind(personal)),
     story:newStory(),mobility:newMobility(),depth, messages:[], place, position:commuting?[stationArrival.x,stationArrival.z]:spawnAt(place), meters:0 };
 }
 
@@ -82,12 +85,18 @@ export function readSave(text) {
     // Version one could store the sample age even when the entry was blank.
     const ageProvided=state.personal.ageProvided??(state.personal.age!==base.age);
     const acceptedQuests=state.acceptedQuests??Object.keys(initial).filter(id=>state.status[id]==='accepted');
-    const position=state.mapVersion===mapVersion?state.position:spawnAt(state.place);
+    const legacy=!state.housingStory;
+    const oldStart=legacy&&housingKind(state.personal)!=='rent';
+    const place=oldStart&&(state.place===housingPlace(state.personal)||!state.story?.openingSeen)?'home':state.place;
+    const position=state.mapVersion===mapVersion&&place===state.place?state.position:spawnAt(place);
+    const personal=normalizeProfile({...state.personal,ageProvided,...(legacy&&{housing:'월세'})});
     const rentCheck=newRentCheck();
-    return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,position,
-      personal:normalizeProfile({...state.personal,ageProvided}),status:{...initial,...state.status},acceptedQuests,
+    const brain=deserialize(state.brain);
+    if(legacy)brain.profile={...brain.profile,housing:personal.housing};
+    return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,place,position,personal,
+      housingStory:state.housingStory??newHousingStory('rent'),status:{...initial,...state.status},acceptedQuests,
       rentCheck:{...rentCheck,...state.rentCheck},story:restoreStory(state),mobility:restoreMobility(state.mobility),
-      depth:restoreDepth(state.depth),brain:deserialize(state.brain)};
+      depth:restoreDepth(state.depth),brain};
   } catch {return null;}
 }
 export const writeSave=state=>JSON.stringify({...state,version:saveVersion,brain:serialize(state.brain)});
@@ -109,7 +118,8 @@ export const cleared = state => order.every(id => state.status[id] === 'complete
   !!state.depth?.route&&mainCleared(state);
 export const level = state => 1 + [60, 140, 240].filter(threshold => state.exp >= threshold).length;
 export const futureOf = state => cleared(state) ? predict({...state.brain,config:{...state.brain.config,forecastMonths:36}}) : null;
-export const rentQuestAvailable = state => ['accepted','completed'].includes(state.status.q1) && state.status.rent !== 'completed';
+export const rentQuestAvailable = state => housingKind(state.personal)==='rent'&&
+  ['accepted','completed'].includes(state.status.q1) && state.status.rent !== 'completed';
 
 export function nextRentQuestion(state) {
   const { answers } = state.rentCheck;

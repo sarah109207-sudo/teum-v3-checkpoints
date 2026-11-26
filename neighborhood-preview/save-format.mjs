@@ -1,4 +1,6 @@
-export const saveVersion=2;
+import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs';
+
+export const saveVersion=3;
 const backupPrefix='TEUM:';
 const maximumSaveLength=2_000_000;
 const chapterTwoPhases=new Set(['opening','job','contract-rumor','contract','contract-friend','payslip','evidence',
@@ -19,7 +21,12 @@ function validShape(state) {
     region:value=>typeof value==='string',housing:value=>typeof value==='string'}))return false;
   if(!validOptional(state,{cards:strings,titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
     messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
-    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record}))return false;
+    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record,housingStory:record}))return false;
+  const housing=state.housingStory;
+  if(housing&&(!housingKinds.includes(housing.origin)||!housingIntroSteps.includes(housing.intro)||
+    !strings(housing.checks)||!housing.checks.every(value=>(housingTasks[housing.origin]??[]).includes(value))||
+    ![null,'stay','rent'].includes(housing.commuteMove)||![null,'taxi','friend'].includes(housing.late)||
+    ![null,'friend','home'].includes(housing.storage)||typeof housing.firstDone!=='boolean'||typeof housing.leasePending!=='boolean'))return false;
   if(!validOptional(state.story,{updates:records}))return false;
   if(!validOptional(state.rentCheck,{answers:record}))return false;
   if(!validOptional(state.mobility,{parked:record,transit:record,accidentHistory:records,
@@ -55,7 +62,7 @@ export function parseSaveDocument(text) {
     let state=raw;
     if(raw.version===1) {
       state={...raw,version:saveVersion,brain:record(raw.brain)?JSON.stringify(raw.brain):raw.brain};
-    }
+    } else if(raw.version===2)state={...raw,version:saveVersion};
     if(state.version!==saveVersion||typeof state.brain!=='string'||!validShape(state))return null;
     return state;
   } catch {return null;}

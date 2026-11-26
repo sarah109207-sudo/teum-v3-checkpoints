@@ -1,6 +1,7 @@
 import { depthOf, depthPatch } from './depth-state.mjs';
 import { bicycleStations, busFare, busItinerary, busStops, busWaitMinutes, closestTransit, transportCards } from './transit-map.mjs';
 import { seoulTimestamp } from './policy-clock.mjs';
+import { hasSejongRegistration } from './housing-story.mjs';
 
 export const travelCost={walk:4,bike:2,bus:1};
 export const longGuidanceDistance=300;
@@ -31,7 +32,7 @@ export function guidanceDistance(origin,target,plan) {
 export function transitVerdict(state,id,now) {
   if(id==='ieung_debate')return {outcome:'확인 필요',line:'시의회 심의 결과를 확인해요.'};
   if(id==='eoulling')return {outcome:'맞음',line:'일일권이나 정기권으로 이용할 수 있어요.'};
-  const resident=state.status.q1==='completed'&&state.personal.region==='세종';
+  const resident=hasSejongRegistration(state);
   const ended=ieungEnded(now);
   return {outcome:resident&&!ended?'맞음':'지금은 아님',ended,
     line:resident?(ended?'새 이응패스를 신청하기 전에 시의회 결과를 확인해요.':'전입신고를 마쳐 세종 주소 조건이 맞아요.'):'세종 주소가 아니라 못 써요'};

@@ -2,7 +2,7 @@ import { predict } from '../simulation/forecast.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { futurePanel, lockFace, metersPanel } from './story-ui.mjs';
 import { futureStory, story, threeYearsLater } from './story-state.mjs';
-import { cluesNeeded, daysUntil, deadlineLabel, diaryChapter, diaryChapterSettled, diaryDate, diaryDeadline, diaryEntry, diaryFragment, diaryOf,
+import { cluesNeeded, daysUntil, deadlineLabel, diaryBefore, diaryCardIds, diaryChapter, diaryChapterSettled, diaryDate, diaryDeadline, diaryEntry, diaryFragment, diaryOf,
   diaryPage, diarySearch, diaryStage, diaryText, diaryWithoutCharge, visibleDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { careerRoutes, depthOf } from './depth-state.mjs';
@@ -11,6 +11,10 @@ import { lensScenes } from './diary-lens.mjs';
 import { busFare } from './transit-map.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { available, currentLesson } from './tutorial.mjs';
+import { firstHousingDiary, firstHousingQuest } from './housing-story.mjs';
+import { firstHousingTitle } from './housing-ui.mjs';
+
+export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
 const apps={
   diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
@@ -35,7 +39,7 @@ export function depletedBattery(state,except,button) {
   if(diaryOf(state).charge!==0)return '';
   const quest=diaryWithoutCharge(state,except);
   let suggestion=button('내 방에서 하루 마치기','diary-home-guide');
-  if(quest)suggestion=button(quest.quest,'diary-quest',quest.id);
+  if(quest)suggestion=button(diaryLabel(state,quest),'diary-quest',quest.id);
   else if(available(state,'side')&&rentQuestAvailable(state))suggestion=button('월세 지원 알아보기','depth-side','rent');
   else if(!state.mobility.helmet&&!state.mobility.ride)suggestion=button('헬멧을 챙기는 습관','diary-helmet-guide');
   else if(diaryChapterSettled(state))suggestion=button('일기 마지막 페이지','diary-last-page');
@@ -64,7 +68,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         const page=diaryPage(state,row.id),open=!!page.open||panel.practicePreview===row.id, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
-          ${open?`<h3>${esc(row.quest)}</h3>`:''}
+          ${open?`<h3>${esc(diaryLabel(state,row))}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true"><span>복구 전</span> ${esc(row.locked_preview)}</p>`:''}
           ${open&&row.id==='d1_yuri_deposit'&&!page.result?`<div class="c2-quote">${portraitSlot('yuri')}<p class="spine-page-copy">${esc(diaryText(state,row))}</p></div>`:
             `<p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>`}
@@ -81,11 +85,12 @@ export function diaryPhone(state,panel,{esc,button}) {
       content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
         <div class="spine-app-list">${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
           <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
-          <b>${esc(row.quest)}</b>${row.id==='d2_loan'?'<small>현실 1차 접수 마감 · 2027.01.07 18:00</small>':''}</div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
+          <b>${esc(diaryLabel(state,row))}</b>${row.id==='d2_loan'?'<small>현실 1차 접수 마감 · 2027.01.07 18:00</small>':''}</div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
       break;
     }
     case 'search': {
-      const list=diarySearch.map((row,index)=>({row,index})).filter(({row})=>diaryPage(state,row.unlock_with).open);
+      const list=diarySearch.map((row,index)=>({row,index})).filter(({row})=>diaryPage(state,row.unlock_with).open&&
+        (row.unlock_with!==firstHousingDiary||diaryCardIds(state,diaryEntry(firstHousingDiary)).includes(row.hint_card)));
       const selected=diarySearch[panel.searchIndex];
       const fallback=selected?.hint_card==='scam_job'?'알바 사기 주의':'내 학교 교내장학금 공지';
       const hint=selected&&(cardsFor(state)[selected.hint_card]?.t??selected.hint??fallback);
@@ -122,7 +127,7 @@ export function diaryPhone(state,panel,{esc,button}) {
 export function diaryRewriteView(state,id,{esc,head,button,footer}) {
   const row=diaryEntry(id),text=diaryText(state,row);
   return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
-    <small>${esc(row.quest)}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(row.before)}</p>
+    <small>${esc(diaryLabel(state,row))}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(diaryBefore(state,row))}</p>
     <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>
     ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}
     ${footer(button('새 기록 보기','diary-rewrite-next','',true))}`;
@@ -136,6 +141,11 @@ export function diaryJourney(state,panel,{head,footer,esc,button}) {
   const dday=daysUntil(state,row);
   const label=dday===null?'기한 없음':deadlineLabel(dday);
   const back=button('일기로 돌아가기','future-tab','diary');
+  if(row.id===firstHousingDiary&&state.housingStory?.origin!=='rent'&&state.housingStory) {
+    return `${head('메인 · 미래 일기',diaryLabel(state,row))}
+      <p class="spine-app-list">${esc(diaryText(state,row))}</p>
+      ${footer(firstHousingQuest(state)?button('첫 퀘스트 열기','housing-open','',true):'',back)}`;
+  }
   const answer=(text,value,primary=false)=>button(text,'diary-answer',value,primary);
   if(panel.kind==='diary-choice') {
     let controls;

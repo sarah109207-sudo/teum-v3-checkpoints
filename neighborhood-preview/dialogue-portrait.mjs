@@ -3,7 +3,7 @@ import assets from 'teum-character-assets';
 import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
 
-const castAliases={clerk:'sheet-m3',boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6'};
+const castAliases={clerk:'sheet-m3',boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6',neighbor:'youngMan'};
 const speakerNames=Object.freeze({
   '집주인 아주머니':'landlord','민원 주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','모퉁이 편의점':'boss',

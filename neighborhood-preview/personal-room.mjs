@@ -88,7 +88,7 @@ function furniture(scene,{id,cell,rotation}) {
   return rig;
 }
 
-export function personalRoom(sceneState,poster) {
+export function personalRoom(sceneState,poster,{dorm=false}={}) {
   const scene=new T.Scene();scene.background=new T.Color('#cbbfad');
   const wall=clay(color('wall',sceneState.wall)),floor=floorMaterial(sceneState.floor);
   const lamp=new T.PointLight(color('lamp',sceneState.lamp),14,12,1.3);lamp.position.set(.64,2.45,.89);
@@ -114,6 +114,14 @@ export function personalRoom(sceneState,poster) {
   block(bed,cream,[1.04,.21,1.65],[0,.38,.16],.066);
   block(bed,green,[1.05,.097,1.16],[0,.50,.37],.037);
   block(bed,cream,[.76,.14,.34],[0,.52,-.47],.062);
+  if(dorm) {
+    const second=group(scene,1.45,0,.70);
+    block(second,wood,[.99,.22,1.49],[0,.17,0],.043);
+    block(second,cream,[.92,.20,1.42],[0,.36,0],.060);
+    block(second,lilac,[.92,.091,.98],[0,.48,.20],.04);
+    block(second,cream,[.68,.14,.33],[0,.48,-.48],.055);
+    block(scene,wood,[.30,.25,.34],[-.66,.16,1.12],.036);
+  }
   const desk=group(scene,1.34,0,-1.36);
   block(desk,wood,[1.23,.092,.65],[0,.83,0],.033);
   for(const x of [-.53,.53])block(desk,wood,[.11,.83,.59],[x,.41,0],.023);

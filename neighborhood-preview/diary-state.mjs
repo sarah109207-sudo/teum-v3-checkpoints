@@ -3,6 +3,7 @@ import seoul from './teum-future-diary-ch3.json' with {type:'json'};
 import seoulScenes from './chapter-three-scenes.json' with {type:'json'};
 import { depthOf, depthPatch } from './depth-state.mjs';
 import { diaryScenes, extraDiary, extraSearch } from './diary-stories.mjs';
+import { firstHousingDiary, housingKind } from './housing-story.mjs';
 
 export const diarySource=source;
 export const diaryEntries=[...source.diary,...extraDiary,...seoul.diary].sort((a,b)=>a.chapter-b.chapter||diaryNumber(a.id)-diaryNumber(b.id));
@@ -25,6 +26,16 @@ export function diaryOf(state) {
 }
 export const diaryPatch=(state,patch)=>depthPatch(state,{diary:{...diaryOf(state),...patch}});
 export const diaryPage=(state,id)=>diaryOf(state).rows[id]??{};
+export function diaryBefore(state,row) {
+  const prefix=row.before_by_home?.[state.housingStory?.origin??housingKind(state.personal)];
+  return prefix?prefix+' '+row.before.slice(row.before.indexOf('. ')+2):row.before;
+}
+export function diaryCardIds(state,row) {
+  if(row.id!==firstHousingDiary)return row.cards;
+  if(state.housingStory?.origin==='dorm')return [];
+  if(state.housingStory?.origin==='commute')return ['kpass','ieung_pass'];
+  return row.cards;
+}
 export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
 export const diaryEnabled=state=>!!depthOf(state).diary?.enabled;
 export function activateDiary(state) {
@@ -184,7 +195,7 @@ export function diaryText(state,row) {
   if(result==='covered')return row.after_hurt_but_covered??row.before;
   if(result==='partial')return row.partial??'조금은 바뀌었다. 다음엔 한 번 더 챙겨 보자.';
   if(result==='after')return row.after_by_route?.[routeNames[route]??'아직 모름']??row.after??row.before;
-  return row.before;
+  return diaryBefore(state,row);
 }
 
 export function rewriteDiary(state,id,result='after',extra={}) {

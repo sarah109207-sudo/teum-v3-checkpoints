@@ -5,6 +5,7 @@ import { depthOf,depthPatch } from './depth-state.mjs';
 import { activateDiary,daysUntil,diaryOf,diaryPage,diaryStage,diaryEntries,markDiaryChapter,rechargeDiary,
   restoreDiaryPage,rewriteDiary } from './diary-state.mjs';
 import { sleepThroughDiaryDay } from './diary-progression.mjs';
+import { rentResidence } from './housing-story.mjs';
 
 export { scenes,travel };
 export const seoulDiaries=diarySource.diary;
@@ -108,7 +109,8 @@ export function seoulResolve(state,id,choice) {
     return rewriteDiary(state,id,result);
   }
   if(id===budgetId&&c.budgetChecked&&['stay','move'].includes(choice)) {
-    return rewriteDiary(seoulPatch(state,{registered:choice==='move',budget:choice}),id,choice==='move'?'after':'partial');
+    const next=choice==='move'?rentResidence(state,'서울'):state;
+    return rewriteDiary(seoulPatch(next,{registered:choice==='move',budget:choice}),id,choice==='move'?'after':'partial');
   }
   if(id===savingsId&&['save','later'].includes(choice)) {
     const saved=choice==='save'?Math.min(30000,Math.max(0,state.brain.money.balance)):0;

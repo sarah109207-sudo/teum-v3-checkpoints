@@ -25,6 +25,7 @@ import { depletedBattery, diaryEndView, diaryJourney, diaryPhone, diaryRewriteVi
 import { diaryEnabled, diaryOf } from './diary-state.mjs';
 import { lensOverlay, lensScene } from './diary-lens.mjs';
 import { chapterThreeOverlay } from './chapter-three-ui.mjs';
+import { housingOverlay } from './housing-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -60,9 +61,9 @@ export function dialogueLines(source, personal) {
   });
 }
 
-export function dialogueCard(speaker,name,line,buttons) {
+export function dialogueCard(speaker,name,line,buttons,close=true) {
   return `<div class="dialogue-layout">${portraitSlot(speaker)}
-    <div class="dialogue-copy">${head('대화',name)}<p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
+    <div class="dialogue-copy">${head('대화',name,close)}<p class="dialogue-line">${esc(line)}</p>${footer(...buttons)}</div></div>`;
 }
 
 function financeField(key, amount) {
@@ -302,6 +303,7 @@ function mobilityPanel(state,panel) {
 }
 
 export function overlayContent(state, panel, map) {
+  if(panel.kind.startsWith('housing-'))return housingOverlay(state,panel,{esc,head,button,footer});
   if(panel.kind.startsWith('c3-'))return chapterThreeOverlay(state,panel,{esc,head,button,footer});
   if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
   if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
@@ -359,7 +361,6 @@ export function overlayContent(state, panel, map) {
       image:panel.image,
     });
   }
-  if (kind==='commute') return openingCut(-1,{title:'조치원역 · 본가 통학'});
   if (kind==='charger') return chargerView();
   if (kind==='glitch') return glitchView(state,panel.event);
   if (kind==='blackout') return '<h2 id="panel-title" class="sr-only">잠시 후</h2>';
@@ -409,8 +410,9 @@ export function overlayContent(state, panel, map) {
     const [speaker,line] = panel.lines[panel.index];
     const name = speaker === 'me' ? state.personal.name : npcName(speaker);
     const picks = panel.index === panel.lines.length-1 && panel.choices;
-    return dialogueCard(speaker,name,line,picks ? picks.map(([text],i)=>button(text,'choice',i,i===0))
-      : [button(panel.index === panel.lines.length-1?'계속':'다음','next-line','',true)]);
+    const controls=picks?picks.map(([text],i)=>button(text,'choice',i,i===0)):
+      [button(panel.index===panel.lines.length-1?'계속':'다음','next-line','',true)];
+    return dialogueCard(speaker,name,line,controls,!(panel.entry==='housing-roommate'&&panel.mandatory));
   }
   if (kind === 'key') return `<div class="key-spark" aria-hidden="true"><svg viewBox="0 0 96 74" width="96" height="74" fill="none"><path d="M30 43a14 14 0 1 1 12 7l-9 9-7-1-1 6-11 1 1-11 16-14" fill="#e3a365" stroke="#814e39" stroke-width="2.5" stroke-linejoin="round"/><circle cx="45" cy="35" r="5" fill="#ffe9bc" stroke="#814e39" stroke-width="2"/><path d="M68 12v13m-6-6h12M75 40v9m-4.5-4.5h9M21 15v9m-4.5-4.5h9M55 56l4 4" stroke="#ac693f" stroke-width="2.5" stroke-linecap="round"/></svg></div>${head('퀘스트 완료','현실 열쇠 발견',false)}<p>${esc(cards[panel.id].t)}</p>${ageVerdict(state,panel.id)?.outcome==='지금은 아님' ? `<p>${esc(quests.q3.bonus)}</p>` : ''}${footer(button('카드 보기','reveal',panel.id,true))}`;
   if (kind === 'level') return `${head('레벨 업',`생활 Lv ${level(state)}`,false)}<p>동네에 아는 곳이 늘었다.</p>${footer(button('계속','after-level','',true))}`;

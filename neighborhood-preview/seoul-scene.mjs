@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { block,clay,group,object,oval } from './model.mjs';
+import { block,clay,object,oval } from './model.mjs';
+import { travelWindow } from './travel-window.mjs';
 import { createPlayerVisual } from './player-model.mjs';
 import { createProjectedCast } from './projected-cast.mjs';
 import { seoulGrid } from './seoul-grid.mjs';
@@ -191,9 +192,9 @@ function stationDetails(scene,grid) {
 
 const movableKeys=new Set(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d']);
 export function seoulGraphics(profile,mode) {
-  const world=new Map(),clips=new Map(),keys=new Set();
+  const world=new Map(),keys=new Set();
   const camera=new T.PerspectiveCamera(44,1,.05,180);
-  const clipCamera=new T.PerspectiveCamera(44,1,.035,85);
+  const clip=travelWindow(profile.playerOutfit);
   const ray=new T.Raycaster(),ground=new T.Plane(new T.Vector3(0,1,0),0),clickGround=new T.Vector3();
   let current,way=[],destination=null,following=false,last=0;
   const to=new T.Vector3(),eye=new T.Vector3(),shift=new T.Vector3(9.2,12.4,15.6);
@@ -292,41 +293,6 @@ export function seoulGraphics(profile,mode) {
       if(press)keys.add(key);else keys.delete(key);return true;
     },
     stop(){keys.clear();last=0;},
-    clip(renderer,aspect,kind,t,started,reduced) {
-      if(!clips.has(kind))clips.set(kind,travelScene(kind,profile.playerOutfit));
-      const {scene,landscape}=clips.get(kind);
-      const seconds=reduced?0:Math.max(0,(t-started)*.001);
-      for(const item of landscape)item.position.x=((item.userData.x+seconds*item.userData.speed+55)%110+110)%110-55;
-      clipCamera.position.set(.34,1.50,2.30);clipCamera.lookAt(0,1.37,-1.45);
-      clipCamera.fov=aspect<.6?47:43;clipCamera.aspect=aspect;clipCamera.updateProjectionMatrix();
-      renderer.render(scene,clipCamera);
-    },
+    clip,
   };
-}
-
-function travelScene(kind,outfit) {
-  const scene=new T.Scene();scene.background=new T.Color(kind==='subway'?'#3b5359':'#b8d8d2');lighting(scene);
-  const bus=kind==='bus'||kind==='transfer',subway=kind==='subway';
-  const seat=clay(subway?'#668e84':bus?'#b28e72':'#598682');
-  const wall=clay('#ead9be'),rubber=clay('#586666'),sill=clay('#c1aa91');
-  for(const x of [-2.61,2.61])block(scene,wall,[3.0,3.1,.27],[x,1.56,-1.5],.08);
-  block(scene,wall,[3.0,1.0,.30],[0,.55,-1.5],.08);
-  block(scene,wall,[3.0,1.12,.30],[0,2.65,-1.5],.08);
-  for(const x of [-1.09,1.09])block(scene,rubber,[.13,1.13,.19],[x,1.60,-1.34],.05);
-  for(const y of [1.055,2.13])block(scene,rubber,[2.28,.11,.19],[0,y,-1.34],.04);
-  block(scene,sill,[3.1,.09,.38],[0,.99,-1.30],.035);
-  block(scene,seat,[.64,.94,.20],[-.50,.47,.74],.12);
-  block(scene,seat,[.52,.30,.25],[-.50,1.01,.75],.085);
-  block(scene,clay(outfit==='windbreaker'?'#697f8c':'#af946f'),[.30,.38,.18],[.53,.31,.87],.07);
-  block(scene,clay(subway?'#6b8179':'#91a17b'),[132,.6,40],[0,.05,-8.3],.035);
-  const landscape=[];
-  for(let i=0;i<34;i++) {
-    const x=i*3.42-54,z=-10-(i%4)*4,high=.54+((i*37)%14)*.29;
-    const item=group(scene,x,0,z);
-    item.userData={x,speed:subway?9:i%2?5.3:7.2};landscape.push(item);
-    block(item,clay(subway?(i%2?'#79998d':'#546c69'):paint[i%paint.length]),[1.2+(i%4)*.22,high,1.5],[0,high*.5,0],.11);
-    if(!subway)oval(item,clay('#8fa47a'),[.47,.79,.46],[-.8,.61,1.1]);
-    else block(item,clay('#bfe5d4',{emissive:'#5f968b',emissiveIntensity:.45}),[.13,.84,.08],[0,1.3,.79],.025);
-  }
-  return {scene,landscape};
 }
