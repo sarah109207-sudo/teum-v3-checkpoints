@@ -115,6 +115,19 @@ export function drawShell(buffer,b) {
   }
   polygon(buffer,inner,b.height,b.roof);
 }
+
+export function drawWallSection(buffer,b) {
+  const rim=.13;
+  for(const [i,face] of b.faces.entries()) {
+    if(face.len<.015)continue;
+    const inner=face.project(0,0,-rim);
+    quad(buffer,face.project(0,0,0),face.project(face.len,0,0),
+      face.project(face.len,0,-rim),inner,b.trim);
+    const previous=b.faces.at(i-1),corner=face.project(0,0,0);
+    quad(buffer,corner,previous.project(previous.len,0,-rim),
+      [corner[0]-rim*(previous.nx+face.nx),0,corner[2]-rim*(previous.nz+face.nz)],inner,b.trim);
+  }
+}
 const plate=(buffer,face,x,y,w,h,offset,tone)=>quad(buffer,face.project(x-w/2,y-h/2,offset),face.project(x+w/2,y-h/2,offset),
   face.project(x+w/2,y+h/2,offset),face.project(x-w/2,y+h/2,offset),tone);
 function windowRows(buffer,b,face,detailed) {

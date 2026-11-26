@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { crossingGates, crossings, crossingsAt, occupiedCrossings, yieldDistance } from './crossings.mjs';
+import { area, clipToRoad, crossingMarkings } from './crossing-markings.mjs';
+import osmCrossingNodes from './osm-data/crossing-nodes.json' with {type:'json'};
 import { centerlines } from './street-markings.mjs';
 import { initializeWalker, moveWalkers, personGap, routeMeasure } from './street-motion.mjs';
 import { streetAt } from './street-access.mjs';
@@ -50,6 +52,37 @@ test('yielding follows the vehicle lane and leaves an adjacent stripe clear',()=
 test('road center lines leave the painted crossing clear',()=>{
   assert(centerlines.length>50);
   assert(centerlines.every(({line,grade})=>line.length>=3&&line.every(p=>crossingsAt(...p,grade).length===0)));
+});
+
+test('paint is unique per OSM node, stays in road bounds, and gives pedestrians crossing priority',()=>{
+  const nodes=new Map(osmCrossingNodes.map(entry=>[entry[0],entry]));
+  const painted=new Set();
+  for(const marking of crossingMarkings) {
+    for(const id of marking.ids) {
+      assert(nodes.has(id)&&!painted.has(id),id);
+      painted.add(id);
+    }
+    const [,,grade,,tangent]=nodes.get(marking.ids[0]);
+    assert.equal(marking.grade,grade);
+    assert(Math.abs(tangent[0]*marking.along[0]+tangent[1]*marking.along[1])>.9999);
+    for(const stripe of marking.polygons) {
+      const square=area(stripe);
+      assert(marking.roads.some(road=>Math.abs(area(clipToRoad(stripe,road))-square)<1e-7));
+      const centroid=[0,1].map(i=>stripe.reduce((sum,p)=>sum+p[i],0)/stripe.length);
+      assert(crossingsAt(...centroid,grade).length>0);
+    }
+  }
+  assert(crossingMarkings.some(marking=>marking.ids.length>1));
+});
+
+test('neighboring painted crossings do not overlap in the compressed map',()=>{
+  for(const [i,a] of crossingMarkings.entries())for(let j=0;j<i;j++) {
+    const b=crossingMarkings[j];
+    if(a.grade!==b.grade||Math.hypot(a.center[0]-b.center[0],a.center[1]-b.center[1])>=5)continue;
+    for(const first of a.polygons)for(const second of b.polygons) {
+      assert(area(clipToRoad(first,second))<.008);
+    }
+  }
 });
 
 test('pedestrians keep their spacing when walking toward each other',()=>{

@@ -317,6 +317,61 @@ def emit(source, output):
                (t.get('highway') == 'traffic_signals' or t.get('crossing') == 'traffic_signals'
                 or t.get('crossing:signals') == 'yes')]
     output.with_name('signals.json').write_text(json.dumps(signals,separators=(',',':'))+'\n',encoding='utf8')
+    output.with_name('crossing-nodes.json').write_text(
+        json.dumps(painted_crossing_nodes(nodes, ways),separators=(',',':'))+'\n',encoding='utf8')
+
+
+def painted_crossing_nodes(nodes, ways):
+    """Associate marked OSM points with the motor-way segments that touch them."""
+    markers = {}
+    for ref, (p, attrs) in nodes.items():
+        marking = attrs.get('crossing:markings')
+        crossing = (attrs.get('crossing') or '').split(';')
+        if attrs.get('highway') == 'crossing' and inside(p) and marking != 'no' and (
+                marking not in (None, '') or any(key in crossing for key in ('marked', 'zebra'))):
+            markers[ref] = p
+
+    motor, foot = defaultdict(list), defaultdict(list)
+    for refs, attrs in ways.values():
+        width, kind = width_and_type(attrs)
+        if not width or not any(ref in markers for ref in refs):
+            continue
+        travel = street_tags(kind, attrs)
+        road = travel['surface']=='road'
+        if not road and not (travel['surface']=='crossing' and travel['walk']):
+            continue
+        grade = -1 if attrs.get('tunnel') in ('yes', 'building_passage') else 1 if attrs.get('bridge') not in (None, 'no') else 0
+        for i, ref in enumerate(refs):
+            if ref not in markers:
+                continue
+            p = markers[ref]
+            adjacent = [nodes[refs[j]][0] for j in (i-1, i+1)
+                        if 0 <= j < len(refs) and refs[j] in nodes and distance(p, nodes[refs[j]][0]) > .015]
+            if not adjacent:
+                continue
+            a, b = (adjacent[0], adjacent[-1]) if len(adjacent)>1 else (p, adjacent[0])
+            span = distance(a, b)
+            if span < .015:
+                continue
+            tangent = [(b[k]-a[k])/span for k in range(2)]
+            (motor if road else foot)[ref].append((grade, width, tangent, adjacent))
+
+    result = []
+    for ref, p in markers.items():
+        options = motor[ref]
+        if not options:
+            continue
+        def rank(candidate):
+            grade, width, tangent, adjacent = candidate
+            guides = [axis for level, _, axis, _ in foot[ref] if grade==level]
+            alignment = [abs(sum(u*v for u,v in zip(tangent,axis))) for axis in guides]
+            return (min(alignment, default=.60), abs(grade), -len(adjacent), -width)
+        grade, width, tangent, _ = min(options, key=rank)
+        segments = {(tuple(end), w) for level, w, axis, adjacent in options
+                    if level==grade and abs(sum(u*v for u,v in zip(axis,tangent))) >= .90 for end in adjacent}
+        result.append([ref, p, grade, width, [round(value, 6) for value in tangent],
+                       [[end, w] for end, w in sorted(segments)]])
+    return result
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)

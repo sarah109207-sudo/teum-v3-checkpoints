@@ -4,7 +4,8 @@ import { box, ellipsoid, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
 import { onStreetNetwork, rightLane } from './street-access.mjs';
 import { registerFlowerbed } from './terrain.mjs';
-import { crossings, crossingGates, yieldDistance } from './crossings.mjs';
+import { crossingGates, yieldDistance } from './crossings.mjs';
+import { crossingMarkings } from './crossing-markings.mjs';
 import { followRoute, routeMeasure, trafficContact } from './street-motion.mjs';
 
 const bigKinds=new Set(['primary','secondary','tertiary']);
@@ -117,20 +118,10 @@ export function decorAlongRoads(tileAt,clear) {
       }
     }
   }
-  for (const {marked,grade,a,b,axis,normal,halfWidth,length,center,corners} of crossings) {
-    if (!marked||grade!==0) continue;
+  for (const {grade,center,polygons} of crossingMarkings) {
     const buffer=tileAt(center).ground;
-    polygon(buffer,corners,.083,'#999188');
-    const stripes=Math.max(2,Math.round(length/.38));
-    for(let i=0;i<stripes;i++) {
-      const t=(i+.5)*length/stripes,width=length/stripes*.57;
-      const x=a[0]+axis[0]*t,z=a[1]+axis[1]*t,edge=halfWidth*.91;
-      ribbon(buffer,[x-normal[0]*edge,z-normal[1]*edge],[x+normal[0]*edge,z+normal[1]*edge],width,.088,.088,'#f8eedc',0);
-    }
-    for(const side of [-1,1]) {
-      const x=normal[0]*halfWidth*.91*side,z=normal[1]*halfWidth*.91*side;
-      ribbon(buffer,[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],.022,.087,.087,'#eee2cb',0);
-    }
+    const y=grade>0?.139:.087;
+    for(const stripe of polygons)polygon(buffer,stripe,y,'#f8eedc');
   }
   for(const id of ['campus','station','hall']) {
     const place=byPlace[id];

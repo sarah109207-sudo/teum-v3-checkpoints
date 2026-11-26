@@ -3,7 +3,7 @@ import { block, clay, group, oval } from './model.mjs';
 import { osm, distance, walkPoint } from './osm-navigation.mjs';
 import { byPlace, places, campusBuildings, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
 import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
-import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell } from './clay-buildings.mjs';
+import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell, drawWallSection } from './clay-buildings.mjs';
 import { campusFurniture, decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
 import { streetLayout } from './street-layout.mjs';
 import { centerlines } from './street-markings.mjs';
@@ -146,9 +146,10 @@ export function osmStreetScene() {
   const land=new T.Mesh(new T.PlaneGeometry(1100,1100),materials.land);
   land.rotation.x=-Math.PI/2;land.position.y=-.047;land.receiveShadow=true;scene.add(land);
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-  const fade=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.23,depthWrite:false});
-  fade.forceSinglePass=true;
-  const exteriorMaterials=[mat,fade,new T.MeshLambertMaterial({visible:false})];
+  const cutPlane=new T.Plane(new T.Vector3(0,-1,0),0);
+  const cut=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,clippingPlanes:[cutPlane],clipShadows:true});
+  const hidden=new T.MeshLambertMaterial({visible:false});
+  const exteriorMaterials=[mat,cut,hidden],sectionMaterials=[mat,hidden];
   const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
@@ -314,7 +315,7 @@ export function osmStreetScene() {
   crossingModel(scene);
   const moveTraffic=traffic(scene);
 
-  function baked(tile,drawer,cast=false) {
+  function baked(tile,drawer,cast=false,materials=exteriorMaterials) {
     const buffer=makeBatch(),ranges=[];
     for(const building of tile.buildings) {
       const first=buffer.xyz.length/3,result=drawer(buffer,building),count=buffer.xyz.length/3-first;
@@ -327,40 +328,50 @@ export function osmStreetScene() {
       }
     }
     if(!ranges.length)return null;
-    const mesh=makeMesh(buffer,exteriorMaterials,cast);
+    const mesh=makeMesh(buffer,materials,cast);
     tile.mesh.add(mesh);
-    return {mesh,ranges,cast};
+    return {mesh,ranges};
   }
 
-  function applyFade(tile,obscured) {
-    const hidden=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
-    const key=hidden.length ? (busView?'bus:':'')+hidden.join('-') : '';
-    if(key===tile.fadeKey&&!tile.needsGroups)return;
-    tile.fadeKey=key;tile.needsGroups=false;
-    for(const layer of [tile.shell,tile.windows,tile.features]) {
-      if(!layer)continue;
-      const geometry=layer.mesh.geometry;
-      geometry.clearGroups();
-      let start=0,count=0,materialIndex=0;
-      for(const range of layer.ranges) {
-        const next=obscured.has(range.id)?busView?2:1:0;
-        if(count&&next!==materialIndex) {
-          geometry.addGroup(start,count,materialIndex);
-          start=range.first;count=0;
-        }
-        materialIndex=next;count+=range.count;
+  function setBuildingGroups(layer,selectMaterial) {
+    if(!layer)return;
+    const {geometry}=layer.mesh;
+    geometry.clearGroups();
+    let start=0,count=0,materialIndex=0;
+    for(const range of layer.ranges) {
+      const next=selectMaterial(range.id);
+      if(count&&next!==materialIndex) {
+        geometry.addGroup(start,count,materialIndex);
+        start=range.first;count=0;
       }
-      if(count)geometry.addGroup(start,count,materialIndex);
-      layer.mesh.castShadow=layer.cast&&!key;
+      materialIndex=next;count+=range.count;
     }
+    if(count)geometry.addGroup(start,count,materialIndex);
+  }
+
+  function applyOcclusion(tile,obscured) {
+    const ids=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
+    const section=ids.length>0&&!busView;
+    if(section) {
+      tile.section??=baked(tile,drawWallSection,false,sectionMaterials);
+      tile.section.mesh.position.y=cutPlane.constant-.001;
+    }
+    if(tile.section)tile.section.mesh.visible=section;
+    const key=ids.length?(busView?'bus:':'cut:')+ids.join('/'):'';
+    if(key===tile.occlusionKey&&!tile.needsGroups)return;
+    tile.occlusionKey=key;tile.needsGroups=false;
+    const materialFor=id=>obscured.has(id)?busView?2:1:0;
+    for(const layer of [tile.shell,tile.windows,tile.features])setBuildingGroups(layer,materialFor);
+    if(section)setBuildingGroups(tile.section,id=>obscured.has(id)?0:1);
     for(const [id,sign] of tile.signs)sign.visible=!obscured.has(id);
   }
 
   let obscured=new Set(),lastCheck=-Infinity,drawn=0,detailedCount=0,busView=false;
-  scene.userData.occlusion=(camera,position,view,time)=>{
+  scene.userData.occlusion=(camera,position,view,time,avatarHeight)=>{
     if(time-lastCheck<55)return;
     lastCheck=time;
     busView=view==='bus';
+    cutPlane.constant=position.y+avatarHeight;
     const eye=camera.position,dx=eye.x-position.x,dz=eye.z-position.z,span=Math.hypot(dx,dz)||1;
     const protectedPoints=view==='lens'?[]:[{x:position.x,y:position.y+.83,z:position.z}];
     if(view==='overhead'||busView)for(const offset of [-2.2,0,2.2]) {
@@ -369,11 +380,12 @@ export function osmStreetScene() {
     const next=new Set();
     for(const tile of tiles.values()) {
       if(!tile.mesh?.visible||distance([tile.x,tile.z],[position.x,position.z])>31)continue;
-      for(const b of tile.buildings)if(protectedPoints.some(p=>blocksView(b,eye,p)))next.add(b.id);
+      for(const b of tile.buildings)if((busView||b.height>cutPlane.constant+.03)
+        &&protectedPoints.some(p=>blocksView(b,eye,p)))next.add(b.id);
     }
     if(next.size!==obscured.size||[...next].some(id=>!obscured.has(id)))obscured=next;
-    for(const tile of tiles.values())if(tile.mesh?.visible)applyFade(tile,obscured);
-    return {faded:obscured.size,drawn,detailed:detailedCount};
+    for(const tile of tiles.values())if(tile.mesh?.visible)applyOcclusion(tile,obscured);
+    return {occluded:obscured.size,cut:busView?0:obscured.size,cutHeight:cutPlane.constant,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
   scene.userData.update=(x,z,radius,delta,occupied,pedestrian,rider)=>{
@@ -393,7 +405,7 @@ export function osmStreetScene() {
           tile.detailGroup=group(tile.mesh);
           tile.shell=baked(tile,drawShell,true);
           tile.windows=baked(tile,drawFarWindows);
-          tile.needsGroups=true;applyFade(tile,obscured);
+          tile.needsGroups=true;applyOcclusion(tile,obscured);
           tile.ground=null;
         }
         if(visible&&near&&!tile.builtDecor) {
@@ -401,7 +413,7 @@ export function osmStreetScene() {
           if(tile.streetDecor.xyz.length)tile.detailGroup.add(makeMesh(tile.streetDecor,mat,false));
           for(const decorate of tile.details)decorate(tile.detailGroup);
           tile.streetDecor=null;tile.builtDecor=true;
-          tile.needsGroups=true;applyFade(tile,obscured);
+          tile.needsGroups=true;applyOcclusion(tile,obscured);
         }
         if(tile.mesh) {
           tile.mesh.visible=visible;tile.detailGroup.visible=near;

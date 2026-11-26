@@ -243,6 +243,7 @@ sceneFor(place || 'home');
 
 try {
   renderer=new T.WebGLRenderer({ antialias:true, powerPreference:'high-performance' });
+  renderer.localClippingEnabled=true;
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NeutralToneMapping;
   renderer.toneMappingExposure=.98;
@@ -2274,9 +2275,11 @@ function tick(t) {
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
   if(view!=='inside') {
     const sight=panel?.kind==='diary-lens'?'lens':rideType()==='bus'?'bus':view;
-    const visible=street.userData.occlusion(camera,position,sight,t);
+    const visible=street.userData.occlusion(camera,position,sight,t,player.height);
     if(visible) {
-      root.dataset.occludedBuildings=String(visible.faded);
+      root.dataset.occludedBuildings=String(visible.occluded);
+      root.dataset.cutawayBuildings=String(visible.cut);
+      root.dataset.cutawayHeight=visible.cutHeight.toFixed(3);
       root.dataset.visibleBuildings=String(visible.drawn);
       root.dataset.detailedBuildings=String(visible.detailed);
     }

@@ -178,7 +178,7 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   if(preset&&assets.cast?.figures[preset.cast]) {
     const actor=createProjectedCast(root,preset.cast);
     root.userData.modelMode='sheet';
-    return {...actor,root,projectedBounds:camera=>avatarBounds(actor.root,camera),dispose:()=>root.removeFromParent()};
+    return {...actor,root,height:actor.root.userData.actorHeight,projectedBounds:camera=>avatarBounds(actor.root,camera),dispose:()=>root.removeFromParent()};
   }
   let actor=createClayPlayer(root,profile),disposed=false;
   root.userData.modelMode='existing';
@@ -189,6 +189,6 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
       actor.dispose();actor=imported;root.add(actor.root);
       root.userData.modelMode=projected?'projection':'existing';
     }).catch(error=>console.warn('기본 캐릭터로 시작합니다.',error)) : Promise.resolve();
-  return {root,ready,animate:(...args)=>actor.animate(...args),projectedBounds:camera=>avatarBounds(actor.root,camera),
+  return {root,height:playerHeight,ready,animate:(...args)=>actor.animate(...args),projectedBounds:camera=>avatarBounds(actor.root,camera),
     dispose(){disposed=true;actor.dispose();root.removeFromParent();}};
 }

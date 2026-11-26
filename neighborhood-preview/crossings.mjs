@@ -1,5 +1,6 @@
 import { distance, onSegment } from './osm-navigation.mjs';
 import { streetLayout } from './street-layout.mjs';
+import { crossingMarkings } from './crossing-markings.mjs';
 import signals from './osm-data/signals.json' with {type:'json'};
 
 const cellSize=6;
@@ -45,15 +46,9 @@ for (const item of crossingWays.map(spanOf).filter(Boolean).sort((a,b)=>b.length
   group.simulated &&= item.simulated;
 }
 
-export const crossings=groups.map((group,id)=>{
-  const a=offset(group.a,group.axis,group.start-.13),b=offset(group.a,group.axis,group.end+.13);
-  const length=distance(a,b),halfWidth=Math.max(.44,Math.min(.67,group.width*.56));
-  const corners=[offset(a,group.normal,halfWidth),offset(b,group.normal,halfWidth),
-    offset(b,group.normal,-halfWidth),offset(a,group.normal,-halfWidth)];
+function registerCrossing(value) {
+  const {corners}=value;
   const xs=corners.map(p=>p[0]),zs=corners.map(p=>p[1]);
-  const signal=!group.simulated&&group.grade===0?signals.findIndex(p=>distance(p,onSegment(p,a,b).point)<2.1):-1;
-  const value={id,a,b,length,halfWidth,axis:group.axis,normal:group.normal,grade:group.grade,signal,
-    marked:group.marked&&length>=.85,simulated:group.simulated,corners,center:offset(a,group.axis,length/2)};
   for (let x=cell(Math.min(...xs)-.28);x<=cell(Math.max(...xs)+.28);x++) {
     for (let z=cell(Math.min(...zs)-.28);z<=cell(Math.max(...zs)+.28);z++) {
       const k=key(x,z);
@@ -62,7 +57,32 @@ export const crossings=groups.map((group,id)=>{
     }
   }
   return value;
+}
+
+export const crossings=groups.map((group,id)=>{
+  const a=offset(group.a,group.axis,group.start-.13),b=offset(group.a,group.axis,group.end+.13);
+  const length=distance(a,b),halfWidth=Math.max(.44,Math.min(.67,group.width*.56));
+  const corners=[offset(a,group.normal,halfWidth),offset(b,group.normal,halfWidth),
+    offset(b,group.normal,-halfWidth),offset(a,group.normal,-halfWidth)];
+  const signal=!group.simulated&&group.grade===0?signals.findIndex(p=>distance(p,onSegment(p,a,b).point)<2.1):-1;
+  return registerCrossing({id,a,b,length,halfWidth,axis:group.axis,normal:group.normal,grade:group.grade,signal,
+    marked:group.marked&&length>=.85,simulated:group.simulated,corners,center:offset(a,group.axis,length/2)});
 });
+
+// Some mapped crossing points have no crossing way. The paint still gets
+// protection and yields at the same grade in the game.
+for(const marking of crossingMarkings) {
+  const {center,along,left,right,grade,depth,outline:corners}=marking;
+  const axis=[-along[1],along[0]],a=offset(center,axis,left),b=offset(center,axis,right);
+  if(crossingsAt(...center,grade,depth).some(crossing=>
+    Math.abs(dot(crossing.axis,axis))>=.90&&corners.every(point=>{
+      const [u,v]=projection(crossing,point);
+      return u>=0&&u<=crossing.length&&Math.abs(v)<=crossing.halfWidth;
+    })))continue;
+  const signal=grade===0?signals.findIndex(p=>distance(p,onSegment(p,a,b).point)<2.1):-1;
+  crossings.push(registerCrossing({id:crossings.length,a,b,length:right-left,halfWidth:depth,axis,
+    normal:along,grade,signal,marked:true,simulated:false,corners,center:offset(a,axis,(right-left)/2)}));
+}
 
 export function crossingsAt(x,z,grade=0,margin=0) {
   const p=[x,z];
