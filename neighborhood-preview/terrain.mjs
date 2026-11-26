@@ -1,4 +1,5 @@
 import { distance, onSegment, osm } from './osm-navigation.mjs';
+import railCrossingApproaches from './osm-data/rail-crossing-approaches.json' with {type:'json'};
 
 export const waterWidth=1.35, railWidth=.84;
 const cellSize=8;
@@ -54,6 +55,7 @@ for(const ring of osm.waterAreas)insert(solids,ringShape('water',ring));
 for(const line of osm.waters)addLine(solids,'water',line,waterWidth);
 for(const line of osm.rails)addLine(solids,'rail',line,railWidth);
 for(const [,width,grade,line] of osm.roads)if(grade)addLine(passages,grade,line,width);
+for(const [,width,line] of railCrossingApproaches)addLine(passages,0,line,width);
 for(const [kind,ring] of osm.terrain??[])insert(layers,ringShape(kind,ring));
 
 export function registerFlowerbed(ring) {

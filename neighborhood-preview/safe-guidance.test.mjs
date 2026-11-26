@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { crossings } from './crossings.mjs';
-import { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, safeGuidanceRoute } from './safe-guidance.mjs';
+import { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, safeGuidancePlan, safeGuidanceRoute } from './safe-guidance.mjs';
 import { byPlace } from './town.mjs';
 import { streetAt } from './street-access.mjs';
 
 const point=({x,z})=>[x,z];
 const origin=doorApproach(byPlace.home), campus=doorApproach(byPlace.campus);
+const office=doorApproach(byPlace.office);
 const facing=([x,z])=>({x,z});
 
 test('automatic walking goes from the apartment to campus without cutting across a carriageway',()=>{
@@ -19,6 +20,33 @@ test('automatic walking goes from the apartment to campus without cutting across
     assert(guidanceLeg(point(from),point(next),'foot',streetAt(from.x,from.z).roadGrade));
     from=next;
   }
+});
+
+test('walking from the grass beside the tracks joins the network without teleporting',()=>{
+  const grass={x:82.41,z:167.6};
+  assert.equal(streetAt(grass.x,grass.z).type,'outside');
+  const {complete,path}=safeGuidancePlan(grass,office);
+  assert(complete);
+  assert(path[0].joining);
+  assert(path.some(step=>!step.joining));
+  let last=grass;
+  for(const step of path) {
+    if(!step.joining)break;
+    assert(Math.hypot(step.x-last.x,step.z-last.z)<=1.21);
+    assert(guidanceLeg(point(last),point(step),'foot'));
+    last=step;
+  }
+  assert.deepEqual(point(path.at(-1)),point(office));
+  assert.deepEqual(point(safeGuidanceRoute(campus,office).at(-1)),point(office));
+});
+
+test('an interrupted network still offers a walk to a reachable point',()=>{
+  const from={x:54.58,z:-144.82};
+  const {complete,path}=safeGuidancePlan(from,office);
+  assert(!complete);
+  assert(path.length>1);
+  const last=path.at(-1);
+  assert(Math.hypot(last.x-office.x,last.z-office.z)<Math.hypot(from.x-office.x,from.z-office.z));
 });
 
 test('both automatic ride modes push where the route uses a crosswalk',()=>{

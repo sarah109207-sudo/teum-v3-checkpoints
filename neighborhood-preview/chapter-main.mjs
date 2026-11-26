@@ -6,8 +6,8 @@ import { portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
-import { crossingGates, crossingsAt, occupiedCrossings, yieldDistance } from './crossings.mjs';
-import { canGuideScooter, crossingWait, doorApproach, manualCrossing, safeGuidanceRoute, scooterPullOver } from './safe-guidance.mjs';
+import { crossingGates, crossings, crossingsAt, occupiedCrossings, yieldDistance } from './crossings.mjs';
+import { canGuideScooter, crossingWait, doorApproach, manualCrossing, safeGuidancePlan, safeGuidanceRoute, scooterPullOver } from './safe-guidance.mjs';
 import { pedestrianRun, rightLane, scooterLaunch, scooterRoute, scooterSurface, sidewalkPoint, slowsScooter, streetAt, surfaceUnder, walkingRoute } from './street-access.mjs';
 import { nearestOpen, terrainStep } from './terrain.mjs';
 import { groundFeedback } from './ground-feedback.mjs';
@@ -93,6 +93,17 @@ const position = new T.Vector3(byPlace.home.doorX,0,byPlace.home.doorZ);
 const direction = new T.Vector3(), ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0,1,0),0);
 const eye = new T.Vector3(), aim = new T.Vector3(), focus = new T.Vector3(), projected = new T.Vector3();
 const routeMaterial = new T.LineDashedMaterial({ color:'#b2ede0',dashSize:.21,gapSize:.13,transparent:true,opacity:.95,depthTest:false });
+const guideCrossing=new T.Group();
+const guideStripe=new T.PlaneGeometry(1,1);
+const guideStripeMaterial=new T.MeshBasicMaterial({color:'#b2ede0',transparent:true,opacity:.72,depthWrite:false,
+  polygonOffset:true,polygonOffsetFactor:-2,side:T.DoubleSide});
+for(let i=0;i<7;i++) {
+  const stripe=new T.Mesh(guideStripe,guideStripeMaterial);
+  stripe.rotation.x=-Math.PI/2;
+  guideCrossing.add(stripe);
+}
+guideCrossing.visible=false;
+street.add(guideCrossing);
 const glow = new T.Mesh(new T.CylinderGeometry(.077,.25,2.85,18,1,true),new T.MeshBasicMaterial({color:'#dff4b9',transparent:true,opacity:.35,depthWrite:false,side:T.DoubleSide}));
 const ring = new T.Mesh(new T.RingGeometry(.37,.49,32),new T.MeshBasicMaterial({color:'#dff0ae',side:T.DoubleSide,transparent:true,opacity:.82}));
 ring.rotation.x=-Math.PI/2;
@@ -488,14 +499,15 @@ function mapState(refresh=false) {
   const eligible=mode!=='scooter'||canGuideScooter(game.mobility.ride,game.personal.license);
   const origin=view==='inside'?approaches[place]??position:position;
   if(selected&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
-      (refresh||!isMoving)&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>3)) {
-    const path=safeTrip?.target&&where(safeTrip.target,selected.x,selected.z)<.01?safeTrip.path:
-      mode==='bus'?[]:safeGuidanceRoute(origin,selected,eligible?mode:'walk');
-    routeCache={...selected,fromX:origin.x,fromZ:origin.z,path,mode,eligible};
+      (refresh||!isMoving)&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>(refresh?.002:3))) {
+    const plan=safeTrip?.target&&where(safeTrip.target,selected.x,selected.z)<.01?
+      {path:safeTrip.path,complete:!safeTrip.partial}:
+      mode==='bus'?{path:[],complete:false}:safeGuidancePlan(origin,selected,eligible?mode:'walk');
+    routeCache={...selected,fromX:origin.x,fromZ:origin.z,plan,mode,eligible};
   }
   return {position,guide,target,selected,title:lead?.label??transit?.label,walkEnabled:view!=='inside'&&rideType()!=='bus',
     exitAndWalk:!!game&&view==='inside'&&(!roomOpen||['diary','lens'].includes(kind)),
-    layers:shownTransit,ride:mode,eligible,path:selected ? routeCache.path : []};
+    layers:shownTransit,ride:mode,eligible,plan:selected?routeCache.plan:null,path:selected?routeCache.plan.path:[]};
 }
 
 function paintMap() {
@@ -631,6 +643,7 @@ function button(text, action, value='') { return `<button type="button" class="p
 
 function statusLine() {
   if(safeTrip?.waiting)return '안전 경로로 가는 중 · 횡단 대기';
+  if(safeTrip?.path[0]?.joining)return '안전 경로로 가는 중 · 보행로에 합류';
   if(safeTrip)return '안전 경로로 가는 중';
   if (pendingMount) return '킥보드를 차도 가장자리로 옮기는 중';
   const ride=game?.mobility.ride;
@@ -1804,36 +1817,62 @@ function manualTapRoute(to) {
 function stopSafeTrip() {
   if(!safeTrip)return;
   safeTrip=null;
+  guideCrossing.visible=false;
   priorNear='';
   if(view!=='inside')$('#hint').textContent=statusLine();
 }
 
-function startSafeTrip(target,path=null) {
+function markGuideCrossing(id) {
+  const crossing=crossings[id];
+  // The game-only crossing cues appear on the active trip. The map's
+  // permanent road markings stay tied to the mapped OSM crossing points.
+  guideCrossing.visible=Boolean(crossing?.simulated);
+  if(!guideCrossing.visible)return;
+  const [x,z]=crossing.center;
+  guideCrossing.position.set(x,groundHeight(x,z)+.105,z);
+  guideCrossing.rotation.y=-Math.atan2(crossing.axis[1],crossing.axis[0]);
+  for(const [i,stripe] of guideCrossing.children.entries()) {
+    stripe.position.x=(i-3)*crossing.length/9;
+    stripe.scale.set(crossing.length/18,crossing.halfWidth*1.5,1);
+  }
+}
+
+function showGuidanceOptions(target,path=[],reason='gap',walkAvailable=false) {
+  setPanel({kind:'guidance-alternative',target,partialPath:path,reason,walkAvailable,back:{kind:'map'}});
+}
+
+function startSafeTrip(target,savedPlan=null) {
   if(!target||view==='inside'||rideType()==='bus')return false;
   const mode=rideType()??'walk';
   if(mode==='scooter'&&!canGuideScooter(game.mobility.ride,game.personal.license)) {
-    setPanel({kind:'guidance-alternative',target,back:{kind:'map'}});
+    showGuidanceOptions(target,[],'scooter');
     return false;
   }
   cancelMount();stopSafeTrip();walkPath=[];
-  const route=path??safeGuidanceRoute(position,target,mode);
-  if(!route.length) {
-    showStreetNotice('여기서 이어지는 안전 경로를 찾지 못했어요.','story',3500);hud();
+  const plan=Array.isArray(savedPlan)?(savedPlan.length?{path:savedPlan,complete:true}:null):savedPlan;
+  const {path,complete}=plan??safeGuidancePlan(position,target,mode);
+  if(!complete) {
+    showGuidanceOptions(target,path);
     return false;
   }
-  followSafePath(route,target);
+  followSafePath(path,target);
   return true;
 }
 
-function followSafePath(route,target=null) {
+function followSafePath(route,target=null,partial=false) {
   walkPath=[];crossingOffer=[];
-  safeTrip={target,path:route.slice(),crossing:null,waiting:false};
+  safeTrip={target,path:route.slice(),partial,crossing:null,waiting:false};
   roadSeconds=0;roadTicket=null;priorNear='';running=false;
   hud();updateGuide();
 }
 
 function guideAlternative(mode) {
-  const target=panel.target;
+  const {target,partialPath}=panel;
+  if(mode==='partial'&&target&&partialPath?.length) {
+    setPanel(null);
+    followSafePath(partialPath,target,true);
+    return;
+  }
   if(!target||!['walk','bus','bike'].includes(mode))return;
   setPanel(null);guidanceConnection=null;
   if(rideType()==='scooter') {
@@ -1873,7 +1912,8 @@ function followAlternative(mode,target) {
     showStreetNotice(mode==='bus'?'정류장에서 '+to.label+' 방향 버스를 타요.':'대여소에서 어울링을 빌려요.','story',3600);
     return;
   }
-  showStreetNotice('안전하게 이어지는 교통편을 찾지 못했어요.','story',3500);hud();
+  const walking=safeGuidancePlan(position,target);
+  showGuidanceOptions(target,walking.complete?[]:walking.path,'transit',walking.complete);
 }
 
 function finishGuidanceConnection(mode,id) {
@@ -1886,11 +1926,16 @@ function finishGuidanceConnection(mode,id) {
 function safeWaypoint() {
   const session=safeTrip;
   if(!session)return null;
-  while(session.path.length&&where(session.path[0],position.x,position.z)<.045)session.path.shift();
+  while(session.path.length&&where(session.path[0],position.x,position.z)<.002)session.path.shift();
   const next=session.path[0];
-  if(!next) {stopSafeTrip();hud();return null;}
+  if(!next) {
+    stopSafeTrip();hud();
+    if(session.partial)showGuidanceOptions(session.target,[],'arrived');
+    return null;
+  }
   if(next.crossing!==session.crossing) {
     session.crossing=next.crossing;
+    markGuideCrossing(next.crossing);
     session.crossingAt=guidanceTime;
     session.waiting=next.crossing!==null;
     hud();
@@ -2028,8 +2073,10 @@ function stride(delta) {
   }
   const {x,z,blocked}=terrainStep(position.x,position.z,dx,dz);
   if(waypoint&&blocked) {
+    const target=safeTrip.target;
     stopSafeTrip();
-    showStreetNotice('안전 경로가 막혔어요. 다른 출발점에서 안내를 시작해요.','story',3200);hud();
+    if(target)showGuidanceOptions(target);
+    hud();
     return false;
   }
   moveBlock ||= blocked;
@@ -2536,7 +2583,7 @@ sheet.addEventListener('click',event=>{
     if(value==='office')tutorialMark('map');
   }
   else if (name==='walk-guidance') {
-    const {selected,exitAndWalk,path}=mapState();
+    const {selected,exitAndWalk,plan}=mapState(true);
     setPanel(null);
     if(exitAndWalk) {
       const origin=approaches[place];
@@ -2544,7 +2591,7 @@ sheet.addEventListener('click',event=>{
       if(view==='inside')leave();
       if(origin&&view!=='inside')setWalkPosition(origin.x,origin.z);
     }
-    startSafeTrip(selected,path);
+    startSafeTrip(selected,plan);
   }
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
   else if (name==='reveal') setPanel({kind:'card',id:value,found:true});

@@ -319,6 +319,34 @@ def emit(source, output):
     output.with_name('signals.json').write_text(json.dumps(signals,separators=(',',':'))+'\n',encoding='utf8')
     output.with_name('crossing-nodes.json').write_text(
         json.dumps(painted_crossing_nodes(nodes, ways),separators=(',',':'))+'\n',encoding='utf8')
+    output.with_name('rail-crossing-approaches.json').write_text(
+        json.dumps(rail_crossing_approaches(nodes, ways),separators=(',',':'))+'\n',encoding='utf8')
+
+
+def rail_crossing_approaches(nodes, ways):
+    """Keep short approaches only where an OSM road and rail share a crossing point."""
+    rail_refs = {ref for refs, attrs in ways.values() if attrs.get('railway') == 'rail' for ref in refs}
+    crossings = {ref for ref in rail_refs if ref in nodes and inside(nodes[ref][0]) and
+                 nodes[ref][1].get('railway') in ('level_crossing', 'crossing')}
+    result = []
+    for refs, attrs in ways.values():
+        width, _ = width_and_type(attrs)
+        if not width or attrs.get('foot') in ('no', 'private') or attrs.get('access') in ('no', 'private'):
+            continue
+        for i, ref in enumerate(refs):
+            if ref not in crossings:
+                continue
+            p = nodes[ref][0]
+            approach = []
+            for j in (i-1, i+1):
+                if 0 <= j < len(refs) and refs[j] in nodes:
+                    other = nodes[refs[j]][0]
+                    span = distance(p, other)
+                    if span > .015:
+                        approach.append([round(p[k] + (other[k]-p[k])*min(1, 1.05/span), 4) for k in range(2)])
+            if approach:
+                result.append([ref, round(width+.65, 2), [approach[0], p, approach[1]] if len(approach)==2 else [p, approach[0]]])
+    return result
 
 
 def painted_crossing_nodes(nodes, ways):

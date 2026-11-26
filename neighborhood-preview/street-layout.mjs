@@ -76,3 +76,15 @@ export const streetLayout=osm.roads.flatMap(([kind,width,grade,line,use])=>{
 }).concat(localCrossings);
 
 export const vehicleKind=kind=>['trunk','primary','secondary','tertiary','residential','unclassified','service','living_street'].includes(kind);
+
+// Guidance also needs a shoulder where OSM has no sidewalk for that side.
+// The extra guide lines sit outside the travel lane and are never painted.
+export const guidanceShoulders=osm.roads.flatMap(([kind,width,grade,line,use])=>{
+  if(use.surface!=='road'||!vehicleKind(kind))return [];
+  const sidewalks=use.sidewalks?.length?use.sidewalks:
+    localStreet(kind)||['primary','secondary','tertiary'].includes(kind)?[-1,1]:[];
+  return [-1,1].filter(side=>!sidewalks.includes(side)).map(side=>({
+    line:parallel(line,(width*.5+.17+(use.cycles?.includes(side)?roadsideWidth:0))*side),
+    grade,walk:true,
+  }));
+});

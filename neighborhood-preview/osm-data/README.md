@@ -19,3 +19,7 @@
 `transport.json`도 같은 원본에서 생성한다. 정류장은 `highway=bus_stop`, 자전거 대여소는 `amenity=bicycle_rental` 또는 어울링 운영자·네트워크 태그를 읽는다. 태그에 있는 이름과 위치를 보존하며, 게임에서 탈 수 있는 버스 노선과 킥보드 거치대는 체험용으로 배치했다.
 
 `signals.json`은 같은 OSM 원본에서 신호 태그가 있는 지점을 가져온다. 안내 중 신호 주기는 게임 시간 기준이다. 압축 지도에서 보행로가 끊긴 곳의 게임용 연결 구간은 보행 안내에 쓰인다.
+
+`rail-crossing-approaches.json`은 OSM의 철길과 길이 공유하는 `railway=level_crossing/crossing` 지점의 통과 구간이다. `walking-network.json`은 같은 지도에서 인도·보행로·차도 가장자리와 연결 가능한 횡단 구간을 미리 계산한 안내용 데이터다. 저장소 루트에서 `node tools/build-guidance-network.mjs`로 다시 생성한다.
+
+압축된 게임 길의 연결용 횡단 구간에는 안내 중에만 민트색 표식이 나타난다. 상시 표시되는 횡단보도 줄무늬는 OSM 횡단 점을 따른다.

@@ -311,8 +311,16 @@ export function overlayContent(state, panel, map) {
   }
   if (!panel) return '';
   const { kind } = panel;
-  if(kind==='guidance-alternative')return `${head('길 따라 가기','다른 방법으로 안내할게요')}<p>킥보드 자동 이동에는 면허와 헬멧이 필요해요.</p>
-    <div class="transport-picks">${button('걸어서','guidance-alternative','walk',true)}${button('버스','guidance-alternative','bus')}${button('어울링','guidance-alternative','bike')}</div>`;
+  if(kind==='guidance-alternative') {
+    const scooter=panel.reason==='scooter',partial=panel.partialPath?.length;
+    const line=scooter?'킥보드 자동 이동에는 면허와 헬멧이 필요해요.':
+      panel.reason==='arrived'?'걸어서 갈 수 있는 지점에 도착했어요.':
+      panel.reason==='transit'?'이 교통편은 여기서 이어지지 않아요.':
+      partial?'보행로가 끊기기 전까지 안내할 수 있어요.':'여기서는 다른 이동 수단을 골라요.';
+    return `${head('길 따라 가기','어떻게 갈까요?')}<p>${line}</p><div class="transport-picks">
+      ${scooter||panel.walkAvailable?button('걸어서','guidance-alternative','walk',true):partial?button('갈 수 있는 데까지 걸어서 안내','guidance-alternative','partial',true):''}
+      ${button('버스로 가기','guidance-alternative','bus')}${button('어울링으로 가기','guidance-alternative','bike')}</div>`;
+  }
   if (kind==='opening') return openingCut(panel.index,panel.index===0?historyLine(state):'');
   if (kind==='charger') return chargerView();
   if (kind==='glitch') return glitchView(state,panel.event);
