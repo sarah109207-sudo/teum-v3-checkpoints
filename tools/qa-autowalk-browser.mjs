@@ -23,6 +23,7 @@ try {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const game=startChapter({seed:34,date:'2026-11-26'});
+  game.mobility.transit.skipLongTripPrompt=true;
   game.place='home';
   game.position=[home.x,home.z];
   game.story={...game.story,openingSeen:true,charged:true};

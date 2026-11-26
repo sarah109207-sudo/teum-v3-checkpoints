@@ -62,6 +62,7 @@ try {
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   const game=startChapter({seed:34,date:'2026-11-26'});
+  game.mobility.transit.skipLongTripPrompt=true;
   game.story={...game.story,openingSeen:true,charged:true};
   await page.addInitScript(raw=>localStorage.setItem('teum.chapter1.v1',raw),writeSave(game));
   await page.goto(new URL('../neighborhood-preview/dist/portrait-audit.html',import.meta.url).href);

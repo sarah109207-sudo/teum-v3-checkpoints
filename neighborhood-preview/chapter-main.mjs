@@ -41,7 +41,7 @@ import { campusAction as applyCampusAction, campusLife, canSocialize, historyLin
 import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutorialOf, tutorialRecord, tutorialStart } from './tutorial.mjs';
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
-import { beginBike, markSubscription, ridePlan, spendQuickRide, voteOnIeung } from './transit-state.mjs';
+import { beginBike, guidanceDistance, longGuidanceDistance, markSubscription, ridePlan, setLongTripPrompt, spendQuickRide, transitOf, voteOnIeung } from './transit-state.mjs';
 import { activateDiary, daysUntil, deadlineLabel, diaryByDeadline, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, findDiaryClue, hearDiaryRumor,
   readDiarySearch, recommendedDiary, recoverDiaryFragment, restoreDiaryPage } from './diary-state.mjs';
@@ -691,7 +691,7 @@ function button(text, action, value='') { return `<button type="button" class="p
 
 function statusLine() {
   if(safeTrip?.waiting)return '횡단 대기';
-  if(safeTrip)return '길 따라 가는 중';
+  if(safeTrip)return safeTrip.manual?'길 따라 가는 중':`길 따라 가는 중 · ${safeTrip.speed}배속`;
   if (pendingMount) return '킥보드를 차도 가장자리로 옮기는 중';
   const ride=game?.mobility.ride;
   if (ride?.type==='bus') return `${busStops.find(stop=>stop.id===ride.to).label} · ${busArrived()?'도착':busYielding?'보행자 먼저':'가는 중'}${busExitTarget?' · 하차 후 안내':''}`;
@@ -723,8 +723,11 @@ function hud() {
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
   $('#exit').hidden=!indoor;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
   const follow=$('#follow-route');
+  const followSpeed=$('#follow-speed');
   follow.hidden=!game||indoor;
   follow.textContent=safeTrip&&!safeTrip.manual?'안내 그만':'길 따라 가기';
+  followSpeed.hidden=indoor||!safeTrip||safeTrip.manual;
+  followSpeed.setAttribute('aria-pressed',String(safeTrip?.speed===2));
   const run=$('#run');
   run.hidden=indoor||!!rideType()||!game||!available(game,'travel');
   run.setAttribute('aria-pressed',String(running));
@@ -1885,6 +1888,7 @@ function stopSafeTrip() {
   guideCrossing.visible=false;
   priorNear='';
   $('#follow-route').textContent='길 따라 가기';
+  $('#follow-speed').hidden=true;
   if(view!=='inside')$('#hint').textContent=statusLine();
 }
 
@@ -1924,7 +1928,7 @@ function startMapGuidance() {
     if(view==='inside')leave();
     if(origin&&view!=='inside')setWalkPosition(origin.x,origin.z);
   }
-  startSafeTrip(selected,plan);
+  startSafeTrip(selected,plan,true);
 }
 
 function returnToTown() {
@@ -1939,7 +1943,7 @@ function returnToTown() {
   else setPanel({kind:'map'});
 }
 
-function startSafeTrip(target,savedPlan=null) {
+function startSafeTrip(target,savedPlan=null,askLongTrip=false) {
   if(!target||view==='inside')return false;
   if(rideType()==='bus') {
     busExitTarget=target;
@@ -1959,9 +1963,19 @@ function startSafeTrip(target,savedPlan=null) {
     setPanel(pending);
     guidancePlan(origin.point,target,mode).then(plan=>{
       if(panel!==pending)return;
-      setPanel(null);startSafeTrip(target,plan);
+      setPanel(null);startSafeTrip(target,plan,askLongTrip);
     }).catch(()=>{if(panel===pending)showGuidanceOptions(target,[],'loading');});
     return false;
+  }
+  if(askLongTrip&&mode==='walk'&&!transitOf(game).skipLongTripPrompt) {
+    const distance=guidanceDistance(origin.point,target,savedPlan);
+    if(distance>=longGuidanceDistance) {
+      const arrival=walkingOrigin(target);
+      const bus=ridePlan(game,target,origin.point,'bus',{direct:true});
+      if(!arrival)bus.missing='이 장소에는 버스로 바로 도착할 수 없어요.';
+      setPanel({kind:'guidance-long-trip',target,plan:savedPlan,distance,bus,arrival,back:{kind:'map'}});
+      return false;
+    }
   }
   cancelMount();stopSafeTrip();walkPath=[];
   if(origin.snapped) {
@@ -1979,9 +1993,27 @@ function startSafeTrip(target,savedPlan=null) {
 
 function followSafePath(route,target=null,partial=false,manual=false) {
   walkPath=[];crossingOffer=[];
-  safeTrip={target,start:{x:position.x,z:position.z},path:route.slice(),partial,manual,crossing:null,waiting:false};
+  safeTrip={target,start:{x:position.x,z:position.z},path:route.slice(),partial,manual,speed:1.5,crossing:null,waiting:false};
   roadSeconds=0;roadTicket=null;priorNear='';running=false;
   hud();updateGuide();
+}
+
+function chooseLongTrip(mode) {
+  const {target,plan,bus,arrival}=panel;
+  const remember=sheet.querySelector('#long-trip-remember').checked;
+  if(mode==='walk') {
+    if(remember){game=setLongTripPrompt(game,false);save();}
+    setPanel(null);startSafeTrip(target,plan);
+  } else if(mode==='bus'&&arrival) {
+    const next=spendQuickRide(game,bus,'bus');
+    if(next===game)return;
+    game=remember?setLongTripPrompt(next,false):next;
+    setPanel(null);guidanceConnection=null;cancelMount();
+    setWalkPosition(arrival.point.x,arrival.point.z);
+    routeCache=null;angleSnap=true;priorNear='';
+    save();hud();updateGuide();
+    showStreetNotice('버스로 도착했어요.','story',2400);
+  }
 }
 
 function guideAlternative(mode) {
@@ -2180,7 +2212,7 @@ function stride(delta) {
   bikePushing=bike&&(waypoint?waypoint.motion!=='ride':pushing(streetAt(position.x,position.z)));
   const multiplier=riding?scooterPushing?1:scooterSpeedMultiplier*(slowsScooter(ground)?.5:1):
     bike?bikePushing?1:bicycleSpeedMultiplier:running?runSpeedMultiplier:1;
-  const speed=walkSpeed*delta*multiplier;
+  const speed=walkSpeed*delta*multiplier*(waypoint&&!safeTrip.manual?safeTrip.speed:1);
   if (manual) {
     cancelMount();
     walkPath=[];
@@ -2348,7 +2380,8 @@ function tick(t) {
   if (frozen) { requestAnimationFrame(tick); return; }
   if(t>=nextLearning){nextLearning=t+110;updateLearning(t);}
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
-  const steps=Math.max(1,Math.ceil(delta/.05));
+  const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
+  const steps=Math.max(1,Math.ceil(delta/stepLimit));
   const before={x:position.x,z:position.z};
   safeThisFrame=!!safeTrip;
   if(safeTrip?.manual&&!panel)guidanceTime+=delta;
@@ -2576,6 +2609,10 @@ root.addEventListener('click',event=>{
     if(safeTrip&&!safeTrip.manual){stopSafeTrip();hud();updateGuide();}
     else startMapGuidance();
   }
+  else if(chapter==='follow-speed'&&safeTrip&&!safeTrip.manual) {
+    safeTrip.speed=safeTrip.speed===2?1.5:2;
+    hud();
+  }
   else if (chapter==='bus-stop'&&nearSite(busStops)?.id===value) setPanel({kind:'bus-stop',id:value,
     recommended:guidanceConnection?.mode==='bus'&&guidanceConnection.from.id===value?guidanceConnection.to.id:undefined});
   else if (chapter==='bike-rental'&&nearbyRental('bike')?.id===value) setPanel({kind:'bike-rental',id:value});
@@ -2747,6 +2784,7 @@ sheet.addEventListener('click',event=>{
     if(value==='office')tutorialMark('map');
   }
   else if (name==='walk-guidance')startMapGuidance();
+  else if (name==='long-trip'&&panel.kind==='guidance-long-trip')chooseLongTrip(value);
   else if (name==='guide-return-center')returnToTown();
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
   else if (name==='reveal') setPanel({kind:'card',id:value,found:true});
@@ -2755,6 +2793,11 @@ sheet.addEventListener('click',event=>{
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='toggle-fps') toggleFPS();
   else if (name==='player-settings') setPanel({kind:'player-settings',back:{kind:'phone',tab:'messages'}});
+  else if(name==='long-trip-prompt'&&panel.kind==='player-settings') {
+    game=setLongTripPrompt(game,!!transitOf(game).skipLongTripPrompt);
+    save();setPanel(panel);
+    sheet.querySelector('[data-action=long-trip-prompt]')?.focus({preventScroll:true});
+  }
   else if (name==='player-look'&&['existing','projection'].includes(value)) {
     if(playerLook!==value) {
       playerLook=value;

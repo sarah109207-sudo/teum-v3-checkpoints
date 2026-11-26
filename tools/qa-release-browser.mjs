@@ -23,6 +23,7 @@ try {
   page.setDefaultTimeout(45000);
   page.on('pageerror',error=>errors.push(error.message));
   let state=startChapter({seed:22,date:'2026-11-26'});
+  state.mobility.transit.skipLongTripPrompt=true;
   state={...state,story:{...state.story,openingSeen:true,charged:true}};
   await page.addInitScript(raw=>{
     if(!localStorage.getItem('teum.chapter1.v1'))localStorage.setItem('teum.chapter1.v1',raw);

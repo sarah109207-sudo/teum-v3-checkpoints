@@ -3,6 +3,7 @@ import { bicycleStations, busFare, busItinerary, busStops, busWaitMinutes, close
 import { seoulTimestamp } from './policy-clock.mjs';
 
 export const travelCost={walk:4,bike:2,bus:1};
+export const longGuidanceDistance=300;
 const ticksPerPart=4, dayTicks=16;
 const cutoff=seoulTimestamp(transportCards.ieung_pass.period.end);
 export const ieungEnded=(now=new Date())=>now>=cutoff;
@@ -11,6 +12,20 @@ export const travelLeft=state=>Math.max(0,dayTicks-depthOf(state).time*ticksPerP
 
 function transitPatch(state,patch,mobility={}) {
   return {...state,mobility:{...state.mobility,...mobility,transit:{...transitOf(state),...patch}}};
+}
+
+export function setLongTripPrompt(state,show) {
+  return transitPatch(state,{skipLongTripPrompt:!show});
+}
+
+export function guidanceDistance(origin,target,plan) {
+  if(!plan.complete)return Math.hypot(target.x-origin.x,target.z-origin.z);
+  let distance=0,previous=origin;
+  for(const point of plan.path) {
+    distance+=Math.hypot(point.x-previous.x,point.z-previous.z);
+    previous=point;
+  }
+  return distance;
 }
 
 export function transitVerdict(state,id,now) {
@@ -57,11 +72,11 @@ export function returnBike(state,id) {
   return transitPatch(state,{bikeUsed:used},{ride:null});
 }
 
-export function ridePlan(state,target,position,mode) {
+export function ridePlan(state,target,position,mode,{direct=false}={}) {
   const from=mode==='bus'?closestTransit(busStops,position):mode==='bike'?closestTransit(bicycleStations,position):null;
   const to=mode==='bus'?(busStops.find(stop=>target.layer==='bus'&&stop.id===target.id)??closestTransit(busStops,target)):
     mode==='bike'?(bicycleStations.find(site=>target.layer==='bike'&&site.id===target.id)??closestTransit(bicycleStations,target)):target;
-  const used=mode==='walk'||transitOf(state)[mode+'Used'];
+  const used=mode==='walk'||mode==='bus'&&direct||transitOf(state)[mode+'Used'];
   const missing=!used?'첫 이용은 직접 타야 해요.':
     state.mobility.ride?'먼저 이용 중인 탈것에서 내려요.':
     mode==='bike'&&state.mobility.parked?.bike?'세워 둔 어울링부터 반납해요.':

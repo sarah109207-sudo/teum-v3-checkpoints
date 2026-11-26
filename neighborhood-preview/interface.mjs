@@ -18,7 +18,8 @@ import { cardFreshness, schoolCards, schoolChoice } from './school-cards.mjs';
 import { campusOverlay } from './campus-life-ui.mjs';
 import { historyLine } from './campus-life.mjs';
 import { available } from './tutorial.mjs';
-import { transportCards } from './transit-map.mjs';
+import { busFare, transportCards } from './transit-map.mjs';
+import { transitOf } from './transit-state.mjs';
 import { transportPins, transitCardControls, transitOverlay, travelFilters } from './transit-ui.mjs';
 import { diaryEndView, diaryJourney, diaryPhone, diaryRewriteView } from './diary-ui.mjs';
 import { diaryEnabled, diaryOf } from './diary-state.mjs';
@@ -316,6 +317,16 @@ export function overlayContent(state, panel, map) {
   if (!panel) return '';
   const { kind } = panel;
   if(kind==='guidance-loading')return `${head('길 따라 가기','경로 확인 중')}<p role="status">동네 길을 불러오는 중이에요.</p>`;
+  if(kind==='guidance-long-trip')return `${head('길 따라 가기','어떻게 갈까요?')}
+    <p>목적지까지 약 ${currencyNumber.format(Math.round(panel.distance))}m</p>
+    <div class="transport-picks">
+      ${panel.bus.missing?`<button type="button" class="soft" aria-describedby="bus-unavailable" disabled>버스로 바로 가기 · 하루 ¼칸</button>
+        <small id="bus-unavailable">${esc(panel.bus.missing)}</small>`:
+        `${button('버스로 바로 가기 · 하루 ¼칸','long-trip','bus',true)}<small>교통비 ${won(busFare)}</small>`}
+      ${button('걸어서 가기','long-trip','walk')}
+    </div>
+    <label class="guidance-remember"><input id="long-trip-remember" type="checkbox" aria-describedby="long-trip-help">다시 묻지 않기</label>
+    <small id="long-trip-help">다음 이동부터는 바로 걸어요.</small>`;
   if(kind==='guidance-alternative') {
     const scooter=panel.reason==='scooter',partial=panel.partialPath?.length;
     const line=scooter?'킥보드 자동 이동에는 면허와 헬멧이 필요해요.':
@@ -362,6 +373,7 @@ export function overlayContent(state, panel, map) {
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
     ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="reduced-motion" aria-pressed="${!!panel.reduceMotion}">움직임 줄이기 <span>${panel.reduceMotion?'켜짐':'꺼짐'}</span></button>
+    <button class="soft motion-option" type="button" data-action="long-trip-prompt" aria-pressed="${!transitOf(state).skipLongTripPrompt}">장거리 이동 방법 묻기 <span>${transitOf(state).skipLongTripPrompt?'꺼짐':'켜짐'}</span></button>
     ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
     ${button('외모 꾸미기','edit-preset')}${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}
     ${button('저장 백업 코드 복사','save-copy')}${button('붙여 넣어 불러오기','save-import')}${button('처음부터 다시','save-reset')}

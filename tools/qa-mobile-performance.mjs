@@ -72,6 +72,7 @@ try {
     await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:6});
     const home=doorApproach(byPlace.home);
     const game=startChapter({seed:42,date:'2026-11-26'});
+    game.mobility.transit.skipLongTripPrompt=true;
     const state={...game,place:'street',position:[home.x,home.z],story:{...game.story,openingSeen:true,charged:true}};
     await page.addInitScript(raw=>{
       localStorage.setItem('teum.chapter1.v1',raw);

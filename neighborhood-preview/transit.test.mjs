@@ -5,7 +5,7 @@ import { advanceRoom, depthOf, spendTime } from './depth-state.mjs';
 import { alightBus, boardBus, hireScooter, nearestRentalSite, parkRental, resumeRental, returnRental, scooterRacks } from './mobility.mjs';
 import { futureStory } from './story-state.mjs';
 import { bicycleStations, busFare, busItinerary, busStops, transitSite } from './transit-map.mjs';
-import { beginBike, bikeAccess, ieungEnded, markSubscription, returnBike, ridePlan, spendQuickRide,
+import { beginBike, bikeAccess, guidanceDistance, ieungEnded, longGuidanceDistance, markSubscription, returnBike, ridePlan, setLongTripPrompt, spendQuickRide,
   spendTravel, transitOf, transitVerdict, travelLeft, voteOnIeung } from './transit-state.mjs';
 
 const start=()=>startChapter({seed:197,date:'2026-11-26'});
@@ -48,6 +48,33 @@ test('fast transit opens after local use and a trip charges the fare and time on
   assert.equal(fast.brain.money.balance,state.brain.money.balance-2*busFare);
   assert.equal(depthOf(fast).travelTicks,2);
   assert.equal(fast.mobility.hours,8/60);
+});
+
+test('long guided walks use waypoints for the threshold and preserve the prompt preference',()=>{
+  const from={x:0,z:0},target={x:240,z:0};
+  const plan={complete:true,path:[{x:0,z:30},{x:240,z:30},target]};
+  assert.equal(guidanceDistance(from,target,plan),longGuidanceDistance);
+  assert(guidanceDistance(from,target,{...plan,complete:false})<longGuidanceDistance);
+  const dismissed=reload(setLongTripPrompt(start(),false));
+  assert.equal(transitOf(dismissed).skipLongTripPrompt,true);
+  assert.equal(transitOf(reload(setLongTripPrompt(dismissed,true))).skipLongTripPrompt,false);
+});
+
+test('the long-route bus option can be a first ride but requires fare, time and a connecting stop',()=>{
+  const state=start();
+  const from=busStops.find(item=>item.id==='home'),target=transitSite('bus:town');
+  const direct=ridePlan(state,target,from,'bus',{direct:true});
+  assert.equal(direct.missing,'');
+  const arrived=reload(spendQuickRide(state,direct,'bus'));
+  assert.equal(arrived.brain.money.balance,state.brain.money.balance-busFare);
+  assert.equal(depthOf(arrived).travelTicks,1);
+  assert.equal(arrived.mobility.ride,null);
+  assert.match(ridePlan(arrived,target,from,'bus').missing,/첫 이용/);
+  const noCash={...state,brain:{...state.brain,money:{...state.brain.money,balance:busFare-1}}};
+  const noTime={...state,depth:{...depthOf(state),time:4}};
+  assert.match(ridePlan(noCash,target,from,'bus',{direct:true}).missing,/교통비/);
+  assert.match(ridePlan(noTime,target,from,'bus',{direct:true}).missing,/남은 시간/);
+  assert.match(ridePlan(state,transitSite('bus:home'),from,'bus',{direct:true}).missing,/같아요/);
 });
 
 test('bikes return at any dock, tickets renew by day and travel fits the four slots',()=>{

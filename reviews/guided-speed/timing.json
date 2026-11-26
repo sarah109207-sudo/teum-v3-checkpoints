@@ -1,0 +1,16 @@
+[
+  {
+    "speed": 1.5,
+    "distance": 422,
+    "seconds": 36.019,
+    "waits": 0,
+    "distanceToOffice": 0.004864627028957577
+  },
+  {
+    "speed": 2,
+    "distance": 422,
+    "seconds": 27.0265,
+    "waits": 0,
+    "distanceToOffice": 0.004864627028957577
+  }
+]

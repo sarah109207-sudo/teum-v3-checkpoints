@@ -22,6 +22,7 @@ async function open({place='home',point=home}={}) {
   page.setDefaultTimeout(24000);
   page.on('pageerror',error=>errors.push(error.message));
   const game=startChapter({seed:34,date:'2026-11-26'});
+  game.mobility.transit.skipLongTripPrompt=true;
   game.place=place;
   game.position=[point.x,point.z];
   game.story={...game.story,openingSeen:true,charged:true};
