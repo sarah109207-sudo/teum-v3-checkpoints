@@ -1,5 +1,9 @@
 # 틈 배치 작업 보고서
 
+배포 주소 [https://teum-plum.vercel.app/](https://teum-plum.vercel.app/)
+
+친구 테스트 [https://teum-plum.vercel.app/?test=1](https://teum-plum.vercel.app/?test=1)
+
 ## 보행 격자 A*와 플레이어 입체감 B
 
 - **상태** 완료
@@ -122,3 +126,11 @@
 - **테스트 결과** Node 132개와 Vite 빌드 통과. Chrome 390×844에서 사고의 세 프레임, 치료비 한 번 차감, 60ms 진동 요청 한 번, 중상 결과 화면, 속마음에서 길 안내 시작, 44px 이상인 가구 라벨 6개의 겹침 여부, 방 전환, 일기에서 현실 카드 획득 후 도감 저장, 행정복지센터·미래 은행 번호표, 폰 알림과 움직임 줄이기를 확인했다.
 - **캡처 경로** [쓰러짐](game-feel/01-impact-fall.png), [결과 알림](game-feel/02-impact-notice.png), [일어남](game-feel/03-impact-stand.png), [속마음](game-feel/04-thought.png), [방 가구](game-feel/05-room-actions.png), [방에서 동네로](game-feel/06-room-exit.png), [카드 도장](game-feel/07-card-stamp.png)
 - **확인이 필요한 점** 은행 번호표는 기존 미래 은행 앱 진입에 연결했다. 사고 프레임은 검증용 빌드에서 시점을 고정해 찍었고, 진동은 호출을 검사했다. 진동의 체감은 기기와 브라우저 지원에 따라 다르다.
+
+## 사는 곳 세 갈래 다듬기
+
+- **상태** 완료
+- **구현 체크포인트** `02c66cc`
+- **테스트 결과** Node 133개와 Vite 프로덕션 빌드 통과. 390×844 Chrome에서 세 방의 기본 시점과 확대 전환을 확인했다. 얼굴은 플레이어와 시트·클레이 NPC 등 모델 25개를 0.6~3m까지 0.1m 간격으로 정면 및 좌우 28도에서 검사했다. 얼굴과 앞쪽 표면의 깊이 교차 검사 2,025회에서 실패 0건이었다. 호연학사 미니맵·전체 지도·이름표와 이전 저장 이름, 퇴사 및 퇴사 중 카드의 배경 조작 잠금, 이사 후 저장을 확인했다.
+- **캡처 경로** [원룸 기본 시점](housing-view-polish/01-rental-room.png), [호연학사 미래관 기본 시점](housing-view-polish/02-dorm-room.png), [가까이 보기](housing-view-polish/03-close-face.png), [기숙사 퇴사](housing-view-polish/04-dorm-checkout.png), [본가 검증](housing-view-polish/05-family-room-qa.png)
+- **확인이 필요한 점** 생활관 규정과 금액은 기존 `{확인 필요}` 표시를 유지했다. 얼굴과 방 화면을 Chrome 모바일 에뮬레이션에서 확인했다.
