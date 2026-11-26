@@ -211,7 +211,8 @@ export function avatarBounds(root,camera) {
     }
   });
   const {min,max}=bounds;
-  return {x:(min.x+max.x+2)/4,width:(Math.min(max.x,1)-Math.max(min.x,-1))/2,height:(Math.min(max.y,1)-Math.max(min.y,-1))/2};
+  return {x:(min.x+max.x+2)/4,y:(2-min.y-max.y)/4,
+    width:(Math.min(max.x,1)-Math.max(min.x,-1))/2,height:(Math.min(max.y,1)-Math.max(min.y,-1))/2};
 }
 
 export function createClayPlayer(parent,profile={}) {

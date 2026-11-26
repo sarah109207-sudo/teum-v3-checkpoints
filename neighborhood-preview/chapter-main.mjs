@@ -28,7 +28,7 @@ import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity, usePresetTexture } from './interface.mjs';
-import { cameraPitch, clampZoom, coastOrbit, joystickOffset, nextZoom, normalizeAngle, orbitDrag } from './world-camera.mjs';
+import { cameraPitch, clampZoom, coastOrbit, defaultCameraYaw, joystickOffset, nextZoom, normalizeAngle, orbitDrag } from './world-camera.mjs';
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
   hiddenQuests, investigations, namedFriends, noteFailure, presentCard, readInternet, roomAt, roomLabel,
   spendTime, strengthen } from './depth-state.mjs';
@@ -153,7 +153,7 @@ const roomPosition=new T.Vector3(0,0,1.69);
 const cameraKey='teum.camera.zoom';
 let zoom=1,zoomShown=1,orbitVelocity=0,orbitTravel=0,zoomChanges=0,pinch;
 try {zoom=zoomShown=clampZoom(Number(localStorage.getItem(cameraKey))||1);}catch { /* The camera still works with storage disabled. */ }
-let width=1, height=1, yaw=-.37, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
+let width=1, height=1, yaw=defaultCameraYaw, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
 const cameraTouches=new Map();
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let keyTimer, openingTimer, freezeUntil=0, audioContext, hornOutput, nextRideSave=0;
@@ -206,7 +206,7 @@ function sceneFor(id) {
 }
 
 function addPlayer(profile) {
-  const rotation=player?.root.rotation.y??-.22;
+  const rotation=player?.root.rotation.y??0;
   player?.dispose();
   const visual=createPlayerVisual(street,profile,{mode:playerLook});
   player=visual;
@@ -1919,6 +1919,7 @@ function faceCamera(delta) {
     orbitVelocity=next.velocity;
   }
   const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
+  let followPositionOnly=false;
   if(lens?.anchor&&!lens.indoor&&view!=='inside') {
     const [x,z]=lens.anchor;
     const [eyeX,eyeZ]=panel.vantage??[lens.x,lens.z];
@@ -1967,12 +1968,18 @@ function faceCamera(delta) {
     const overviewWidth=Math.max(0,1-zoomShown);
     const pitch=cameraPitch(zoomShown),range=15.9*(1+overviewWidth*.35)/zoomShown,flat=range*Math.cos(pitch);
     const sx=Math.sin(yaw),cz=Math.cos(yaw);
-    aim.set(position.x-sx*2.7/zoomShown,position.y+.74,position.z-cz*2.7/zoomShown);
+    aim.set(position.x-sx*1.85/zoomShown,position.y+.74,position.z-cz*1.85/zoomShown);
     eye.set(aim.x+sx*flat,aim.y+range*Math.sin(pitch),aim.z+cz*flat);
     camera.fov=42+overviewWidth*41;
+    followPositionOnly=true;
   }
-  const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*10);
-  camera.position.lerp(eye,ease);focus.lerp(aim,ease);camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
+  const followRate=followPositionOnly?14*Math.max(1,zoomShown):10;
+  const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*followRate);
+  focus.lerp(aim,ease);
+  // Ease the tracked point without blending the orbit with the last camera pose.
+  if(followPositionOnly)camera.position.copy(eye).sub(aim).add(focus);
+  else camera.position.lerp(eye,ease);
+  camera.lookAt(focus);camera.updateProjectionMatrix();camera.updateMatrixWorld();angleSnap=false;
 }
 
 function stride(delta) {
@@ -2279,7 +2286,12 @@ function tick(t) {
     const bounds=player.projectedBounds(camera);
     root.dataset.avatarHeight=bounds.height.toFixed(3);
     root.dataset.avatarX=bounds.x.toFixed(3);
+    root.dataset.avatarY=bounds.y.toFixed(3);
     root.dataset.avatarArea=(bounds.width*bounds.height).toFixed(3);
+    root.dataset.avatarFacing=T.MathUtils.radToDeg(normalizeAngle(player.root.rotation.y)).toFixed(1);
+    const dx=camera.position.x-focus.x,dy=camera.position.y-focus.y,dz=camera.position.z-focus.z;
+    root.dataset.cameraYaw=T.MathUtils.radToDeg(Math.atan2(dx,dz)).toFixed(2);
+    root.dataset.cameraPitch=T.MathUtils.radToDeg(Math.atan2(dy,Math.hypot(dx,dz))).toFixed(2);
     root.dataset.measuredView=view;
     nextMeasure=t+135;
   }
@@ -2315,7 +2327,7 @@ function setZoom(value,record=false) {
 $('#zoom').textContent=`${Math.round(zoom*100)}%`;
 $('#zoom').addEventListener('click',()=>setZoom(nextZoom(zoom),true));
 $('#compass').addEventListener('click',()=>{
-  yaw=0;shoulder=Math.PI;orbitVelocity=0;angleSnap=true;paintMap();
+  yaw=defaultCameraYaw;shoulder=Math.PI;orbitVelocity=0;angleSnap=true;paintMap();
 });
 $('#exit').addEventListener('click',leave);
 $('#phone').addEventListener('click',()=>{

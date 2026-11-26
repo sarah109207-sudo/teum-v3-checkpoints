@@ -41,7 +41,7 @@ try {
   }
   await page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.orbitTravel)>2*Math.PI,undefined,{timeout:8000});
   await page.locator('#compass').tap();
-  await page.locator('#preview[data-orbit="0"]').waitFor();
+  await page.locator('#preview[data-orbit="30"][data-camera-yaw="30.00"]').waitFor();
 
   await page.locator('#map-button').tap();
   await page.locator('.map-more summary').last().tap();
