@@ -9,7 +9,7 @@ const compare=document.querySelector('#compare'), dialogs=document.querySelector
 const dialogue=new URLSearchParams(location.search).has('dialogue');
 
 async function drawReview() {
-  await faceReady;
+  await faceReady();
   if(dialogue) {
     compare.hidden=true;dialogs.hidden=false;
     document.querySelector('#title').textContent='대화창 상반신 초상화';

@@ -1,6 +1,8 @@
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block, clay, group, oval } from './model.mjs';
 import { distance, onSegment, osm } from './osm-navigation.mjs';
-import { box, ellipsoid, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
+import { batch, box, ellipsoid, polygon, ribbon, worldPoint } from './clay-mesh.mjs';
 import { byPlace } from './town.mjs';
 import { onStreetNetwork, rightLane } from './street-access.mjs';
 import { registerFlowerbed } from './terrain.mjs';
@@ -28,12 +30,13 @@ function lamp(buffer,x,z,nx,nz) {
   box(buffer,at,0,1.92,-.31,.19,.125,.21,'#dad0ab');
   box(buffer,at,0,1.87,-.31,.12,.03,.16,'#f5e0a8');
 }
-function flowerbed(buffer,x,z,nx,nz,seed) {
+function flowerbed(buffer,x,z,nx,nz,seed,record) {
   const at=(a,y,b)=>[x+a*nz+b*nx,y,z-a*nx+b*nz];
   box(buffer,at,0,.125,0,1.08,.25,.49,'#af9277');
-  registerFlowerbed([[-.54,-.245],[.54,-.245],[.54,.245],[-.54,.245]].map(([a,b])=>{
+  const soil=[[-.54,-.245],[.54,-.245],[.54,.245],[-.54,.245]].map(([a,b])=>{
     const [px,,pz]=at(a,0,b);return [px,pz];
-  }));
+  });
+  if(record)record.push(soil);else registerFlowerbed(soil);
   for(let i=0;i<5;i++) {
     const [px,,pz]=at((i-2)*.19,0,seed%2 ? .038 : -.038);
     ellipsoid(buffer,px,.27,pz,.15,.13,.17,canopy[i],true);
@@ -64,7 +67,7 @@ export function campusFurniture(tileAt,clear) {
   }
 }
 
-export function greenVerge(tileAt,clear) {
+export function greenVerge(tileAt,clear,instance=false) {
   const zones=[
     [byPlace.campus,24,2.1],[byPlace.home,12,2.5],[byPlace.office,14,2.7],
     [byPlace.station,13,2.8],
@@ -85,7 +88,7 @@ export function greenVerge(tileAt,clear) {
       if ([[x,z],...ring].some(p=>!clear(p)||onStreetNetwork(...p))) continue;
       const tile=tileAt([x,z]);
       polygon(tile.ground,ring,-.010,greens[i%greens.length]);
-      if (i%13===3) flowerbed(tile.streetDecor,x,z,0,1,i);
+      if (i%13===3) flowerbed(tile.streetDecor,x,z,0,1,i,instance?tile.flowerbeds:null);
       else if (i%5<2) {
         ellipsoid(tile.streetDecor,x,.15,z,.29,.23,.26,greens[(i+1)%greens.length],true);
         ellipsoid(tile.streetDecor,x+.24,.10,z-.13,.21,.17,.18,greens[i%greens.length],true);
@@ -94,7 +97,7 @@ export function greenVerge(tileAt,clear) {
   }
 }
 
-export function decorAlongRoads(tileAt,clear) {
+export function decorAlongRoads(tileAt,clear,instance=false) {
   const occupied=new Set();
   for(const [id,[,width,,line]] of supported.entries()) {
     const route=routeMeasure(line);
@@ -112,8 +115,11 @@ export function decorAlongRoads(tileAt,clear) {
         if(tile.decors>=14)continue;
         occupied.add(key);tile.decors++;
         const seed=id+Math.floor(along)+side,b=tile.streetDecor;
-        if(seed%5===0) flowerbed(b,...at,nx,nz,seed);
-        else if(seed%4===0) lamp(b,...at,nx,nz);
+        if(seed%5===0) flowerbed(b,...at,nx,nz,seed,instance?tile.flowerbeds:null);
+        else if(seed%4===0) {
+          if(instance)tile.instances.push([1,...at,Math.atan2(nx,nz),1]);
+          else lamp(b,...at,nx,nz);
+        } else if(instance)tile.instances.push([0,...at,seed*2.4,(1.45+seed%8*.105)/1.45]);
         else tree(b,...at,seed);
       }
     }
@@ -130,7 +136,15 @@ export function decorAlongRoads(tileAt,clear) {
   }
 }
 
+export function streetPrototypes() {
+  const treeShape=batch(),lampShape=batch();
+  tree(treeShape,0,0,0);
+  lamp(lampShape,0,0,0,1);
+  return [treeShape,lampShape];
+}
+
 const tire=clay('#625d59'), frame=clay('#d7c6b2'), glass=clay('#7d9292'), lampGlass=clay('#edd7a5');
+const paintedVehicle=new T.MeshLambertMaterial({vertexColors:true});
 export function vehicle(scene,paint,isBus) {
   const rig=group(scene), length=isBus?2.36:1.55, width=isBus ? .85 : .72;
   block(rig,paint,[width,.38,length],[0,.29,0],.084);
@@ -142,6 +156,22 @@ export function vehicle(scene,paint,isBus) {
   }
   block(rig,glass,[width*.73,.17,.034],[0,isBus ? .60 : .53,length*.28],.031);
   for(const x of [-width*.29,width*.29])block(rig,lampGlass,[.14,.081,.040],[x,.269,length*.503],.032);
+  const parts=rig.children.map(part=>{
+    part.updateMatrix();
+    const geometry=part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone();
+    const colors=new Float32Array(geometry.getAttribute('position').count*3);
+    for(let i=0;i<colors.length;i+=3)part.material.color.toArray(colors,i);
+    geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+    geometry.deleteAttribute('uv');
+    return geometry.applyMatrix4(part.matrix);
+  });
+  const geometry=mergeGeometries(parts);
+  for(const part of parts)part.dispose();
+  if(geometry) {
+    rig.clear();
+    const mesh=new T.Mesh(geometry,paintedVehicle);
+    mesh.castShadow=true;mesh.receiveShadow=true;rig.add(mesh);
+  }
   return rig;
 }
 export function traffic(scene) {

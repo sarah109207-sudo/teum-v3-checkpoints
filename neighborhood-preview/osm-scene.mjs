@@ -1,21 +1,19 @@
 import * as T from 'three';
 import { block, clay, group, oval } from './model.mjs';
 import { osm, distance, walkPoint } from './osm-navigation.mjs';
-import { byPlace, places, campusBuildings, tunnelLine, bridgeLine, raisedPaths, raisedHeight } from './town.mjs';
-import { batch as makeBatch, contains, meshFrom as makeMesh, midpoint, polygon as flatPolygon, quad, ribbon } from './clay-mesh.mjs';
+import { byPlace, campusBuildings, tunnelLine, bridgeLine, raisedPaths } from './town.mjs';
+import { batch as makeBatch, meshFrom as makeMesh, midpoint, polygon as flatPolygon } from './clay-mesh.mjs';
 import { blocksView, describeBuilding, drawDetailed, drawFarWindows, drawShell, drawWallSection } from './clay-buildings.mjs';
-import { campusFurniture, decorAlongRoads, greenVerge, traffic } from './osm-street-decor.mjs';
-import { streetLayout } from './street-layout.mjs';
-import { centerlines } from './street-markings.mjs';
-import { railWidth, waterWidth } from './terrain.mjs';
+import { traffic } from './osm-street-decor.mjs';
+import { createWorldGeometry, geometryBatch, mainPlaces, tileKey, tileSize, sectorSize } from './osm-geometry-source.mjs';
+import worldAssets from 'teum-world-assets';
+import { decodeSector, bakedMesh } from './world-mesh-format.mjs';
+import { registerFlowerbed } from './terrain.mjs';
 
-const tileSize=16;
 const materials={
   land:clay('#b6bf9b'), cream:clay('#e3d1b8'), stucco:clay('#c9b3a1'), glass:clay('#78938d'),
   green:clay('#81957a'), straw:clay('#a1aa7e'), apricot:clay('#dba778'), roof:clay('#a89483'), post:clay('#79837d'),
 };
-const railHeight=z=>.17+2.9*Math.max(0,Math.min(1,(32-Math.abs(z-51))/15));
-const mainPlaces=new Map([...(osm.publicNames??[]).map(([id,title])=>[id,{id:'public',title}]),...[...places,...campusBuildings].map(p=>[p.osmId,p])]);
 const campusIds=new Set(campusBuildings.map(item=>item.osmId));
 const signTextures=new Map();
 function placePart(parent,placement) {
@@ -134,7 +132,7 @@ function crossingModel(scene) {
 }
 
 export function osmStreetScene() {
-  const scene=new T.Scene(), tiles=new Map();
+  const scene=new T.Scene();
   scene.background=new T.Color('#e5eee7');scene.fog=new T.Fog('#e9ede0',34,62);
   scene.add(new T.HemisphereLight('#fffaf0','#a7a385',1.75));
   const sun=new T.DirectionalLight('#ffe7c5',2.68);
@@ -153,112 +151,14 @@ export function osmStreetScene() {
   const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
+  const sources=worldAssets?null:createWorldGeometry(),tiles=sources?.tiles??new Map();
+  if(sources)for(const buffer of sources.ground)scene.add(makeMesh(buffer,mat,false));
   function tileAt([x,z]) {
-    const a=Math.floor(x/tileSize),b=Math.floor(z/tileSize),key=a+'/'+b;
-    if(!tiles.has(key))tiles.set(key,{x:(a+.5)*tileSize,z:(b+.5)*tileSize,ground:makeBatch(),streetDecor:makeBatch(),records:[],details:[],signs:[]});
+    if(sources)return sources.tileAt([x,z]);
+    const a=Math.floor(x/tileSize),b=Math.floor(z/tileSize),key=tileKey(x,z);
+    if(!tiles.has(key))tiles.set(key,{x:(a+.5)*tileSize,z:(b+.5)*tileSize,details:[],signs:[]});
     return tiles.get(key);
   }
-  function pieces(line,draw) {
-    for(let i=1;i<line.length;i++) {
-      const a=line[i-1],b=line[i],num=Math.max(1,Math.ceil(distance(a,b)/(tileSize*.72)));
-      for(let j=0;j<num;j++) {
-        const p=[a[0]+(b[0]-a[0])*j/num,a[1]+(b[1]-a[1])*j/num];
-        const q=[a[0]+(b[0]-a[0])*(j+1)/num,a[1]+(b[1]-a[1])*(j+1)/num];
-        draw(tileAt(midpoint(p,q)).ground,p,q);
-      }
-    }
-  }
-  const campusLand=[osm.landmarks.campus.outline,osm.landmarks.hongikCampus.outline];
-  for(const ring of [...campusLand,...osm.waterAreas]) {
-    const base=makeBatch();
-    flatPolygon(base,ring,-.021,campusLand.includes(ring)?'#adc09e':'#9ebecc');
-    scene.add(makeMesh(base,mat,false));
-  }
-  const terrainColors={grass:'#a8bd8a',dirt:'#c7ae90',field:'#bba286',parking:'#b9b2a7',flowerbed:'#b69379'};
-  const groundPatches=makeBatch();
-  for(const [kind,ring] of osm.terrain??[])flatPolygon(groundPatches,ring,-.017,terrainColors[kind]);
-  if(groundPatches.xyz.length)scene.add(makeMesh(groundPatches,mat,false));
-  for(const line of osm.waters)pieces(line,(batch,a,b)=>ribbon(batch,a,b,waterWidth,-.006,-.006,'#89aaa8',.10));
-  for(const {kind,width,grade,line,surface} of streetLayout) {
-    const arterial=['primary','secondary','tertiary'].includes(kind);
-    const road=surface==='road';
-    const bike=surface==='cycle'||surface==='edge-cycle';
-    const pavement=surface==='sidewalk'||surface==='footpath';
-    const y=grade>0 ? .13 : road ? .052 : surface==='crossing' ? .054 : bike ? .063 : .073;
-    pieces(line,(batch,a,b)=>{
-      const roadColor=arterial?'#969592':'#aba29c';
-      if(road)ribbon(batch,a,b,width+.13,y-.019,y-.019,'#aaa297',.10);
-      if(pavement)ribbon(batch,a,b,width+.14,y-.009,y-.009,'#c0ad91',.10);
-      if(surface!=='crossing') ribbon(batch,a,b,width,y,y,
-        bike?'#8da995':pavement?'#e3d0b4':roadColor,.10);
-      // Line widths are scaled for play. At mapped overlaps the central
-      // carriageway is visible above the edges of parallel paths.
-      if(road&&grade===0) ribbon(batch,a,b,width*.80,.077,.077,roadColor,.09);
-      const len=distance(a,b);
-      if(len<.018)return;
-      const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
-      const campus=Math.hypot(a[0]-byPlace.campus.doorX,a[1]-byPlace.campus.doorZ)<42;
-      if(grade===0&&(surface==='sidewalk'||(campus&&pavement)||bike)) {
-        const p=(t,offset)=>[a[0]+dx*t-dz*offset,a[1]+dz*t+dx*offset];
-        if(bike) {
-          for(const side of [-1,1]) ribbon(batch,p(0,width*.44*side),p(len,width*.44*side),
-            .035,y+.002,y+.002,'#c7d3aa',0);
-        } else {
-          for(let t=.4;t<len-.12;t+=.63) ribbon(batch,p(t,-width*.48),p(t,width*.48),.03,y+.002,y+.002,'#bea98e',0);
-          if (width>1.04) ribbon(batch,p(0,.12),p(len,.12),.025,y+.002,y+.002,'#c2ae91',0);
-        }
-      }
-    });
-  }
-  for (const {line,grade} of centerlines) {
-    const y=grade>0 ? .135 : grade===0 ? .082 : .057;
-    pieces(line,(buffer,a,b)=>ribbon(buffer,a,b,.052,y,y,'#d9bc87',.012));
-  }
-  for(const line of osm.rails)pieces(line,(batch,a,b)=>{
-    const y=railHeight(a[1]),Y=railHeight(b[1]);
-    ribbon(batch,a,b,railWidth,y-.08,Y-.08,'#a59683');
-    const len=distance(a,b);
-    if(!len)return;
-    const [nx,nz]=[-(b[1]-a[1])/len,(b[0]-a[0])/len];
-    for(const offset of [-.145,.145]) {
-      ribbon(batch,[a[0]+nx*offset,a[1]+nz*offset],[b[0]+nx*offset,b[1]+nz*offset],.067,y+.062,Y+.062,'#4e5654');
-    }
-    for(let f=.22;f<len;f+=.54) {
-      const t=f/len,u=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],h=y+(Y-y)*t;
-      ribbon(batch,[u[0]-nx*.33,u[1]-nz*.33],[u[0]+nx*.33,u[1]+nz*.33],.09,h+.018,h+.018,'#786655',0);
-    }
-  });
-  for(const {line,height,width} of raisedPaths) {
-    const start=line[0],end=line.at(-1),len=distance(start,end),nx=-(end[1]-start[1])/len,nz=(end[0]-start[0])/len;
-    for(let t=0;t<len;t+=.95) {
-      const pt=s=>[start[0]+(end[0]-start[0])*s/len,start[1]+(end[1]-start[1])*s/len];
-      const a=pt(t),b=pt(Math.min(len,t+.95)),ya=raisedHeight(a,line,height)+.073,yb=raisedHeight(b,line,height)+.073;
-      const batch=tileAt(midpoint(a,b)).ground;
-      ribbon(batch,a,b,width,ya,yb,'#d2bea0',.015);
-      for(const side of [-1,1]) {
-        const shift=.5*width*side;
-        const ap=[a[0]+nx*shift,a[1]+nz*shift],bp=[b[0]+nx*shift,b[1]+nz*shift];
-        quad(batch,[ap[0],ya-.11,ap[1]],[bp[0],yb-.11,bp[1]],[bp[0],yb+.72,bp[1]],[ap[0],ya+.72,ap[1]],'#b5a18b');
-        ribbon(batch,ap,bp,.13,ya+.729,yb+.729,'#e0cbb0',.015);
-      }
-    }
-  }
-  const footprints=new Map();
-  for(const record of osm.buildings) {
-    const outline=record[3],p=outline[0];
-    tileAt(p).records.push(record);
-    const xs=outline.map(p=>p[0]),zs=outline.map(p=>p[1]);
-    for(let x=Math.floor((Math.min(...xs)-.35)/8);x<=Math.floor((Math.max(...xs)+.35)/8);x++)
-      for(let z=Math.floor((Math.min(...zs)-.35)/8);z<=Math.floor((Math.max(...zs)+.35)/8);z++) {
-        const key=x+'/'+z;
-        if(!footprints.has(key))footprints.set(key,[]);
-        footprints.get(key).push(outline);
-      }
-  }
-  const open=p=>!(footprints.get(Math.floor(p[0]/8)+'/'+Math.floor(p[1]/8))||[]).some(outline=>contains(p,outline));
-  decorAlongRoads(tileAt,open);
-  campusFurniture(tileAt,open);
-  greenVerge(tileAt,open);
   for(const id of ['station','stationBack','stop']) {
     const place=byPlace[id];
     tileAt(place.visualDoor).details.push(g=>{
@@ -314,23 +214,115 @@ export function osmStreetScene() {
   }
   crossingModel(scene);
   const moveTraffic=traffic(scene);
+  const sectors=new Map(),soilTiles=new Set();
+  const props=[],transform=new T.Object3D();
+
+  function addSigns(tile,signs) {
+    for(const {x,z,angle,y,width,name,id,family} of signs) {
+      const sign=group(tile.detailGroup,x,0,z);
+      sign.rotation.y=angle;
+      label(sign,name,y,width,0,campusIds.has(id)?'#32445d':family==='shop'?'#6c5a50':'#44645a');
+      tile.signs.push([id,sign]);
+    }
+  }
 
   function baked(tile,drawer,cast=false,materials=exteriorMaterials) {
-    const buffer=makeBatch(),ranges=[];
-    for(const building of tile.buildings) {
-      const first=buffer.xyz.length/3,result=drawer(buffer,building),count=buffer.xyz.length/3-first;
-      if(count)ranges.push({id:building.id,first,count});
-      if(result&&building.name) {
-        const sign=group(tile.detailGroup,result.x,0,result.z);
-        sign.rotation.y=result.angle;
-        label(sign,building.name,result.y,result.width,0,campusIds.has(building.id)?'#32445d':building.family==='shop'?'#6c5a50':'#44645a');
-        tile.signs.push([building.id,sign]);
-      }
-    }
+    const {buffer,ranges,signs}=geometryBatch(tile,drawer);
+    addSigns(tile,signs);
     if(!ranges.length)return null;
     const mesh=makeMesh(buffer,materials,cast);
     tile.mesh.add(mesh);
     return {mesh,ranges};
+  }
+
+  function addPacked(tile,layer,materials=mat,cast=false,parent=tile.mesh) {
+    const source=tile.packed[layer]?tile:tile.detail;
+    const mesh=source&&bakedMesh(source.file,source.packed[layer],materials,cast);
+    if(mesh){parent.add(mesh);(tile.packedMeshes??=[]).push(mesh);}
+    return mesh;
+  }
+
+  function loadSector(key) {
+    if(!worldAssets?.[key])return null;
+    const current=sectors.get(key);
+    if(current)return current;
+    const sector={ready:false,tiles:[]};
+    sectors.set(key,sector);
+    sector.loading=(async()=>{
+      const response=await fetch(worldAssets[key]);
+      if(!response.ok)throw Error('동네 3D 데이터를 불러오지 못했어요.');
+      const stream=response.body.pipeThrough(new DecompressionStream('deflate'));
+      const file=decodeSector(await new Response(stream).arrayBuffer());
+      for(const row of file.tiles) {
+        if(row.global) {
+          for(const layer of row.ground) {
+            const mesh=bakedMesh(file,layer,mat);
+            if(mesh)scene.add(mesh);
+          }
+          for(const layer of row.shared) {
+            const mesh=bakedMesh(file,layer,mat);
+            const repeated=new T.InstancedMesh(mesh.geometry,mat,512);
+            repeated.count=0;repeated.frustumCulled=false;scene.add(repeated);props.push(repeated);
+          }
+          continue;
+        }
+        const tile=tileAt([row.x,row.z]);
+        if(row.detail) {
+          tile.detail={packed:row,file};tile.needsGroups=true;
+          continue;
+        }
+        tile.packed=row;tile.file=file;tile.buildings=row.buildings;
+        const spot=tileKey(row.x,row.z);
+        sector.tiles.push(spot);
+        if(!soilTiles.has(spot)&&row.flowerbeds.length) {
+          for(const outline of row.flowerbeds)registerFlowerbed(outline);
+          soilTiles.add(spot);
+        }
+      }
+      sector.ready=true;lastX=Infinity;
+    })().catch(error=>{
+      sectors.delete(key);
+      console.warn(error.message);
+    });
+    return sector;
+  }
+
+  let initialSector=null,neighborLoad=false;
+  scene.userData.prepare=(x,z)=>{
+    if(!worldAssets)return Promise.resolve();
+    const center=tileKey(x,z,sectorSize);
+    initialSector=center;
+    const needed=[loadSector(center),loadSector('ground')].filter(Boolean);
+    return Promise.all(needed.map(sector=>sector.loading));
+  };
+  scene.userData.warmSurroundings=()=>{neighborLoad=true;lastX=Infinity;};
+
+  function trimSectors(x,z,radius) {
+    if(sectors.size<=22)return;
+    const far=[];
+    for(const [key,sector] of sectors) {
+      if(key==='ground'||key.endsWith('/detail')||!sector.ready||sectors.get(key+'/detail')?.ready===false)continue;
+      const [a,b]=key.split('/').map(Number);
+      const distance=Math.hypot(x-(a+.5)*sectorSize,z-(b+.5)*sectorSize);
+      if(distance>radius+sectorSize*1.5)far.push({distance,key,sector});
+    }
+    for(const {key,sector} of far.sort((a,b)=>b.distance-a.distance)) {
+      if(sectors.size<=22)break;
+      for(const spot of sector.tiles) {
+        const tile=tiles.get(spot);
+        if(!tile)continue;
+        tile.mesh?.removeFromParent();
+        for(const mesh of tile.packedMeshes??[])mesh.geometry.dispose();
+        tiles.delete(spot);
+        if(tile.details.length)tiles.set(spot,{x:tile.x,z:tile.z,details:tile.details,signs:[]});
+      }
+      sectors.delete(key);sectors.delete(key+'/detail');
+    }
+  }
+
+  function addPackedBuildings(tile,layer,materials=exteriorMaterials,cast=false) {
+    const mesh=addPacked(tile,layer,materials,cast);
+    return mesh?{mesh,ranges:(tile.packed[layer]??tile.detail?.packed[layer]).ranges}:null;
   }
 
   function setBuildingGroups(layer,selectMaterial) {
@@ -353,8 +345,8 @@ export function osmStreetScene() {
     const ids=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
     const section=ids.length>0&&!busView;
     if(section) {
-      tile.section??=baked(tile,drawWallSection,false,sectionMaterials);
-      tile.section.mesh.position.y=cutPlane.constant-.001;
+      tile.section??=tile.packed?addPackedBuildings(tile,'section',sectionMaterials):baked(tile,drawWallSection,false,sectionMaterials);
+      if(tile.section)tile.section.mesh.position.y=cutPlane.constant-.001;
     }
     if(tile.section)tile.section.mesh.visible=section;
     const key=ids.length?(busView?'bus:':'cut:')+ids.join('/'):'';
@@ -394,37 +386,72 @@ export function osmStreetScene() {
       lastX=x;lastZ=z;lastRadius=radius;
       const economical=radius<44;
       sun.castShadow=!economical;
+      if(neighborLoad&&worldAssets) {
+        for(let a=Math.floor((x-radius)/sectorSize);a<=Math.floor((x+radius)/sectorSize);a++)
+          for(let b=Math.floor((z-radius)/sectorSize);b<=Math.floor((z+radius)/sectorSize);b++)loadSector(a+'/'+b);
+        trimSectors(x,z,radius);
+      } else if(worldAssets&&!initialSector)loadSector(tileKey(x,z,sectorSize));
       drawn=0;detailedCount=0;
+      for(const prop of props)prop.count=0;
       for(const tile of tiles.values()) {
         const d=Math.hypot(tile.x-x,tile.z-z),visible=d<radius+tileSize*.50;
         const near=d<(radius<44?16:23)+(tile.detailGroup?.visible?2:0);
+        if(visible&&d<radius*.76+5)for(const [kind,px,pz,angle,height] of tile.packed?.instances??[]) {
+          const prop=props[kind];
+          if(!prop||prop.count>=prop.instanceMatrix.count)continue;
+          transform.position.set(px,0,pz);transform.rotation.y=angle;transform.scale.set(1,height,1);
+          transform.updateMatrix();
+          prop.setMatrixAt(prop.count++,transform.matrix);
+        }
+        if(worldAssets&&!tile.packed) {
+          const sector=tileKey(tile.x,tile.z,sectorSize);
+          if(!tile.details.length||worldAssets[sector]&&!sectors.get(sector)?.ready)continue;
+        }
+        if(worldAssets&&neighborLoad&&visible&&near&&tile.packed&&!tile.detail)loadSector(tileKey(tile.x,tile.z,sectorSize)+'/detail');
         if(visible&&!tile.mesh) {
           tile.mesh=group(scene);
-          if(tile.ground.xyz.length)tile.mesh.add(makeMesh(tile.ground,mat,false));
-          tile.buildings=tile.records.map(record=>describeBuilding(record,mainPlaces.get(record[0]),walkPoint));
           tile.detailGroup=group(tile.mesh);
-          tile.shell=baked(tile,drawShell,true);
-          tile.windows=baked(tile,drawFarWindows);
+          if(tile.packed) {
+            addPacked(tile,'ground');
+            tile.shell=addPackedBuildings(tile,'shell',exteriorMaterials,true);
+            tile.windows=addPackedBuildings(tile,'windows');
+          } else if(sources) {
+            if(tile.ground.xyz.length)tile.mesh.add(makeMesh(tile.ground,mat,false));
+            tile.buildings=tile.records.map(record=>describeBuilding(record,mainPlaces.get(record[0]),walkPoint));
+            tile.shell=baked(tile,drawShell,true);
+            tile.windows=baked(tile,drawFarWindows);
+            tile.ground=null;
+          } else {tile.buildings=[];}
           tile.needsGroups=true;applyOcclusion(tile,obscured);
-          tile.ground=null;
         }
-        if(visible&&near&&!tile.builtDecor) {
-          tile.features=baked(tile,drawDetailed);
-          if(tile.streetDecor.xyz.length)tile.detailGroup.add(makeMesh(tile.streetDecor,mat,false));
+        if(visible&&near&&!tile.builtDecor&&(!tile.packed||tile.detail)) {
+          if(tile.packed) {
+            tile.features=addPackedBuildings(tile,'features');
+            addPacked(tile,'decor',mat,false,tile.detailGroup);
+            addSigns(tile,tile.detail.packed.signs);
+          } else if(sources) {
+            tile.features=baked(tile,drawDetailed);
+            if(tile.streetDecor.xyz.length)tile.detailGroup.add(makeMesh(tile.streetDecor,mat,false));
+            tile.streetDecor=null;
+          }
           for(const decorate of tile.details)decorate(tile.detailGroup);
-          tile.streetDecor=null;tile.builtDecor=true;
+          tile.builtDecor=true;
           tile.needsGroups=true;applyOcclusion(tile,obscured);
         }
         if(tile.mesh) {
           tile.mesh.visible=visible;tile.detailGroup.visible=near;
+          if(tile.shell)tile.shell.mesh.castShadow=visible&&!economical&&d<19;
           if(visible&&economical&&!tile.contact&&tile.buildings.length) {
-            const shadows=makeBatch();
-            for(const building of tile.buildings) {
-              flatPolygon(shadows,building.outline.map(([x,z])=>[x+Math.min(.96,building.height*.28),z-Math.min(.95,building.height*.24)]),.080,'#ffffff');
+            if(tile.packed)tile.contact=addPacked(tile,'shadow',contactMaterial);
+            else {
+              const shadows=makeBatch();
+              for(const building of tile.buildings) {
+                flatPolygon(shadows,building.outline.map(([x,z])=>[x+Math.min(.96,building.height*.28),z-Math.min(.95,building.height*.24)]),.080,'#ffffff');
+              }
+              tile.contact=makeMesh(shadows,contactMaterial,false);
+              tile.mesh.add(tile.contact);
             }
-            tile.contact=makeMesh(shadows,contactMaterial,false);
-            tile.contact.receiveShadow=false;
-            tile.mesh.add(tile.contact);
+            if(tile.contact)tile.contact.receiveShadow=false;
           }
           if(tile.contact)tile.contact.visible=economical;
           if(tile.windows)tile.windows.mesh.visible=!near;
@@ -433,6 +460,7 @@ export function osmStreetScene() {
           if(visible&&near)detailedCount+=tile.buildings.length;
         }
       }
+      for(const prop of props)prop.instanceMatrix.needsUpdate=true;
     }
     const trafficState=moveTraffic(x,z,delta,occupied,pedestrian,rider);
     sun.position.set(x-10,18,z+12);sun.target.position.set(x,0,z);sun.target.updateMatrixWorld();

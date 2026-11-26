@@ -1,0 +1,192 @@
+[
+  {
+    "first": {
+      "seconds": 14.8265,
+      "shaders": 12,
+      "shaderMs": 5.5,
+      "textureMs": 162.30000001192093,
+      "uploads": 723,
+      "bufBytes": 5414016,
+      "stages": [],
+      "resources": [
+        {
+          "name": "/assets/index-D8xj8iMF.js",
+          "startMs": 221,
+          "ms": 191,
+          "bytes": 1596
+        },
+        {
+          "name": "/assets/index-fuZPK1Nl.css",
+          "startMs": 222,
+          "ms": 267,
+          "bytes": 16674
+        },
+        {
+          "name": "/assets/chapter-main-BS07HB8_.js",
+          "startMs": 504,
+          "ms": 5068,
+          "bytes": 973641
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 608,
+          "ms": 177,
+          "bytes": 233
+        },
+        {
+          "name": "/assets/wrap-web-SnizWb85.webp",
+          "startMs": 12387,
+          "ms": 2197,
+          "bytes": 200912
+        }
+      ]
+    },
+    "moving": {
+      "fps": 29.466192170818506,
+      "low": 27.319738511074213,
+      "draws": 43.51690821256039,
+      "bufBytes": 9164268,
+      "startPosition": "-35.97,-53.22",
+      "endPosition": "-47.20,-21.40"
+    },
+    "heapBefore": 182828640,
+    "heapAfter": 174198100,
+    "retained": 153849676,
+    "cpu": [
+      {
+        "part": "브라우저 실행",
+        "ms": 1149
+      },
+      {
+        "part": "three.module",
+        "ms": 1133
+      },
+      {
+        "part": "정적 메시와 법선 생성",
+        "ms": 979
+      },
+      {
+        "part": "도로 그래프와 공간 검색",
+        "ms": 933
+      },
+      {
+        "part": "횡단보도·신호 계산",
+        "ms": 773
+      },
+      {
+        "part": "three.core",
+        "ms": 685
+      },
+      {
+        "part": "미니맵과 전체 지도",
+        "ms": 428
+      },
+      {
+        "part": "인도·차도 레이아웃",
+        "ms": 425
+      },
+      {
+        "part": "(garbage collector)",
+        "ms": 284
+      },
+      {
+        "part": "게임 화면 초기화와 프레임 루프",
+        "ms": 260
+      },
+      {
+        "part": "도로·지형과 건물 준비",
+        "ms": 257
+      },
+      {
+        "part": "보행 공간과 주민 경로",
+        "ms": 195
+      },
+      {
+        "part": "충돌 공간 인덱스",
+        "ms": 80
+      },
+      {
+        "part": "town",
+        "ms": 65
+      },
+      {
+        "part": "clay-player",
+        "ms": 63
+      },
+      {
+        "part": "횡단보도 계산",
+        "ms": 55
+      },
+      {
+        "part": "도로 소품과 차량 초기화",
+        "ms": 49
+      },
+      {
+        "part": "도로 표지 계산",
+        "ms": 49
+      },
+      {
+        "part": "scenes",
+        "ms": 45
+      },
+      {
+        "part": "플레이어 모델 준비",
+        "ms": 43
+      }
+    ]
+  },
+  {
+    "first": {
+      "seconds": 17.51529999999702,
+      "shaders": 12,
+      "shaderMs": 7.299999997019768,
+      "textureMs": 407.99999998509884,
+      "uploads": 227,
+      "bufBytes": 5414016,
+      "stages": [],
+      "resources": [
+        {
+          "name": "/assets/index-D8xj8iMF.js",
+          "startMs": 224,
+          "ms": 193,
+          "bytes": 1596
+        },
+        {
+          "name": "/assets/index-fuZPK1Nl.css",
+          "startMs": 226,
+          "ms": 267,
+          "bytes": 16674
+        },
+        {
+          "name": "/assets/chapter-main-BS07HB8_.js",
+          "startMs": 686,
+          "ms": 5074,
+          "bytes": 973641
+        },
+        {
+          "name": "/icons/teum.svg",
+          "startMs": 694,
+          "ms": 175,
+          "bytes": 233
+        },
+        {
+          "name": "/assets/wrap-web-SnizWb85.webp",
+          "startMs": 14677,
+          "ms": 2201,
+          "bytes": 200912
+        }
+      ]
+    },
+    "moving": {
+      "fps": 30.068973379695617,
+      "low": 26.764472640761415,
+      "draws": 43.96208530805687,
+      "bufBytes": 9164268,
+      "startPosition": "-35.50,-52.94",
+      "endPosition": "-47.08,-21.16"
+    },
+    "heapBefore": 167578204,
+    "heapAfter": 182699508,
+    "retained": 153445760
+  }
+]

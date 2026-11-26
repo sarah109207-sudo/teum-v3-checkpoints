@@ -5,6 +5,7 @@ import { pedestrianRun, rightLane, streetAt } from './street-access.mjs';
 import { followRoute, routeMeasure } from './street-motion.mjs';
 import { wallBetween } from './terrain.mjs';
 import { byPlace, groundHeight } from './town.mjs';
+import compiled from './patrol-compiled.mjs';
 
 export const patrolSight=15;
 const forward=.64;
@@ -38,7 +39,10 @@ function circuit(spec,alternate) {
   return [{route:out,dwell:false},{route:back,dwell:true}];
 }
 
-const programs=fixedSpecs.map(spec=>({...spec,circuits:[circuit(spec,false),circuit(spec,true)]}));
+export function buildPatrolPrograms() {
+  return fixedSpecs.map(spec=>({...spec,circuits:[circuit(spec,false),circuit(spec,true)]}));
+}
+let programs=compiled;
 const random=(patrol,tag)=>chance(patrol.seed,`police/${patrol.spec.id}/${tag}`);
 const legs=patrol=>patrol.spec.circuits[patrol.cycle>0&&random(patrol,'route/'+patrol.cycle)<.28?1:0];
 const leg=patrol=>legs(patrol)[patrol.index];
@@ -56,6 +60,7 @@ function pose(patrol,progress=patrol.time) {
 }
 
 export function createPatrols(seed,saved={}) {
+  programs??=buildPatrolPrograms();
   return programs.map(spec=>{
     const savedClock=saved?.[spec.id];
     const patrol={spec,seed,cycle:0,index:0,time:0};

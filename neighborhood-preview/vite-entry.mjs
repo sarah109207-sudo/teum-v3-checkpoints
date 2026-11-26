@@ -1,9 +1,31 @@
 import '../src/room-life.css';
 import './style.css';
+import heroMap from './character-assets/projection/wrap-web.webp?url';
+import mobileMap from './character-assets/projection/wrap-mobile.webp?url';
+import worldAssets from 'teum-world-assets';
+import { preloadHero } from './opening-texture.mjs';
+import { modestDevice, prepareWebGL } from './render-budget.mjs';
 const loader=document.querySelector('#app-loading');
+preloadHero(heroMap,modestDevice?mobileMap:heroMap);
+try {
+  const query=new URLSearchParams(location.search);
+  const saveKey=query.get('test')==='1'?'teum.chapter1.test.v1':
+    query.get('preview')==='chapter2'?'teum.chapter2.preview.v1':'teum.chapter1.v1';
+  const save=JSON.parse(localStorage.getItem(saveKey));
+  if(worldAssets&&save?.place==='street'&&Array.isArray(save.position)&&save.position.length===2) {
+    const key=save.position.map(value=>Math.floor(value/32)).join('/');
+    for(const url of [worldAssets[key],worldAssets.ground].filter(Boolean)) {
+      const hint=document.createElement('link');
+      hint.rel='preload';hint.as='fetch';hint.crossOrigin='anonymous';hint.href=url;
+      document.head.append(hint);
+    }
+  }
+} catch { /* The game still opens with storage disabled or recovering a save. */ }
 loader.querySelector('progress').value=24;
 loader.querySelector('button').addEventListener('click',()=>location.reload());
-import('./chapter-main.mjs').catch(error=>{
+const gameModule=import('./chapter-main.mjs');
+prepareWebGL();
+gameModule.catch(error=>{
   console.error(error);
   loader.querySelector('[role=status]').textContent='동네를 불러오지 못했어요.';
   loader.querySelector('button').hidden=false;

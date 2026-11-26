@@ -24,7 +24,8 @@ const image=(url)=>new Promise((resolve,reject)=>{
   pic.onload=()=>resolve(pic);pic.onerror=reject;pic.src=url;
 });
 
-export const faceReady=Promise.all(Object.entries(assets.face).map(async([key,url])=>[key,await image(url)])).then(entries=>{
+let loading;
+export const faceReady=()=>loading??=Promise.all(Object.entries(assets.face).map(async([key,url])=>[key,await image(url)])).then(entries=>{
   const layers=Object.fromEntries(entries);
   for(const [state,eyes,brows,mouth] of art){
     const sheet=document.createElement('canvas');
@@ -58,6 +59,7 @@ function faceGeometry() {
 
 const projection=faceGeometry();
 export function faceDecal(head) {
+  faceReady().catch(()=>{});
   const material=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:1,
     polygonOffset:true,polygonOffsetFactor:-1});
   const face=object(head,projection,material);

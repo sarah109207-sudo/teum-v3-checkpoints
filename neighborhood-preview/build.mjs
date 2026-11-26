@@ -17,6 +17,10 @@ const assetsPlugin=characterAssets(undefined,embeddedAssets);
 const existingRoom = {
   name: 'existing-room',
   setup(builder) {
+    builder.onResolve({filter:/^teum-world-assets$/},()=>({path:'world',namespace:'teum'}));
+    builder.onLoad({filter:/^world$/,namespace:'teum'},()=>({contents:'export default null'}));
+    builder.onResolve({filter:/^teum-guidance-worker$/},()=>({path:'route-worker',namespace:'teum'}));
+    builder.onLoad({filter:/^route-worker$/,namespace:'teum'},()=>({contents:'export default null'}));
     builder.onResolve({ filter: /^teum-existing-room$/ }, () => ({ path:'room', namespace:'teum' }));
     builder.onLoad({ filter: /^room$/, namespace:'teum' }, async () =>
       ({contents:await existingRoomSource(),loader:'js',resolveDir:root}));

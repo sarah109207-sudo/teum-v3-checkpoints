@@ -19,7 +19,20 @@ function parallel(line,offset) {
 
 const localStreet=kind=>['residential','unclassified','service','living_street'].includes(kind);
 const motorWays=osm.roads.filter(([kind,,grade])=>grade===0&&(localStreet(kind)||['primary','secondary','tertiary'].includes(kind)));
-const surveyedCrossings=osm.crosswalks.flat();
+const surveyedCrossings=new Map(), crossingCell=value=>Math.floor(value/3);
+for(const point of osm.crosswalks.flat()) {
+  const id=crossingCell(point[0])+'/'+crossingCell(point[1]);
+  if(!surveyedCrossings.has(id))surveyedCrossings.set(id,[]);
+  surveyedCrossings.get(id).push(point);
+}
+function nearSurveyedCrossing(x,z,radius) {
+  for(let a=crossingCell(x-radius);a<=crossingCell(x+radius);a++) {
+    for(let b=crossingCell(z-radius);b<=crossingCell(z+radius);b++) {
+      if(surveyedCrossings.get(a+'/'+b)?.some(c=>Math.hypot(c[0]-x,c[1]-z)<radius))return true;
+    }
+  }
+  return false;
+}
 const branchesAt=(a,b)=>a[0]*b[0]+a[1]*b[1];
 const joins=new Map();
 for(const [kind,width,,line] of motorWays)for(let i=1;i<line.length;i++) {
@@ -44,7 +57,7 @@ for(const branches of joins.values()) {
     const corner=Math.max(...branches.map(b=>b.width))/2+.32;
     if(length<corner+.33)continue;
     const x=p[0]+nz*corner,z=p[1]-nx*corner,reach=width/2+roadsideWidth*.67;
-    if(surveyedCrossings.some(c=>Math.hypot(c[0]-x,c[1]-z)<(localStreet(kind)?1:2.4)))continue;
+    if(nearSurveyedCrossing(x,z,localStreet(kind)?1:2.4))continue;
     localCrossings.push({kind:'footway',surface:'crossing',grade:0,walk:true,ride:false,marked:true,simulated:true,width:.74,
       line:[[x-nx*reach,z-nz*reach],[x+nx*reach,z+nz*reach]]});
   }

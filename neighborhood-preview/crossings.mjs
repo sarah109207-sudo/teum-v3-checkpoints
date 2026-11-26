@@ -34,16 +34,38 @@ function includesFragment(crossing,fragment) {
 // One OSM crossing can be split where the mapped carriageway or cycleway
 // meets it. Fit one strip through the aligned parts and index that same strip
 // for player warnings, foot traffic and vehicle yielding.
-const groups=[];
+const groups=[],groupBins=new Map();
+function binsOf(a,b) {
+  const keys=[];
+  for(let x=cell(Math.min(a[0],b[0])-1);x<=cell(Math.max(a[0],b[0])+1);x++) {
+    for(let z=cell(Math.min(a[1],b[1])-1);z<=cell(Math.max(a[1],b[1])+1);z++)keys.push(key(x,z));
+  }
+  return keys;
+}
+function indexGroup(group,id) {
+  const keys=binsOf(offset(group.a,group.axis,group.start),offset(group.a,group.axis,group.end));
+  for(const tag of keys) {
+    if(!groupBins.has(tag))groupBins.set(tag,new Set());
+    groupBins.get(tag).add(id);
+  }
+}
 for (const item of crossingWays.map(spanOf).filter(Boolean).sort((a,b)=>b.length-a.length)) {
-  const group=groups.find(entry=>includesFragment(entry,item));
-  if (!group) {groups.push({...item,start:0,end:item.length});continue;}
+  const candidates=new Set();
+  for(const tag of binsOf(item.a,item.b))for(const id of groupBins.get(tag)??[])candidates.add(id);
+  const groupId=[...candidates].sort((a,b)=>a-b).find(id=>includesFragment(groups[id],item));
+  if (groupId===undefined) {
+    groups.push({...item,start:0,end:item.length});
+    indexGroup(groups.at(-1),groups.length-1);
+    continue;
+  }
+  const group=groups[groupId];
   const [u]=projection(group,item.a),[v]=projection(group,item.b);
   group.start=Math.min(group.start,u,v);
   group.end=Math.max(group.end,u,v);
   group.width=Math.max(group.width,item.width);
   group.marked ||= item.marked;
   group.simulated &&= item.simulated;
+  indexGroup(group,groupId);
 }
 
 function registerCrossing(value) {

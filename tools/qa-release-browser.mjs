@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 
@@ -14,7 +14,8 @@ const profile=await mkdtemp(join(tempRoot,'teum-pwa-'));
 const context=await chromium.launchPersistentContext(profile,{executablePath:process.env.TEUM_CHROME,
   viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const output=new URL('../reviews/release-prep/',import.meta.url);
+const output=process.env.TEUM_QA_OUTPUT?pathToFileURL(resolve(process.env.TEUM_QA_OUTPUT)+sep):
+  new URL('../reviews/release-prep/',import.meta.url);
 const errors=[];
 try {
   await mkdir(output,{recursive:true});
@@ -35,7 +36,7 @@ try {
   await page.screenshot({path:fileURLToPath(new URL('loading.png',output))});
   resume();
   await page.locator('#app-loading').waitFor({state:'hidden'});
-  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(entry=>/assets\/walking-grid-[^/]+\.js/.test(entry.name))),false);
+  assert.equal(page.workers().some(worker=>/guidance-worker-[^/]+\.js/.test(worker.url())),false);
 
   const manifest=await page.evaluate(async()=>{
     const link=document.querySelector('link[rel=manifest]');return (await fetch(link.href)).json();
@@ -61,7 +62,15 @@ try {
   await page.locator('#map-button').tap();
   await page.locator('[data-action=guide][data-value=office]').tap();
   await page.locator('[data-action=walk-guidance]').waitFor();
-  await page.waitForFunction(()=>performance.getEntriesByType('resource').some(entry=>/assets\/walking-grid-[^/]+\.js/.test(entry.name)));
+  await page.locator('.map-shell polyline').first().waitFor();
+  assert(page.workers().some(worker=>/guidance-worker-[^/]+\.js/.test(worker.url())));
+  if(process.env.TEUM_QA_OUTPUT) {
+    await page.locator('[data-action=walk-guidance]').tap();
+    await page.locator('#preview[data-guidance=moving]').waitFor();
+    await page.waitForFunction(()=>Number(document.querySelector('#preview').dataset.visibleBuildings)>4);
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(entry=>/world-.*detail-.*\.bin/.test(entry.name)));
+    await page.screenshot({path:fileURLToPath(new URL('mobile-walk.png',output))});
+  }
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null);
   await page.waitForFunction(async()=>{
     const cache=await caches.open('teum-app-v1');

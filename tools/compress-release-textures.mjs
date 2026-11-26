@@ -7,11 +7,16 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME});
 const assets=new URL('../neighborhood-preview/character-assets/',import.meta.url);
 try {
   const page=await browser.newPage();
-  for(const [file,quality] of [['projection/wrap',.90],['cast/atlas',.86]]) {
+  const mobile=process.argv.includes('--mobile-player');
+  const textures=mobile?[['projection/wrap',.86,1280,'-mobile']]:[
+    ['projection/wrap',.90,null,'-web'],['cast/atlas',.86,null,'-web'],
+  ];
+  for(const [file,quality,maxWidth,suffix] of textures) {
     const source=await readFile(new URL(file+'.webp',assets));
-    const {encoded,width,height,rmse}=await page.evaluate(async({input,quality})=>{
+    const {encoded,width,height,rmse}=await page.evaluate(async({input,quality,maxWidth})=>{
       const original=new Image();original.src='data:image/webp;base64,'+input;await original.decode();
-      const {naturalWidth:width,naturalHeight:height}=original;
+      const width=Math.min(maxWidth??Infinity,original.naturalWidth);
+      const height=Math.round(original.naturalHeight*width/original.naturalWidth);
       const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
       const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(original,0,0);
       const encoded=canvas.toDataURL('image/webp',quality);
@@ -26,16 +31,16 @@ try {
         pixels+=3;
       }
       return {encoded:encoded.split(',')[1],width,height,rmse:Math.sqrt(total/pixels)};
-    },{input:source.toString('base64'),quality});
+    },{input:source.toString('base64'),quality,maxWidth});
     const compressed=Buffer.from(encoded,'base64');
     assert(compressed.length<source.length,`${file} should get smaller`);
     assert(rmse<6,`${file} changed too much on opaque pixels`);
-    await writeFile(new URL(file+'-web.webp',assets),compressed);
+    await writeFile(new URL(file+suffix+'.webp',assets),compressed);
     console.log(`${file}: ${width}x${height}, ${source.length} → ${compressed.length} bytes, RMSE ${rmse.toFixed(2)}`);
   }
   const icons=new URL('../neighborhood-preview/public/icons/',import.meta.url);
   const source=await readFile(new URL('teum.svg',icons));
-  for(const [name,size] of [['teum-192',192],['teum-512',512],['teum-maskable',512]]) {
+  for(const [name,size] of mobile?[]:[['teum-192',192],['teum-512',512],['teum-maskable',512]]) {
     const encoded=await page.evaluate(async({source,size})=>{
       const img=new Image();img.src='data:image/svg+xml;base64,'+source;await img.decode();
       const canvas=document.createElement('canvas');canvas.width=canvas.height=size;

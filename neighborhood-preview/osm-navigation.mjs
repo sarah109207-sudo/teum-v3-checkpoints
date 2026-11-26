@@ -1,5 +1,6 @@
 import osm from './osm-data/jochiwon.json' with {type:'json'};
 import { vehicleKind } from './street-layout.mjs';
+import compiledModes from './navigation-compiled.mjs';
 
 export {osm};
 export const worldBounds={left:osm.bounds[0],back:osm.bounds[1],right:osm.bounds[2],front:osm.bounds[3]};
@@ -15,32 +16,33 @@ const vehicleNeighbors=osm.nodes.map(()=>[]);
 const vehicleGrid=new Map();
 const footNeighbors=osm.nodes.map(()=>[]),footGrid=new Map();
 const scooterNeighbors=osm.nodes.map(()=>[]),scooterGrid=new Map();
-const streetLinks=new Map();
 const edgeKey=(a,b,grade)=>[String(a),String(b)].sort().join('/')+'/'+grade;
-for (const [kind,,grade,line,use] of osm.roads) {
-  for (let i=1;i<line.length;i++) {
-    const k=edgeKey(line[i-1],line[i],grade);
-    const modes=streetLinks.get(k)??{vehicle:false,walk:false,ride:false};
-    modes.vehicle ||= vehicleKind(kind);
-    modes.walk ||= use.walk;
-    modes.ride ||= use.ride;
-    streetLinks.set(k,modes);
+export function buildNavigationModes() {
+  const streetLinks=new Map();
+  for (const [kind,,grade,line,use] of osm.roads) {
+    const mode=(vehicleKind(kind)?1:0)|(use.walk?2:0)|(use.ride?4:0);
+    for (let i=1;i<line.length;i++) {
+      const k=edgeKey(line[i-1],line[i],grade);
+      streetLinks.set(k,(streetLinks.get(k)??0)|mode);
+    }
   }
+  return osm.edges.map(([a,b,,grade])=>streetLinks.get(edgeKey(osm.nodes[a],osm.nodes[b],grade))??0).join('');
 }
+const modes=compiledModes??buildNavigationModes();
 function insert(map,id,value) {
   if (!map.has(id)) map.set(id,[]);
   map.get(id).push(value);
 }
-for(const [i,j,width,grade] of osm.edges) {
+for(const [index,[i,j,width,grade]] of osm.edges.entries()) {
   const a=osm.nodes[i], b=osm.nodes[j], length=distance(a,b);
   const cost=length*(width>=3.35?1.08:1);
   const edge={i,j,a,b,width,grade,cost};
   neighbors[i].push([j,cost]);neighbors[j].push([i,cost]);
-  const modes=streetLinks.get(edgeKey(a,b,grade));
+  const mode=modes.charCodeAt(index)-48;
   const supported=[
-    [modes?.vehicle,vehicleNeighbors,vehicleGrid,length],
-    [modes?.walk,footNeighbors,footGrid,length],
-    [modes?.ride,scooterNeighbors,scooterGrid,length*(modes.vehicle?1.13:1)],
+    [mode&1,vehicleNeighbors,vehicleGrid,length],
+    [mode&2,footNeighbors,footGrid,length],
+    [mode&4,scooterNeighbors,scooterGrid,length*(mode&1?1.13:1)],
   ].filter(([allowed])=>allowed);
   for (const [,links,,weight] of supported) {
     links[i].push([j,weight]);

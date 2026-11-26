@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { openingHero } from './opening-texture.mjs';
 import { avatarBounds, createPlayerHelmet, playerHeight } from './clay-player.mjs';
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
@@ -138,15 +140,30 @@ let cachedSpec, cachedAssets;
 function projectionAssets(spec) {
   if(cachedSpec===spec)return cachedAssets;
   cachedSpec=spec;
-  async function material(url) {
-    const texture=await new T.TextureLoader().loadAsync(url);
+  function configure(texture) {
     texture.colorSpace=T.SRGBColorSpace;
     texture.flipY=false;
     texture.anisotropy=4;
+    texture.needsUpdate=true;
+    return texture;
+  }
+  async function material(url) {
+    const warmed=openingHero(url);
+    const texture=configure(warmed?new T.Texture(await warmed.loaded):await new T.TextureLoader().loadAsync(url));
     // The source drawing already contains soft light. Keep a little of that
     // color in shadow while the shell still responds to the scene's lights.
     const clay=new T.MeshStandardMaterial({map:texture,roughness:.92,metalness:0,
       emissive:'#ffffff',emissiveMap:texture,emissiveIntensity:.16});
+    if(warmed?.preview)clay.userData.upgrade=()=>{
+      clay.userData.upgrade=null;
+      const picture=new Image();
+      picture.crossOrigin='anonymous';picture.fetchPriority='low';
+      picture.onload=()=>{
+        clay.map=clay.emissiveMap=configure(new T.Texture(picture));
+        texture.dispose();
+      };
+      picture.src=url;
+    };
     clay.onBeforeCompile=shader=>{
       shader.vertexShader='attribute float sourcePaint; varying float vSourcePaint;\n'+shader.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\nvSourcePaint = sourcePaint;');
@@ -164,21 +181,25 @@ export async function createProjectedPlayer(parent,spec,{volume=1}={}) {
   const root=group(parent), pose=group(root);
   root.name='ProjectedPlayer';
   const rig=makeRig(pose);
-  const meshes=spec.parts.map(part=>{
-    const mesh=new T.SkinnedMesh(shell(part,spec,rig.ids,!!spec.rear,part.id==='face'?1:volume),materials);
-    mesh.name=part.id;
+  const parts=spec.parts.map(part=>shell(part,spec,rig.ids,!!spec.rear,part.id==='face'?1:volume));
+  const combined=spec.rear?null:mergeGeometries(parts);
+  const meshes=(combined?[combined]:parts).map(geometry=>{
+    const mesh=new T.SkinnedMesh(geometry,materials);
     mesh.castShadow=true;
     mesh.frustumCulled=false;
     pose.add(mesh);
     mesh.bind(rig.skeleton);
     return mesh;
   });
+  if(combined)for(const geometry of parts)geometry.dispose();
   const helmet=createPlayerHelmet(rig.head);
   helmet.position.set(0,.195,-.012);
   helmet.scale.setScalar(1.15);
   const gait=playerGait();
+  const front=Array.isArray(materials)?materials[0]:materials;
   let turn=0;
-  return {root,animate(delta,elapsed,moving,speaking=false,riding=null,{look=0,lift=0}={}){
+  return {root,detail:()=>front.userData.upgrade?.(),
+    animate(delta,elapsed,moving,speaking=false,riding=null,{look=0,lift=0}={}){
     const walking=moving&&!riding;
     gait.update(delta,elapsed,walking);
     turn=T.MathUtils.damp(turn,walking||riding?0:look,10,delta);

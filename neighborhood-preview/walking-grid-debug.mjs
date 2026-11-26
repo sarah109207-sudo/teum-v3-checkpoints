@@ -1,4 +1,3 @@
-import { walkingGridView } from './walking-grid.mjs';
 import { drawBase } from './osm-map.mjs';
 import { worldBounds } from './osm-navigation.mjs';
 
@@ -7,9 +6,9 @@ export const walkingGridLegend=[['막힌 곳','#543c48'],['인도·보행로','#
 const colors=walkingGridLegend.slice(0,6).map(([,hex])=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)));
 let raster;
 
-export function drawWalkingGrid(canvas,origin,target,path) {
+export function drawWalkingGrid(canvas,origin,target,path,grid) {
   const ctx=canvas.getContext('2d'),width=canvas.width,height=canvas.height;
-  const {columns,rows,left,back,step,cells}=walkingGridView();
+  const {columns,rows,left,back,step,cells}=grid;
   if(!raster) {
     raster=document.createElement('canvas');raster.width=columns;raster.height=rows;
     const layer=raster.getContext('2d'),image=layer.createImageData(columns,rows);

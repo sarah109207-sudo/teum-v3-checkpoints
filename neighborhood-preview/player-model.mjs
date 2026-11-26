@@ -1,6 +1,4 @@
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import assets from 'teum-character-assets';
 import { avatarBounds, createClayPlayer, playerHeight } from './clay-player.mjs';
 import { group } from './model.mjs';
@@ -118,6 +116,9 @@ function restRig(scene, vrm, configured={}) {
 }
 
 export async function loadPlayerModel(spec) {
+  const [{GLTFLoader},{VRMLoaderPlugin,VRMUtils}]=await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),import('@pixiv/three-vrm'),
+  ]);
   const loader=new GLTFLoader();
   if(spec.type==='vrm')loader.register(parser=>new VRMLoaderPlugin(parser));
   const gltf=await loader.loadAsync(spec.url);
@@ -180,15 +181,20 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
     root.userData.modelMode='sheet';
     return {...actor,root,height:actor.root.userData.actorHeight,projectedBounds:camera=>avatarBounds(actor.root,camera),dispose:()=>root.removeFromParent()};
   }
-  let actor=createClayPlayer(root,profile),disposed=false;
+  let actor,disposed=false;
   root.userData.modelMode='existing';
   const projected=mode==='projection'&&assets.projection;
   const load=projected?createProjectedPlayer(new T.Group(),assets.projection,{volume:1.6}):assets.model?loadPlayerModel(assets.model):null;
+  if(!load)actor=createClayPlayer(root,profile);
   const ready=load ? load.then(imported=>{
       if(disposed){imported.dispose();return;}
-      actor.dispose();actor=imported;root.add(actor.root);
+      actor=imported;root.add(actor.root);
       root.userData.modelMode=projected?'projection':'existing';
-    }).catch(error=>console.warn('기본 캐릭터로 시작합니다.',error)) : Promise.resolve();
-  return {root,height:playerHeight,ready,animate:(...args)=>actor.animate(...args),projectedBounds:camera=>avatarBounds(actor.root,camera),
-    dispose(){disposed=true;actor.dispose();root.removeFromParent();}};
+    }).catch(error=>{
+      if(!disposed)actor=createClayPlayer(root,profile);
+      console.warn('기본 캐릭터로 시작합니다.',error);
+    }) : Promise.resolve();
+  return {root,height:playerHeight,ready,animate:(...args)=>actor?.animate(...args),detail:()=>actor?.detail?.(),
+    projectedBounds:camera=>actor?avatarBounds(actor.root,camera):avatarBounds(root,camera),
+    dispose(){disposed=true;actor?.dispose();root.removeFromParent();}};
 }

@@ -73,28 +73,42 @@ try {
   await page.locator('#follow-route').tap();
   await page.locator('#preview[data-guidance=moving]').waitFor();
   await page.screenshot({path:fileURLToPath(new URL('grass-guidance.png',out))});
+  await page.evaluate(()=>{
+    window.settledGuidance=async()=>{
+      const overlays=document.querySelector('#overlays');
+      const end=performance.now()+30_000;
+      while(overlays.dataset.kind==='guidance-loading'&&performance.now()<end) {
+        await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      return window.portraitAudit.guidanceTrip();
+    };
+  });
   const rows=[];
   for(const group of ['grass','far']) {
-    const results=await page.evaluate(({samples,office,center})=>samples.map(({point,distance})=>{
+    const results=await page.evaluate(async({samples,office,center})=>{
       const audit=window.portraitAudit;
+      const results=[];
+      for(const {point,distance} of samples) {
       audit.guidancePosition(point,'office');
       const guide=document.querySelector('#follow-route');
       const button=guide.checkVisibility()&&!guide.disabled;
       guide.click();
-      const trip=audit.guidanceTrip();
+      const trip=await window.settledGuidance();
       const last=trip?.path.at(-1);
       const route=!!last&&Math.hypot(last.x-office.x,last.z-office.z)<.02;
       const fallback=route?'':document.querySelector('#overlays').textContent.trim();
       const alternative=route?null:document.querySelector('#overlays [data-action=guide-return-center]');
       const offered=!!alternative&&alternative.checkVisibility();
       if(offered)alternative.click();
-      const resumed=offered?audit.guidanceTrip():null,arrival=resumed?.path.at(-1);
+      const resumed=offered?await window.settledGuidance():null,arrival=resumed?.path.at(-1);
       const assisted=!!arrival&&Math.hypot(arrival.x-office.x,arrival.z-office.z)<.02&&
         Math.hypot(resumed.start.x-center.x,resumed.start.z-center.z)<.02;
-      return {point,distance,button,route,assisted,offered,
+      results.push({point,distance,button,route,assisted,offered,
         fromExactPoint:trip?.start.x===point.x&&trip?.start.z===point.z,
-        path:route?trip.path:resumed?.path,fallback};
-    }),{samples:samples.filter(sample=>sample.group===group),office,center});
+        path:route?trip.path:resumed?.path,fallback});
+      }
+      return results;
+    },{samples:samples.filter(sample=>sample.group===group),office,center});
     for(const result of results) {
       let previous=result.route?result.point:center;
       for(const {x,z,crossing} of result.path??[]) {
@@ -108,19 +122,20 @@ try {
     console.log(group,'buttons',results.filter(r=>r.button).length,'direct',results.filter(r=>r.route).length,
       'assisted',results.filter(r=>r.assisted).length);
   }
-  const recovery=await page.evaluate(({blocked,nearOutside,farOutside})=>{
+  const recovery=await page.evaluate(async({blocked,nearOutside,farOutside})=>{
     const audit=window.portraitAudit;
-    const show=(at)=>{
+    const show=async(at)=>{
       audit.guidancePosition(at,'office');
       document.querySelector('#follow-route').click();
-      return audit.guidanceTrip()?.start??null;
+      return (await window.settledGuidance())?.start??null;
     };
-    const snapped=[...blocked,{...nearOutside,kind:'outside'}].map(point=>({point,start:show(point)}));
-    const noTrip=show(farOutside);
+    const snapped=[];
+    for(const point of [...blocked,{...nearOutside,kind:'outside'}])snapped.push({point,start:await show(point)});
+    const noTrip=await show(farOutside);
     const centerButton=document.querySelector('#overlays [data-action=guide-return-center]');
     const centerOffered=!!centerButton&&centerButton.checkVisibility();
     centerButton?.click();
-    return {snapped,noTrip,centerOffered,centerStart:audit.guidanceTrip()?.start??null};
+    return {snapped,noTrip,centerOffered,centerStart:(await window.settledGuidance())?.start??null};
   },{blocked,nearOutside,farOutside});
   await writeFile(new URL('starts.json',out),JSON.stringify({rows,recovery},null,2)+'\n');
   for(const {group,results} of rows)for(const result of results) {

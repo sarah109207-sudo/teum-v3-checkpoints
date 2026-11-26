@@ -63,16 +63,22 @@ export const characterAssetModule=json=>`export default document.querySelector('
 
 export async function webCharacterAssetModule(emit,root=resolve(import.meta.dirname,'character-assets')) {
   const json=JSON.parse(await readCharacterAssets(root)),references=new Map();
-  for(const [part,filename] of [['projection','projection/wrap-web.webp'],['cast','cast/atlas-web.webp']]) {
-    if(!json[part])continue;
+  async function external(filename) {
     const source=await asset(resolve(root,filename),true);
     const id=emit({type:'asset',name:filename.split('/').at(-1),source});
-    const placeholder='__TEUM_ASSET_'+part+'__';
-    json[part].map=placeholder;
+    const placeholder='__TEUM_ASSET_'+filename+'__';
     references.set(placeholder,`import.meta.ROLLUP_FILE_URL_${id}`);
+    return placeholder;
   }
+  for(const name of Object.keys(json.face))json.face[name]=await external('face/'+name+'.png');
+  for(const [part,filename] of [['projection','projection/wrap-web.webp'],['cast','cast/atlas-web.webp']]) {
+    if(!json[part])continue;
+    json[part].map=await external(filename);
+  }
+  if(json.projection?.rear)json.projection.rear=await external('projection/teum-player-back.png');
+  if(json.model)json.model.url=await external('model/player.'+json.model.type);
   let module=characterAssetModule(JSON.stringify(json).replaceAll('<','\\u003c'));
-  for(const [placeholder,expression] of references)module=module.replace(JSON.stringify(placeholder),expression);
+  for(const [placeholder,expression] of references)module=module.replace(JSON.stringify(placeholder),()=>expression);
   return module;
 }
 
