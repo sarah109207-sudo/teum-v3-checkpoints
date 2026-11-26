@@ -74,13 +74,13 @@ function makePlace(id, landmark) {
   const facing=face?.road||[goal.x,goal.z];
   const angle=distance(facing,visualDoor)>.1 ? Math.atan2(facing[0]-visualDoor[0],facing[1]-visualDoor[1]) : id==='stationBack'?-Math.PI/2:Math.PI/2;
   return {id,osmId:landmark.id,title,short,color,x,z,doorX:goal.x,doorZ:goal.z,approach,visualDoor,angle:landmark.angle??angle,span:face?.span||2.5,interior,
-    campusCode:landmark.code,location_check:!!landmark.location_check};
+    ...(landmark.name&&{name:landmark.name}),campusCode:landmark.code,location_check:!!landmark.location_check};
 }
 const definitions={
   ...osm.landmarks,
   newGate:{id:'kus-gate-study',title:'고려대 신정문',point:[-16,-52],angle:0,location_check:true},
   hongikCampus:{...osm.landmarks.hongikCampus,point:geoPoint(36.62164,127.29047),angle:1.48,location_check:true},
-  kusDorm:{id:'kus-residence-study',title:'호연학사 체험 방',point:[-109,-93],location_check:true},
+  kusDorm:{id:'kus-residence-study',title:'호연학사',name:'호연학사',point:[-109,-93],location_check:true},
   generalHall:{id:'general-campus-study',title:'일반 대학 학생지원관',point:[-33,-92],location_check:true},
   underpass:{id:'475819977',title:'조치원지하차도',point:midpoint(tunnelLine[0],tunnelLine.at(-1))},
   railBridge:{id:'802414281',title:'조치원교',point:midpoint(bridgeLine[0],bridgeLine.at(-1))},

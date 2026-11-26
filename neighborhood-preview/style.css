@@ -842,6 +842,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #preview[data-room="true"] .thought { bottom:calc(206px + env(safe-area-inset-bottom)); }
 #preview[data-room="true"] :is(.mini,.camera-tools) { display:none; }
 #preview[data-room="true"] .street-notice { top:max(115px,calc(env(safe-area-inset-top) + 103px)); }
+#preview[data-checkout-open] :is(.bottom,#look-actions,#run,#joystick,#room-actions) { visibility:hidden; }
+#look span { word-break:keep-all; }
 @media (max-height:650px) {
   #preview:has(#coach:not([hidden])) .thought { left:12px; top:calc(max(16px,env(safe-area-inset-top)) + 105px); bottom:auto; transform:none; }
 }

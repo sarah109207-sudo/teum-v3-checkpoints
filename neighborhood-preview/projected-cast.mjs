@@ -29,19 +29,29 @@ function castMaterial() {
 }
 
 function shell(rows,spec,pivotX,pivotY,body=false) {
-  const vertices=[],uv=[],paint=[],indices=[],skinIndex=[],skinWeight=[],stride=2*(slices+1);
+  const vertices=[],uv=[],paint=[],front=[],rear=[],skinIndex=[],skinWeight=[],stride=2*(slices+1);
   const [atlasWidth,atlasHeight]=assets.cast.atlas;
   const [originX,originY]=spec.origin;
   const unit=1.88/spec.height;
-  for(const [y,left,right] of rows) {
+  for(const [row,[y,start,end]] of rows.entries()) {
+    const head=body?1-T.MathUtils.smoothstep(y,spec.height*.27,spec.height*.37):0;
+    const before=rows[Math.max(0,row-1)],after=rows[Math.min(rows.length-1,row+1)];
+    const left=T.MathUtils.lerp(start,(before[1]+after[1])*.5,head*.46);
+    const right=T.MathUtils.lerp(end,(before[2]+after[2])*.5,head*.46);
     for(let back=0;back<2;back++)for(let i=0;i<=slices;i++) {
       const angle=i*Math.PI/slices;
-      const x=T.MathUtils.lerp(right,left,(1-Math.cos(angle))*.5);
+      const t=(1-Math.cos(angle))*.5;
+      const x=T.MathUtils.lerp(right,left,t);
       const span=right-left, round=Math.sin(angle);
-      const face=body&&y<spec.height*.23;
-      const depth=Math.min(span*(face?.32:.44),body?35:23)*(back?-.93:1)*round**(face?.44:.72);
+      const curve=T.MathUtils.lerp(.72,.44,head);
+      // The front paint already contains the fringe. Round that skin and
+      // anchor the rear below it without separate intersecting hair pieces.
+      const depth=(Math.min(span*T.MathUtils.lerp(.44,.32,head),body?35:23)+head*1.25)*(back?-1:1)*round**curve;
+      const edge=2*t-1;
+      const rimInset=Math.min(span*.21,6)*head*edge**3;
+      const sample=T.MathUtils.lerp(end,start,t)+rimInset;
       vertices.push((x-pivotX)*unit,(pivotY-y)*unit,depth*unit);
-      uv.push((originX+x+back*192+.5)/atlasWidth,(originY+y+.5)/atlasHeight);
+      uv.push((originX+sample+back*192+.5)/atlasWidth,(originY+y+.5)/atlasHeight);
       paint.push(back?.52:.65+.26*round**.21);
       if(!body) {
         const bend=T.MathUtils.smoothstep(y,spec.knee-16,spec.knee+14);
@@ -51,7 +61,8 @@ function shell(rows,spec,pivotX,pivotY,body=false) {
   }
   for(let j=0;j<rows.length-1;j++)for(let i=0;i<slices;i++){
     const a=j*stride+i,b=a+1,c=a+stride,d=c+1, back=slices+1;
-    indices.push(a,b,c,b,d,c,a+back,c+back,b+back,b+back,c+back,d+back);
+    front.push(a,b,c,b,d,c);
+    rear.push(a+back,c+back,b+back,b+back,c+back,d+back);
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
@@ -61,8 +72,15 @@ function shell(rows,spec,pivotX,pivotY,body=false) {
     geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(skinIndex,4));
     geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(skinWeight,4));
   }
-  geometry.setIndex(indices);
+  geometry.setIndex(rear.concat(front));
   geometry.computeVertexNormals();
+  const normal=geometry.getAttribute('normal'), average=new T.Vector3(), opposite=new T.Vector3();
+  for(let row=0;row<rows.length;row++)for(const edge of [0,slices]) {
+    const a=row*stride+edge,b=a+slices+1;
+    average.fromBufferAttribute(normal,a).add(opposite.fromBufferAttribute(normal,b)).normalize();
+    normal.setXYZ(a,average.x,average.y,average.z);
+    normal.setXYZ(b,average.x,average.y,average.z);
+  }
   return geometry;
 }
 

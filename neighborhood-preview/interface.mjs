@@ -202,7 +202,7 @@ function rentQuestion(panel) {
 function mapPanel(map) {
   const [x,z]=mapPoint(map.position.x,map.position.z);
   const points=[map.routeStart??map.position,...map.path].map(p=>mapPoint(p.x,p.z).join(',')).join(' ');
-  const focus=campusBuildings.find(item=>item.id===map.guide)??campusBuildings
+  const focus=(map.guide==='kusDorm'?byPlace.kusDorm:null)??campusBuildings.find(item=>item.id===map.guide)??campusBuildings
     .map(item=>({item,distance:Math.hypot(item.x-map.position.x,item.z-map.position.z)}))
     .filter(row=>row.distance<=15).sort((a,b)=>a.distance-b.distance)[0]?.item;
   const labelPositions=[focus?.id??'campus','hongikCampus','office','station','underpass'].map(id=>{

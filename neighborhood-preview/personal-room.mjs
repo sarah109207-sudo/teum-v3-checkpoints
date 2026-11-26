@@ -106,18 +106,10 @@ export function personalRoom(sceneState,poster,{dorm=false}={}) {
   block(scene,wallBase,[4.34,.095,.035],[0,.045,-1.962],.018);
   block(scene,wall,[.14,2.75,4.37],[-2.24,1.36,.10],.026);
   block(scene,wallBase,[.037,.095,4.26],[-2.15,.045,.14],.018);
-  const front=group(scene),right=group(scene);
-  front.visible=right.visible=false;
-  const door=group(front,.05,0,2.32);
-  block(right,wall,[.14,2.66,4.37],[2.24,1.42,.10],.026);
-  for(const x of [-1.37,1.42])block(front,wall,[1.62,2.66,.13],[x,1.42,2.34],.026);
-  block(front,wall,[1.12,.61,.13],[.04,2.44,2.34],.026);
-  block(door,wood,[.87,2.04,.10],[0,1.11,.005],.025);
-  block(door,cream,[.075,.055,.04],[.32,1.07,-.06],.016);
+  // Only the sill and baseboards remain on the two camera-facing walls.
   block(scene,wallBase,[.14,.13,4.37],[2.24,.033,.10],.026);
   for(const x of [-1.37,1.42])block(scene,wallBase,[1.62,.13,.13],[x,.033,2.34],.026);
   block(scene,cream,[.91,.065,.18],[.05,.014,2.27],.018);
-  scene.userData.cutWalls=[front,right];
   const window=group(scene,.11,1.70,-1.95);
   block(window,dark,[1.16,.88,.06],[0,0,0],.035);
   block(window,clay('#a2c8d0'),[1.04,.76,.07],[0,0,.032],.028);

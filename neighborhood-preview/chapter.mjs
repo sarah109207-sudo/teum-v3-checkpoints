@@ -35,6 +35,7 @@ function spawnAt(place) {
   const entry=byPlace[place]||byPlace.home;
   return [entry.doorX,entry.doorZ];
 }
+const residenceName=personal=>byPlace[housingPlace(personal)]?.title;
 export const coats = { sage: '#638582', lilac: '#92829d', oat: '#ba9d85', blue: '#72929f' };
 export const faces = { basic:'기본', glasses:'안경', freckles:'주근깨' };
 export const playerOutfits = {cardigan:'니트 · 가디건',windbreaker:'후드 · 바람막이'};
@@ -74,7 +75,7 @@ export function startChapter({ profile, seed, date }) {
   const depth=newDepth();
   if(personal.housing==='기숙사')Object.assign(depth.room,{wall:'mist',floor:'ash',lamp:'day'});
   return { version:saveVersion, mapVersion, personal, brain, status:{...initial}, acceptedQuests:[], choices:{}, party:[], cards:[], titles:[], exp:0, rentCheck:newRentCheck(),
-    housingStory:newHousingStory(housingKind(personal)),
+    housingStory:newHousingStory(housingKind(personal)),residenceName:residenceName(personal),
     story:newStory(),mobility:newMobility(),depth, messages:[], place, position:commuting?[stationArrival.x,stationArrival.z]:spawnAt(place), meters:0 };
 }
 
@@ -94,12 +95,13 @@ export function readSave(text) {
     const brain=deserialize(state.brain);
     if(legacy)brain.profile={...brain.profile,housing:personal.housing};
     return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,place,position,personal,
+      residenceName:residenceName(personal),
       housingStory:state.housingStory??newHousingStory('rent'),status:{...initial,...state.status},acceptedQuests,
       rentCheck:{...rentCheck,...state.rentCheck},story:restoreStory(state),mobility:restoreMobility(state.mobility),
       depth:restoreDepth(state.depth),brain};
   } catch {return null;}
 }
-export const writeSave=state=>JSON.stringify({...state,version:saveVersion,brain:serialize(state.brain)});
+export const writeSave=state=>JSON.stringify({...state,version:saveVersion,residenceName:residenceName(state.personal),brain:serialize(state.brain)});
 
 export function chapterTwoPreview(date) {
   let state=startChapter({profile:{license:'2종 보통'},seed:6,date});

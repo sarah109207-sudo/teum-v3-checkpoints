@@ -12,6 +12,30 @@ const xAt=x=>(x-center)*unit;
 const smooth=T.MathUtils.smoothstep;
 const roundAt=(y,top,bottom)=>Math.sqrt(Math.max(.03,Math.sin(Math.PI*T.MathUtils.clamp((y-top)/(bottom-top),0,1))));
 
+function cheekClearance(faceBands) {
+  const profile=new Map();
+  const first=faceBands[0][0],last=faceBands.at(-1)[0];
+  let row=0;
+  for(let y=first-30;y<=last+22;y++) {
+    while(row<faceBands.length-2&&faceBands[row+1][0]<y)row++;
+    const [a,l,r]=faceBands[row], [b,nextL,nextR]=faceBands[row+1];
+    const t=T.MathUtils.clamp((y-a)/(b-a),0,1);
+    profile.set(y,[T.MathUtils.lerp(l,nextL,t),T.MathUtils.lerp(r,nextR,t),
+      smooth(y,first-30,first-4)*(1-smooth(y,last-3,last+22))]);
+  }
+  return (x,y,z,back)=>{
+    const band=profile.get(y);
+    if(!band)return z;
+    const [left,right,height]=band;
+    // Keep the cap behind the face along the entire curved seam, including
+    // the narrow corners between coarse hair vertices. The visible fringe
+    // outside this cheek envelope may still rise in front of the forehead.
+    const edge=Math.max(left-x,x-right,0);
+    const margin=height*(1-smooth(edge,31,68));
+    return T.MathUtils.lerp(z,Math.min(z,back?17:26),margin);
+  };
+}
+
 function depth(part,y,width,inset) {
   switch(part) {
     case 'face':
@@ -63,8 +87,7 @@ function makeRig(pose) {
 }
 
 function binding(id,y) {
-  if(id==='face')return ['head','chest',smooth(y,363,415)];
-  if(id==='hair')return ['head','chest',smooth(y,304,520)];
+  if(id==='face'||id==='hair')return ['head','chest',smooth(y,382,458)];
   if(id==='torso')return ['chest','pelvis',smooth(y,621,761)];
   const side=id.endsWith('Left')?'Left':'Right';
   if(id.startsWith('arm'))return ['arm'+side,'elbow'+side,smooth(y,589,669)];
@@ -72,7 +95,7 @@ function binding(id,y) {
   return ['leg'+side,'knee'+side,smooth(y,964,1110)];
 }
 
-function shell(part,manifest,ids,hasRear,volume) {
+function shell(part,manifest,ids,hasRear,volume,limitHair) {
   const {id,bands,maps}=part;
   const position=[], uv=[], paint=[], skinIndex=[], skinWeight=[], front=[], back=[];
   const [atlasWidth,atlasHeight]=manifest.atlas;
@@ -98,7 +121,8 @@ function shell(part,manifest,ids,hasRear,volume) {
         const [middle,bulge,rear]=depth(id,y,right-left,inset);
         const offset=side ? -rear : Math.max(-72,bulge);
         const round=Math.sin(angle);
-        point(x,y,middle+offset*volume*round**(id==='face'&&!side?.42:volume===1?.92:.80)*cap,side,round);
+        const z=middle+offset*volume*round**(id==='face'&&!side?.42:volume===1?.92:.80)*cap;
+        point(x,y,id==='hair'?limitHair(x,y,z,side):z,side,round);
       }
     }
   }
@@ -181,17 +205,24 @@ export async function createProjectedPlayer(parent,spec,{volume=1}={}) {
   const root=group(parent), pose=group(root);
   root.name='ProjectedPlayer';
   const rig=makeRig(pose);
-  const parts=spec.parts.map(part=>shell(part,spec,rig.ids,!!spec.rear,part.id==='face'?1:volume));
-  const combined=spec.rear?null:mergeGeometries(parts);
-  const meshes=(combined?[combined]:parts).map(geometry=>{
+  const facial=spec.parts.find(part=>part.id==='face');
+  const limitHair=cheekClearance(facial.bands);
+  const parts=spec.parts.map(part=>({id:part.id,geometry:shell(part,spec,rig.ids,!!spec.rear,part===facial?1:volume,limitHair)}));
+  const body=parts.filter(part=>part.id!=='face'&&part.id!=='hair');
+  const head=parts.filter(part=>part.id==='face'||part.id==='hair');
+  const groups=spec.rear?parts:[...head,{id:'body',geometry:mergeGeometries(body.map(part=>part.geometry))}];
+  const meshes=groups.map(({id,geometry})=>{
     const mesh=new T.SkinnedMesh(geometry,materials);
+    mesh.name=`player-${id}`;
+    // Both layers still write and test real depth against the world.
+    mesh.renderOrder=id==='hair'?-1:id==='face'?1:0;
     mesh.castShadow=true;
     mesh.frustumCulled=false;
     pose.add(mesh);
     mesh.bind(rig.skeleton);
     return mesh;
   });
-  if(combined)for(const geometry of parts)geometry.dispose();
+  if(!spec.rear)for(const {geometry} of body)geometry.dispose();
   const helmet=createPlayerHelmet(rig.head);
   helmet.position.set(0,.195,-.012);
   helmet.scale.setScalar(1.15);

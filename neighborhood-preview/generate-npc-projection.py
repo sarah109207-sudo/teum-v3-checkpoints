@@ -136,6 +136,36 @@ def upscale(rgb, alpha):
     return paint
 
 
+def head_rim(rgb, mask):
+    """Carry clean hair color a few pixels across the side seam of the head."""
+    height, width = mask.shape
+    paint, opaque = rgb.copy(), mask.copy()
+    paper = np.array([236, 229, 230])
+    for y in range(round(height * .37)):
+        bounds = np.flatnonzero(mask[y])
+        if bounds.size < 8:
+            continue
+        strength = float(np.clip((height * .37 - y) / (height * .045), 0, 1))
+        reach = min(9, max(2, (bounds[-1] - bounds[0]) // 6))
+        for edge, inward in ((bounds[0], 1), (bounds[-1], -1)):
+            inner = edge + inward * np.arange(reach - 1, reach + 4)
+            clean = rgb[y, inner[mask[y, inner]]]
+            if clean.size == 0:
+                continue
+            color = np.median(clean, axis=0)
+            for i in range(-2, reach):
+                x = edge + inward * i
+                if not 0 <= x < width:
+                    continue
+                wash = np.linalg.norm(paint[y, x].astype(float) - paper) < 63
+                if not wash and mask[y, x]:
+                    continue
+                paint[y, x] = np.rint(paint[y, x] * (1-strength) + color * strength)
+                if strength > .9:
+                    opaque[y, x] = True
+    return paint, opaque
+
+
 def rear_colors(rgb, mask, name):
     height, width = mask.shape
     result = np.zeros_like(rgb, dtype=float)
@@ -176,10 +206,11 @@ def compile_sheet(source, target):
         hip = round(height * split)
         knee = round(hip + (height - hip) * .53)
         axis = center - box[0]
-        alpha = Image.fromarray(mask.astype('uint8') * 255)
         rgb = edge_colors(rgb, mask)
-        front = upscale(rgb, alpha)
-        rear = upscale(np.asarray(rear_colors(rgb, mask, name)), alpha)
+        seam, seam_mask = head_rim(rgb, mask)
+        alpha = Image.fromarray(seam_mask.astype('uint8') * 255)
+        front = upscale(seam, alpha)
+        rear = upscale(np.asarray(rear_colors(seam, seam_mask, name)), alpha)
         x, y = (i%5)*384+5, (i//5)*436+5
         atlas.paste(front, (x*2, y*2))
         atlas.paste(rear, ((x+192)*2, y*2))
@@ -196,6 +227,7 @@ def compile_sheet(source, target):
         }
     target.mkdir(parents=True, exist_ok=True)
     atlas.save(target / 'atlas.webp', quality=95, method=6)
+    atlas.save(target / 'atlas-web.webp', quality=82, method=6)
     (target / 'cast.json').write_text(json.dumps({"atlas": logical_size, "textureScale": 2, "figures": figures}, separators=(',', ':')), encoding='utf-8')
 
 

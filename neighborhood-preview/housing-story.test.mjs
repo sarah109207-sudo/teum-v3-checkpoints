@@ -4,12 +4,27 @@ import { startChapter, readSave,writeSave } from './chapter.mjs';
 import { activateDiary,diaryBefore,diaryCardIds,diaryEntry,diaryFragment,diaryPatch,diaryPage,findDiaryClue,hearDiaryRumor,
   prepareDiary,recoverDiaryFragment,restoreDiaryPage,rewriteDiary } from './diary-state.mjs';
 import { finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan } from './diary-progression.mjs';
-import { depthPatch } from './depth-state.mjs';
+import { depthPatch,roomLabel } from './depth-state.mjs';
+import { byPlace } from './town.mjs';
 import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firstHousingQuest,gameTaxiFare,
   hasSejongRegistration,housingKind,housingPatch,housingTasks,lastTrainDue,leaveDormForRoom,moveFromCommute,
   rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 
 const start=housing=>activateDiary(startChapter({profile:{housing},seed:21,date:'2026-11-27'}));
+test('생활관 이름은 지도·실내·이전 저장에서 각각 같은 기준을 따른다',()=>{
+  const dorm=start('기숙사');
+  const saved=JSON.parse(writeSave(dorm));
+  assert.equal(saved.residenceName,'호연학사');
+  assert.equal(byPlace.kusDorm.name,byPlace.kusDorm.short);
+  assert.equal(byPlace.kusDorm.title,saved.residenceName);
+  assert.equal(roomLabel(dorm.personal),'호연학사 미래관 · 내 방');
+  saved.residenceName='호연학사 체험 방';
+  const restored=readSave(JSON.stringify(saved));
+  assert.equal(restored.residenceName,'호연학사');
+  assert.equal(restored.place,'kusDorm');
+  const moved=writeSave({...restored,personal:{...restored.personal,housing:'월세'}});
+  assert.equal(JSON.parse(moved).residenceName,byPlace.home.title);
+});
 const finished=housing=>{
   const state=start(housing),kind=housingKind(state.personal);
   const progressed=housingTasks[kind].reduce((current,id)=>checkHousingTask(current,id),state);
