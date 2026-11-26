@@ -1,5 +1,5 @@
 import { cardsFor,completeDiaryQuest } from './chapter.mjs';
-import { wageAmounts } from './chapter-two.mjs';
+import { wageForGame } from './chapter-two.mjs';
 import { addCard,advanceRoom,depthPatch } from './depth-state.mjs';
 import { awardDiaryBattery,diaryByDeadline,diaryEnabled,diaryEntry,diaryOf,diaryPage,diaryPatch,diaryStage,
   expireDiary,prepareDiary,rechargeDiary,rewriteDiary } from './diary-state.mjs';
@@ -32,7 +32,7 @@ export function updateDiaryAfterChapterTwo(previous,next) {
   if(!diaryEnabled(next)||!next.chapterTwo||previous.chapterTwo?.phase===next.chapterTwo.phase)return {state:next};
   const phase=next.chapterTwo.phase,playing=diaryOf(next).playing;
   if(phase==='payslip-result'&&playing==='d6_taeo_wage') {
-    return {state:diaryPatch(rewriteDiary(next,playing,next.chapterTwo.paid===wageAmounts().shortage?'after':'partial'),{playing:null}),rewritten:playing};
+    return {state:diaryPatch(rewriteDiary(next,playing,next.chapterTwo.paid===wageForGame(next).shortage?'after':'partial'),{playing:null}),rewritten:playing};
   }
   if(playing==='d7_accident') {
     if(phase==='mystery'&&diaryPage(next,playing).result==='covered')return {state:next,rewritten:playing};

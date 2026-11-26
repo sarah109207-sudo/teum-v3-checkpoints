@@ -1,4 +1,4 @@
-import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, nextRentQuestion, npcName, order, playerOutfits, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
+import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, lockedSeoulCards, nextRentQuestion, npcName, order, playerOutfits, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
@@ -10,9 +10,9 @@ import { portraitSlot } from './dialogue-portrait.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
 import { presetGroups } from './player-presets.mjs';
-import { chapterTwoCards } from './chapter-two.mjs';
+import { chapterTwoCards,minimumWageAt } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
-import { today } from './story-state.mjs';
+import { policyDate,seoulDay } from './policy-clock.mjs';
 import { depthOverlay } from './depth-ui.mjs';
 import { cardFreshness, schoolCards, schoolChoice } from './school-cards.mjs';
 import { campusOverlay } from './campus-life-ui.mjs';
@@ -130,16 +130,17 @@ function questPanel(q) {
 
 function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
+  if(!card)return '';
   const personal = ageVerdict(state,panel.id);
-  const verdict = cardVerdict(state,panel.id);
+  const at=policyDate(state),verdict=cardVerdict(state,panel.id,at);
   const rent=panel.id==='youth-rent';
   const pm=panel.id==='pm';
   const scholarship=panel.id==='national_scholarship';
   const second=Object.hasOwn(chapterTwoCards,panel.id);
   const school=Object.hasOwn(schoolCards,panel.id);
   const transit=Object.hasOwn(transportCards,panel.id), debate=card.status==='debate';
-  const freshness=cardFreshness(panel.id,card);
-  const current=scholarship&&scholarshipOpen();
+  const freshness=cardFreshness(panel.id,card,at);
+  const current=scholarship&&scholarshipOpen(at);
   const reason=rent||pm||scholarship||second||school||transit&&!debate ? verdict.line : card.vr;
   const next=rent ? verdict.next : scholarship&&!current ? '다음 모집 공지를 확인해요.' : card.next;
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
@@ -149,8 +150,8 @@ function cardPanel(state, panel) {
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
-    ${freshness.ended?'<p class="card-timing">올해 끝남</p>':''}
-    ${(second||transit)&&debate?voteStatus(esc(card.asof),today()):''}
+    ${freshness.ended&&panel.id!=='ieung_pass'?'<p class="card-timing">올해 끝남</p>':''}
+    ${(second||transit)&&debate?voteStatus(esc(card.asof),seoulDay(at)):''}
     ${panel.id==='ieung_pass'?verdict.ended?'<p class="card-timing">폐지됨(시의회 결과 확인 필요)</p>':'<p class="now-badge">지금 · 이응패스</p>':''}
     ${second&&card.status==='closed'?'<p class="card-timing">현재 모집 종료</p>':''}
     ${scholarship ? `<p class="now-badge">${current?story.quest_links.national_scholarship.real_world_badge.replace(' (카드의 기간 안일 때만)',''):'신청 기간을 확인해요'}</p>` : ''}
@@ -161,7 +162,7 @@ function cardPanel(state, panel) {
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}
     ${verdict.timing ? `<p class="card-timing"><strong>모집 시기</strong>${esc(verdict.timing)}</p>` : ''}
     ${rent ? support : ''}
-    ${panel.id==='min_wage'?'<p class="reason">사회보험은 보험별 가입 기준과 예외가 있어요. 고용보험은 근무 기간도 확인해요.</p>':''}
+    ${panel.id==='min_wage'?`<p class="card-timing">게임 날짜 기준 시급 ${minimumWageAt(at).toLocaleString('ko-KR')}원</p><p class="reason">사회보험은 보험별 가입 기준과 예외가 있어요. 고용보험은 근무 기간도 확인해요.</p>`:''}
     ${second&&card.vr ? `<small class="verdict-note">${esc(card.vr)}</small>` : ''}
     ${transit?transitCardControls(state,panel.id,verdict,button):''}
     ${panel.id==='pm_law_vote'&&diaryEnabled(state)&&panel.back?.id==='d9_opinion'?
@@ -239,7 +240,7 @@ function phone(state, panel) {
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
     return button(`${card.t} · ${label}`,'view-card',id);
-  }).join('')}</div>`;
+  }).join('')}${Object.values(lockedSeoulCards).map(card=>`<article class="fog"><div><b>${esc(card.t)}</b><p>3장에서 열림</p></div></article>`).join('')}</div>`;
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     content=diaryPhone(state,panel,{esc,button});
@@ -308,7 +309,7 @@ export function overlayContent(state, panel, map) {
   if(panel.kind.startsWith('depth-'))return depthOverlay(state,panel,{head,button,footer,esc,sources});
   if(panel.kind.startsWith('campus-'))return campusOverlay(state,panel,{head,button,footer,esc});
   if(panel.kind.startsWith('c2-')) {
-    return chapterTwoOverlay(state,panel,{head,button,footer,esc,lockFace,metersPanel,futureStory,today,sources,wardView});
+    return chapterTwoOverlay(state,panel,{head,button,footer,esc,lockFace,metersPanel,futureStory,sources,wardView});
   }
   if (!panel) return '';
   const { kind } = panel;

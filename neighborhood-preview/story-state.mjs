@@ -3,6 +3,7 @@ import now from './chapter-scholarship.json' with {type:'json'};
 import { applyChapterTwoFuture } from './chapter-two.mjs';
 import { routeLine } from './depth-state.mjs';
 import { diaryMeters, diaryOf } from './diary-state.mjs';
+import { seoulTimestamp } from './policy-clock.mjs';
 
 export const story=content;
 export const futurePhoneName='3년 뒤 내 폰';
@@ -32,7 +33,7 @@ export function restoreStory(state) {
 }
 
 export function scholarshipOpen(at=Date.now()) {
-  return at>=Date.parse('2026-11-24T09:00:00+09:00')&&at<Date.parse('2027-01-07T18:00:00+09:00');
+  return at>=seoulTimestamp(scholarshipCard.period.start)&&at<seoulTimestamp(scholarshipCard.period.end);
 }
 
 export function scholarshipVerdict(state) {

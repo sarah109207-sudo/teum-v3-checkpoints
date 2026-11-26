@@ -6,6 +6,7 @@ import { treatmentCost } from './mobility.mjs';
 import { points } from './town.mjs';
 import { diaryByDeadline, diaryEnabled, diaryOf, diaryPatch, markDiaryChapter, rewriteDiary } from './diary-state.mjs';
 import { busFare, busWaitMinutes } from './transit-map.mjs';
+import { policyDate,seoulTimestamp } from './policy-clock.mjs';
 
 export const chapterTwo=narrative;
 const [job,contract,payslip,commute,party]=narrative.quests;
@@ -39,17 +40,26 @@ function progress(state,phase,{latest,day=state.chapterTwo.day,...extra}={}) {
     street:day===before.day ? before.street : {...blankStreet(),cat:before.street.cat}});
 }
 
-export function wageAmounts(numbers=payslip.numbers) {
-  const {weekly_hours:hours,weeks,paid_hourly:offered,legal_hourly_2026:minimum}=numbers;
+const wageChange=seoulTimestamp('2027-01-01T00:00');
+export const minimumWageAt=(at=new Date())=>at>=wageChange?payslip.numbers.legal_hourly_2027:payslip.numbers.legal_hourly_2026;
+
+export function wageAmounts(numbers=payslip.numbers,minimum=numbers.legal_hourly_2026) {
+  const {weekly_hours:hours,weeks,paid_hourly:offered}=numbers;
   const workHours=hours*weeks, paid=workHours*offered, requiredBase=workHours*minimum;
   const holiday=hours>=15 ? Math.round(hours/40*8*minimum*weeks) : 0;
   return {hours,weeks,workHours,offered,minimum,paid,requiredBase,holiday,required:requiredBase+holiday,
     shortage:Math.max(0,requiredBase+holiday-paid)};
 }
 
+export function wageForGame(state,at=policyDate(state)) {
+  const payroll=state.chapterTwo;
+  const savedRate=payroll?.wageMinimum??(payroll?.paid!=null?payslip.numbers.legal_hourly_2026:null);
+  return wageAmounts(payslip.numbers,savedRate??minimumWageAt(at));
+}
+
 function deposit(state) {
   if(state.chapterTwo.deposit)return state;
-  return withTwo(cash(state,wageAmounts().paid),{deposit:true});
+  return withTwo(cash(state,wageForGame(state).paid),{deposit:true});
 }
 
 function settleContract(state,toldTaeo) {
@@ -59,11 +69,11 @@ function settleContract(state,toldTaeo) {
 
 function settleWage(state) {
   const {contract:held}=state.chapterTwo;
-  const {shortage}=wageAmounts();
+  const {minimum,shortage}=wageForGame(state);
   // Partial recovery is a fictional result when the only evidence is indirect.
   const paid=held==='signed' ? shortage : Math.floor(shortage/2);
   const recovered={...cash(state,paid),exp:state.exp+(held==='signed'?25:12)};
-  return progress(discover(recovered,'min_wage'),'payslip-result',{latest:payslip.id,paid});
+  return progress(discover(recovered,'min_wage'),'payslip-result',{latest:payslip.id,paid,wageMinimum:minimum});
 }
 
 export function advanceChapterTwo(state,action,value) {

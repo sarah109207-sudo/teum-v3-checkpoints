@@ -1,11 +1,11 @@
 import { depthOf, depthPatch } from './depth-state.mjs';
 import { bicycleStations, busFare, busItinerary, busStops, busWaitMinutes, closestTransit, transportCards } from './transit-map.mjs';
+import { seoulTimestamp } from './policy-clock.mjs';
 
 export const travelCost={walk:4,bike:2,bus:1};
 const ticksPerPart=4, dayTicks=16;
-const cutoff=transportCards.ieung_pass.period.end.slice(0,10);
-const dayInKorea=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'});
-export const ieungEnded=(now=new Date())=>dayInKorea.format(now)>cutoff;
+const cutoff=seoulTimestamp(transportCards.ieung_pass.period.end);
+export const ieungEnded=(now=new Date())=>now>=cutoff;
 export const transitOf=state=>state.mobility.transit??{};
 export const travelLeft=state=>Math.max(0,dayTicks-depthOf(state).time*ticksPerPart-(depthOf(state).travelTicks??0));
 

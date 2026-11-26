@@ -2,14 +2,14 @@ import kus from './teum-cards-kus.json' with {type:'json'};
 import hongik from './teum-cards-hongik.json' with {type:'json'};
 import ledger from './teum-cards-status.json' with {type:'json'};
 import { olderThanSixMonths } from './chapter-two.mjs';
+import national from './chapter-scholarship.json' with {type:'json'};
+import { seoulDay,seoulTimestamp } from './policy-clock.mjs';
 
 export const schoolCards={...kus.cards,...hongik.cards};
 export const schoolChoice={kus:'고려대 세종캠퍼스',hongik:'홍익대 세종캠퍼스',other:'그 외'};
 export const schoolKey=profile=>String(profile.school).includes('홍익')?'hongik':profile.school==='그 외'?'other':'kus';
 export const schoolCardIds=profile=>Object.keys(schoolCards).filter(id=>id.startsWith(schoolKey(profile)+'_'));
 const cascade=new Set(['kus_dream','kus_mirae','kus_special','hongik_grade']);
-const nationalPeriod={start:'2026-11-24T09:00',end:'2027-01-07T18:00'};
-const atSeoul=text=>Date.parse(text+'+09:00');
 const index=new Map(ledger.cards.map(row=>[row.id,row]));
 
 function ledgerEntry(id) {
@@ -21,11 +21,11 @@ function ledgerEntry(id) {
 
 export function cardFreshness(id,card,at=new Date()) {
   const row=ledgerEntry(id);
-  const asof=row?.asof??card?.asof,status=row?.status??card?.status;
-  const period=id==='national_scholarship'?nationalPeriod:card?.period;
-  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
-  const ended=status==='now'&&period&&at.getTime()>=atSeoul(period.end);
-  const active=status==='now'&&!ended&&(!period||at.getTime()>=atSeoul(period.start));
+  const asof=card?.asof??row?.asof,status=card?.status??row?.status;
+  const period=card?.period??(id==='national_scholarship'?national.period:null);
+  const today=seoulDay(at);
+  const ended=status==='now'&&period?.end&&at>=seoulTimestamp(period.end);
+  const active=status==='now'&&!ended&&(!period?.start||at>=seoulTimestamp(period.start));
   return {asof,active,ended:!!ended,status:ended?'closed':status,
     stale:!!asof&&olderThanSixMonths(asof,today),recheck:row?.recheck??card?.recheck??''};
 }

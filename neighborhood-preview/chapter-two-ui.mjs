@@ -1,8 +1,9 @@
 import scenes from './chapter-two-scenes.json' with {type:'json'};
-import { chapterTwo, chapterTwoCards, chapterTwoEndingNotice, insuranceIds, olderThanSixMonths, streetEvents, wageAmounts } from './chapter-two.mjs';
+import { chapterTwo, chapterTwoCards, chapterTwoEndingNotice, insuranceIds, olderThanSixMonths, streetEvents, wageForGame } from './chapter-two.mjs';
 import { treatmentCost } from './mobility.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { policyDate,seoulDay } from './policy-clock.mjs';
 
 const [job,contract,payslip,commute,party]=chapterTwo.quests;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
@@ -37,11 +38,11 @@ function accidentDescription(record) {
 }
 
 export function chapterTwoOverlay(state,panel,ui) {
-  const {head,button,footer,esc,lockFace,metersPanel,futureStory,today,sources,wardView}=ui;
+  const {head,button,footer,esc,lockFace,metersPanel,futureStory,sources,wardView}=ui;
   const data=state.chapterTwo, action=(text,id,value='',primary=false)=>button(text,'c2-'+id,value,primary);
   const next=(text,id,value='')=>footer(action(text,id,value,true));
   const sub=label=>`<span class="c2-kicker">${esc(label)}</span>`;
-  const stamps=(card)=>voteStatus(esc(card.asof),today());
+  const stamps=(card)=>voteStatus(esc(card.asof),seoulDay(policyDate(state)));
   const note=(text)=>`<p class="c2-note">${esc(text)}</p>`;
   switch(panel.kind) {
     case 'c2-opening': {
@@ -68,7 +69,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       return `${head(openingTitle,'계약서 없이 첫날')}${note('이번 근무는 계약서 사진 없이 시작해요.')}
         ${footer(action('현실 카드 읽기','card',contract.card),action('월급날로','open-payslip','',true))}`;
     case 'c2-payslip': {
-      const amount=wageAmounts();
+      const amount=wageForGame(state);
       const lines=[['주 근무시간',`${amount.hours}시간`,'hours'],['근무 기간',`${amount.weeks}주`,'weeks'],
         [choices[0],won(amount.offered),'hourly'],[choices[1],won(0),'holiday']];
       return `${head('내 폰 · 입금 알림',payslip.title)}<div class="c2-receipt">
@@ -85,7 +86,7 @@ export function chapterTwoOverlay(state,panel,ui) {
           action(label+(data.evidence.includes(id)?' · 찾음':''),'evidence',id,data.evidence.includes(id))).join('')}</div>
         ${data.evidence.length===2?next('사장님에게 기록 보여 주기','submit-records'):''}`;
     case 'c2-payslip-result': {
-      const result=wageAmounts();
+      const result=wageForGame(state);
       return `${head('내 폰 · 입금 기록','급여 명세서 다시 보기')}<div class="c2-receipt"><header><span>게임 예시</span><b>정정 명세</b></header>
         <dl><div><dt>기준 시급</dt><dd>${won(result.minimum)}</dd></div><div><dt>4주 주휴수당</dt><dd>${won(result.holiday)}</dd></div>
         <div><dt>받아야 할 차액</dt><dd>${won(result.shortage)}</dd></div><div><dt>이번 추가 입금</dt><dd>${won(data.paid)}</dd></div></dl></div>

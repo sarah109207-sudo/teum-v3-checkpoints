@@ -50,6 +50,7 @@ import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
 import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
 import { drawWalkingGrid,walkingGridLegend } from './walking-grid-debug.mjs';
+import { policyDate } from './policy-clock.mjs';
 import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -2655,7 +2656,7 @@ sheet.addEventListener('click',event=>{
     else {save();setPanel(panel);}
   }
   else if (name==='ieung-subscriber'&&panel.kind==='card'&&panel.id==='ieung_pass') {
-    game=markSubscription(game);save();setPanel(panel);
+    game=markSubscription(game,policyDate(game));save();setPanel(panel);
   }
   else if (name==='board-bus') startBus(value);
   else if (name==='bus-window-skip') closeBusWindow();
