@@ -88,3 +88,12 @@
 - **테스트 결과** 4G에서 첫 조작 7.34 → 7.39초, 이동 평균 120.00 → 120.00fps, 최저 119.94 → 119.99fps, 메인 JS 힙 60.59 → 45.42 MB. CPU 4배 감속의 수정 후 전체 이동은 첫 조작 13.11초, 평균 28.64fps, 최저 16.44fps였다. Node 120개와 Vite 빌드 통과. 첫 조작 후 보행 Worker가 시작되고 원룸에서 센터까지 도착하는 것을 확인했다. [전후 측정과 CPU 프로파일](mobile-performance-main/results.md)
 - **캡처 경로** [수정 전 걷기](mobile-performance-main/before-hardware-walk-390.png), [수정 후 걷기](mobile-performance-main/after-hardware-walk-390.png)
 - **확인이 필요한 점** CPU 감속을 더한 시험에서 로딩 10초, 전체 이동 평균 30fps와 최저 20fps를 아직 확보하지 못했다. 동일한 빌드의 반복 측정에도 편차가 있었다. 실제 중간급 휴대폰에서는 확인이 남아 있다.
+
+## 1장 시작 경로와 3D 오프닝
+
+- **상태** 완료
+- **구현 체크포인트** `fa1536b`
+- **테스트 결과** Node 122개와 Vite 프로덕션 빌드 통과. 390×844 Chrome WebGL에서 오프닝 10컷과 3인칭 전환, 건너뛰기, 실내 집주인 대화 제거, 실외 첫 대화와 전입신고 카드 선택을 확인했다. 원룸·호연학사·조치원역 시작과 학교 선택 제한도 검증했다. 본가 통학 컷은 새로고침 후 반복되지 않으며, 조치원역에서 본가로 자동 이동해 들어가면 오프닝을 거쳐 충전기 튜토리얼이 열린다.
+- **캡처 경로** [3컷 · 옷 아래 빛](chapter-one-opening/opening-03.png), [5컷 · 두 대의 폰](chapter-one-opening/opening-05.png), [6컷 · 미래 폰 잠금화면](chapter-one-opening/opening-06.png), [10컷 · 방 3인칭](chapter-one-opening/opening-10.png), [호연학사 시작](chapter-one-opening/dorm-start.png), [본가 통학 시작](chapter-one-opening/commute-start.png)
+- **확인이 필요한 점** 호연학사는 기존 OSM 데이터에서 정확한 이름 좌표가 확인되지 않은 체험 위치를 썼다. 캡처는 Chrome 모바일 에뮬레이션에서 찍었다. 10컷처럼 기존 투영 아바타를 가까이 보면 가장자리가 일부 드러난다.
+- **이미지 교체** `neighborhood-preview/public/opening/teum-opening-01.png`부터 `teum-opening-10.png`까지 원하는 번호의 파일을 넣고 다시 빌드하면 해당 컷에만 이미지가 표시된다.
