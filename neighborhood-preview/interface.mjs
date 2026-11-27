@@ -143,6 +143,7 @@ function cardPanel(state, panel) {
   const personal = ageVerdict(state,panel.id);
   const at=policyDate(state),verdict=cardVerdict(state,panel.id,at);
   const rent=panel.id==='youth-rent';
+  const leaseReport=panel.id==='lease_report';
   const pm=panel.id==='pm';
   const scholarship=panel.id==='national_scholarship';
   const second=Object.hasOwn(chapterTwoCards,panel.id);
@@ -156,7 +157,7 @@ function cardPanel(state, panel) {
   const retry=rent && verdict.outcome==='확인 필요' && rentRetryFields(state).length;
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
   const todayLink=(current||school&&freshness.active&&!freshness.stale)&&verdict.outcome!=='지금은 아님'?card.src.find(([,url])=>url)?.[1]:null;
-  const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
+  const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':leaseReport?'신고 기준 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
@@ -166,7 +167,7 @@ function cardPanel(state, panel) {
     ${second&&card.status==='closed'?'<p class="card-timing">현재 모집 종료</p>':''}
     ${scholarship ? `<p class="now-badge">${current?story.quest_links.national_scholarship.real_world_badge.replace(' (카드의 기간 안일 때만)',''):'신청 기간을 확인해요'}</p>` : ''}
     ${rent ? '' : support}
-    ${(second||transit)&&debate?'':`<div class="verdict"><span>${rent||pm||scholarship||second||third||transit ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
+    ${(second||transit)&&debate?'':`<div class="verdict"><span>${leaseReport?'내 계약 · 신고 대상':rent||pm||scholarship||second||third||transit ? '내 조건 · 게임에서 확인' : '고세종 · 조건 확인'}</span><b class="${outcomeClass(verdict.outcome)}">${esc(verdict.outcome)}</b></div>`}${reason ? `<p class="reason">${esc(reason)}</p>` : ''}
     ${verdict.note ? `<small class="verdict-note">${esc(verdict.note)}</small>` : ''}
     ${verdict.incomeMissing ? '<p class="reason">한 달 소득을 모르면 소득 조건은 확인이 필요해요.</p>' : ''}
     ${personal && state.personal.age !== 23 ? `<div class="personal-result"><strong>내 나이 조건 · ${esc(personal.outcome)}</strong><p>${esc(personal.line)}</p></div>` : ''}

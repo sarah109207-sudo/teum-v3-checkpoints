@@ -9,7 +9,21 @@ export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));
 export const cardIds={move_in_report:'jeonip',fixed_date:'fixed_date'};
 export const legalURL='https://www.law.go.kr/lsInfoP.do?efYd=20260102&lsiSeq=276291';
-export const approval={specialClause:false,leaseReport:false};
+const leaseReport=source.s4_center.lease_report;
+export const approval={specialClause:!contract.special_clause.needs_source,leaseReport:!leaseReport.needs_source};
+export const leaseReportLawURL='https://law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1021709921';
+export const leaseReportCardId='lease_report';
+
+export const leaseReportCard={
+  status:'always',lb:'생활 필수',t:'전월세 신고',
+  p:leaseReport.fact.replace('신고하면 확정일자가 자동 부여됨.',
+    '계약서를 제출하고 신고 접수가 완료되면 확정일자가 자동 부여돼요.'),
+  asof:source.asof,
+  src:[...leaseReport.src,['부동산거래신고법 제6조의5',leaseReportLawURL],
+    ['서귀포시 생활법률 안내 · 학교 기숙사 예외','https://www.seogwipo.go.kr/info/news/notice.htm?act=download&no=1&seq=129380278']],
+  v:'확인 필요',vr:'계약한 집의 지역과 보증금·월세를 확인해요.',
+  next:'신고 대상이면 계약서를 챙겨 계약일로부터 30일 안에 신고해요.',
+};
 
 export const fixedDateCard={
   status:'always',lb:'생활 필수',t:'확정일자',p:contract.rebut2.big_line+' '+contract.rebut2.caution_line,

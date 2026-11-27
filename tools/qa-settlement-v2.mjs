@@ -3,10 +3,11 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
-import { firstMessage } from '../neighborhood-preview/settlement-data.mjs';
+import { firstMessage,leaseReportCardId,settlementScript } from '../neighborhood-preview/settlement-data.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
+import { settlementEndingText,settlementLines } from '../neighborhood-preview/settlement-flow.mjs';
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
 
@@ -46,6 +47,92 @@ async function reviewRevisedFrames() {
     await page.close();
   }
   console.log('390px Chrome verified updated mentor placement, marked registry, rebuttal and quest board.');
+}
+
+async function reviewSettlementFinish() {
+  const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-28',profile:{housing:'월세'}})));
+  for(const value of ['yes','no']) {
+    const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    page.setDefaultTimeout(12000);
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    page.on('console',message=>{if(message.type()==='error'&&message.text().includes('character-sheet'))errors.push(message.text());});
+    await page.addInitScript(key=>{
+      const staged=sessionStorage.getItem(key+'-fixture');
+      if(staged) {
+        localStorage.setItem(key,staged);
+        sessionStorage.removeItem(key+'-fixture');
+      }
+    },saveKey);
+    const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+    const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
+    const press=(id,value)=>page.locator(`#overlays [data-action="settlement-${id}"]${value?`[data-value="${value}"]`:''}`).tap();
+    const seed=async (phase,place,extra={})=>{
+      const {x,z}=doorApproach(byPlace[place]);
+      const state=settlementPatch({...base,place,position:[x,z],story:{...base.story,openingSeen:true,charged:true}},
+        {phase,choice:'go',remaining:5819,late:false,...extra});
+      await page.evaluate(({key,raw})=>sessionStorage.setItem(key+'-fixture',raw),{key:saveKey,raw:writeSave(state)});
+      await page.reload();
+      await page.locator('#app-loading').waitFor({state:'hidden'});
+    };
+    try {
+      await page.goto(new URL('?test=1',app.url).href);
+      await seed('rebut2-key','home');
+      await press('next');
+      await page.getByRole('heading',{name:'특약을 넣을까?'}).waitFor();
+      if(value==='yes') {
+        await page.locator('.dialogue-portrait[data-speaker=yuri][data-source="character-sheet"]').waitFor();
+        await snap('11-special-clause');
+      }
+      await press('clause',value);
+      assert.equal((await saved()).depth.settlement.clause,value==='yes');
+      if(value==='no') {
+        assert.equal((await saved()).depth.settlement.phase,'sign');
+        continue;
+      }
+      while((await saved()).depth.settlement.phase==='clause-response')await press('next');
+      await page.getByRole('heading',{name:'계약서에 특약 추가'}).waitFor();
+      await press('next');
+      await seed('office','office',{clause:true});
+      const portrait=page.locator('.dialogue-portrait[data-speaker=clerk][data-source="character-sheet"]');
+      await portrait.waitFor();
+      const clerkArt=await portrait.getAttribute('data-model');
+      assert.match(clerkArt,/^ProjectedCast:sheet-m\d$/);
+      await page.waitForFunction(expected=>window.portraitAudit.sceneCast('clerk')===expected,clerkArt);
+      await snap('14-clerk');
+      for(const [index,row] of settlementLines({phase:'office'}).entries()) {
+        if(index)await press('next');
+        await page.getByText(row.text,{exact:true}).waitFor();
+        if(row.text.includes('전월세 신고도 같이')) {
+          await portrait.waitFor();
+          await snap('12-lease-report-dialogue');
+        }
+      }
+      await press('next');
+      const {receipt}=settlementScript.s4_center;
+      await page.getByRole('heading',{name:receipt.title}).waitFor();
+      await page.getByText(receipt.body,{exact:true}).waitFor();
+      await snap('13-defense-receipt');
+      await press('lease-card');
+      await page.getByRole('heading',{name:'전월세 신고',exact:true}).waitFor();
+      await page.getByText('신고 기준 읽기',{exact:true}).tap();
+      await page.getByText(/계약서를 제출하고 신고 접수가 완료되면/).waitFor();
+      await page.getByRole('button',{name:'돌아가기',exact:true}).tap();
+      await page.getByRole('heading',{name:receipt.title}).waitFor();
+      await page.reload();
+      await page.getByRole('heading',{name:receipt.title}).waitFor();
+      assert.equal((await saved()).cards.filter(id=>id===leaseReportCardId).length,1);
+      await press('next');
+      await page.getByText(settlementEndingText((await saved()).depth.settlement),{exact:true}).waitFor();
+    } catch(error) {
+      console.error(await page.locator('#overlays').textContent(),await page.locator('#preview').getAttribute('data-settlement-phase'),errors);
+      throw error;
+    } finally {
+      await page.close();
+      assert.deepEqual(errors,[]);
+    }
+  }
+  console.log('390px Chrome: both clause choices, clerk portrait and world model, filing lines, exact receipt, card return, reload and diary verified.');
 }
 
 async function play(route) {
@@ -140,9 +227,12 @@ async function play(route) {
     await snap('06-rebuttal');await press('next');
     if(late)await walk('walk-office','office');
     await dialogue('rebut2-pick');await press('pick','fixed_date');await dialogue('rebut2-key');await press('next');
-    if(!late){await dialogue('walk-office');await walk('walk-office','office');await dialogue('receipt');}
+    if(!late){
+      await stage('clause');await press('clause',capture?'yes':'no');
+      await dialogue('walk-office');await walk('walk-office','office');await dialogue('receipt');
+    }
     await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 유리 보증금 지킴').waitFor();
-    assert.equal(await page.getByText(/전월세 신고/).count(),0);
+    assert(await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).isVisible());
     await snap('07-defence');
     await press('next');await stage('ending');
     await heading('다시 쓰이는 일기').waitFor({state:'hidden',timeout:1200}).catch(()=>{});
@@ -160,7 +250,7 @@ async function play(route) {
     const finished=await state();
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
-    assert(finished.cards.includes('jeonip')&&finished.cards.includes('fixed_date'));
+    assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
     const duration=((await now())-started)/1000;
     await page.locator('#quest-log').tap();
@@ -187,6 +277,7 @@ async function play(route) {
 }
 
 try {
-  if(process.env.TEUM_SETTLEMENT_REVIEW==='1')await reviewRevisedFrames();
+  if(process.env.TEUM_SETTLEMENT_FINISH==='1')await reviewSettlementFinish();
+  else if(process.env.TEUM_SETTLEMENT_REVIEW==='1')await reviewRevisedFrames();
   else for(const route of routes)console.log(JSON.stringify(await play(route)));
 } finally { await browser.close();app.close(); }

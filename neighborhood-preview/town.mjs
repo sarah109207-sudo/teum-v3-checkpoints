@@ -151,7 +151,7 @@ const neighborSpot=(()=>{
 export const points = {
   landlord: { place: 'street', type: 'npc', name: '집주인 아주머니', at: landlordSpots.home },
   neighbor: { place:'street',type:'npc',name:'옆방 사람',at:neighborSpot },
-  clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
+  clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83] },
   prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77] },
   yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z] },
   board: { place: 'hall', type: 'object', name: '학생회관 게시판', at: [-.86, 1.99, -1.80] },

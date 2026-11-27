@@ -1,7 +1,7 @@
 import { addCard } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
-import { approval,cardIds,contract,ending,freeQuestIds,opening,partialEnding,settlementScript } from './settlement-data.mjs';
+import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,settlementScript } from './settlement-data.mjs';
 import { acceptFreeQuest,arriveAtContract,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
   settlementWalking } from './settlement-state.mjs';
 
@@ -17,7 +17,7 @@ const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message',rep
   mentor:'taeo',taeo:'walk-contract','registry-intro':'registry','registry-result':'rebut1-trap',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
-  'clause-response':'sign',late:'rebut1-trap',sign:'walk-office'};
+  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'walk-office'};
 
 function splitDialogue(rows) {
   return rows.flatMap(row=>{
@@ -51,7 +51,13 @@ export function settlementLines(item) {
     case 'late':return [{who:'유리',face:'당황',text:'나 먼저 서명했어. 시간이 다 돼서…'}];
     case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
     case 'sign':return contract.sign.lines;
-    case 'office':return splitDialogue(approval.leaseReport?settlementScript.s4_center.lines:settlementScript.s4_center.lines.slice(0,1));
+    case 'office':{
+      const [greeting,report,deadline]=settlementScript.s4_center.lines;
+      if(!approval.leaseReport)return splitDialogue([greeting]);
+      const [amount,...rest]=report.text.split('. ');
+      return splitDialogue([greeting,{...report,text:amount+'. 계약서도 같이 접수할게요.'},
+        {...report,text:rest.join('. ')},deadline]);
+    }
     default:return [];
   }
 }
@@ -71,6 +77,10 @@ export function createSettlementFlow(api) {
     if(!settlementActive(api.get()))return false;
     if(settlementWalking(api.get())){api.walk();return true;}
     const {phase,shot}=item();
+    if(phase==='receipt'&&approval.leaseReport) {
+      const state=api.get(),next=addCard(state,leaseReportCardId);
+      if(next!==state)api.set(next);
+    }
     api.scene(phase);
     api.show({kind:openingStages.has(phase)?'settlement-intro':'settlement-scene',mandatory:true});
     const endingShot=ending[shot];
@@ -132,8 +142,11 @@ export function createSettlementFlow(api) {
       move(key+'-'+(cardIds[contract[key].card]===value?'response':'wrong'));
       return;
     }
-    if(name==='clause'&&phase==='clause'&&approval.specialClause) {
+    if(name==='clause'&&phase==='clause'&&approval.specialClause&&['yes','no'].includes(value)) {
       move(value==='yes'?'clause-response':'sign',{clause:value==='yes'});return;
+    }
+    if(name==='lease-card'&&phase==='receipt'&&approval.leaseReport) {
+      api.show({kind:'card',id:leaseReportCardId,back:{kind:'settlement-scene',mandatory:true}});return;
     }
     if(name!=='next')return;
     if(phase==='ending') {

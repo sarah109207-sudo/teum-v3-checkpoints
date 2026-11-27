@@ -4,7 +4,7 @@ const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
   'rebut1-wrong','rebut1-response','rebut1-key','rebut2-trap','rebut2-pick','rebut2-wrong','rebut2-response','rebut2-key',
-  'clause','clause-response','late','sign','office','receipt','ending','done'];
+  'clause','clause-response','clause-key','late','sign','office','receipt','ending','done'];
 export const settlementPhases=new Set([...starts,...walks,...panels]);
 export const settlementOf=state=>state?.depth?.settlement;
 export const settlementActive=state=>!!settlementOf(state)&&settlementOf(state).phase!=='done';

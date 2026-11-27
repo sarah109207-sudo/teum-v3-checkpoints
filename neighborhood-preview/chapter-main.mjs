@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createProjectedCast } from './projected-cast.mjs';
+import { clerkCast,createProjectedCast } from './projected-cast.mjs';
 import { createAvatar } from './avatar.mjs';
 import { createPlayerVisual } from './player-model.mjs';
 import { portraitStage } from './dialogue-portrait.mjs';
@@ -269,7 +269,8 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer
 
 function actor(id, scene) {
   const point=points[id];
-  const model=point.coat?createAvatar(scene,point):createProjectedCast(scene,id==='neighbor'?'youngMan':id);
+  const cast=id==='clerk'?clerkCast:id==='neighbor'?'youngMan':id;
+  const model=point.coat?createAvatar(scene,point):createProjectedCast(scene,cast);
   model.root.position.set(...point.at);
   if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
@@ -4346,6 +4347,7 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   impactLive(){if(impact){delete impact.reviewTime;impact.at=performance.now();}},
   holdRoomExit(progress){roomReviewProgress=progress;},
   room:enterPersonalRoom,
+  sceneCast:name=>avatars.get(name)?.root.name??null,
   roomFrame() {
     const rim=[];
     for(const x of [-2.24,2.24])for(const z of [-2.04,2.32]) {

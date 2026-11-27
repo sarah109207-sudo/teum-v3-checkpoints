@@ -1,5 +1,5 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
-import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,legalURL,opening,
+import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
   partialEnding,registryRows,settlementScript } from './settlement-data.mjs';
 import { countdownText,settlementOf } from './settlement-state.mjs';
 import { settlementEndingText,settlementLines } from './settlement-flow.mjs';
@@ -21,7 +21,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const time=`<strong data-settlement-clock>${countdownText(item.remaining)}</strong>`;
   const portrait=(who,face)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who])}</div>`;
   const speech=(row,showName=true)=>`<article class="settlement-speaking">${portrait(row.who,row.face)}<div>${showName?`<b>${esc(row.who)}</b>`:''}${p(row.text)}</div></article>`;
-  const rule=(step)=>`<footer class="settlement-source"><a href="${legalURL}" target="_blank" rel="noopener noreferrer">${esc(step.source)}</a><time>${settlementScript.asof}</time></footer>`;
+  const rule=(step,url=legalURL)=>`<footer class="settlement-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(step.source)}</a><time>${settlementScript.asof}</time></footer>`;
   const photo=()=>`<figure class="settlement-photo"><div class="settlement-photo-scene"><div class="graduation-yuri">${portrait('유리','웃음')}<i aria-hidden="true" class="graduation-cap"></i><i aria-hidden="true" class="graduation-gown"></i></div><div class="graduation-space"><span aria-hidden="true">· · ·</span><small>내 자리</small></div></div><figcaption>2029 졸업식 · 유리</figcaption></figure>`;
   const unknown=()=>article('발신자 불명',p(ending.find(shot=>shot.type==='unknown_sender').text),'settlement-message');
   const datePaper=()=>`<div class="settlement-history"><i aria-hidden="true">20·· . 02 . ··</i><i aria-hidden="true">20·· . ·· . 1·</i><b>넘겨받은 날 __________</b></div>`;
@@ -70,12 +70,19 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     }
     case 'clause':return `${title('계약 자리','특약을 넣을까?')}${speech(contract.special_clause.lines[0])}
       ${footer(...contract.special_clause.options.map((option,index)=>action(option.text,'clause',index?'no':'yes')))}`;
+    case 'clause-key':{
+      const clause=contract.special_clause;
+      return `${title('계약 자리','계약서에 특약 추가')}
+        ${article('잔금일과 다음 날',`<strong class="settlement-big-line">${esc(clause.big_line)}</strong>${rule(clause)}`)}${more()}`;
+    }
     case 'receipt':{
       const receipt=settlementScript.s4_center.receipt;
       const body=approval.leaseReport?receipt.body:'전입신고 완료 · 확정일자 확인';
       return `${title('조치원읍 행정복지센터',item.late?'[부분 성공] 필요한 서류를 챙김':receipt.title)}
         ${article('게임 속 처리 내역',p(body)+(item.late?p('이미 서명했어요. 등기부의 선순위 권리는 남아 있어요.'):'')+
-          rule({source:approval.leaseReport?receipt.footnote:'근거 · 주택임대차보호법 제3조·제3조의2'}),'settlement-receipt')}${more('바뀐 일기 보기')}`;
+          (approval.leaseReport?rule({source:'부동산거래신고법 제6조의5'},leaseReportLawURL):
+            rule({source:'주택임대차보호법 제3조·제3조의2'})),'settlement-receipt')}
+        ${footer(approval.leaseReport?action('전월세 신고 카드','lease-card','',false):'',action('바뀐 일기 보기'))}`;
     }
     case 'ending':{
       let body='';
