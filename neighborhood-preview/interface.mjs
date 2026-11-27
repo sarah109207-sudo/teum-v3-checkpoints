@@ -27,6 +27,7 @@ import { diaryEnabled, diaryOf } from './diary-state.mjs';
 import { lensOverlay, lensScene } from './diary-lens.mjs';
 import { chapterThreeOverlay } from './chapter-three-ui.mjs';
 import { housingOverlay } from './housing-ui.mjs';
+import { chapterOneLocked } from './chapter-one.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -254,7 +255,7 @@ function phone(state, panel) {
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
-    ${button('도움말','depth-help')}`);
+    ${button('도움말','depth-help')}${chapterOneLocked(state)?'<small>전체 지도·동네 교통·체력은 1장 끝나면 열림</small>':''}`);
   else if (tab === 'dex') content = `<div class="phone-list">${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
@@ -338,6 +339,9 @@ export function overlayContent(state, panel, map) {
   if (!panel) return '';
   const { kind } = panel;
   if(kind==='guidance-loading')return `${head('길 따라 가기','경로 확인 중')}<p role="status">동네 길을 불러오는 중이에요.</p>`;
+  if(kind==='guidance-help')return `${head('길 따라 가기','바로 갈까?',false)}
+    <p>${esc(panel.label??'목적지')} 앞까지 바로 갈 수 있어요.</p>
+    ${footer(button('계속 걸을래','guidance-help','stay'),button('바로 가기','guidance-help','go',true))}`;
   if(kind==='guidance-long-trip')return `${head('길 따라 가기','어떻게 갈까요?')}
     <p>목적지까지 약 ${currencyNumber.format(Math.round(panel.distance))}m</p>
     <div class="transport-picks">
@@ -355,12 +359,12 @@ export function overlayContent(state, panel, map) {
       panel.reason==='transit'?'이 교통편은 여기서 이어지지 않아요.':
       panel.reason==='loading'?'아직 길을 불러오지 못했어요. 다시 시도할 수 있어요.':
       panel.reason==='center'?'가까이에 걸을 수 있는 곳이 없어요. 조치원역 앞으로 돌아갈 수 있어요.':
-      partial?'걸어서 이어지는 데까지 갈 수 있어요.':'여기서는 다른 이동 수단을 골라요.';
+      partial?'걸어서 이어지는 데까지 갈 수 있어요.':chapterOneLocked(state)?'동네 중심에서 길을 다시 찾아요.':'여기서는 다른 이동 수단을 골라요.';
     return `${head('길 따라 가기','어떻게 갈까요?')}<p>${line}</p><div class="transport-picks">
       ${panel.reason==='loading'?button('길 안내 다시 시도','guidance-alternative','retry',true):''}
       ${panel.reason==='center'?button('동네 중심으로 돌아가기','guide-return-center','',true):`
       ${scooter||panel.walkAvailable?button('걸어서','guidance-alternative','walk',true):partial?button('갈 수 있는 데까지 걸어서 안내','guidance-alternative','partial',true):''}
-      ${button('버스로 가기','guidance-alternative','bus')}${button('어울링으로 가기','guidance-alternative','bike')}
+      ${chapterOneLocked(state)?'':button('버스로 가기','guidance-alternative','bus')+button('어울링으로 가기','guidance-alternative','bike')}
       ${button('동네 중심으로 돌아가기','guide-return-center')}`}</div>`;
   }
   if (kind==='opening') {

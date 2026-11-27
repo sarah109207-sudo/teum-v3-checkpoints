@@ -1,4 +1,5 @@
 import { housingPlace } from './town.mjs';
+import { chapterOneLocked } from './chapter-one.mjs';
 
 export const dayParts=['아침','낮','저녁','밤'];
 export const careerRoutes={
@@ -74,6 +75,7 @@ export function noteFailure(state,line) {
   return failures.includes(line)?state:depthPatch(state,{failures:[...failures,line]});
 }
 export function spendTime(state,id,energy=10) {
+  if(chapterOneLocked(state)&&state.depth?.diary?.enabled)energy=0;
   const d=depthOf(state);
   if(d.time>=4||d.time===3&&d.travelTicks||d.energy<energy||d.acts.includes(id))return state;
   return depthPatch(state,{time:d.time+1,energy:d.energy-energy,acts:[...d.acts,id]});

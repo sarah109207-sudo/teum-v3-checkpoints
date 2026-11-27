@@ -42,6 +42,8 @@ import { hitStopSeconds, impactSeverity, trafficPose } from './incident-motion.m
 import { createFeedback, gameWon } from './play-feedback.mjs';
 import { carEnforcement, createGameAudio } from './game-audio.mjs';
 import { thoughtTiming, thoughts } from './inner-thought.mjs';
+import { chapterOneLocked, guidanceHelp, townUnlockedMessage } from './chapter-one.mjs';
+import { groundGuide } from './guide-arrows.mjs';
 import { characterGap,personalStep,separateSpawn } from './personal-space.mjs';
 import { roomExitTransition } from './room-transition.mjs';
 import { chance } from '../simulation/rules.mjs';
@@ -51,7 +53,7 @@ import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, guidanceDistance, longGuidanceDistance, markSubscription, ridePlan, setLongTripPrompt, spendQuickRide, transitOf, voteOnIeung } from './transit-state.mjs';
 import { activateDiary, daysUntil, diaryByDeadline, diaryCardIds, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
-  diaryOf, diaryPage, diaryPatch, diarySearch, diaryStage, findDiaryClue, hearDiaryRumor,
+  diaryOf, diaryPage, diaryPatch, diarySearch, diarySearchCost, diaryStage, findDiaryClue, hearDiaryRumor,
   readDiarySearch, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { lensLocation, lensScene, lensVantage } from './diary-lens.mjs';
@@ -102,6 +104,10 @@ let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,120);
 const street = osmStreetScene(), interiors = new Map();
+const drawGroundGuide=groundGuide(street);
+let arrowRoute=null,arrowLessonMeters=0;
+let auditWalkMultiplier=1;
+const walkHelp=guidanceHelp();
 performance.measure('월드 씬 객체 초기화','game-module');
 const groundEffects=groundFeedback(street);
 const portraits=portraitStage();
@@ -308,6 +314,8 @@ try {
     game=readSave(raw);
     needsSaveRecovery=!game;
     if(game) {
+      if(chapterOneLocked(game)&&['ride','hospital','incident','notice'].some(kind=>game.mobility[kind]))
+        game={...game,mobility:{...game.mobility,ride:null,hospital:null,incident:null,notice:null}};
       const normalized=writeSave(game);
       if(normalized!==raw)try {localStorage.setItem(key,normalized);}catch { /* Continue from the loaded state. */ }
     }
@@ -453,6 +461,13 @@ function recordScreen() {
   friendTest.screen(screen,area);
 }
 
+function recordChapterOne(moving=isMoving) {
+  if(!friendTest)return;
+  const mode=panel?.kind==='dialogue'?'dialogue':['phone','diary-end','diary-quest','diary-rewrite','diary-lens'].includes(panel?.kind)?'phone':
+    !panel&&moving?'moving':'other';
+  friendTest.chapterOne(!document.hidden&&chapterOneLocked(game)?mode:null);
+}
+
 function stampMorning() {
   if(!game)return;
   const snapshot=depthPatch({...game,place:place||'street',position:[position.x,position.z],meters},{morning:null,deathPending:false});
@@ -579,7 +594,8 @@ function updateLearning(t) {
   }
   if(!panel&&(lesson||target)&&t-questAt>=120000&&!hintGiven) {
     hintGiven=true;
-    showStreetNotice(`[시스템] ${lesson?.hint??(target?.point?.name+'에게 가는 길을 지도에서 확인해요.')}`,'story',6500);
+    const direction=chapterOneLocked(game)?'바닥 화살표나 길 따라 가기를 이용해요.':(target?.point?.name+'에게 가는 길을 지도에서 확인해요.');
+    showStreetNotice(`[시스템] ${lesson?.hint??direction}`,'story',6500);
   }
 }
 
@@ -605,9 +621,16 @@ function recommendedGuide(quest=worldObjective(undefined,true)) {
   if(!game)return '';
   if(firstHousingQuest(game)==='commute'&&game.story.charged&&!currentLesson(game))return 'station';
   if(quest?.point)return 'objective';
-  const row=diaryEnabled(game)&&recommendedDiary(game);
+  if(currentLesson(game)?.id==='map')return 'office';
+  const row=diaryEnabled(game)&&(activeMainDiary()??recommendedDiary(game));
   const step=row&&diaryPage(game,row.id).open&&diaryNextStep(row);
   return step&&diaryLocation(row.id,step)?`diary:${row.id}:${step}`:'';
+}
+
+function activeMainDiary() {
+  if(!chapterOneLocked(game))return null;
+  return diaryEntries.find(row=>row.chapter===1&&row.main&&diaryPage(game,row.id).open&&
+    (['rumor','clues'].includes(diaryStage(game,row.id))||diaryByDeadline(game,row.id)));
 }
 
 function guideTarget(selection,goal) {
@@ -620,24 +643,29 @@ function guideTarget(selection,goal) {
 
 function syncFollowButton(quest=worldObjective(undefined,true)) {
   const pointer=guideTarget(guide,quest).selected??guideTarget(recommendedGuide(quest),quest).selected;
-  $('#follow-route').hidden=!game||view==='inside'||!(safeTrip&&!safeTrip.manual||pointer);
+  const leaveForTarget=chapterOneLocked(game)&&guide&&pointer&&where(pointer,position.x,position.z)>2;
+  $('#follow-route').hidden=!game||view==='inside'&&!leaveForTarget||!(safeTrip&&!safeTrip.manual||pointer);
 }
 
 function mapState(refresh=false) {
   const goal=game&&worldObjective(undefined,true);
   const target=goal?.point ? {...destinationFor(goal.target),mark:goal.mark,
     label:byPlace[goal.point.place]?.short??goal.point.name} : null;
-  const {selected,lead,transit}=guideTarget(guide,goal);
+  const explicit=guideTarget(guide,goal);
+  const {selected,lead,transit}=explicit.selected?explicit:guideTarget(recommendedGuide(goal),goal);
   const mode=rideType()??'walk';
   const eligible=mode!=='scooter'||canGuideScooter(game.mobility.ride,game.personal.license);
   const origin=view==='inside'?approaches[place]??position:position;
   const start=mode==='bus'?null:walkingOrigin(origin),needsCenter=mode!=='bus'&&!start;
   const active=safeTrip?.target&&selected&&where(safeTrip.target,selected.x,selected.z)<.01;
-  if(!active&&selected&&start&&(!routeCache||routeCache.x!==selected.x||routeCache.z!==selected.z||routeCache.mode!==mode||routeCache.eligible!==eligible||
-      (refresh||!isMoving)&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>(refresh?.002:3))) {
-    const entry={...selected,fromX:origin.x,fromZ:origin.z,plan:null,error:false,mode,eligible};
+  const cached=selected&&routeCache?.x===selected.x&&routeCache?.z===selected.z&&routeCache?.mode===mode&&routeCache?.eligible===eligible;
+  const changed=cached&&!routeCache.loading&&Math.hypot(routeCache.fromX-origin.x,routeCache.fromZ-origin.z)>(refresh&&!isMoving?.002:3);
+  if(!active&&selected&&start&&(!cached||changed)) {
+    const preview=cached?(routeCache.plan?{plan:routeCache.plan,origin:routeCache.origin}:routeCache.preview):null;
+    const entry={...selected,fromX:origin.x,fromZ:origin.z,origin:{x:start.point.x,z:start.point.z},plan:null,preview,error:false,loading:true,mode,eligible};
     routeCache=entry;
     guidancePlan(start.point,selected,eligible?mode:'walk').then(plan=>{entry.plan=plan;},()=>{entry.error=true;}).then(()=>{
+      entry.loading=false;
       if(routeCache!==entry)return;
       if(panel?.kind==='map')setPanel(panel);
       updateGuide();
@@ -645,14 +673,17 @@ function mapState(refresh=false) {
   }
   const planned=selected&&start&&!active?routeCache:null;
   const plan=active?{path:safeTrip.path,complete:!safeTrip.partial}:planned?.plan;
-  return {position:origin,routeStart:start?.point??origin,guide,target,selected,title:lead?.label??transit?.label,
+  const routeStart=active?safeTrip.start:plan?planned.origin:planned?.preview?.origin??start?.point??origin;
+  return {position:origin,routeStart,guide,target,selected,title:lead?.label??transit?.label??byPlace[guide]?.title,
     originTitle:view==='inside'?byPlace[place]?.title:null,canGuide:!!game,needsCenter,
     exitAndWalk:!!game&&view==='inside',routePending:!!planned&&!plan,routeError:planned?.error,
-    layers:shownTransit,ride:mode,eligible,plan,path:plan?.path??[]};
+    layers:shownTransit,ride:mode,eligible,plan,path:plan?.path??planned?.preview?.plan?.path??[]};
 }
 
 function paintMap() {
-  const {target,path}=mapState(), w=map.width,h=map.height;
+  const {target:objective,selected,path,title}=mapState(),w=map.width,h=map.height;
+  const locked=chapterOneLocked(game);
+  const target=locked&&selected?{...selected,label:selected.label??title??objective?.label??'목적지',mark:objective?.mark??'·'}:objective;
   const angle=view==='shoulder'?shoulder+Math.PI:view==='inside'?0:yaw;
   const pivot=minimapPoint(position.x,position.z), c=Math.cos(angle), s=Math.sin(angle), scale=1.35;
   const onMap=(x,z)=>{
@@ -706,7 +737,7 @@ function paintMap() {
   if (goal) occupied.push({x:goal[0]-11,y:goal[1]-11,width:22,height:22});
   if(rentalPin)occupied.push({x:rentalPin[0]-13,y:rentalPin[1]-13,width:26,height:26});
   let iconCount=0;
-  const nearbyTransit=transitSites.filter(site=>shownTransit.includes(site.layer)).toSorted((a,b)=>
+  const nearbyTransit=(locked?[]:transitSites.filter(site=>shownTransit.includes(site.layer))).toSorted((a,b)=>
     where(a,position.x,position.z)-where(b,position.x,position.z));
   for(const item of nearbyTransit) {
     if(iconCount>=9)break;
@@ -764,14 +795,40 @@ function updateGuide() {
   const map=mapState(true);
   syncFollowButton();
   const target=map.selected || map.target;
+  arrowRoute=target?{path:map.path,start:map.routeStart,target,label:map.title??target.label}:null;
   targetLight.visible=!!target;
   if (target) targetLight.position.set(target.x,groundHeight(target.x,target.z)+.06,target.z);
-  if (map.path.length) {
+  if (map.path.length&&!chapterOneLocked(game)) {
     const nodes=[map.routeStart,...map.path].map(p=>new T.Vector3(p.x,groundHeight(p.x,p.z)+.055,p.z));
     routeLine=new T.Line(new T.BufferGeometry().setFromPoints(nodes),routeMaterial);
     routeLine.renderOrder=4;routeLine.computeLineDistances();street.add(routeLine);
   }
   paintMap();
+}
+
+function updateWalkingGuide(moving,seconds) {
+  const walking=game&&view!=='inside'&&!rideType()&&!panel&&!document.hidden;
+  const route=arrowRoute;
+  const arrows=drawGroundGuide(route?.path,route?.start,position,!walking);
+  if(__TEUM_PORTRAIT_AUDIT__)root.dataset.groundArrows=String(arrows);
+  if(walking&&currentLesson(game)?.id==='map'&&arrows&&moving) {
+    arrowLessonMeters+=seconds*walkSpeed;
+    if(arrowLessonMeters>=5*osm.scale){arrowLessonMeters=0;tutorialMark('arrow-followed');}
+  }
+  const target=walking&&route?.target;
+  if(!target) {
+    if(walking)walkHelp.update({key:null,moving:false});
+    return;
+  }
+  const key=`${target.x.toFixed(2)},${target.z.toFixed(2)}`;
+  const prompted=depthOf(game).guidancePrompts??[];
+  const outcome=walkHelp.update({key,gap:where(target,position.x,position.z)/osm.scale,
+    x:position.x/osm.scale,z:position.z/osm.scale,seconds,moving,alreadyAsked:prompted.includes(key)});
+  if(outcome.lost&&chapterOneLocked(game))friendTest?.chapterOneLost();
+  if(outcome.offer) {
+    game=depthPatch(game,{guidancePrompts:[...prompted,key]});save();
+    setPanel({kind:'guidance-help',target,resume:safeTrip,label:target.label??route.label});
+  }
 }
 
 function button(text, action, value='') { return `<button type="button" class="primary" data-chapter="${action}" data-value="${esc(value)}">${esc(text)}</button>`; }
@@ -829,7 +886,7 @@ function routeButton(active) {
 function hud() {
   if(!game)feedback.update(null);
   else if($('#status-rail').hidden)feedback.update(game,{quiet:true});
-  const indoor=view==='inside', quest=game&&worldObjective(undefined,true), door=nearbyDoor(), near=closeTarget();
+  const indoor=view==='inside', locked=chapterOneLocked(game), quest=game&&worldObjective(undefined,true), door=nearbyDoor(), near=closeTarget();
   renderedGoal=quest;
   const lesson=game&&currentLesson(game);
   const housingFirst=firstHousingQuest(game), housingReady=game?.story.charged&&!lesson?housingFirst:null;
@@ -841,6 +898,7 @@ function hud() {
   root.dataset.chapter=game?.chapterTwo?'2':'1';
   root.dataset.chapterPhase=game?.chapterTwo?.phase??'';
   root.dataset.room=String(roomOpen);
+  root.toggleAttribute('data-chapter-one-locked',locked);
   $('#district').textContent=roomOpen&&housingPlace(game.personal)==='kusDorm'?'2인실 · 룸메이트 유리':'세종 · 조치원';
   $('#place').textContent=roomOpen?roomLabel(game.personal):indoor ? byPlace[place].title : districtOf(position.x,position.z);
   $('#look').hidden=indoor&&!roomOpen;$('#look').setAttribute('aria-pressed',String(roomOpen?!roomThird:view==='shoulder'));
@@ -848,7 +906,8 @@ function hud() {
   $('#look').title=lookLabel;$('#look').setAttribute('aria-label',lookLabel);
   $('#phone').hidden=!game?.story.charged;
   $('#friend-shortcut').hidden=!friendTest||!game||game.story.charged;
-  $('#map-button').hidden=indoor||!!lesson&&['desk','phone','door'].includes(lesson.id);
+  $('.mini').hidden=indoor||!!lesson&&['desk','phone','door'].includes(lesson.id);
+  $('#map-button').hidden=locked||indoor;
   $('#quest-log').hidden=!game||!(available(game,'side')||['log','map'].includes(lesson?.id));
   $('#exit').hidden=!indoor||roomOpen;joystick.hidden=indoor&&!roomOpen||rideType()==='bus';
   const followSpeed=$('#follow-speed');
@@ -857,7 +916,7 @@ function hud() {
   followSpeed.hidden=indoor||!safeTrip||safeTrip.manual;
   followSpeed.setAttribute('aria-pressed',String(safeTrip?.speed===2));
   const run=$('#run');
-  run.hidden=!showMovementHud||indoor||!!rideType()||!game||!available(game,'travel');
+  run.hidden=locked||!showMovementHud||indoor||!!rideType()||!game||!available(game,'travel');
   run.setAttribute('aria-pressed',String(running));
   run.title=running?'걷기':'달리기';run.setAttribute('aria-label',run.title);
   $('#mode').textContent=indoor?(roomOpen?(roomThird?'방 3인칭':'가까운 시점'):'1인칭'):rideType()==='bus'?'버스 탑승 중':view==='shoulder'?'어깨 너머':'위에서 보기';
@@ -904,10 +963,12 @@ function hud() {
         const label=game.status.rent==='accepted'?'월세 지원 물어보기':'월세 이야기 듣기';
         $('#actions').insertAdjacentHTML('beforeend',button(label,'rent-quest'));
       }
-      if (bike&&available(game,'travel')&&!game.mobility.parked?.bike) $('#actions').insertAdjacentHTML('afterbegin',button('어울링 빌리기','bike-rental',bike.id));
-      if (stop&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
-      if (rack&&available(game,'travel')&&!game.mobility.parked?.scooter) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
-      for(const [type] of nearParked())$('#actions').insertAdjacentHTML('afterbegin',button(rentalLabels[type]+' 다시 타기','rental-resume',type));
+      if(!locked) {
+        if (bike&&available(game,'travel')&&!game.mobility.parked?.bike) $('#actions').insertAdjacentHTML('afterbegin',button('어울링 빌리기','bike-rental',bike.id));
+        if (stop&&available(game,'travel')) $('#actions').insertAdjacentHTML('afterbegin',button('버스 타기','bus-stop',stop.id));
+        if (rack&&available(game,'travel')&&!game.mobility.parked?.scooter) $('#actions').insertAdjacentHTML('afterbegin',button('킥보드 빌리기','rent-scooter',rack.id));
+        for(const [type] of nearParked())$('#actions').insertAdjacentHTML('afterbegin',button(rentalLabels[type]+' 다시 타기','rental-resume',type));
+      }
       const street=game?.chapterTwo?.street.pending;
       if(street)$('#actions').insertAdjacentHTML('afterbegin',button(streetTitle(street),'c2-street'));
       if(game&&available(game,'side'))for(const [id,entry] of Object.entries(hiddenQuests)) {
@@ -955,7 +1016,10 @@ function hud() {
   const [leadKind,leadId,leadStep]=guide.split(':');
   const rumor=localDiaryRumor();
   const clue=leadKind==='diary'&&leadStep!=='rumor'&&nearDiaryScene(leadId,leadStep)?[leadId,leadStep]:rumor&&[rumor,'rumor'];
-  if(clue)$('#actions').insertAdjacentHTML('afterbegin',button(diaryActionName(clue[1]),'diary-scene',clue.join(':')));
+  if(clue) {
+    const actor=clue[1]==='rumor'&&locked?diaryScenes[clue[0]].rumor[0]:null;
+    $('#actions').insertAdjacentHTML('afterbegin',button(actor?`${npcName(actor)}에게 말 걸기`:diaryActionName(clue[1]),'diary-scene',clue.join(':')));
+  }
   if(leadKind==='lens'&&nearDiaryLens(leadId))$('#actions').insertAdjacentHTML('afterbegin',button('미래 렌즈 열기','diary-lens',leadId));
   const situational=[...$('#actions').querySelectorAll('button')];
   const mainAction=situational.find(action=>action.dataset.chapter==='housing-first')??
@@ -1012,6 +1076,7 @@ function busArrived() {
 }
 
 function openScooter(id) {
+  if(chapterOneLocked(game))return;
   const m=game.mobility;
   if(m.parked?.scooter)return;
   const needsAnswer=game.personal.license==='모름'&&!m.licenseAsked;
@@ -1019,6 +1084,7 @@ function openScooter(id) {
 }
 
 function startScooter(helmet) {
+  if(chapterOneLocked(game))return;
   if (nearbyRental('scooter')?.id!==panel.id) return;
   const launch=scooterLaunch(position.x,position.z);
   if (!launch) {mountScooter(helmet);return;}
@@ -1039,6 +1105,7 @@ function mountScooter(helmet) {
 }
 
 function startBus(to) {
+  if(chapterOneLocked(game))return;
   const from=panel.id;
   if (nearSite(busStops)?.id!==from||!busRoute(from,to).length) return;
   waitForBus(from,to,()=>{
@@ -1068,6 +1135,7 @@ function closeBusWindow() {
 }
 
 async function startQuickTravel(mode) {
+  if(chapterOneLocked(game)&&mode!=='walk')return;
   if(panel?.kind!=='transport-pick'||!['bus','bike','walk'].includes(mode))return;
   const target=transitSite(panel.id);
   if(!target||target.layer==='scooter'&&mode!=='walk')return;
@@ -1109,13 +1177,13 @@ function openTransitCard(id) {
 }
 
 function toggleRun() {
-  if(!game||view==='inside'||rideType())return;
+  if(!game||chapterOneLocked(game)||view==='inside'||rideType())return;
   if(!running&&depthOf(game).energy<1){showStreetNotice('잠깐 쉬고 달려요.','story',1800);return;}
   running=!running;hud();
 }
 
 function rentBicycle(id) {
-  if(panel?.kind!=='bike-rental'||nearbyRental('bike')?.id!==id)return;
+  if(chapterOneLocked(game)||panel?.kind!=='bike-rental'||nearbyRental('bike')?.id!==id)return;
   const next=beginBike(game,id);
   if(next===game)return;
   game=addCard(next,'eoulling');running=false;bikePushing=true;priorNear='';
@@ -1289,9 +1357,15 @@ function placeMarkers() {
 }
 
 function setPanel(next) {
+  if(chapterOneLocked(game)&&['map','map-places','transport-map','transport-pick','scooter','pm-license','bus-stop','bus-wait','bike-rental'].includes(next?.kind)) {
+    next=null;
+    updateGuide();
+  }
   clearTimeout(openingTimer);
   if (next?.kind!=='key'&&!impact) freezeUntil=0;
   const open=!!panel,previous=panel?.kind;
+  const openingTown=!next&&previous==='diary-end'&&panel.recovered&&depthOf(game).townWelcomePending;
+  if(openingTown){game=depthPatch(game,{townWelcomePending:false});save();}
   if(previous!==next?.kind&&thoughtEvents.has(previous))thoughtTimer.event();
   if(previous==='housing-cut'&&next?.kind!=='housing-cut')delete sheet.dataset.housingRenderer;
   if(previous==='opening'&&next?.kind!=='opening') {
@@ -1318,9 +1392,10 @@ function setPanel(next) {
   root.toggleAttribute('data-seoul',!!game?.chapterThree);
   root.toggleAttribute('data-seoul-cut',!!panel?.cinematic);
   if(friendTest) {
+    recordChapterOne();
     recordScreen();
     if(panel?.kind==='diary-end'&&diaryChapter(game)===1&&diaryFragment(game,1)||
-      panel?.kind==='clear'&&panel.beat>=story.chapter_end.beats.length-1)friendTest.finish();
+      panel?.kind==='clear'&&panel.beat>=story.chapter_end.beats.length-1){friendTest.finishChapterOne();friendTest.finish();}
   }
   root.toggleAttribute('data-table',!!tableActive());
   if (panel) {
@@ -1355,6 +1430,7 @@ function setPanel(next) {
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
   paintCoach();
+  if(openingTown){hud();feedback.announce(townUnlockedMessage,'story',{hold:5200,importance:3});}
 }
 
 const cutMotionTimes=[2700,2900,3900,3000,3000,4100,2500,4200,4500,4250];
@@ -1553,7 +1629,7 @@ function nearDiaryScene(id,step) {
 function localDiaryRumor() {
   if(!game||!diaryEnabled(game)||roomOpen||rideType())return null;
   const [kind,id,step]=guide.split(':');
-  const nearby=row=>diaryStage(game,row.id)==='rumor'&&nearDiaryScene(row.id,'rumor');
+  const nearby=row=>(row.main||!chapterOneLocked(game))&&diaryStage(game,row.id)==='rumor'&&nearDiaryScene(row.id,'rumor');
   const selected=kind==='diary'&&step==='rumor'&&diaryEntry(id);
   if(selected&&nearby(selected))return selected.id;
   const chapter=diaryChapter(game);
@@ -1561,7 +1637,7 @@ function localDiaryRumor() {
 }
 
 function hasLocalRumor() {
-  if(!game||!available(game,'side')||roomOpen||rideType())return false;
+  if(!game||chapterOneLocked(game)||!available(game,'side')||roomOpen||rideType())return false;
   const near=view==='inside'?place==='cafe':where(destinationFor('yuri'),position.x,position.z)<2;
   return near&&Object.keys(investigations).some(id=>!depthOf(game).clues[id]?.includes('talk'));
 }
@@ -1573,6 +1649,7 @@ function openDiaryQuest(id,message) {
 
 function visitDiary(id,step) {
   if(!['rumor','person','board','search','final','bed'].includes(step))return;
+  if(step==='rumor'&&chapterOneLocked(game)&&!diaryEntry(id)?.main)return;
   const stage=diaryStage(game,id);
   if(step==='rumor'&&stage!=='rumor'||['person','board','search'].includes(step)&&stage!=='clues'||
     step==='final'&&!diaryByDeadline(game,id))return;
@@ -1583,13 +1660,19 @@ function visitDiary(id,step) {
   }
   const site=diaryLocation(id,step);
   if(!site||nearDiaryScene(id,step)){playDiaryScene(id,step);return;}
-  guide='diary:'+id+':'+step;updateGuide();setPanel({kind:'map',back:panel});
+  guide='diary:'+id+':'+step;
+  if(chapterOneLocked(game)&&step==='bed'&&place===site.place&&view==='inside'&&!roomOpen) {
+    setPanel(null);enterPersonalRoom();return;
+  }
+  updateGuide();setPanel({kind:'map',back:panel});
+  if(chapterOneLocked(game)&&view==='inside'&&!roomOpen)hud();
 }
 
 function playDiaryScene(id,step) {
   if(id===firstHousingDiary&&game.housingStory.origin!=='rent')return;
   const scene=diaryScenes[id],stage=diaryStage(game,id);
   if(!scene||diaryLocation(id,step)&&!nearDiaryScene(id,step))return;
+  if(guide===`diary:${id}:${step}`){guide='';updateGuide();}
   if(step==='rumor'&&stage==='rumor') {
     if(id==='d1_yuri_deposit')meetLandlord(()=>openDiaryQuest(id));
     else say('diary-rumor',[scene.rumor],()=>{game=hearDiaryRumor(game,id);save();openDiaryQuest(id);});
@@ -1673,7 +1756,7 @@ function watchRoad(near,t) {
   }
   if(!walking)roadTicket=null;
   roadEntry=walking;
-  if(walking&&!panel&&!currentLesson(game)&&near?.distance<2.2&&street.roadGrade===near.grade&&roadSeconds>=2&&t>Math.max(nextRisk,recoveryUntil)) {
+  if(walking&&!chapterOneLocked(game)&&!panel&&!currentLesson(game)&&near?.distance<2.2&&street.roadGrade===near.grade&&roadSeconds>=2&&t>Math.max(nextRisk,recoveryUntil)) {
     nextRisk=t+800;
     const major=['primary','secondary','tertiary'].includes(street.roadKind);
     const outcome=checkRoadRisk(game,roadSeconds,major,roadTicket);
@@ -1683,7 +1766,7 @@ function watchRoad(near,t) {
 }
 
 function startTrafficAccident({major=false,fast=false,reviewSeverity}={}) {
-  if(impact)return;
+  if(impact||chapterOneLocked(game)&&!reviewSeverity)return;
   if(chapterFlow.traffic())return;
   const scooter=rideType()==='scooter';
   const severity=reviewSeverity??impactSeverity(chance(game.brain.seed,'impact/'+game.mobility.riskChecks),
@@ -2401,7 +2484,7 @@ function startSafeTrip(target,savedPlan=null,askLongTrip=false) {
     }).catch(()=>{if(panel===pending)showGuidanceOptions(target,[],'loading');});
     return false;
   }
-  if(askLongTrip&&mode==='walk'&&!transitOf(game).skipLongTripPrompt) {
+  if(askLongTrip&&!chapterOneLocked(game)&&mode==='walk'&&!transitOf(game).skipLongTripPrompt) {
     const distance=guidanceDistance(origin.point,target,savedPlan);
     if(distance>=longGuidanceDistance) {
       const arrival=walkingOrigin(target);
@@ -2442,12 +2525,18 @@ function chooseLongTrip(mode) {
     const next=spendQuickRide(game,bus,'bus');
     if(next===game)return;
     game=remember?setLongTripPrompt(next,false):next;
-    setPanel(null);guidanceConnection=null;cancelMount();
-    setWalkPosition(arrival.point.x,arrival.point.z);
-    routeCache=null;angleSnap=true;priorNear='';
-    save();hud();updateGuide();
+    arriveAtGuidedPlace(arrival.point);
     showStreetNotice('버스로 도착했어요.','story',2400);
   }
+}
+
+function arriveAtGuidedPlace(target) {
+  const arrival=walkingOrigin(target);
+  if(!arrival)return;
+  setPanel(null);guidanceConnection=null;cancelMount();stopSafeTrip();walkPath=[];
+  setWalkPosition(arrival.point.x,arrival.point.z);
+  routeCache=null;angleSnap=true;priorNear='';
+  save();hud();updateGuide();
 }
 
 function guideAlternative(mode) {
@@ -2522,11 +2611,12 @@ function safeWaypoint() {
   if(!session)return null;
   while(session.path.length) {
     const [first,following]=session.path;
-    const close=where(first,position.x,position.z)<.002;
-    const around=!session.manual&&besidePerson(first)&&(following?
-      first.crossing===following.crossing&&first.motion===following.motion&&
+    const distance=where(first,position.x,position.z),close=distance<.002;
+    // A crowded crossing can leave the avatar just beside a sampled grid point.
+    const around=!session.manual&&(distance<.16||besidePerson(first))&&(following?
+      first.motion==='foot'&&following.motion==='foot'&&
         !terrainStep(position.x,position.z,following.x-position.x,following.z-position.z).blocked:
-      first.crossing===null);
+      first.crossing===null&&besidePerson(first));
     if(!close&&!around)break;
     session.path.shift();
   }
@@ -2548,6 +2638,25 @@ function safeWaypoint() {
     session.waiting=false;hud();
   }
   return next;
+}
+
+function replanBlockedWalk(session) {
+  const {target,speed,retries=0}=session;
+  if(!target||session.manual||rideType()||retries>=2) {
+    stopSafeTrip();
+    if(target)showGuidanceOptions(target,[],'loading');
+    hud();return;
+  }
+  stopSafeTrip();
+  const pending={kind:'guidance-loading',back:chapterOneLocked(game)?null:{kind:'map'}};
+  const origin={x:position.x,z:position.z};
+  setPanel(pending);
+  guidancePlan(origin,target).then(plan=>{
+    if(panel!==pending)return;
+    if(plan.complete) {
+      setPanel(null);followSafePath(plan.path,target);safeTrip.speed=speed;safeTrip.retries=retries+1;
+    } else showGuidanceOptions(target,plan.path);
+  }).catch(()=>{if(panel===pending)showGuidanceOptions(target,[],'loading');});
 }
 
 function cancelMount() {
@@ -2709,15 +2818,12 @@ function stride(delta) {
   const bump=riding&&!waypoint&&scooterSurface([from.x,from.z],[next.x,next.z])==='sidewalk'&&
     residentContact([from.x,from.z],[next.x,next.z],characterGap+.035);
   const {x,z,blocked}=personalStep(from,next,streetPeople,step,!bump);
-  if(waypoint&&blocked) {
-    const target=safeTrip.target;
-    stopSafeTrip();
-    if(target)showGuidanceOptions(target);
-    hud();
+  const moved=Math.hypot(x-position.x,z-position.z);
+  if(waypoint&&next.blocked&&moved<.002) {
+    replanBlockedWalk(safeTrip);
     return false;
   }
   moveBlock ||= blocked;
-  const moved=Math.hypot(x-position.x,z-position.z);
   if (moved>.0001||(riding&&(dx||dz))) {
     const facing=riding ? Math.atan2(dx,dz) : Math.atan2(x-position.x,z-position.z);
     const previous=player.root.rotation.y;
@@ -2846,7 +2952,7 @@ function animateResidents(delta,elapsed) {
 }
 
 function checkPatrol(type) {
-  if(safeThisFrame)return;
+  if(safeThisFrame||chapterOneLocked(game))return;
   const target={x:position.x,z:position.z,y:position.y,grade:streetAt(position.x,position.z).roadGrade};
   const next=encounterPatrol(game,patrols,target,type);
   if(next===game)return;
@@ -2897,6 +3003,7 @@ function finishLoadingFrame() {
 function tick(t) {
   const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
+  recordChapterOne();
   feedback.animate(t);
   audio.music(!!game);
   if(view==='inside'||game?.chapterThree||panel?.cinematic)
@@ -2931,7 +3038,8 @@ function tick(t) {
   if(t>=nextLearning){nextLearning=t+110;updateLearning(t);}
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
-  const steps=Math.max(1,Math.ceil(delta/stepLimit));
+  const walkingDelta=__TEUM_PORTRAIT_AUDIT__&&safeTrip&&!safeTrip.manual?delta*auditWalkMultiplier:delta;
+  const steps=Math.max(1,Math.ceil(walkingDelta/stepLimit));
   streetPeople=view==='inside'||rideType()==='bus'?[]:nearbyPeople();
   if(!panel&&streetPeople.length) {
     const safe=separateSpawn(position,streetPeople,(dx,dz)=>terrainStep(position.x,position.z,dx,dz));
@@ -2942,8 +3050,9 @@ function tick(t) {
   if(safeTrip?.manual&&!panel)guidanceTime+=delta;
   moveBlock='';
   let moving=false;
-  if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(delta/steps)||moving;
+  if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(walkingDelta/steps)||moving;
   if(roomOpen)moving=walkRoom(delta,elapsed);
+  updateWalkingGuide(moving,Math.min(frame/1000,.5));
   if(moving!==isMoving)thoughtBox.toggleAttribute('data-moving',moving);
   syncThought(t,moving);
   if(game&&!panel)showMapIntro();
@@ -2955,6 +3064,7 @@ function tick(t) {
   if (rideType()==='bus') advanceBus(delta,occupied);
   if (isMoving&&!moving) {save();if(guide)updateGuide();}
   isMoving=moving;
+  recordChapterOne(moving);
   if(showMovementHud)syncMovementHud();
   const scene=tableActive()?(datingScene??=cafeTable()):roomOpen?getPersonalRoom():view==='inside'?sceneFor(place):street;
   if(roomOpen&&scene===roomScene) {
@@ -2984,7 +3094,7 @@ function tick(t) {
       if(unit.spec.kind==='foot'||!unit.pose)continue;
       for(const crossing of crossingsAt(unit.pose.x,unit.pose.z,unit.pose.grade??0,.18))blockedCrossings.add(crossing.id);
     }
-    if(traffic.riderHit&&!impact&&t>recoveryUntil) {
+    if(traffic.riderHit&&!chapterOneLocked(game)&&!impact&&t>recoveryUntil) {
       const major=['primary','secondary','tertiary'].includes(streetAt(position.x,position.z)?.roadKind);
       if(major||chance(game.brain.seed,'scooter-contact/'+game.mobility.riskChecks)<.01)startTrafficAccident({major,fast:major});
       else {
@@ -3107,8 +3217,7 @@ function tick(t) {
 }
 
 $('#map-button').addEventListener('click',()=>{
-  if(!game||panel)return;
-  tutorialMark('map-open');
+  if(!game||panel||chapterOneLocked(game))return;
   setPanel({kind:'map'});
 });
 $('#look').addEventListener('click',toggleLook);
@@ -3166,14 +3275,14 @@ function openTrackedGoal(){
   const lesson=game&&currentLesson(game);
   if(lesson) {
     if(lesson.id==='log')depthAction('log','');
-    if(lesson.id==='map')setPanel({kind:'map'});
+    if(lesson.id==='map')startMapGuidance();
     if(lesson.id==='npc'&&closeTarget())interactWith('landlord');
     return;
   }
   if (!game.story.charged) {setPanel({kind:'charger'});return;}
   if(firstHousingQuest(game)){openHousingQuest();return;}
   if(diaryEnabled(game)&&!diaryOf(game).playing) {
-    const goal=recommendedDiary(game);
+    const goal=activeMainDiary()??recommendedDiary(game);
     if(goal&&diaryPage(game,goal.id).open)openDiaryQuest(goal.id);
     else if(goal)setPanel({kind:'phone',tab:'future',section:'diary'});
     else setPanel({kind:'diary-end'});
@@ -3204,7 +3313,7 @@ $('#thought-go').addEventListener('click',()=>{
   if(first==='commute')guide='station';
   else if(game.housingStory.leasePending||lesson?.id==='npc'||lesson?.id==='card')guide='objective';
   else if(diaryEnabled(game)&&!diaryOf(game).playing) {
-    const row=recommendedDiary(game);
+    const row=activeMainDiary()??recommendedDiary(game);
     if(!row||!diaryPage(game,row.id).open){open();return;}
     const step=diaryNextStep(row);
     const site=step&&diaryLocation(row.id,step);
@@ -3380,9 +3489,10 @@ sheet.addEventListener('click',event=>{
   }
   else if(name==='diary-rewrite-next'&&panel.kind==='diary-rewrite')panel.finish?.();
   else if(name==='diary-last-page')setPanel({kind:'diary-end'});
+  else if(name==='chapter-one-town'&&panel.kind==='diary-end')setPanel(null);
   else if(name==='diary-fragment'&&panel.kind==='diary-end') {
     const next=recoverDiaryFragment(game,Number(value));
-    if(next!==game){game=next;save();playKeySound();setPanel({...panel,recovered:true});}
+    if(next!==game){game=value==='1'?depthPatch(next,{townWelcomePending:true}):next;save();hud();playKeySound();setPanel({...panel,recovered:true});}
   }
   else if(name==='diary-start-chapter'&&panel.kind==='diary-end'&&diaryChapter(game)===1&&diaryFragment(game,1)) {
     game={...game,story:{...game.story,chapter2:true,endingBeat:3}};
@@ -3400,6 +3510,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='diary-gaps'&&panel.diaryBoard===value)playDiaryScene(value,'board');
   else if(name==='diary-search'&&diarySearch[Number(value)]) {
     const index=Number(value);
+    if(!diaryOf(game).searchViewed?.includes(index)&&diaryOf(game).charge<diarySearchCost(index))return;
     game=readDiarySearch(game,index);save();setPanel({...panel,searchIndex:index});
   }
   else if(name==='diary-collect'&&panel.kind==='diary-quest'&&panel.id===value&&diaryStage(game,value)==='cards') {
@@ -3481,6 +3592,14 @@ sheet.addEventListener('click',event=>{
     if(value==='office')tutorialMark('map');
   }
   else if (name==='walk-guidance')startMapGuidance();
+  else if(name==='guidance-help'&&panel.kind==='guidance-help') {
+    const {target,resume}=panel;
+    if(value==='go')arriveAtGuidedPlace(target);
+    else {
+      setPanel(null);
+      if(resume?.path?.length) {followSafePath(resume.path,target,resume.partial,resume.manual);safeTrip.speed=resume.speed;}
+    }
+  }
   else if (name==='long-trip'&&panel.kind==='guidance-long-trip')chooseLongTrip(value);
   else if (name==='guide-return-center')returnToTown();
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
@@ -3621,6 +3740,7 @@ sheet.addEventListener('submit',event=>{
   if(event.target.id!=='identity')return;
   event.preventDefault();
   const date=today();
+  friendTest?.newChapterOne();
   game=activateDiary(startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date}));
   if(game.personal.preset)chooseProjectedLook();
   place=game.place==='street'?'':game.place;view=place?'inside':'overhead';angleSnap=true;
@@ -3817,11 +3937,12 @@ window.addEventListener('keyup',event=>{
 });
 window.addEventListener('blur',()=>seoulFlow.clearsKeys());
 window.addEventListener('blur',()=>keyboard.clear());
-window.addEventListener('pagehide',()=>{enforcement=null;audio.backgrounded(true);save();});
+window.addEventListener('pagehide',()=>{friendTest?.chapterOne(null);enforcement=null;audio.backgrounded(true);save();});
 window.addEventListener('pageshow',()=>audio.backgrounded(document.hidden));
 document.addEventListener('visibilitychange',()=>{
   fpsOrigin=0;fpsFrames=0;
   if(document.hidden)enforcement=null;
+  recordChapterOne();
   audio.backgrounded(document.hidden);
 });
 if(friendTest) {
@@ -3966,6 +4087,9 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
     priorNear='';angleSnap=true;hud();
   },
   guidanceTrip:()=>safeTrip&&{start:safeTrip.start,path:safeTrip.path,target:safeTrip.target},
+  guideRate(value) {auditWalkMultiplier=Math.min(3,Math.max(1,value));},
+  guidanceStatus:()=>({position:[position.x,position.z],guide,blocks:moveBlock,panel:panel?.kind,cache:routeCache&&{
+    from:[routeCache.fromX,routeCache.fromZ],target:[routeCache.x,routeCache.z],plan:routeCache.plan?.path.length,loading:routeCache.loading,error:routeCache.error}}),
   streetHud() {
     const actor=avatars.get('landlord').root;
     const screen=new T.Vector3().copy(position).project(camera);
@@ -3992,7 +4116,8 @@ if(!game)setPanel(needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:
 else if(renderer) {
   if(!depthOf(game).morning){stampMorning();save();}
   if(view!=='inside')showMapIntro();
-  if(game.chapterThree)seoulFlow.resume();
+  if(depthOf(game).townWelcomePending&&diaryFragment(game,1))setPanel({kind:'diary-end',recovered:true});
+  else if(game.chapterThree)seoulFlow.resume();
   else if(depthOf(game).deathPending)setPanel({kind:'depth-death'});
   else if(game.mobility.hospital)setPanel({kind:'hospital'});
   else if(game.mobility.incident)setPanel({kind:'incident'});

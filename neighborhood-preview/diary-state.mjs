@@ -12,6 +12,7 @@ export const diarySearch=[...source.search_history,...extraSearch,...seoul.searc
 export const diaryEntry=id=>diaryEntries.find(item=>item.id===id);
 export const diaryChapter=state=>state.chapterThree?3:state.chapterTwo?2:1;
 export const newDiary=()=>({rows:{},charge:3,capacity:3,chapterDays:{1:1},messages:[],fragments:[],lens:{}});
+export const diarySearchCost=index=>diaryEntry(diarySearch[index]?.unlock_with)?.main?0:1;
 function batteryCapacity(state,batteries=[]) {
   const tutorial=diaryChapter(state)===1&&depthOf(state).day<=2;
   return tutorial?5:Math.min(5,3+batteries.length);
@@ -77,11 +78,10 @@ function writePage(state,id,page,patch={}) {
   return diaryPatch(state,{...patch,rows:{...d.rows,[id]:{...d.rows[id],...page}}});
 }
 
-export function restoreDiaryPage(state,id,{practice=false}={}) {
-  const row=diaryEntry(id),d=diaryOf(state);
-  if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open||!d.charge)return state;
-  return writePage(state,id,{open:true,clues:[],...(id==='d1_yuri_deposit'&&state.story.landlordMet?{rumor:true}:{})},
-    {charge:d.charge-Number(!practice)});
+export function restoreDiaryPage(state,id) {
+  const row=diaryEntry(id);
+  if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open)return state;
+  return writePage(state,id,{open:true,clues:[],...(id==='d1_yuri_deposit'&&state.story.landlordMet?{rumor:true}:{})});
 }
 
 export function rechargeDiary(state) {
@@ -128,7 +128,11 @@ export function findDiaryClue(state,id,clue) {
 export function readDiarySearch(state,index) {
   const item=diarySearch[index];
   if(!item||!diaryPage(state,item.unlock_with).rumor)return state;
-  return findDiaryClue(state,item.unlock_with,'search');
+  const diary=diaryOf(state),viewed=diary.searchViewed??[];
+  const cost=viewed.includes(index)?0:diarySearchCost(index);
+  if(diary.charge<cost)return state;
+  const next=findDiaryClue(state,item.unlock_with,'search');
+  return cost?diaryPatch(next,{charge:diary.charge-cost,searchViewed:[...viewed,index]}):next;
 }
 
 export function prepareDiary(state,id) {

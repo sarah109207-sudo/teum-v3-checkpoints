@@ -25,12 +25,30 @@ export function createFriendTest(storage,now=Date.now) {
     v:1,startedAt:now(),endedAt:null,tutorial:{},quests:{},idle:[],clicks:[],last:null,answers:{},
   };
   data.errors=Array.isArray(data.errors)?data.errors:[];
+  const freshChapter=()=>({total:0,moving:0,dialogue:0,phone:0,lost:0,finished:false});
+  data.chapterOne??=freshChapter();
   let activityAt=now(),idleNoted=false;
+  let chapterAt=null,chapterMode=null,unsaved=0;
   const persist=()=>{try {storage?.setItem(storageKey,JSON.stringify(data));}catch { /* The current session can still be copied. */ }};
+  function chapterOne(mode) {
+    const at=now(),row=data.chapterOne;
+    if(row.closed||row.finished)return;
+    if(chapterAt!==null&&chapterMode!==null&&!row.finished) {
+      const elapsed=Math.max(0,at-chapterAt);
+      row.total+=elapsed;
+      if(['moving','dialogue','phone'].includes(chapterMode))row[chapterMode]+=elapsed;
+      unsaved+=elapsed;
+    }
+    if(unsaved>=1000||mode===null&&chapterAt!==null) {persist();unsaved=0;}
+    chapterAt=mode===null?null:at;chapterMode=mode;
+  }
   const activity=()=>{activityAt=now();idleNoted=false;};
   persist();
   return {
-    data,activity,
+    data,activity,chapterOne,
+    newChapterOne() {data.chapterOne=freshChapter();chapterAt=null;chapterMode=null;unsaved=0;persist();},
+    chapterOneLost() {if(!data.chapterOne.finished&&!data.chapterOne.closed){data.chapterOne.lost++;persist();}},
+    finishChapterOne() {if(!data.chapterOne.closed){chapterOne(null);data.chapterOne.finished=true;persist();}},
     screen(screen,area) {
       if(data.endedAt!==null||screen===data.last?.screen&&area===data.last?.area)return;
       data.last={screen,area,at:now()};persist();
@@ -79,7 +97,11 @@ export function createFriendTest(storage,now=Date.now) {
       persist();
     },
     finish() {
-      if(data.endedAt===null){data.endedAt=now();persist();}
+      if(data.endedAt===null) {
+        chapterOne(null);
+        if(!data.chapterOne.finished)data.chapterOne.closed=true;
+        data.endedAt=now();persist();
+      }
     },
     answer({mood,fun,friction}) {
       data.answers={mood:Object.hasOwn(moodLabels,mood)?mood:'',fun:cleanFeedback(fun),friction:cleanFeedback(friction)};
@@ -93,9 +115,13 @@ export function friendReport(data) {
   const sourceLabels={more:'더보기 열기',source:'공식 출처 열기',today:'현실의 너도 오늘 할 수 있어'};
   const lessonStates={active:'진행 중',done:'완료',skipped:'건너뜀'};
   const questStates={active:'진행 중',done:'완료',missed:'기한 넘김'};
+  const one=data.chapterOne;
   return [
     '틈 친구 테스트',`시작 ${date(data.startedAt)}`,`종료 ${date(data.endedAt)}`,
     `마지막 화면 ${area(data.last)} · ${date(data.last?.at)}`,
+    ...(one?['',`1장 소요 시간 ${duration(one.total)} · ${one.finished?'완료':'진행 중'}`,
+      `이동 ${duration(one.moving)} · 대화 ${duration(one.dialogue)} · 폰 보기 ${duration(one.phone)}`,
+      `30초 이상 헤맨 구간 ${one.lost}회`]:[]),
     '', '튜토리얼',
     ...Object.values(data.tutorial).map(row=>`- ${row.name} · ${lessonStates[row.status]} · ${duration(row.start===null?null:(row.end??data.endedAt??row.start)-row.start)}`),
     '', '퀘스트',

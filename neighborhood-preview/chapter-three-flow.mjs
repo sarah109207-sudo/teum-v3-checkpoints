@@ -1,6 +1,6 @@
 import { cardsFor } from './chapter.mjs';
 import { addCard } from './depth-state.mjs';
-import { diaryOf,diaryPage,diarySearch,diaryStage,findDiaryClue,focusDiaryLens,hearDiaryRumor,
+import { diaryOf,diaryPage,diarySearch,diarySearchCost,diaryStage,findDiaryClue,focusDiaryLens,hearDiaryRumor,
   readDiarySearch } from './diary-state.mjs';
 import { collectDiaryCards } from './diary-progression.mjs';
 import { budgetId,finalId,internId,leaseId,markedCorrect,openSeoulDiary,reusedCard,scenes,seoulAdvance,seoulDiaries,
@@ -144,7 +144,7 @@ export function createSeoulFlow(api) {
         if(seoulRow(value)&&change(openSeoulDiary(state,value))) {
           if(value===finalId)show('final');
           else enter(value);
-        } else entry(value,value===finalId?'다른 메인 일기를 마치고 14일차에 돌아와요.':'내일 아침 충전돼요. 이미 복구한 일기는 지금도 읽을 수 있어요.');
+        } else entry(value,value===finalId?'다른 메인 일기를 마치고 14일차에 돌아와요.':'일기 목록에서 다시 열어 봐요.');
         break;
       case 'visit':
         if(!seoulRow(id)||!['rumor','person','board','final'].includes(value))break;
@@ -157,9 +157,10 @@ export function createSeoulFlow(api) {
         break;
       }
       case 'search-clue':{
-        const clue=diarySearch[Number(value)];
+        const index=Number(value),clue=diarySearch[index],diary=diaryOf(state);
         if(!seoulRow(clue?.unlock_with)||!diaryPage(state,clue.unlock_with).rumor)break;
-        change(readDiarySearch(state,Number(value)));
+        if(!diary.searchViewed?.includes(index)&&diary.charge<diarySearchCost(index)){showPhone('search','내일 아침 충전돼요.');break;}
+        change(readDiarySearch(state,index));
         entry(clue.unlock_with,'검색 단서를 기록했어요.');break;
       }
       case 'collect':{

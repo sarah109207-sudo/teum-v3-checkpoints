@@ -156,8 +156,8 @@ test('speaking to the landlord before orbiting skips just the orbit lesson',()=>
   assert.equal(tutorialRecord(state,'turned'),state);
   state=tutorialRecord(state,'card');
   assert.equal(currentLesson(state).id,'log');
-  state=tutorialRecord(state,'map-open');
-  assert.equal(currentLesson(state).id,'map');
-  assert.deepEqual(state.depth.tutorial.skippedLessons,['orbit','log']);
-  assert.equal(currentLesson(tutorialRecord(state,'map')),null);
+  state=tutorialRecord(state,'log');
+  assert.equal(currentLesson(state).name,'바닥 화살표 따라가기');
+  assert.deepEqual(state.depth.tutorial.skippedLessons,['orbit']);
+  assert.equal(currentLesson(tutorialRecord(state,'arrow-followed')),null);
 });

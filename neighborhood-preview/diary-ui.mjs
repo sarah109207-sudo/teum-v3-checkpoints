@@ -13,6 +13,8 @@ import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { available, currentLesson } from './tutorial.mjs';
 import { firstHousingDiary, firstHousingQuest } from './housing-story.mjs';
 import { firstHousingTitle } from './housing-ui.mjs';
+import { chapterOneLocked } from './chapter-one.mjs';
+import { diarySearchCost } from './diary-state.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
@@ -41,7 +43,7 @@ export function depletedBattery(state,except,button) {
   let suggestion=button('내 방에서 하루 마치기','diary-home-guide');
   if(quest)suggestion=button(diaryLabel(state,quest),'diary-quest',quest.id);
   else if(available(state,'side')&&rentQuestAvailable(state))suggestion=button('월세 지원 알아보기','depth-side','rent');
-  else if(!state.mobility.helmet&&!state.mobility.ride)suggestion=button('헬멧을 챙기는 습관','diary-helmet-guide');
+  else if(!chapterOneLocked(state)&&!state.mobility.helmet&&!state.mobility.ride)suggestion=button('헬멧을 챙기는 습관','diary-helmet-guide');
   else if(diaryChapterSettled(state))suggestion=button('일기 마지막 페이지','diary-last-page');
   return `<section class="spine-charge-note" aria-label="배터리와 다음 할 일">
     <p role="status">내일 아침 충전돼요</p><small>지금 추천</small>${suggestion}</section>`;
@@ -63,8 +65,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       const visible=visibleDiary(state);
       const firstLesson=currentLesson(state)?.id==='phone';
       const current=panel.entry?visible.filter(row=>row.id===panel.entry):firstLesson?visible.slice(0,1):visible;
-      const chargeNote=diary.charge===1?'미래의 나: 하나 남았어. 급한 페이지부터.':'';
-      content=`${chargeNote?`<p class="spine-charge-note">${chargeNote}</p>`:''}<div class="spine-diary-list">${current.map((row)=>{
+      content=`<div class="spine-diary-list">${current.map((row)=>{
         const page=diaryPage(state,row.id),open=!!page.open||panel.practicePreview===row.id, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
@@ -73,7 +74,7 @@ export function diaryPhone(state,panel,{esc,button}) {
           ${open&&row.id==='d1_yuri_deposit'&&!page.result?`<div class="c2-quote">${portraitSlot('yuri')}<p class="spine-page-copy">${esc(diaryText(state,row))}</p></div>`:
             `<p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>`}
           ${firstLesson?button('첫 페이지 복구','diary-restore',row.id,true):open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
-            diary.charge?button('복구 · 배터리 1','diary-restore',row.id):'<button type="button" class="soft" disabled>배터리 충전 필요</button>'}
+            button('일기 복구','diary-restore',row.id)}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
       }).join('')}
         ${panel.tutorialRecovered?button('폰 닫고 방 나가기','close','',true):''}
@@ -94,8 +95,11 @@ export function diaryPhone(state,panel,{esc,button}) {
       const selected=diarySearch[panel.searchIndex];
       const fallback=selected?.hint_card==='scam_job'?'알바 사기 주의':'내 학교 교내장학금 공지';
       const hint=selected&&(cardsFor(state)[selected.hint_card]?.t??selected.hint??fallback);
-      content=`<div class="spine-app-list">${list.map(({row,index})=>`<article><small>복구된 검색어</small>
-        ${button(row.text,'diary-search',index,panel.searchIndex===index)}${panel.searchIndex===index?`<p class="spine-search-reply">이름 단서 <b>${esc(hint)}</b></p>`:''}</article>`).join('')||'<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>'}</div>
+      content=`<div class="spine-app-list">${list.map(({row,index})=>{
+        const cost=diary.searchViewed?.includes(index)?0:diarySearchCost(index);
+        return `<article><small>${cost?'추가 검색 · 배터리 1':'복구된 검색어'}</small>
+          ${cost>diary.charge?`<button class="soft" type="button" disabled>${esc(row.text)}</button>`:button(row.text,'diary-search',index,panel.searchIndex===index)}${panel.searchIndex===index?`<p class="spine-search-reply">이름 단서 <b>${esc(hint)}</b></p>`:''}</article>`;
+      }).join('')||'<p class="spine-empty">일기를 복구하면 관련 검색 기록을 볼 수 있어요.</p>'}</div>
         ${selected?button('퀘스트로 돌아가기','diary-quest',selected.unlock_with):''}`;
       break;
     }
@@ -121,7 +125,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${depleted}${content}`;
+  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${['search','lens'].includes(screen)?depleted:''}${content}`;
 }
 
 export function diaryRewriteView(state,id,{esc,head,button,footer}) {
@@ -186,13 +190,14 @@ export function diaryJourney(state,panel,{head,footer,esc,button}) {
   const lead=(source,text)=>button(text,'diary-visit',source);
   let details='';
   if(stage==='settled')details=`<p class="spine-app-list">${esc(diaryText(state,row))}</p>`;
-  else if(stage==='rumor')details=footer(lead('rumor','소문이 시작된 곳으로'));
+  else if(stage==='rumor')details=chapterOneLocked(state)&&!row.main?'<p>자율 소문은 1장 끝나면 열림</p>':
+    footer(lead('rumor',chapterOneLocked(state)?'말 걸러 가기':'소문이 시작된 곳으로'));
   else if(stage==='clues')details=`<div class="spine-leads">${cluesNeeded.map(key=>`<article><b>${sourceLabels[key]}</b>
     ${page.clues?.includes(key)?'<span>단서 확인</span>':lead(key,key==='search'?'검색 기록 열기':'찾아가기')}</article>`).join('')}</div>`;
   else if(stage==='cards')details=footer(button(row.cards.length?'현실 카드 모으기':'면담 준비하기','diary-collect',row.id,true));
   else if(stage==='ready') {
     details=`<div class="spine-case-cards">${row.cards.filter(id=>state.cards.includes(id)).map(id=>button(cardsFor(state)[id].t,'diary-view-card',id)).join('')}</div>`;
-    if(dday!==null&&dday>0)details+=`<p>준비됐어요. 날짜가 되면 결정할 수 있어요.</p>${footer(lead('bed','내 방 위치 보기'))}`;
+    if(dday!==null&&dday>0)details+=`<p>준비됐어요. 날짜가 되면 결정할 수 있어요.</p>${footer(lead('bed','내 방으로 가기'))}`;
     else if(dday===null||dday===0)details+=footer(lead('final',scene.choice));
   }
   const clue=`<p class="spine-quest-date">${dday===null?'기한 없음':`${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')} · ${label}`}</p>`;
@@ -216,7 +221,8 @@ export function diaryEndView(state,panel,{head,button,footer,esc,friendSurvey}) 
       ${chapter===1?'<p class="spine-last-hand">다른 글씨 · 넘겨받은 날 ______</p>':''}
       ${chapter===2&&text?'<p class="spine-last-hand">민지 · “서울에서 보증금을 못 받았어.”</p>':''}</section>
     ${text?footer(button('친구에게 공유','share-ending'),
-      chapter===1?button('2장 시작','diary-start-chapter','',true):button('3장 서울행','c3-start','',true)):
+      chapter===1?(panel.recovered?button('조치원으로 돌아가기','chapter-one-town','',true):button('2장 시작','diary-start-chapter','',true)):
+        button('3장 서울행','c3-start','',true)):
       diaryChapterSettled(state)?footer(button('한 줄 복구','diary-fragment',chapter,true)):footer(button('일기로 돌아가기','future-tab','diary'))}
     ${text&&chapter===1&&panel.test?friendSurvey(panel.test,esc):''}`;
 }
