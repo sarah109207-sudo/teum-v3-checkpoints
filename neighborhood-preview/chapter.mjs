@@ -16,9 +16,10 @@ import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
+import { fixedDateCard } from './settlement-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
+export const cards = { ...source.CARDS, fixed_date:fixedDateCard, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
 export const lockedSeoulCards=seoulCards;
 export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),

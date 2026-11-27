@@ -14,6 +14,8 @@ import { available, currentLesson } from './tutorial.mjs';
 import { firstHousingDiary, firstHousingQuest } from './housing-story.mjs';
 import { firstHousingTitle } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
+import { settlementFree } from './settlement-state.mjs';
+import { settlementPhoneBonus } from './settlement-ui.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
@@ -125,7 +127,8 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${['search','lens'].includes(screen)?depleted:''}${content}`;
+  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc)}${content}
+    ${settlementFree(state)&&screen==='home'?button('자유 퀘스트 게시판','settlement-board'):''}`;
 }
 
 export function diaryRewriteView(state,id,{esc,head,button,footer}) {

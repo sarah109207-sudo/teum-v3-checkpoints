@@ -2,13 +2,14 @@ import * as T from 'three';
 import assets from 'teum-character-assets';
 import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
+import { createSettlementMentor } from './settlement-stage.mjs';
 
-const castAliases={clerk:'sheet-m3',boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6',neighbor:'youngMan'};
+const castAliases={clerk:'sheet-m3',broker:'sheet-m3',boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6',neighbor:'youngMan'};
 const speakerNames=Object.freeze({
   '집주인 아주머니':'landlord','민원 주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','모퉁이 편의점':'boss',
   '경력개발센터 직원':'career','순찰 경찰':'patrol','미래의 나':'me','3년 뒤의 나':'me',
-  '할머니':'grandma','동기':'classmate',
+  '할머니':'grandma','동기':'classmate','꿀팁 형':'mentor','중개인':'sheet-m3',
 });
 
 export function portraitSlot(sender) {
@@ -42,8 +43,9 @@ export function portraitStage() {
     camera.updateProjectionMatrix();
   }
 
-  function portrait(key) {
-    if(frames.has(key))return frames.get(key);
+  function portrait(key,expression) {
+    const cacheKey=key+'/'+(expression??'plain');
+    if(frames.has(cacheKey))return frames.get(cacheKey);
     const task=(async()=>{
       if(!renderer) {
         renderer=new T.WebGLRenderer({antialias:true});
@@ -52,7 +54,7 @@ export function portraitStage() {
         renderer.toneMapping=T.NeutralToneMapping;
       }
       // Never put a world actor or world geometry in this scene.
-      const model=createProjectedCast(stage,key,{shadow:false});
+      const model=key==='mentor'?createSettlementMentor(stage):createProjectedCast(stage,key,{shadow:false,expression});
       stage.remove(model.root);
       await model.ready;
       stage.add(model.root);
@@ -65,11 +67,14 @@ export function portraitStage() {
         return {canvas,id:model.root.name};
       } finally {
         stage.remove(model.root);
-        model.root.traverse(node=>node.skeleton?.dispose());
+        model.root.traverse(node=>{
+          node.skeleton?.dispose();
+          if(node.geometry?.userData.temporaryExpression)node.geometry.dispose();
+        });
       }
     })();
-    frames.set(key,task);
-    task.catch(()=>frames.delete(key));
+    frames.set(cacheKey,task);
+    task.catch(()=>frames.delete(cacheKey));
     return task;
   }
 
@@ -79,7 +84,7 @@ export function portraitStage() {
       const speaker=mount.dataset.speaker;
       const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
       try {
-        const art=await portrait(key);
+        const art=await portrait(key,mount.closest('.settlement-face')?.dataset.face);
         if(current!==generation)return;
         mount.firstElementChild.getContext('2d').drawImage(art.canvas,0,0);
         mount.dataset.source='character-sheet';

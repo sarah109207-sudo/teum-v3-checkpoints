@@ -4,6 +4,8 @@ import seoulScenes from './chapter-three-scenes.json' with {type:'json'};
 import { depthOf, depthPatch } from './depth-state.mjs';
 import { diaryScenes, extraDiary, extraSearch } from './diary-stories.mjs';
 import { firstHousingDiary, housingKind } from './housing-story.mjs';
+import { ending,freeQuestIds,partialEnding } from './settlement-data.mjs';
+import { settlementFree,settlementOf } from './settlement-state.mjs';
 
 export const diarySource=source;
 export const diaryEntries=[...source.diary,...extraDiary,...seoul.diary].sort((a,b)=>a.chapter-b.chapter||diaryNumber(a.id)-diaryNumber(b.id));
@@ -37,7 +39,11 @@ export function diaryCardIds(state,row) {
   if(state.housingStory?.origin==='commute')return ['kpass','ieung_pass'];
   return row.cards;
 }
-export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state));
+export function diaryAvailable(state,id) {
+  const item=settlementOf(state);
+  return !item||!freeQuestIds.includes(id)||settlementFree(state)&&(item.free===id||!!diaryPage(state,id).result);
+}
+export const visibleDiary=state=>diaryEntries.filter(row=>row.chapter<=diaryChapter(state)&&diaryAvailable(state,row.id));
 export const diaryEnabled=state=>!!depthOf(state).diary?.enabled;
 export function activateDiary(state) {
   if(diaryEnabled(state))return state;
@@ -67,6 +73,7 @@ export function diaryDate(state,day=depthOf(state).day) {
   return new Date(Date.parse(state.brain.date+'T00:00:00Z')+(day-1)*oneDay).toISOString().slice(0,10);
 }
 export function diaryDeadline(state,row) {
+  if(settlementOf(state)&&freeQuestIds.includes(row?.id))return null;
   if(!row?.dday_game)return null;
   return (diaryOf(state).chapterDays[row.chapter]??(row.chapter===1?1:8))+row.dday_game-1;
 }
@@ -80,7 +87,7 @@ function writePage(state,id,page,patch={}) {
 
 export function restoreDiaryPage(state,id) {
   const row=diaryEntry(id);
-  if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open)return state;
+  if(!row||row.chapter>diaryChapter(state)||diaryPage(state,id).open||!diaryAvailable(state,id))return state;
   return writePage(state,id,{open:true,clues:[],...(id==='d1_yuri_deposit'&&state.story.landlordMet?{rumor:true}:{})});
 }
 
@@ -106,6 +113,7 @@ export function focusDiaryLens(state,place,forEntry) {
 
 export const cluesNeeded=['person','board','search'];
 export function diaryStage(state,id) {
+  if(!diaryAvailable(state,id))return 'locked';
   const page=diaryPage(state,id);
   if(page.result)return 'settled';
   if(!page.open)return 'broken';
@@ -146,6 +154,7 @@ export function diaryByDeadline(state,id) {
 }
 
 export function diaryChapterSettled(state,chapter=diaryChapter(state)) {
+  if(chapter===1&&settlementOf(state))return settlementFree(state);
   return diaryEntries.filter(row=>row.chapter===chapter&&row.main).every(row=>diaryPage(state,row.id).result);
 }
 
@@ -165,7 +174,8 @@ export function diaryFragment(state,chapter) {
 }
 
 export function recommendedDiary(state) {
-  const rows=diaryEntries.filter(row=>row.chapter===diaryChapter(state)&&row.main&&!diaryPage(state,row.id).result);
+  const rows=visibleDiary(state).filter(row=>row.chapter===diaryChapter(state)&&row.main&&
+    !(settlementOf(state)&&row.chapter===1)&&!diaryPage(state,row.id).result);
   return rows.find(row=>daysUntil(state,row)===0)??rows.find(row=>!diaryPage(state,row.id).open)??rows[0];
 }
 
@@ -190,6 +200,10 @@ export function expireDiary(state) {
 }
 
 export function diaryText(state,row) {
+  if(row.id===firstHousingDiary&&settlementFree(state)) {
+    const item=settlementOf(state),shot=ending.find(entry=>entry.type==='diary_rewrite');
+    return [item.late?partialEnding:shot.new,shot.extra_by_choice[item.choice],item.clause?shot.extra_if_clause:''].filter(Boolean).join(' ');
+  }
   const {result,route,method}=diaryPage(state,row.id);
   if(result==='avoided') {
     const source=row.after_avoided??row.before;

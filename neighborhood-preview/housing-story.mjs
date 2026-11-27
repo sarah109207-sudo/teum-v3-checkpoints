@@ -32,6 +32,7 @@ export function advanceHousingIntro(state,skip=false) {
 }
 
 export function firstHousingQuest(state) {
+  if(state?.depth?.settlement)return null;
   const kind=state?.housingStory?.origin;
   return state&&!state.chapterTwo&&!state.housingStory?.firstDone&&housingTasks[kind]?kind:null;
 }

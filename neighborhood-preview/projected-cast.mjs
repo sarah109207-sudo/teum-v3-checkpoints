@@ -98,7 +98,23 @@ function buildShells(key) {
   return result;
 }
 
-export function createProjectedCast(parent,key,{seated=false,shadow=true}={}) {
+function expressionBody(geometry,expression) {
+  if(!['smile','surprised'].includes(expression))return geometry;
+  const result=geometry.clone(),points=result.getAttribute('position');
+  geometry.computeBoundingBox();
+  const chin=geometry.boundingBox.max.y-.41;
+  for(let i=0;i<points.count;i++) {
+    const x=points.getX(i),y=points.getY(i),z=points.getZ(i);
+    if(z<.018||Math.abs(x)>.13||Math.abs(y-chin)>.17)continue;
+    const weight=(1-Math.abs(x)/.13)*(1-Math.abs(y-chin)/.17);
+    const shift=expression==='smile'?Math.abs(x)*.21:(y-chin)*.35;
+    points.setY(i,y+shift*weight);
+  }
+  result.computeVertexNormals();result.userData.temporaryExpression=true;
+  return result;
+}
+
+export function createProjectedCast(parent,key,{seated=false,shadow=true,expression}={}) {
   if(!assets.cast?.figures[key])throw new Error('Missing character-sheet figure: '+key);
   const spec=buildShells(key), root=group(parent), pose=group(root);
   root.name='ProjectedCast:'+key;
@@ -109,7 +125,7 @@ export function createProjectedCast(parent,key,{seated=false,shadow=true}={}) {
     mesh.castShadow=shadow;
     part.add(mesh);
   }
-  mount(pose,spec.body);
+  mount(pose,expressionBody(spec.body,expression));
   const legs=spec.legs.map(part=>{
     const hip=new T.Bone(),knee=new T.Bone();
     hip.position.set(part.x,part.y,0);knee.position.y=-part.length;

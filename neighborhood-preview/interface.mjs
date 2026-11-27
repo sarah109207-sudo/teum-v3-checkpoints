@@ -33,6 +33,7 @@ export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
 const head = (label, title, close=true) => `<header class="panel-head"><div><p>${esc(label)}</p><h2 id="panel-title">${esc(title)}</h2></div>${close ? '<button class="close" aria-label="닫기" data-action="close" type="button">×</button>' : ''}</header>`;
 const footer = (...buttons) => `<div class="panel-buttons">${buttons.join('')}</div>`;
+export { button as settlementButton,head as settlementHead,footer as settlementFooter };
 const currencyNumber = new Intl.NumberFormat('ko-KR');
 const won = amount => `${currencyNumber.format(amount)}원`;
 const sources = (card,label='더보기 · 공식 출처',todayLink)=>card.src.length ?

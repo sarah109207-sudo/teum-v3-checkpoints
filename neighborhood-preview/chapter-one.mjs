@@ -1,4 +1,6 @@
-export const chapterOneLocked=state=>!!state&&!state.chapterTwo&&!state.chapterThree&&
+import { settlementActive,settlementOf } from './settlement-state.mjs';
+
+export const chapterOneLocked=state=>settlementOf(state)?settlementActive(state):!!state&&!state.chapterTwo&&!state.chapterThree&&
   !state.story?.chapter2&&(state.story?.endingBeat??0)<3&&
   (!state.depth?.diary?.fragments?.includes(1)||!!state.depth.townWelcomePending);
 

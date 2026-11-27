@@ -1,4 +1,5 @@
 import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs';
+import { settlementSaveShape } from './settlement-state.mjs';
 
 export const saveVersion=3;
 const backupPrefix='TEUM:';
@@ -32,7 +33,7 @@ function validShape(state) {
   if(!validOptional(state.mobility,{parked:record,transit:record,accidentHistory:records,
     ride:ride=>ride===null||record(ride)&&['scooter','bike','bus'].includes(ride.type),
     hospital:value=>value===null||record(value)&&point(value.recovery)}))return false;
-  if(!validOptional(state.depth,{day:positiveDay,room:record,diary:record,acts:strings,internet:strings,
+  if(!validOptional(state.depth,{day:positiveDay,room:record,diary:record,settlement:settlementSaveShape,acts:strings,internet:strings,
     mini:strings,hidden:strings,friendDone:strings,failures:strings,roomHintsSeen:strings})||
     !validOptional(state.depth?.room,{items:items=>records(items)&&items.every(item=>
       typeof item.id==='string'&&smallInteger(item.cell,14)&&smallInteger(item.rotation,3)),stock:strings}))return false;

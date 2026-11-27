@@ -5,6 +5,7 @@ import { awardDiaryBattery,diaryByDeadline,diaryCardIds,diaryEnabled,diaryEntry,
   expireDiary,prepareDiary,rechargeDiary,rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
 import { recordScholarship } from './story-state.mjs';
+import { settlementOf,settlementPatch } from './settlement-state.mjs';
 
 export const sleepThroughDiaryDay=state=>rechargeDiary(expireDiary(advanceRoom(state,'sleep')));
 
@@ -18,7 +19,8 @@ export function finishDiaryQuest(state,id,result='after') {
   if(!diaryByDeadline(state,id))return state;
   const original=diaryScenes[id].original;
   const next=result==='after'&&original?completeDiaryQuest(state,original):state;
-  return awardDiaryBattery(rewriteDiary(next,id,result),id);
+  const written=awardDiaryBattery(rewriteDiary(next,id,result),id);
+  return settlementOf(written)?.free===id?settlementPatch(written,{free:null}):written;
 }
 
 export function submitDiaryLoan(state,papers) {
