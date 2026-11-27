@@ -50,7 +50,10 @@ function hasPoint(shape,x,z) {
   return inside;
 }
 
-for(const [,,,ring] of osm.buildings)insert(solids,ringShape('wall',ring));
+for(const [,meters,,ring] of osm.buildings) {
+  const roof=Math.max(.37,meters*.24);
+  insert(solids,{...ringShape('wall',ring),cameraHeight:roof+.33});
+}
 for(const ring of osm.waterAreas)insert(solids,ringShape('water',ring));
 for(const line of osm.waters)addLine(solids,'water',line,waterWidth);
 for(const line of osm.rails)addLine(solids,'rail',line,railWidth);
@@ -82,6 +85,24 @@ export function terrainObstacle(x,z) {
     if(hasPoint(shape,x,z)&&(shape.kind==='wall'||!canCross(shape.kind,x,z)))return shape.kind;
   }
   return '';
+}
+
+export function cameraInsideBuilding(x,y,z,radius=.23) {
+  const center=[x,z],rings=new Set();
+  for(let a=Math.floor((x-radius)/cellSize);a<=Math.floor((x+radius)/cellSize);a++)
+    for(let b=Math.floor((z-radius)/cellSize);b<=Math.floor((z+radius)/cellSize);b++)
+      for(const shape of solids.get(a+'/'+b)??[])if(shape.kind==='wall'&&y<shape.cameraHeight)rings.add(shape);
+  for(const shape of rings) {
+    const [l,b,r,f]=shape.bounds;
+    if(x<l-radius||x>r+radius||z<b-radius||z>f+radius)continue;
+    if(hasPoint(shape,x,z))return true;
+    const ring=shape.ring;
+    for(let index=0;index<ring.length;index++) {
+      const near=onSegment(center,ring[index],ring[(index+1)%ring.length]).point;
+      if(Math.hypot(x-near[0],z-near[1])<radius)return true;
+    }
+  }
+  return false;
 }
 
 function segmentWalls(a,b,local) {

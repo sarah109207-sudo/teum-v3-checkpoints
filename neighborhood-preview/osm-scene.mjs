@@ -147,7 +147,9 @@ export function osmStreetScene() {
   const cutPlane=new T.Plane(new T.Vector3(0,-1,0),0);
   const cut=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,clippingPlanes:[cutPlane],clipShadows:true});
   const hidden=new T.MeshLambertMaterial({visible:false});
-  const exteriorMaterials=[mat,cut,hidden],sectionMaterials=[mat,hidden];
+  const faded=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.19,depthWrite:false});
+  faded.forceSinglePass=true;
+  const exteriorMaterials=[mat,cut,hidden,faded],sectionMaterials=[mat,hidden];
   const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
@@ -343,41 +345,43 @@ export function osmStreetScene() {
 
   function applyOcclusion(tile,obscured) {
     const ids=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
-    const section=ids.length>0&&!busView;
+    const section=ids.length>0&&obscuringMode==='cut';
     if(section) {
       tile.section??=tile.packed?addPackedBuildings(tile,'section',sectionMaterials):baked(tile,drawWallSection,false,sectionMaterials);
       if(tile.section)tile.section.mesh.position.y=cutPlane.constant-.001;
     }
     if(tile.section)tile.section.mesh.visible=section;
-    const key=ids.length?(busView?'bus:':'cut:')+ids.join('/'):'';
+    const key=ids.length?obscuringMode+':'+ids.join('/'):'';
     if(key===tile.occlusionKey&&!tile.needsGroups)return;
     tile.occlusionKey=key;tile.needsGroups=false;
-    const materialFor=id=>obscured.has(id)?busView?2:1:0;
+    const blockedMaterial={cut:1,bus:2,fade:3}[obscuringMode];
+    const materialFor=id=>obscured.has(id)?blockedMaterial:0;
     for(const layer of [tile.shell,tile.windows,tile.features])setBuildingGroups(layer,materialFor);
     if(section)setBuildingGroups(tile.section,id=>obscured.has(id)?0:1);
     for(const [id,sign] of tile.signs)sign.visible=!obscured.has(id);
   }
 
-  let obscured=new Set(),lastCheck=-Infinity,drawn=0,detailedCount=0,busView=false;
-  scene.userData.occlusion=(camera,position,view,time,avatarHeight)=>{
+  let obscured=new Set(),lastCheck=-Infinity,drawn=0,detailedCount=0,obscuringMode='cut';
+  scene.userData.occlusion=(camera,position,view,time,avatarHeight,pitch)=>{
     if(time-lastCheck<55)return;
     lastCheck=time;
-    busView=view==='bus';
+    obscuringMode=view==='bus'?'bus':view!=='lens'&&pitch<Math.PI/5?'fade':'cut';
     cutPlane.constant=position.y+avatarHeight;
     const eye=camera.position,dx=eye.x-position.x,dz=eye.z-position.z,span=Math.hypot(dx,dz)||1;
     const protectedPoints=view==='lens'?[]:[{x:position.x,y:position.y+.83,z:position.z}];
-    if(view==='overhead'||busView)for(const offset of [-2.2,0,2.2]) {
+    if(view==='overhead'&&obscuringMode==='cut'||obscuringMode==='bus')for(const offset of [-2.2,0,2.2]) {
       protectedPoints.push({x:position.x+dx/span*1.85-dz/span*offset,y:position.y+.04,z:position.z+dz/span*1.85+dx/span*offset});
     }
     const next=new Set();
     for(const tile of tiles.values()) {
       if(!tile.mesh?.visible||distance([tile.x,tile.z],[position.x,position.z])>31)continue;
-      for(const b of tile.buildings)if((busView||b.height>cutPlane.constant+.03)
+      for(const b of tile.buildings)if((obscuringMode!=='cut'||b.height>cutPlane.constant+.03)
         &&protectedPoints.some(p=>blocksView(b,eye,p)))next.add(b.id);
     }
     if(next.size!==obscured.size||[...next].some(id=>!obscured.has(id)))obscured=next;
     for(const tile of tiles.values())if(tile.mesh?.visible)applyOcclusion(tile,obscured);
-    return {occluded:obscured.size,cut:busView?0:obscured.size,cutHeight:cutPlane.constant,drawn,detailed:detailedCount};
+    return {occluded:obscured.size,cut:obscuringMode==='cut'?obscured.size:0,faded:obscuringMode==='fade'?obscured.size:0,
+      cutHeight:cutPlane.constant,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;
   scene.userData.update=(x,z,radius,delta,occupied,pedestrian,rider)=>{

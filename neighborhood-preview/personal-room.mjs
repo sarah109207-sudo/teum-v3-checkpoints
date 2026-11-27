@@ -102,15 +102,20 @@ export function personalRoom(sceneState,poster,{dorm=false}={}) {
   const lamp=new T.PointLight(color('lamp',sceneState.lamp),14,12,1.3);lamp.position.set(.64,2.45,.89);
   scene.add(lamp,new T.HemisphereLight('#fff8eb','#bba99b',1.85));
   const base=object(scene,roomFloor,floor,0,-.04,.13);base.rotation.x=-Math.PI/2;
-  block(scene,wall,[4.53,2.75,.13],[0,1.36,-2.04],.026);
+  const backWall=group(scene);
+  block(backWall,wall,[4.53,2.75,.13],[0,1.36,-2.04],.026);
   block(scene,wallBase,[4.34,.095,.035],[0,.045,-1.962],.018);
-  block(scene,wall,[.14,2.75,4.37],[-2.24,1.36,.10],.026);
+  const leftWall=block(scene,wall,[.14,2.75,4.37],[-2.24,1.36,.10],.026);
+  scene.userData.cutaway=eye=>{
+    backWall.visible=!eye||eye.z>-2.02;
+    leftWall.visible=!eye||eye.x>-2.22;
+  };
   block(scene,wallBase,[.037,.095,4.26],[-2.15,.045,.14],.018);
   // Only the sill and baseboards remain on the two camera-facing walls.
   block(scene,wallBase,[.14,.13,4.37],[2.24,.033,.10],.026);
   for(const x of [-1.37,1.42])block(scene,wallBase,[1.62,.13,.13],[x,.033,2.34],.026);
   block(scene,cream,[.91,.065,.18],[.05,.014,2.27],.018);
-  const window=group(scene,.11,1.70,-1.95);
+  const window=group(backWall,.11,1.70,-1.95);
   block(window,dark,[1.16,.88,.06],[0,0,0],.035);
   block(window,clay('#a2c8d0'),[1.04,.76,.07],[0,0,.032],.028);
   block(window,cream,[.037,.76,.035],[0,0,.082],.009);
