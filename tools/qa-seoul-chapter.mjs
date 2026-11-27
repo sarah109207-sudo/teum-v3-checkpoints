@@ -61,9 +61,9 @@ try {
   assert.equal(await action('ticket').count(),4);
   assert.equal(await panel('transition').getByText('기차비 환급',{exact:false}).count(),0);
   await snap('01-travel');
-  await tap('ticket','itx');await heading('일반 기차 창가');await tap('travel-next');
+  await tap('ticket','itx');await heading('일반 기차 창가');await tap('ride-skip');
   await heading('서울역');await tap('travel-next');
-  await heading('신림역에서 내리기');await tap('travel-next');
+  await heading('신림역에서 내리기');await tap('ride-skip');
   await panel('world').locator('.seoul-minimap svg').waitFor();
   await tap('meet');
   await heading('민지');
@@ -90,7 +90,7 @@ try {
 
   await openEntry('d10_intern_contract');
   await tap('visit','rumor');await panel('station').waitFor();
-  await tap('metro');await tap('site','station');await tap('metro');await tap('travel-next');
+  await tap('metro');await tap('site','station');await tap('metro');await tap('ride-skip');
   await heading('여의도역 일대');
   await tap('site','office');await tap('record-clue','rumor');
   await gather('인턴 수습 월급 70% 합법');
@@ -104,7 +104,7 @@ try {
 
   await openEntry('d11_seoul_money');
   await tap('visit','rumor');await panel('station').waitFor();
-  await tap('metro');await tap('site','station');await tap('metro');await tap('travel-next');
+  await tap('metro');await tap('site','station');await tap('metro');await tap('ride-skip');
   await heading('신림역 일대');
   await tap('site','room');await tap('record-clue','rumor');
   await gather('서울 이사 청년 지원');

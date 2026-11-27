@@ -2,6 +2,7 @@ import { mapHeight, mapPoint, mapWidth } from './osm-map.mjs';
 import { allTransitLayers, bicycleStations, busFare, busItinerary, busStops, busWaitMinutes, gameBusLines,
   transitLayers, transitSite, transitSites } from './transit-map.mjs';
 import { bikeAccess, ridePlan, transitOf, travelCost, travelLeft } from './transit-state.mjs';
+import { rideControls } from './ride-presentation.mjs';
 
 export const timeLabel={walk:'1칸',bike:'½칸',bus:'¼칸'};
 const methodLabel={walk:'걸어서 가기',bike:'어울링으로 가기',bus:'버스로 가기'};
@@ -81,8 +82,8 @@ export function transitOverlay(state,panel,map,{head,footer,button,esc}) {
   if(kind==='bus-wait')return `${head('정류장 · '+(panel.quick?'빠른 이동':'탑승 준비'),'버스를 기다리는 중')}
     <div class="bus-wait-art">${icon('bus')}<div><b>${esc(panel.route)}</b><span>${esc(panel.label)} 방면</span></div></div><p>${minutesText} · 탑승 때 ${price}</p>`;
   if(kind==='bus-window')return `<div class="bus-window-frame" aria-hidden="true"><i></i></div>
-    <div class="bus-window-controls"><div><small>창가 자리</small><h2 id="panel-title">${esc(panel.label)} 방면</h2></div>
-    ${button('창밖 컷 건너뛰기','bus-window-skip')}</div>`;
+    <div class="bus-window-controls"><div><small>시내버스 · 창가</small><h2 id="panel-title">${esc(panel.label)} 방면</h2></div>
+    ${rideControls(panel.ride,panel.stops,'bus-window-skip')}</div>`;
   if(kind==='bike-rental') {
     const item=bicycleStations.find(station=>station.id===id);
     const usable=travelLeft(state)>=travelCost.bike;

@@ -1,6 +1,7 @@
 import { cardsFor } from './chapter.mjs';
 import { daysUntil,deadlineLabel,diaryDate,diaryDeadline,diaryOf,diaryPage,diarySearch,diaryStage,diaryText } from './diary-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { rideControls } from './ride-presentation.mjs';
 import { lockFace,metersPanel } from './story-ui.mjs';
 import { allDiariesRead,finalId,internId,leaseId,markedCorrect,scenes,seoulBudget,seoulDayNumber,seoulDiaries,
   seoulEndingName,seoulLens,seoulMeters,seoulRow,tickets,travel } from './chapter-three.mjs';
@@ -20,8 +21,8 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
   const back=()=>a('돌아가기','back');
   const title=(label,name)=>head(label,name,false);
   const note=line=>line?`<p class="seoul-note" role="status">${esc(line)}</p>`:'';
-  const art=(caption,line)=>`<div class="seoul-cut"><div class="seoul-cut-top"><b>${esc(caption)}</b>${a('건너뛰기','travel-next')}</div>
-    <div class="seoul-cut-bottom"><h2 id="panel-title">${esc(line)}</h2>${main('다음','travel-next')}</div></div>`;
+  const art=(caption,line)=>`<div class="seoul-cut"${panel.fallback?' data-fallback':''}><div class="seoul-cut-top"><b>${esc(caption)}</b></div>
+    <div class="seoul-cut-bottom"><h2 id="panel-title">${esc(line)}</h2>${rideControls(panel.ride,panel.stops,'c3-ride-skip')}</div></div>`;
   const quote=([who,line])=>`<article class="seoul-quote">${who==='민지'?portraitSlot('minji'):''}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`;
   const ticket=c.ticket&&tickets[c.ticket],day=seoulDayNumber(state);
   const maps=panel.map??{};

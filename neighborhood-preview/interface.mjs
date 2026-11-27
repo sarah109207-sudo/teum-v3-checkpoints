@@ -412,6 +412,7 @@ export function overlayContent(state, panel, map) {
   }
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
     ${button('소리 설정','sound-settings')}
+    <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
     ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>

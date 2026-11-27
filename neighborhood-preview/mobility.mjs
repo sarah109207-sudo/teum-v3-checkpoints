@@ -8,7 +8,6 @@ import { returnBike, spendTravel } from './transit-state.mjs';
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
 export { busFare, busRoute, busStops, scooterRacks };
-export const busSpeed=18;
 export const scooterSpeedMultiplier=2;
 export const safeRideExp=8;
 export const safeStreakRides=3, safeStreakExp=12;

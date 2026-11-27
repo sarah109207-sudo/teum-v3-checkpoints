@@ -3,10 +3,12 @@ import { addCard } from './depth-state.mjs';
 import { diaryOf,diaryPage,diarySearch,diarySearchCost,diaryStage,findDiaryClue,focusDiaryLens,hearDiaryRumor,
   readDiarySearch } from './diary-state.mjs';
 import { collectDiaryCards } from './diary-progression.mjs';
+import { ridePresentation } from './ride-presentation.mjs';
 import { budgetId,finalId,internId,leaseId,markedCorrect,openSeoulDiary,reusedCard,scenes,seoulAdvance,seoulDiaries,
   seoulBudget,seoulFinale,seoulLens,seoulPatch,seoulResolve,seoulRow,seoulTravel,startSeoul } from './chapter-three.mjs';
 
 const movie=new Set(['transfer','window','subway']);
+const movieKind=(phase,ticket)=>phase==='window'?(ticket==='itx'||ticket==='ktx'?'train':'express'):phase;
 const nextDistrict={sillim:'yeouido',yeouido:'sillim'};
 const targetArea={station:'sillim',villa:'sillim',room:'sillim',office:'yeouido'};
 const movingKey=key=>['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key);
@@ -15,7 +17,7 @@ const changePick=(picked,id)=>picked.includes(id)?picked.filter(key=>key!==id):[
 export function createSeoulFlow(api) {
   let graphics,mapView,loading;
   let worldFrame={near:[],moving:false},shownFrame='',pendingRoute,arrivalIntent,returnEntry=null;
-  let clipStarted=0,lastSave=0,stationaryPosition;
+  let ride,clipFallback=false,lastSave=0,stationaryPosition;
   const current=()=>api.get()?.chapterThree;
   const change=next=>{
     if(api.get()===next)return false;
@@ -37,22 +39,36 @@ export function createSeoulFlow(api) {
       mapView=module.seoulMap;
       if(api.panel()?.kind==='c3-world')walk();
     }).catch(()=>{
-      if(api.panel()?.kind?.startsWith('c3-'))showPhone('diary','서울 장면을 불러오지 못했어요. 동네로 버튼으로 다시 열어요.');
+      const phase=current()?.phase;
+      if(movie.has(phase)&&api.panel()?.kind==='c3-transition') {
+        clipFallback=true;showMovie(phase);
+      } else if(api.panel()?.kind?.startsWith('c3-'))showPhone('diary','서울 장면을 불러오지 못했어요. 동네로 버튼으로 다시 열어요.');
     }).finally(()=>{loading=null;});
   }
 
-  function resume() {
+  function showMovie(phase) {
+    show('transition',{cinematic:true,ride:ride.frame(),stops:phase==='transfer'?2:1,fallback:clipFallback});
+  }
+
+  function resume(skip=false) {
     const phase=current()?.phase;
     if(!phase)return false;
+    ride=null;clipFallback=false;
     if(phase==='world') {
       requestGraphics();walk();
     } else if(phase==='ending')show('ending');
-    else {
-      clipStarted=performance.now();
-      if(movie.has(phase))requestGraphics();
-      show('transition',{cinematic:movie.has(phase)});
-    }
+    else if(movie.has(phase)) {
+      ride=ridePresentation(movieKind(phase,current().ticket),{skip:skip||api.skipRides()});
+      requestGraphics();showMovie(phase);
+    } else show('transition');
     return true;
+  }
+
+  function nextTravel(skip=false) {
+    if(!change(seoulTravel(api.get(),'next')))return;
+    worldFrame={near:[],moving:false};shownFrame='';
+    resume(skip);
+    if(current().phase==='world'&&arrivalIntent)guide(scenes[arrivalIntent.id].site,arrivalIntent);
   }
 
   function open() {
@@ -104,12 +120,8 @@ export function createSeoulFlow(api) {
     switch(name) {
       case 'travel-begin': if(change(seoulTravel(state,'begin')))resume();break;
       case 'ticket':if(change(seoulTravel(state,'ticket',value)))resume();break;
-      case 'travel-next':
-        if(change(seoulTravel(state,'next'))) {
-          worldFrame={near:[],moving:false};shownFrame='';resume();
-          if(current().phase==='world'&&arrivalIntent)guide(scenes[arrivalIntent.id].site,arrivalIntent);
-        }
-        break;
+      case 'travel-next': if(!movie.has(c.phase))nextTravel();break;
+      case 'ride-skip': if(panel.kind==='c3-transition')ride?.requestSkip();break;
       case 'world':requestGraphics();walk();break;
       case 'meet':
         if(worldFrame.near.includes('station')&&change(seoulTravel(state,'meet')))show('meet');
@@ -263,16 +275,22 @@ export function createSeoulFlow(api) {
   }
 
   return {
-    resume,action,
+    resume,action,pauseRide:()=>ride?.pause(),
     draw(renderer,aspect,t,motion) {
-      if(!current()||!graphics)return false;
       const c=current(),panel=api.panel();
-      if(movie.has(c.phase)) {
-        const ticket=c.ticket;
-        graphics.clip(renderer,aspect,c.phase==='window'?(ticket==='itx'||ticket==='ktx'?'train':'bus'):c.phase,
-          t,clipStarted,motion);
+      if(!c)return false;
+      if(ride&&panel?.kind==='c3-transition'&&(graphics||clipFallback)) {
+        const frame=document.hidden?ride.frame():ride.tick(t);
+        const kind=movieKind(c.phase,c.ticket);
+        graphics?.clip(renderer,aspect,kind==='express'?'bus':kind,t,t-frame.elapsed,motion);
+        api.paintRide(frame,c.phase==='transfer'?2:1);
+        if(frame.finished) {
+          nextTravel(frame.required&&frame.requested);
+          api.revealRideArrival();
+        }
         return true;
       }
+      if(!graphics)return false;
       if(c.phase!=='world'||!panel?.kind?.startsWith('c3-'))return false;
       if(panel.kind!=='c3-world') {
         graphics.stop();
