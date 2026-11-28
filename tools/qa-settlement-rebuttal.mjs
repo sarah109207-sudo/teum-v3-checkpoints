@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
-import { zeroTrustLine } from '../neighborhood-preview/settlement-rebuttal.mjs';
+import { rebuttalRounds,zeroTrustLine } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -150,7 +150,7 @@ async function solve() {
     const back=page.getByRole('button',{name:'← 문장 다시 고르기'});
     assert((await back.boundingBox()).height>=44);
     await back.tap();
-    assert.equal(await page.locator('button.rebut-statement').count(),3);
+    assert.equal(await page.locator('button.rebut-statement').count(),rebuttalRounds['rebut-pressure'].statements.length);
     assert.equal(await page.locator('button.rebut-statement[aria-expanded="true"]').count(),0);
     assert.equal(await page.locator('.rebut-slot.filled').count(),0);
     assert.equal((await saved()).depth.settlement.rebuttal.trust,3);
