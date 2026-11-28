@@ -1,6 +1,24 @@
 import { createProjectedCast } from './projected-cast.mjs';
 import { chapterInterior } from './scenes.mjs';
-import { block,clay,oval,tube } from './model.mjs';
+import { block,clay,group,oval,tube } from './model.mjs';
+
+export const settlementBrokerCast='sheet-m3';
+
+const lanyard=clay('#3f7978'),cardPaper=clay('#f9f1df'),badgeInk=clay('#677c84');
+
+export function createSettlementClerk(parent,options) {
+  const model=createProjectedCast(parent,'sheet-f1',options);
+  const badge=group(model.root,0,1.073,.170);
+  badge.name='StaffLanyard';
+  tube(badge,lanyard,[[-.109,.297,-.016],[-.105,.175,.004],[-.051,.097,.009],[0,.065,.012],
+    [.056,.103,.007],[.102,.181,.004],[.110,.294,-.016]],.012);
+  block(badge,badgeInk,[.029,.035,.018],[0,.064,.021],.005);
+  block(badge,lanyard,[.143,.114,.024],[0,0,.018],.013);
+  block(badge,cardPaper,[.122,.090,.008],[0,0,.032],.008);
+  block(badge,badgeInk,[.031,.043,.003],[-.031,-.008,.038],.003);
+  for(const y of [-.005,-.024])block(badge,badgeInk,[.045,.007,.004],[.021,y,.038],.002);
+  return model;
+}
 
 export function createSettlementMentor(parent) {
   const model=createProjectedCast(parent,'sheet-m1',{shadow:false});
@@ -31,8 +49,9 @@ export function settlementContractRoom() {
   block(room,cream,[1.78,1.06,.094],[-.91,1.91,-2.05],.04);
   block(room,glass,[1.58,.86,.10],[-.91,1.91,-2.00],.022);
   block(room,cream,[.055,.86,.11],[-.91,1.91,-1.94],.012);
-  for(const [key,x] of [['landlord',-.84],['sheet-m3',.15],['yuri',1.08]]) {
-    const model=createProjectedCast(room,key,{shadow:false});
+  for(const [role,cast,x] of [['landlord','landlord',-.84],['broker',settlementBrokerCast,.15],['yuri','yuri',1.08]]) {
+    const model=createProjectedCast(room,cast,{shadow:false});
+    model.root.userData.settlementRole=role;
     model.root.position.set(x,0,-1.05);model.root.rotation.y=-x*.13;
   }
   return room;

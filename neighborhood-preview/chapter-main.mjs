@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { clerkCast,createProjectedCast } from './projected-cast.mjs';
+import { createProjectedCast } from './projected-cast.mjs';
 import { createAvatar } from './avatar.mjs';
 import { createPlayerVisual } from './player-model.mjs';
 import { portraitStage } from './dialogue-portrait.mjs';
@@ -74,7 +74,7 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations } from './settlement-flow.mjs';
 import { settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
-import { createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
+import { createSettlementClerk,createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -269,8 +269,8 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer
 
 function actor(id, scene) {
   const point=points[id];
-  const cast=id==='clerk'?clerkCast:id==='neighbor'?'youngMan':id;
-  const model=point.coat?createAvatar(scene,point):createProjectedCast(scene,cast);
+  const model=id==='clerk'?createSettlementClerk(scene):point.coat?
+    createAvatar(scene,point):createProjectedCast(scene,id==='neighbor'?'youngMan':id);
   model.root.position.set(...point.at);
   if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
@@ -4347,7 +4347,11 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
   impactLive(){if(impact){delete impact.reviewTime;impact.at=performance.now();}},
   holdRoomExit(progress){roomReviewProgress=progress;},
   room:enterPersonalRoom,
-  sceneCast:name=>avatars.get(name)?.root.name??null,
+  sceneCast(name) {
+    if(settlementInContract())return contractRoom?.children.find(node=>node.userData.settlementRole===name)?.name??null;
+    return (name==='mentor'?mentor:avatars.get(name))?.root.name??null;
+  },
+  clerkBadge:()=>!!avatars.get('clerk')?.root.getObjectByName('StaffLanyard'),
   roomFrame() {
     const rim=[];
     for(const x of [-2.24,2.24])for(const z of [-2.04,2.32]) {

@@ -3,8 +3,6 @@ import assets from 'teum-character-assets';
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
 
-export const clerkCast='sheet-m3';
-
 const shells=new Map();
 const slices=10;
 let material, textureReady;

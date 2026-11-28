@@ -97,7 +97,7 @@ async function reviewSettlementFinish() {
       const portrait=page.locator('.dialogue-portrait[data-speaker=clerk][data-source="character-sheet"]');
       await portrait.waitFor();
       const clerkArt=await portrait.getAttribute('data-model');
-      assert.match(clerkArt,/^ProjectedCast:sheet-m\d$/);
+      assert.equal(clerkArt,'ProjectedCast:sheet-f1');
       await page.waitForFunction(expected=>window.portraitAudit.sceneCast('clerk')===expected,clerkArt);
       await snap('14-clerk');
       for(const [index,row] of settlementLines({phase:'office'}).entries()) {
@@ -276,8 +276,61 @@ async function play(route) {
   } finally {await page.close();}
 }
 
+async function reviewSettlementCast() {
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',message=>{if(message.type()==='error'&&message.text().includes('character-sheet'))errors.push(message.text());});
+  const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-28',profile:{housing:'월세'}})));
+  const cast=[
+    ['유리','yuri','yuri','street','home'],
+    ['꿀팁 형','mentor','mentor','street','cornerShop'],
+    ['태오','taeo','taeo','street','cornerShop'],
+    ['중개인','broker','rebut2-trap','home','home'],
+    ['집주인','landlord','clause-response','home','home'],
+    ['주무관','clerk','office','office','office'],
+  ];
+  await page.addInitScript(key=>{
+    const staged=sessionStorage.getItem(key+'-cast-review');
+    if(staged) {
+      localStorage.setItem(key,staged);
+      sessionStorage.removeItem(key+'-cast-review');
+    }
+  },saveKey);
+  const models={};
+  try {
+    await page.goto(new URL('?test=1',app.url).href);
+    for(const [name,actor,phase,place,site] of cast) {
+      const {x,z}=doorApproach(byPlace[site]);
+      const line=settlementLines({phase,choice:'go',late:false}).findIndex(row=>row.who===name);
+      assert(line>=0,name+' has no scene to audit');
+      const state=settlementPatch({...base,place,position:[x,z],story:{...base.story,openingSeen:true,charged:true}},
+        {phase,line,choice:'go',remaining:5819,late:false,clause:true});
+      const raw=writeSave(state);
+      await page.evaluate(({key,raw})=>sessionStorage.setItem(key+'-cast-review',raw),{key:saveKey,raw});
+      await page.reload();
+      await page.locator('#app-loading').waitFor({state:'hidden'});
+      const portrait=page.locator(`.dialogue-portrait[data-speaker="${actor}"][data-source="character-sheet"]`);
+      await portrait.waitFor();
+      models[actor]=await portrait.getAttribute('data-model');
+      assert(!Object.entries(models).some(([id,model])=>id!==actor&&model===models[actor]),
+        name+' shares a cast model');
+      if(actor==='taeo')await page.evaluate(raw=>window.portraitAudit.stage(raw,'cafe'),raw);
+      await page.waitForFunction(([speaker,model])=>window.portraitAudit.sceneCast(speaker)===model,[actor,models[actor]]);
+      if(actor==='clerk') {
+        assert.equal(await portrait.getAttribute('data-staff-badge'),'true');
+        assert(await page.evaluate(()=>window.portraitAudit.clerkBadge()));
+        await page.screenshot({path:fileURLToPath(new URL('15-clerk-staff-lanyard.png',out)),scale:'css'});
+      }
+    }
+    assert.deepEqual(errors,[]);
+    console.log(JSON.stringify(models));
+  } finally {await page.close();}
+}
+
 try {
-  if(process.env.TEUM_SETTLEMENT_FINISH==='1')await reviewSettlementFinish();
+  if(process.env.TEUM_SETTLEMENT_CAST==='1')await reviewSettlementCast();
+  else if(process.env.TEUM_SETTLEMENT_FINISH==='1')await reviewSettlementFinish();
   else if(process.env.TEUM_SETTLEMENT_REVIEW==='1')await reviewRevisedFrames();
   else for(const route of routes)console.log(JSON.stringify(await play(route)));
 } finally { await browser.close();app.close(); }
