@@ -14,7 +14,7 @@ import { available, currentLesson } from './tutorial.mjs';
 import { firstHousingDiary, firstHousingQuest } from './housing-story.mjs';
 import { firstHousingTitle } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
-import { settlementFree } from './settlement-state.mjs';
+import { settlementAppLock,settlementFree } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 
@@ -54,13 +54,21 @@ export function depletedBattery(state,except,button) {
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
+  const appButton=([id,[name]])=>{
+    const lockedAt=settlementAppLock(state,id);
+    return `<button type="button" class="spine-app" data-action="future-tab" data-value="${id}" ${lockedAt?'disabled':''}>
+      <span>${icon(id)}</span><b>${name}</b>${lockedAt?`<small>안정도 ${lockedAt}%</small>`:''}</button>`;
+  };
   if(screen==='home')return `<section class="spine-app-home">
     <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
     ${depleted}
-    <div class="spine-app-grid">${Object.entries(apps).map(([id,[name]])=>`<button type="button" class="spine-app" data-action="future-tab" data-value="${id}">
-      <span>${icon(id)}</span><b>${name}</b></button>`).join('')}</div>
+    <div class="spine-app-grid">${Object.entries(apps).map(appButton).join('')}</div>
     <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}</div></section>`;
   const title=apps[screen]?.[0]??(screen==='memo'?'메모':'잠금화면');
+  const lockedAt=settlementAppLock(state,screen);
+  const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
+  const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;
+  if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   let content;
   switch(screen) {
     case 'diary': {
@@ -118,7 +126,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       ${forecast.ledger.slice(-3).reverse().map(row=>`<article><b>${esc(row.month)}</b><p>${won(row.balance)}</p></article>`).join('')}</div>`;
       break;
     }
-    case 'lens':content=`<p class="spine-empty">장소 근처에서 카메라의 초점을 맞춰요.</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
+    case 'lens':content=`<p class="spine-empty">${esc(panel.lensHint??'장소 근처에서 카메라의 초점을 맞춰요.')}</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
       `<article><b>${esc(scene.place)}</b>${diary.lens[scene.id]?`<p>${esc(scene.future_view)}</p>`:''}${button('렌즈 들기','diary-lens',scene.id)}</article>`).join('')}</div>`;break;
     case 'gallery':
       content=diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
@@ -127,7 +135,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>${title}</b>${batteryBadge(diary)}</div>${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc)}${content}
+  return `${appBar}${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc)}${content}
     ${settlementFree(state)&&screen==='home'?button('자유 퀘스트 게시판','settlement-board'):''}`;
 }
 

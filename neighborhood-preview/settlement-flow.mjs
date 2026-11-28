@@ -2,7 +2,7 @@ import { addCard } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,settlementScript } from './settlement-data.mjs';
-import { acceptFreeQuest,arriveAtContract,collectRoadSpot,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
+import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
   settlementWalking } from './settlement-state.mjs';
 import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
@@ -73,6 +73,28 @@ export function settlementLines(item) {
   }
 }
 
+const dialogueGroups={reply:[2],yuri:[2,2,3],mentor:[2,2,2],office:[1,2,1],
+  'registry-intro':[2],'clause-response':[2],sign:[2]};
+export function settlementDialoguePage(item) {
+  const lines=settlementLines(item);
+  const size=Math.max(1,Math.ceil(lines.length/3));
+  const groups=dialogueGroups[item.phase]??Array(3).fill(size);
+  let start=0;
+  for(const count of groups) {
+    const end=Math.min(start+count,lines.length);
+    if(item.line<end)return {rows:lines.slice(start,end),next:end,last:end===lines.length};
+    start=end;
+  }
+  return {rows:[],next:lines.length,last:true};
+}
+
+const endingStarts=[0,2,5,8];
+export function settlementEndingPage(shot) {
+  const page=endingStarts.findLastIndex(start=>shot>=start);
+  const first=endingStarts[page],next=endingStarts[page+1];
+  return {page,first,next,shots:ending.slice(first,next)};
+}
+
 export function settlementEndingText(item) {
   const rewrite=ending.find(shot=>shot.type==='diary_rewrite');
   return [item.late?partialEnding:rewrite.new,rewrite.extra_by_choice[item.choice],item.clause?rewrite.extra_if_clause:''].filter(Boolean).join(' ');
@@ -81,8 +103,8 @@ export function settlementEndingText(item) {
 export function createSettlementFlow(api) {
   let timer,cutInTimer,cutIn,unsaved=0,clockDebt=0,journeyMs=0;
   const item=()=>settlementOf(api.get());
-  const change=(patch,store=true)=>api.set(settlementPatch(api.get(),patch),store);
-  const move=(phase,patch)=>{change({phase,line:0,...patch});resume();};
+  const change=(patch,store=true,award)=>api.set(awardSettlementStability(settlementPatch(api.get(),patch),award),store);
+  const move=(phase,patch,award)=>{change({phase,line:0,...patch},true,award);resume();};
   function dismissCutIn() {
     if(!cutIn)return;
     clearTimeout(cutInTimer);
@@ -100,10 +122,11 @@ export function createSettlementFlow(api) {
     const oldPhase=legacyRebuttal[item().phase];
     if(oldPhase&&!item().late)change({phase:oldPhase,line:0,rebuttal:startRebuttal()});
     const {phase,shot}=item();
-    if(phase==='receipt'&&approval.leaseReport) {
-      const state=api.get(),next=addCard(state,leaseReportCardId);
-      if(next!==state)api.set(next);
-    }
+    const state=api.get();
+    let next=phase==='receipt'&&approval.leaseReport?addCard(state,leaseReportCardId):state;
+    if(phase==='receipt'&&item().late===false)next=awardSettlementStability(next,'defense');
+    if(phase==='ending')next=awardSettlementStability(next,'diary');
+    if(next!==state)api.set(next);
     api.scene(phase);
     const cinematic=Object.hasOwn(commuteTimes,phase)||phase==='office-journey';
     if(phase==='office-journey')journeyMs=0;
@@ -111,9 +134,9 @@ export function createSettlementFlow(api) {
       openingStages.has(phase)?'settlement-intro':'settlement-scene',
       mandatory:true,effect,cutIn,startedAt:cinematic?performance.now():null,cinematic});
     if(effect==='correct')api.rebuttalImpact?.();
-    const endingShot=ending[shot];
+    const endingPage=phase==='ending'?settlementEndingPage(shot):null;
     const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
-      phase==='ending'&&ending[shot+1]?(ending[shot+1].t-endingShot.t)*1000:0);
+      endingPage?.next?(ending[endingPage.next].t-ending[endingPage.first].t)*1000:0);
     if(duration) {
       const active=api.panel();
       const advance=()=>{
@@ -170,7 +193,9 @@ export function createSettlementFlow(api) {
       cutInTimer=setTimeout(dismissCutIn,2500);
       cutInTimer.unref?.();
     }
-    change({rebuttal:next});
+    const award=next.evidence.length>rebuttal.evidence.length?'loan':
+      next.verdict==='correct'?{'rebut-landlord':'landlord','rebut-agent':'broker'}[phase]:null;
+    change({rebuttal:next},true,award);
     resume(action==='submit'&&next.mode==='result'?next.verdict:undefined);
   }
 
@@ -208,19 +233,20 @@ export function createSettlementFlow(api) {
       return;
     }
     if(name==='clause'&&phase==='clause'&&approval.specialClause&&['yes','no'].includes(value)) {
-      move(value==='yes'?'clause-response':'sign',{clause:value==='yes'});return;
+      move(value==='yes'?'clause-response':'sign',{clause:value==='yes'},value==='yes'?'clause':null);return;
     }
     if(name==='lease-card'&&phase==='receipt'&&approval.leaseReport) {
       api.show({kind:'card',id:leaseReportCardId,back:{kind:'settlement-scene',mandatory:true}});return;
     }
     if(name!=='next')return;
     if(phase==='ending') {
-      if(record.shot+1===ending.length)finish();
-      else {change({shot:record.shot+1});resume();}
+      const {next}=settlementEndingPage(record.shot);
+      if(next===undefined)finish();
+      else {change({shot:next});resume();}
       return;
     }
-    const rows=settlementLines(record);
-    if(record.line+1<rows.length){change({line:record.line+1});resume();return;}
+    const page=settlementDialoguePage(record);
+    if(!page.last){change({line:page.next});resume();return;}
     if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':'walk-mentor');return;}
     if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
     if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}

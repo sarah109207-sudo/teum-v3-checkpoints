@@ -3,6 +3,7 @@ import { chapterTwo, chapterTwoGlitch } from './chapter-two.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { diaryDate, diaryOf } from './diary-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { settlementFutureCard } from './settlement-ui.mjs';
 
 export const lockFace=state=>{
   const date=threeYearsLater(state?diaryDate(state):undefined).replaceAll('-','.');
@@ -59,7 +60,8 @@ export function futurePanel(state,section='lock') {
     ${chapter?.photo?mysteryPhoto():''}
     ${state.status.q3==='completed'?'<p>새 사진 · 공연장 앞에서 나만 눈을 감았다.</p>':''}</article>`;
   if(section==='calendar')return `<article class="future-paper"><b>반복 일정</b><p>${story.mystery.calendar_hint}</p><p>${['3','4'].includes(state.personal.schoolYear)?'사회초년생':'졸업반'} · 날짜가 어긋난 기록</p></article>`;
-  return `<div class="future-lock">${lockFace(state)}${metersPanel(projection.meters)}<div class="future-list">${notices(projection.notifications)}</div></div>`;
+  const meters=projection.stabilityMeters&&!state.chapterTwo?settlementFutureCard(state):metersPanel(projection.meters);
+  return `<div class="future-lock">${lockFace(state)}${meters}<div class="future-list">${notices(projection.notifications)}</div></div>`;
 }
 
 export function glitchView(state,event) {

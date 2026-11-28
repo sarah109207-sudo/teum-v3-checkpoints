@@ -28,8 +28,8 @@ import { lensOverlay, lensScene } from './diary-lens.mjs';
 import { chapterThreeOverlay } from './chapter-three-ui.mjs';
 import { housingOverlay } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
-import { rebuttalGrade } from './settlement-rebuttal.mjs';
-import { settlementFlyerCatalog } from './settlement-ui.mjs';
+import { settlementOf } from './settlement-state.mjs';
+import { settlementFlyerCatalog,settlementFutureCard } from './settlement-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -343,8 +343,8 @@ export function overlayContent(state, panel, map) {
   if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
   if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
   if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(storyEnding(state))}</p>
-    ${!state.chapterTwo&&state.depth?.settlement?.rebuttal?`<p>1장 등급 ${rebuttalGrade(state.depth.settlement.rebuttal)}</p>`:''}
-    ${footer(button('링크 복사','share-link-copy','',true))}<p class="friend-copy-status" role="status" hidden></p>
+    ${!state.chapterTwo&&settlementOf(state)?settlementFutureCard(state,true):''}
+    ${footer(panel.nativeShare?button('친구에게 공유','share-native','',true):'',button('링크 복사','share-link-copy','',!panel.nativeShare))}<p class="friend-copy-status" role="status" hidden></p>
     <textarea aria-label="공유할 링크" class="friend-copy-text" readonly hidden></textarea>`;
   if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer,friendSurvey});
   if(panel.kind==='diary-lens') {

@@ -3,10 +3,10 @@ import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
-import { approval,firstMessage,freeQuestIds,leaseReportCardId,settlementScript } from './settlement-data.mjs';
-import { createSettlementFlow,settlementEndingText,settlementLines } from './settlement-flow.mjs';
-import { acceptFreeQuest,arriveAtContract,collectRoadSpot,countdownText,elapseSettlement,
-  settlementOf,settlementPatch,settlementStability,startSettlement } from './settlement-state.mjs';
+import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,settlementScript } from './settlement-data.mjs';
+import { createSettlementFlow,settlementDialoguePage,settlementEndingPage,settlementEndingText,settlementLines } from './settlement-flow.mjs';
+import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,
+  settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement } from './settlement-state.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
 import { futureStory } from './story-state.mjs';
 import { centerJourney } from './settlement-route.mjs';
@@ -70,22 +70,59 @@ test('center travel collects the same flyer once on either route, including afte
   flow.action('office-travel','short');
   assert.equal(settlementOf(state).phase,'office-journey');
   flow.tick((centerJourney.flyerStart-1)/1000);
-  assert.equal(settlementStability(state),0);
+  assert.equal(settlementStability(state),8);
   flow.tick(.002);
   assert.deepEqual(settlementOf(state).roadSpots,['spot_center_flyer']);
-  assert.equal(futureStory(state).stability,2);
+  assert.equal(futureStory(state).stability,10);
   state=readSave(writeSave(state));
   flow.resume();
   flow.tick(centerJourney.duration/1000+.001);
   assert.equal(settlementOf(state).phase,'office');
-  assert.equal(futureStory(state).stability,2);
+  assert.equal(futureStory(state).stability,10);
   state=start;
   flow.action('office-travel','walk');
   assert.equal(settlementOf(state).phase,'walk-office');
-  assert.equal(settlementStability(state),0);
+  assert.equal(settlementStability(state),8);
   state=collectRoadSpot(collectRoadSpot(state,'spot_center_flyer'),'spot_store_flyer');
-  assert.equal(futureStory(state).stability,4);
+  assert.equal(futureStory(state).stability,12);
   assert.equal(collectRoadSpot(state,'spot_center_flyer'),state);
+});
+
+test('the scripted gains persist once and the four ending scores average to the unlocked meter',()=>{
+  let state=fresh();
+  assert.deepEqual([settlementAppLock(state,'gallery'),settlementAppLock(state,'lens')],[25,50]);
+  for(const [id,total] of Object.entries({loan:10,landlord:25,broker:40,clause:45,defense:55,diary:65})) {
+    state=readSave(writeSave(awardSettlementStability(state,id)));
+    assert.equal(settlementStability(state),total);
+    assert.equal(awardSettlementStability(state,id),state);
+    assert.equal(settlementAppLock(state,'gallery'),total<25?25:null);
+    assert.equal(settlementAppLock(state,'lens'),total<50?50:null);
+  }
+  const meters=Object.values(futureStory(state).stabilityMeters);
+  assert.equal(meters.length,4);
+  assert(meters.every(score=>score>=0&&score<=100));
+  assert.equal(meters.reduce((a,b)=>a+b,0)/4,futureStory(state).stability);
+});
+
+test('combined dialogue and ending pages keep the authored lines in order',()=>{
+  for(const phase of ['reply','yuri','mentor','taeo','registry-intro','clause-response','sign','office']) {
+    const item={phase,choice:'go',line:0};
+    const shown=[];
+    let pages=0;
+    for(let page=settlementDialoguePage(item);page.rows.length;page=settlementDialoguePage(item)){
+      shown.push(...page.rows);pages++;item.line=page.next;
+    }
+    assert.deepEqual(shown,settlementLines(item));
+    assert(pages<=3,phase);
+  }
+  const album=[];
+  let pages=0,page=settlementEndingPage(0);
+  while(page){
+    album.push(...page.shots);pages++;
+    page=page.next===undefined?null:settlementEndingPage(page.next);
+  }
+  assert.deepEqual(album,ending);
+  assert.equal(pages,4);
 });
 
 test('both approved settlement beats are active and only the accepted clause changes the diary',()=>{
@@ -189,4 +226,5 @@ test('wrong statement and wrong evidence cost one heart each, then existing part
   flow.action('office-travel','walk');
   assert.equal(get().phase,'walk-office');
   assert.match(settlementEndingText(get()),/먼저 서명했다/);
+  assert.equal(settlementRank({depth:{settlement:get()}}),'B');
 });

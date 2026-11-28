@@ -73,7 +73,8 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
-import { collectRoadSpot,settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
+import { collectRoadSpot,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementRank,settlementStability,
+  settlementWalking,startSettlement } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
 import { settlementSpots } from './settlement-data.mjs';
@@ -229,7 +230,7 @@ let roadEntry=false, roadSeconds=0, nextRisk=0, recoveryUntil=0, hornAt=-Infinit
 let roadTicket=null,impact=null;
 let moveBlock='';
 let roomReviewProgress;
-const feedback=createFeedback(root,reduced);
+const feedback=createFeedback(root,reduced,{unlockSound:audio.keyChime});
 const exitTransition=roomExitTransition(root);
 const roomActionLayer=$('#room-actions'), impactSpeech=$('#impact-speech');
 const thoughtBox=$('#thought'),thoughtToggle=$('#tracker'),thoughtLine=$('#thought-line'),thoughtGoal=$('#thought-goal');
@@ -1710,10 +1711,14 @@ function nearDiaryLens(id) {
 }
 
 function openDiaryLens(id) {
-  if(!lensScene(id)||lensScene(id).chapter>diaryChapter(game))return;
-  const back={kind:'phone',tab:'future',section:'lens'};
+  const scene=lensScene(id);
+  if(!scene||scene.chapter>diaryChapter(game)||settlementAppLock(game,'lens'))return;
+  const back={kind:'phone',tab:'future',section:'lens',back:panel?.back};
   if(nearDiaryLens(id)) {
     angleSnap=true;setPanel({kind:'diary-lens',id,back,vantage:lensVantage(lensLocation(game,id))});return;
+  }
+  if(settlementActive(game)) {
+    setPanel({...back,lensHint:scene.place+' 근처에서 렌즈를 열 수 있어요.'});return;
   }
   guide='lens:'+id;updateGuide();setPanel({kind:'map',back});hud();
 }
@@ -3687,7 +3692,9 @@ sheet.addEventListener('click',event=>{
     save();hud();showStreetNotice(story.opening.after.joke.replace(/^.*'(.+)'$/,'$1'),'story',3000);
     setPanel({kind:'phone',tab:'future'});
   } else if (name==='future-tab') {
-    const open=()=>setPanel({kind:'phone',tab:'future',section:value});
+    if(settlementAppLock(game,value))return;
+    const back=panel.kind.startsWith('settlement-')?panel:panel.back?.kind?.startsWith('settlement-')?panel.back:undefined;
+    const open=()=>setPanel({kind:'phone',tab:'future',section:value,back});
     if(value==='bank'&&panel.section!=='bank')counterTicket('미래 은행',open);
     else open();
   }
@@ -3774,13 +3781,17 @@ sheet.addEventListener('click',event=>{
     save();setPanel({kind:'clear',beat});
   } else if (name==='share-ending') {
     const url=friendShareUrl();
-    if(url&&navigator.share)navigator.share({title:'틈',text:game.chapterThree?.line??'3년 뒤의 내 폰을 받았어. 다음 일기는 네가 열어 봐.',url})
+    if(settlementOf(game)&&!game.chapterTwo)setPanel({kind:'ending-share',back:panel,nativeShare:!!url&&!!navigator.share});
+    else if(url&&navigator.share)navigator.share({title:'틈',text:game.chapterThree?.line??'3년 뒤의 내 폰을 받았어. 다음 일기는 네가 열어 봐.',url})
       .catch(error=>{if(error.name!=='AbortError')setPanel({kind:'ending-share',back:panel});});
     else setPanel({kind:'ending-share',back:panel});
+  } else if(name==='share-native') {
+    const url=friendShareUrl();
+    if(url&&navigator.share)navigator.share({title:'틈',text:endingShareText(),url})
+      .catch(error=>{if(error.name!=='AbortError')copyIntoPanel(endingShareText()+'\n'+url,'공유 링크를 복사했어요.');});
   } else if(name==='share-link-copy') {
     const url=friendShareUrl();
-    const third=game.chapterThree?.phase==='ending';
-    if(url)copyIntoPanel(`틈 · 3년 뒤의 나 · ${third?seoulEndingName(game):storyEnding(game)}\n${third?game.chapterThree.line:'다음 일기는 네가 열어 봐.'}\n${url}`,'공유 링크를 복사했어요.');
+    if(url)copyIntoPanel(endingShareText()+'\n'+url,'공유 링크를 복사했어요.');
     else reportCopyStatus('웹 주소에서 열면 공유 링크를 복사할 수 있어요.');
   } else if(name==='friend-end'&&friendTest) {
     friendTest.finish();setPanel({kind:'friend-survey',back:panel});
@@ -4059,6 +4070,13 @@ function friendShareUrl() {
 function reportCopyStatus(text) {
   const status=sheet.querySelector('.friend-copy-status');
   if(status){status.textContent=text;status.hidden=false;}
+}
+
+function endingShareText() {
+  const third=game.chapterThree?.phase==='ending';
+  const first=settlementOf(game)&&!game.chapterTwo;
+  const score=first?`\n1장 등급 ${settlementRank(game)} · 미래 안정도 ${settlementStability(game)}%`:'';
+  return `틈 · 3년 뒤의 나 · ${third?seoulEndingName(game):storyEnding(game)}${score}\n${third?game.chapterThree.line:'다음 일기는 네가 열어 봐.'}`;
 }
 
 async function copyIntoPanel(text,success) {

@@ -1,11 +1,12 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
   partialEnding,registryRows,settlementScript,settlementSpots } from './settlement-data.mjs';
-import { collectedRoadSpots,countdownText,settlementOf,settlementStability } from './settlement-state.mjs';
-import { settlementEndingText,settlementLines } from './settlement-flow.mjs';
+import { collectedRoadSpots,countdownText,settlementAppLock,settlementFutureMeters,settlementOf,settlementRank,
+  settlementStability } from './settlement-state.mjs';
+import { settlementDialoguePage,settlementEndingPage,settlementEndingText } from './settlement-flow.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
-import { rebuttalGrade } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
+import { story } from './story-state.mjs';
 
 const actors={'유리':'yuri','나':'me','꿀팁 형':'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -14,12 +15,25 @@ export function settlementFlyerCatalog(state,esc) {
   const spots=collectedRoadSpots(state);
   if(!spots.length)return '';
   return `<section class="settlement-flyer-catalog"><h3>길에서 주운 전단</h3>
-    <p>미래 안정도 +${settlementStability(state)}</p>${spots.map(({id,card})=>
+    <p>전단 보상 · 미래 안정도 +${spots.length*2}</p>${spots.map(({id,card})=>
       `<details data-road-record="${id}"><summary>${esc(card.title)}</summary><p>${esc(card.text)}</p></details>`).join('')}</section>`;
 }
 
+export function settlementFutureCard(state,showRank=false) {
+  const meters=settlementFutureMeters(state);
+  if(!meters)return '';
+  const average=settlementStability(state);
+  const grade=showRank?settlementRank(state):null;
+  return `<section class="settlement-scorecard" aria-label="미래 4칸">
+    <header><span>미래 안정도 <b data-ending-stability="${average}">${average}%</b></span>
+    ${grade?`<strong class="settlement-rank" data-grade="${grade}">1장 등급 <b>${grade}</b></strong>`:''}</header>
+    <div class="settlement-score-grid">${Object.entries(meters).map(([id,value])=>
+      `<div><small>${story.meters.labels[id]}</small><b data-future-score="${value}">${value}%</b></div>`).join('')}</div>
+  </section>`;
+}
+
 export function settlementOverlay(state,panel,{esc,head,footer,button}) {
-  const item=settlementOf(state),phase=item.phase,shot=ending[item.shot];
+  const item=settlementOf(state),phase=item.phase;
   if(panel.kind==='settlement-rebuttal')return rebuttalOverlay(item,panel,{esc,footer,button});
   const action=(label,name='next',value='',primary=true)=>button(label,'settlement-'+name,value,primary);
   const close=()=>button('닫기','close');
@@ -32,6 +46,10 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const time=`<strong data-settlement-clock>${countdownText(item.remaining)}</strong>`;
   const portrait=(who,face)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who])}</div>`;
   const speech=(row,showName=true)=>`<article class="settlement-speaking">${portrait(row.who,row.face)}<div>${showName?`<b>${esc(row.who)}</b>`:''}${p(row.text)}</div></article>`;
+  const futureLinks=[['gallery','사진첩'],['lens','미래 렌즈']].map(([app,name])=>{
+    const lock=settlementAppLock(state,app);
+    return lock?`<button type="button" class="soft" disabled>${name} · ${lock}% 해금</button>`:button(name,'future-tab',app);
+  });
   const rule=(step,url=legalURL)=>`<footer class="settlement-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(step.source)}</a><time>${settlementScript.asof}</time></footer>`;
   const photo=()=>`<figure class="settlement-photo"><div class="settlement-photo-scene"><div class="graduation-yuri">${portrait('유리','웃음')}<i aria-hidden="true" class="graduation-cap"></i><i aria-hidden="true" class="graduation-gown"></i></div><div class="graduation-space"><span aria-hidden="true">· · ·</span><small>내 자리</small></div></div><figcaption>2029 졸업식 · 유리</figcaption></figure>`;
   const unknown=()=>article('발신자 불명',p(ending.find(shot=>shot.type==='unknown_sender').text),'settlement-message');
@@ -44,7 +62,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         action(active?'이어서 보기':'수락',active?'resume-free':'accept-free',id,active)}</article>`;
     }).join('')}</div>${footer(close(),!state.chapterTwo?action('2장 · 종강 시작','start-two'):'')}`;
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${article(diary.date,diary.lines.map(p).join('')+label(address))}
-    ${label(opening.countdown.text)}${time}${settlementFlyerCatalog(state,esc)}${footer(button('설정','player-settings'),close())}`;
+    ${label(opening.countdown.text)}${time}${footer(...futureLinks)}${settlementFlyerCatalog(state,esc)}${footer(button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
@@ -103,35 +121,41 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         ${article('게임 속 처리 내역',p(body)+(item.late?p('이미 서명했어요. 등기부의 선순위 권리는 남아 있어요.'):'')+
           (approval.leaseReport?rule({source:'부동산거래신고법 제6조의5'},leaseReportLawURL):
             rule({source:'주택임대차보호법 제3조·제3조의2'})),'settlement-receipt')}
-        ${footer(approval.leaseReport?action('전월세 신고 카드','lease-card','',false):'',action('바뀐 일기 보기'))}`;
+        ${footer(approval.leaseReport?action('전월세 신고 카드','lease-card','',false):'',action('바뀐 일기 보기'))}
+        ${!settlementAppLock(state,'lens')?`<div class="settlement-end-apps">${futureLinks.join('')}</div>`:''}`;
     }
     case 'ending':{
-      let body='';
-      switch(shot.type) {
-        case 'diary_rewrite':
-          body=article(shot.date,`<p class="settlement-strike">${esc(shot.strike)}</p><p class="settlement-strike">${esc(diary.lines.at(-1))}</p>
+      const {page,shots,next}=settlementEndingPage(item.shot);
+      const bodies=shots.map(shot=>{
+        switch(shot.type) {
+          case 'diary_rewrite':return article(shot.date,`<p class="settlement-strike">${esc(shot.strike)}</p><p class="settlement-strike">${esc(diary.lines.at(-1))}</p>
             <div class="settlement-new">${p(settlementEndingText(item))}${label(item.late?'유리 · 부분 성공':shot.stamp_to)}</div>`);
-          break;
-        case 'contact_rename':body=article('연락처',`<del>${esc(shot.from)}</del><b class="settlement-new-contact">${esc(shot.to)}</b>`);break;
-        case 'photo':body=photo();break;
-        case 'unknown_sender':body=photo()+unknown();break;
-        case 'bank':body=article('미래 은행',`<b class="settlement-zero">0원</b>${p(shot.text.replace(/^.*?'(.*?)'.*$/,'$1'))}`);break;
-        case 'kakao':body=speech({who:shot.from,text:shot.text});break;
-        case 'breadcrumb':body=datePaper();break;
-        case 'chapter_card':body=article('다음 장',p(shot.text));break;
-        case 'unlock':body=article('1장 · 정착',p(shot.text));break;
-        default:body=speech(shot);
-      }
-      const name={diary_rewrite:'다시 쓰이는 일기',contact_rename:'바뀐 이름',photo:'새 졸업사진',unknown_sender:'새 메시지',
-        bank:'입금 예정일',kakao:'지금 받은 메시지',breadcrumb:'일기 마지막 장',chapter_card:'2장 · 종강',unlock:'동네가 열렸어요'}[shot.type]??'유리의 한마디';
-      if(shot.type==='unlock'&&item.rebuttal)return `${title('1장 · 정착',name)}${body}
-        ${label('1장 등급 '+rebuttalGrade(item.rebuttal))}${footer(button('친구에게 공유','share-ending'),action('동네로 돌아가기'))}`;
-      return `${title('1장 · 정착',name)}${body}${more(shot.type==='unlock'?'동네로 돌아가기':'다음 기록')}`;
+          case 'contact_rename':return article('연락처',`<del>${esc(shot.from)}</del><b class="settlement-new-contact">${esc(shot.to)}</b>`);
+          case 'photo':return settlementAppLock(state,'gallery')?label('사진첩 · 미래 안정도 25%에 열려요'):photo();
+          case 'unknown_sender':return unknown();
+          case 'bank':return article('미래 은행',`<b class="settlement-zero">0원</b>${p(shot.text.replace(/^.*?'(.*?)'.*$/,'$1'))}`);
+          case 'kakao':return article(shot.from,p(shot.text));
+          case 'breadcrumb':return datePaper();
+          case 'chapter_card':return article('다음 장',p(shot.text));
+          case 'unlock':return article('1장 · 정착',p(shot.text));
+          default:return article(shot.who,p(shot.text));
+        }
+      }).join('');
+      const names=['다시 쓰이는 일기','새 메시지','남겨진 기록','동네가 열렸어요'];
+      const labels=['연락처와 메시지 보기','은행과 마지막 기록 보기','다음 장 확인'];
+      return `${title('1장 · 정착',names[page])}<div class="settlement-ending-page">${bodies}</div>
+        ${next===undefined?settlementFutureCard(state,true)+footer(button('친구에게 공유','share-ending'),action('동네로 돌아가기')):more(labels[page])}`;
     }
     default:{
-      const rows=settlementLines(item),row=rows[item.line];
+      const {rows,last}=settlementDialoguePage(item);
+      const actor=rows.find(row=>row.who!=='나')??rows[0];
       const location=stages[phase]??(item.late&&phase.startsWith('rebut2')?'민원 창구':'해든빌 203호');
-      return `${title(location,row?.who??'1장 · 정착')}${row?speech(row,false):''}${more()}`;
+      const transitions={reply:'길 나서기',yuri:'계약 자리로 가기',mentor:'인사하고 가기',taeo:'유리 만나러 가기',
+        'registry-intro':'등기부 펼치기',sign:'센터에 갈까?',office:'처리 내역 보기'};
+      const bubbles=rows.map(row=>`<div class="settlement-bubble">${row.who===actor.who?'':`<b>${esc(row.who)}</b>`}${p(row.text)}</div>`).join('');
+      return `${title(location,actor?.who??'1장 · 정착')}${actor?
+        `<article class="settlement-speaking settlement-dialogue-page">${portrait(actor.who,actor.face)}<div>${bubbles}</div></article>`:''}
+        ${more(last?transitions[phase]??'계속':'다음')}`;
     }
   }
 }

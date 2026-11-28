@@ -1,5 +1,5 @@
 import { freeQuestIds,opening,ending,settlementSpots } from './settlement-data.mjs';
-import { rebuttalRounds,validRebuttal } from './settlement-rebuttal.mjs';
+import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal } from './settlement-rebuttal.mjs';
 
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
@@ -15,7 +15,87 @@ export const settlementFree=state=>settlementOf(state)?.phase==='done';
 export const settlementPatch=(state,patch)=>({...state,depth:{...state.depth,settlement:{...settlementOf(state),...patch}}});
 const collectibleSpots=['spot_store_flyer','spot_center_flyer'];
 export const collectedRoadSpots=state=>(settlementOf(state)?.roadSpots??[]).map(id=>settlementSpots[id]);
-export const settlementStability=state=>collectedRoadSpots(state).length*2;
+const authoredMeter=rebuttalScript.future_meter;
+export const settlementMeterName=authoredMeter.name;
+export const settlementMeterKeys=['money','home','school','people'];
+const rewardEvents={
+  landlord:'집주인 격파',broker:'중개인 1단계 격파',clause:'특약',defense:'방어 성공',
+  diary:'일기 다시 쓰기',loan:'흔들기로 단서 획득(1회당)',
+};
+const weights={
+  landlord:[24,28,0,8],broker:[28,24,4,4],clause:[4,14,0,2],
+  defense:[8,8,6,18],diary:[8,8,12,12],loan:[0,4,0,4],
+};
+const rewards=Object.fromEntries(Object.entries(rewardEvents).map(([id,event])=>
+  [id,{...authoredMeter.gains.find(gain=>gain.on===event),weights:weights[id]}]));
+const roadReward={add:2,line:'길에서 주운 전단을 도감에 담았어요.',weights:[1,1,1,1]};
+const thresholds={gallery:authoredMeter.unlocks.find(item=>item.unlock==='미래 사진첩').at,
+  lens:authoredMeter.unlocks.find(item=>item.unlock==='미래 렌즈').at};
+const unlockMessages={gallery:'사진첩이 열렸어요',lens:'미래 렌즈가 열렸어요'};
+
+function pastAwards(item) {
+  if(!item)return [];
+  if(item.stabilityAwards)return item.stabilityAwards;
+  // Existing saves predate the award list. Recover decisions already reached by that save.
+  const {phase,rebuttal,clause,late,shot}=item;
+  const later=['rebut-pressure','clause','clause-response','clause-key','sign','office-travel-choice',
+    'walk-office','office-journey','office','receipt','ending','done'].includes(phase);
+  const confirmed=phase==='receipt'||phase==='ending'||phase==='done';
+  const interrupted=late&&(!rebuttal||rebuttal.trust===0);
+  return [
+    rebuttal&&hasLoanClue(rebuttal)&&'loan',
+    (phase==='rebut-agent'||later&&!interrupted||phase==='rebut-landlord'&&rebuttal?.verdict==='correct')&&'landlord',
+    (later&&!interrupted||phase==='rebut-agent'&&rebuttal?.verdict==='correct')&&'broker',
+    clause&&'clause',confirmed&&late===false&&'defense',
+    (phase==='ending'&&shot>=1||phase==='done')&&'diary',
+  ].filter(Boolean);
+}
+
+export function awardSettlementStability(state,id) {
+  const item=settlementOf(state);
+  if(!item||!Object.hasOwn(rewards,id))return state;
+  const existing=pastAwards(item);
+  return existing.includes(id)?state:settlementPatch(state,{stabilityAwards:[...existing,id]});
+}
+
+function earnedStability(state) {
+  const item=settlementOf(state);
+  return [...pastAwards(item),...(item?.roadSpots??[])];
+}
+
+export function settlementFutureMeters(state) {
+  if(!settlementOf(state))return null;
+  const amounts=Array(4).fill(authoredMeter.start);
+  for(const id of earnedStability(state)) {
+    const {add,weights}=rewards[id]??roadReward;
+    const total=weights.reduce((sum,weight)=>sum+weight,0);
+    weights.forEach((weight,index)=>{amounts[index]+=add*4*weight/total;});
+  }
+  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,amounts[index]]));
+}
+
+export function settlementStability(state) {
+  const meters=settlementFutureMeters(state);
+  return meters?Object.values(meters).reduce((sum,value)=>sum+value,0)/settlementMeterKeys.length:0;
+}
+
+export function settlementStabilityFeedback(previous,state) {
+  const before=new Set(earnedStability(previous));
+  const change=earnedStability(state).filter(id=>!before.has(id)).at(-1);
+  const from=settlementStability(previous),to=settlementStability(state);
+  const unlocks=Object.entries(thresholds).filter(([,at])=>from<at&&to>=at);
+  return {line:change?(rewards[change]??roadReward).line:'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
+}
+
+export function settlementAppLock(state,app) {
+  const at=thresholds[app];
+  return at&&settlementOf(state)&&!state.chapterTwo&&settlementStability(state)<at?at:null;
+}
+
+export function settlementRank(state) {
+  const item=settlementOf(state);
+  return item?.rebuttal?rebuttalGrade(item.rebuttal):'B';
+}
 export function collectRoadSpot(state,id) {
   if(!settlementActive(state)||!collectibleSpots.includes(id))return state;
   const previous=settlementOf(state).roadSpots??[];
@@ -28,7 +108,7 @@ export const settlementClockRate=12;
 export function startSettlement(state) {
   return settlementOf(state)?state:settlementPatch(state,{
     phase:'black',line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
-    mentorSeen:false,yuriSeen:false,roadSpots:[],
+    mentorSeen:false,yuriSeen:false,roadSpots:[],stabilityAwards:[],
   });
 }
 
@@ -64,5 +144,7 @@ export function settlementSaveShape(item) {
     [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&
     (item.roadSpots===undefined||Array.isArray(item.roadSpots)&&new Set(item.roadSpots).size===item.roadSpots.length&&
       item.roadSpots.every(id=>collectibleSpots.includes(id)))&&
+    (item.stabilityAwards===undefined||Array.isArray(item.stabilityAwards)&&new Set(item.stabilityAwards).size===item.stabilityAwards.length&&
+      item.stabilityAwards.every(id=>Object.hasOwn(rewards,id)))&&
     (!item.rebuttal&&!Object.hasOwn(rebuttalRounds,item.phase)||validRebuttal(item.rebuttal,item.phase));
 }

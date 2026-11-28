@@ -1,6 +1,6 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
-import { settlementLines } from './settlement-flow.mjs';
+import { settlementDialoguePage } from './settlement-flow.mjs';
 import { availableEvidence,canPresent,hasLoanClue,pressLine,pressureNote,rebuttalCards,rebuttalReaction,
   rebuttalRounds,rebuttalScript } from './settlement-rebuttal.mjs';
 
@@ -71,7 +71,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=speech(contract.special_clause.lines[0])+`<div class="rebut-clause-picks">${contract.special_clause.options.map((option,index)=>
       button(option.text,'settlement-clause',index?'no':'yes',!index)).join('')}</div>`;
   } else if(mode==='clause-response') {
-    body=speech(settlementLines(item)[item.line])+next('다음');
+    const {rows,last}=settlementDialoguePage(item);
+    body=rows.map(speech).join('')+next(last?'특약 문구 보기':'다음');
   } else {
     const finish=rebuttalRounds['rebut-pressure'].finisher;
     body=`<div class="rebut-result"><b class="rebut-result-title">${progress.finisher?'특약으로 막은 하루':'특약을 계약서에 남겼어요'}</b>
