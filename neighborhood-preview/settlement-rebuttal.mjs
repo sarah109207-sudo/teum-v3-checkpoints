@@ -19,8 +19,7 @@ const missingLoan='대출 계획을 확인하지 못했어요. 계약 전에 특
 
 export const hasLoanClue=progress=>includes(progress.evidence,loan);
 export const canPresent=(phase,progress)=>phase!=='rebut-pressure'||hasLoanClue(progress);
-export const availableEvidence=(phase,progress)=>['move_in_report','fixed_date',
-  ...(phase==='rebut-pressure'?progress.evidence:[])];
+export const availableEvidence=progress=>['move_in_report','fixed_date',...progress.evidence];
 export const rebuttalGrade=progress=>progress.mistakes===0&&hasLoanClue(progress)?'S':progress.mistakes<=1?'A':'B';
 export const zeroTrustLine=rules.trust.on_zero.match(/"([^"]+)"/)[1];
 export const trustCutIn=remaining=>remaining===0?zeroTrustLine:rules.trust.on_loss[rules.trust.start-remaining-1];
@@ -29,7 +28,7 @@ export function startRebuttal(progress) {
   return {
     trust:progress?.trust??rules.trust.start, mistakes:progress?.mistakes??0,
     evidence:progress?.evidence??[registry], selected:null, hand:[], mode:'testimony', verdict:null,
-    pressStep:0, cracked:false, partial:false, pairing:false, finisher:progress?.finisher??false,
+    pressStep:0, cracked:false, partial:false, finisher:progress?.finisher??false,
   };
 }
 
@@ -64,12 +63,11 @@ export function updateRebuttal(phase,progress,action,value) {
     const next=progress.pressStep+1;
     return next<round.press[selected].length?revealPress(round,progress,next):{...progress,mode:'testimony'};
   }
-  if(action==='open-deck'&&mode==='testimony'&&selected&&canPresent(phase,progress))return {...progress,mode:'deck',hand:[],pairing:false};
-  if(action==='close-deck'&&mode==='deck')return {...progress,mode:'testimony',hand:[],pairing:false};
-  if(action==='pair'&&mode==='deck'&&hand.length===1)return {...progress,pairing:true};
-  if(action==='card'&&mode==='deck'&&availableEvidence(phase,progress).includes(value)) {
-    if(hand.includes(value))return {...progress,hand:hand.filter(id=>id!==value),pairing:false};
-    if(!hand.length||hand.length===1&&progress.pairing)return {...progress,hand:[...hand,value],pairing:false};
+  if(action==='open-deck'&&mode==='testimony'&&selected&&canPresent(phase,progress))return {...progress,mode:'deck',hand:[]};
+  if(action==='close-deck'&&mode==='deck')return {...progress,mode:'testimony',selected:null,hand:[]};
+  if(action==='card'&&mode==='deck'&&availableEvidence(progress).includes(value)) {
+    if(hand.includes(value))return {...progress,hand:hand.filter(id=>id!==value)};
+    if(hand.length<2)return {...progress,hand:[...hand,value]};
   }
   if(action==='submit'&&mode==='deck'&&hand.length) {
     const verdict=selected!==round.answer.statement?'statement':
@@ -81,19 +79,19 @@ export function updateRebuttal(phase,progress,action,value) {
   }
   if(action==='retry'&&mode==='result'&&progress.trust>0&&progress.verdict!=='correct')
     return {...progress,mode:progress.verdict==='partial'?'deck':'testimony',verdict:null,
-      hand:progress.verdict==='partial'?hand:[],pairing:false};
+      hand:progress.verdict==='partial'?hand:[]};
   return progress;
 }
 
 export function validRebuttal(progress,phase) {
-  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,pairing,finisher}=progress??{};
+  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher}=progress??{};
   const round=rebuttalRounds[phase];
   return Number.isInteger(trust)&&trust>=0&&trust<=rules.trust.start&&Number.isInteger(mistakes)&&mistakes>=0&&
     Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>id===loan||id===registry)&&
     [null,'s1','s2','s3'].includes(selected)&&Array.isArray(hand)&&hand.length<=2&&
     new Set(hand).size===hand.length&&hand.every(id=>Object.hasOwn(rebuttalCards,id))&&
     ['testimony','press','deck','result'].includes(mode)&&[null,'correct','partial','statement','card'].includes(verdict)&&
-    Number.isInteger(pressStep)&&pressStep>=0&&pressStep<3&&[cracked,partial,pairing,finisher].every(value=>typeof value==='boolean')&&
+    Number.isInteger(pressStep)&&pressStep>=0&&pressStep<3&&[cracked,partial,finisher].every(value=>typeof value==='boolean')&&
     (!round||((selected===null?mode==='testimony':round.statements.some(row=>row.id===selected))&&
       (mode!=='press'||!!round.press[selected]?.[pressStep])&&(mode==='result'?verdict&&hand.length>0:verdict===null)));
 }

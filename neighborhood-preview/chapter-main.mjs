@@ -73,12 +73,12 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
-import { collectRoadSpot,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementRank,settlementStability,
-  settlementWalking,startSettlement } from './settlement-state.mjs';
-import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
-import { settlementOverlay } from './settlement-ui.mjs';
-import { settlementSpots } from './settlement-data.mjs';
-import { centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
+import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementRank,settlementStability,
+  settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
+import { createNeighborhoodCast,createSettlementMentor,settlementAfterimageVilla,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
+import { roadSpotCopy,settlementOverlay } from './settlement-ui.mjs';
+import { roadOfferMs,roadSpotsForLeg,roadToastMs,settlementSpots } from './settlement-data.mjs';
+import { alleyAfterimage,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
 import { iconLabels } from './icon-labels.mjs';
 
@@ -526,23 +526,38 @@ function setWalkPosition(x,z) {
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
 const approaches=Object.fromEntries(Object.values(byPlace).map(item=>[item.id,doorApproach(item)]));
 const storyYuriRest=nearestOpen({x:points.yuri.at[0]+4.3,z:points.yuri.at[2]+3.2});
-let storeFlyerPole,centerFlyerPole,roadOffer;
-const offeredRoadSpots=new Set();
-const roadFlyerButton=document.createElement('button');
-roadFlyerButton.type='button';
-roadFlyerButton.className='settlement-store-flyer';
-roadFlyerButton.hidden=true;
-root.append(roadFlyerButton);
-roadFlyerButton.addEventListener('click',()=>{
-  if(!roadOffer||panel||roadFlyerButton.hidden)return;
-  const {card}=settlementSpots[roadOffer.id];
-  const next=collectRoadSpot(game,roadOffer.id);
+let storeFlyerPole,centerFlyerPole,afterimageVilla,roadOffer,roadToastTimer;
+const roadFlyerButton=$('#road-offer'),roadToast=$('.settlement-road-flyer'),roadToastButton=roadToast.firstElementChild;
+function hideRoadOffer() {
   roadOffer=null;
   roadFlyerButton.hidden=true;
-  if(game===next)return;
+}
+function hideRoadToast() {
+  clearTimeout(roadToastTimer);
+  roadToast.hidden=true;
+}
+function showRoadToast(id) {
+  hideRoadToast();
+  roadToast.dataset.roadToast=id;
+  roadToastButton.innerHTML=roadSpotCopy(settlementSpots[id],esc)+'<span class="road-toast-close" aria-hidden="true">×</span>'+
+    '<small>도감 저장 · 미래 안정도 +2</small>';
+  roadToastButton.setAttribute('aria-label',settlementSpots[id].card.title+' · 알림 닫기');
+  roadToast.hidden=false;
+  roadToastTimer=setTimeout(hideRoadToast,roadToastMs);
+}
+function takeRoadSpot(id) {
+  const next=collectRoadSpot(game,id);
+  if(next===game)return;
+  if(roadOffer?.id===id)hideRoadOffer();
   game=next;
-  save();
-  feedback.announce(card.title+' · 도감 저장','story',{hint:card.text,hold:2500});
+  save({quietFeedback:true});
+  showRoadToast(id);
+}
+roadToastButton.addEventListener('click',hideRoadToast);
+roadFlyerButton.addEventListener('click',()=>{
+  if(!roadOffer||panel||roadFlyerButton.hidden)return;
+  if(performance.now()>=roadOffer.until){hideRoadOffer();return;}
+  takeRoadSpot(roadOffer.id);
 });
 const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>where(item,position.x,position.z)<1.1||
   where(approaches[item.id],position.x,position.z)<.91);
@@ -2655,6 +2670,10 @@ function chooseLongTrip(mode) {
 function arriveAtGuidedPlace(target) {
   const arrival=walkingOrigin(target);
   if(!arrival)return;
+  if(target.settlement) {
+    const ids=roadSpotsForLeg[settlementOf(game)?.phase];
+    if(ids){game=queueRoadSpots(game,ids);hideRoadOffer();}
+  }
   setPanel(null);guidanceConnection=null;cancelMount();stopSafeTrip();walkPath=[];
   setWalkPosition(arrival.point.x,arrival.point.z);
   routeCache=null;angleSnap=true;priorNear='';
@@ -3854,6 +3873,11 @@ sheet.addEventListener('click',event=>{
   else if (name==='long-trip'&&panel.kind==='guidance-long-trip')chooseLongTrip(value);
   else if (name==='guide-return-center')returnToTown();
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
+  else if(name==='road-catalog')setPanel({kind:'settlement-road-catalog',back:panel});
+  else if(name==='road-inbox-collect'&&unreadRoadSpots(game).some(spot=>spot.id===value)) {
+    takeRoadSpot(value);
+    setPanel(panel);
+  }
   else if (name==='reveal'&&panel.kind==='key') {
     const finish=panel.finish;
     setPanel({kind:'card',id:value,found:true,stamped:true,finish});
@@ -4049,6 +4073,7 @@ function resetSave() {
     return;
   }
   setPanel(null);
+  hideRoadOffer();hideRoadToast();
   game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;
@@ -4306,7 +4331,7 @@ function setSettlementStart() {
   game=housingPatch({...game,story:{...game.story,openingSeen:true,charged:true}},{intro:'done'});
   place=housing==='dorm'?housingPlace(game.personal):'';
   view=place?'inside':'overhead';
-  angleSnap=true;mentorLeavingAt=0;roadOffer=null;offeredRoadSpots.clear();
+  angleSnap=true;mentorLeavingAt=0;hideRoadOffer();hideRoadToast();
   const start=settlementStarts[housing];
   if(housing==='commute')loadHousingCut();
   if(place)position.set(start.x,0,start.z);
@@ -4351,6 +4376,7 @@ function manageSettlementScene(phase) {
   if(phase==='office-journey') {
     roomOpen=false;roomThird=false;place='';view='overhead';angleSnap=true;
   }
+  if(phase==='office')hideRoadToast();
   const destination=settlementInContract()?'home':
     phase==='office'||phase==='receipt'||phase==='ending'||settlementOf(game).late&&phase.startsWith('rebut2')?'office':'';
   if(destination&&place!==destination) {
@@ -4380,7 +4406,6 @@ function drawSettlementWalk(delta,elapsed) {
   const lines=sheet.querySelectorAll('[data-travel-line]');
   lines[0].hidden=progress>=centerJourney.secondLineAt;
   lines[1].hidden=progress<centerJourney.secondLineAt||second;
-  sheet.querySelector('.settlement-road-flyer').hidden=!second;
   return true;
 }
 
@@ -4400,27 +4425,25 @@ function frameMentorEncounter() {
   return true;
 }
 
-function updateSettlementRoadSpots(phase,delta) {
-  const id=phase==='walk-yuri'?'spot_store_flyer':phase==='walk-office'?'spot_center_flyer':null;
-  if(roadOffer?.id!==id)roadOffer=null;
-  if(!id||panel||document.hidden||view==='inside') {
-    roadFlyerButton.hidden=true;
-    return;
-  }
-  const spot=settlementSpots[id],alreadyCollected=settlementOf(game)?.roadSpots?.includes(id);
-  const close=where(spot.anchor,position.x,position.z)<roadSpotRadius;
-  const encounterEnded=id!=='spot_store_flyer'||settlementOf(game)?.mentorSeen;
-  if(close&&encounterEnded&&!alreadyCollected&&!offeredRoadSpots.has(id)) {
-    roadOffer={id,remaining:4.5};
-    offeredRoadSpots.add(id);
-    roadFlyerButton.textContent=spot.button;
-    roadFlyerButton.dataset.roadOffer=id;
-  }
-  if(roadOffer) {
-    roadOffer.remaining-=delta;
-    if(roadOffer.remaining<=0)roadOffer=null;
-  }
-  roadFlyerButton.hidden=!roadOffer;
+function updateSettlementRoadSpots(phase,now) {
+  const ids=roadSpotsForLeg[phase];
+  if(roadOffer&&(phase!==roadOffer.phase||now>=roadOffer.until||panel))hideRoadOffer();
+  if(!ids||roadOffer||panel||document.hidden||view==='inside')return;
+  const {roadSpots=[],roadInbox=[],mentorSeen}=settlementOf(game);
+  const id=ids.find(id=>{
+    if(roadSpots.includes(id)||roadInbox.includes(id)||id==='spot_store_flyer'&&!mentorSeen)return false;
+    const anchor=settlementSpots[id].anchor??alleyAfterimage;
+    return where(anchor,position.x,position.z)<=roadSpotRadius;
+  });
+  if(!id)return;
+  game=queueRoadSpots(game,[id]);
+  save({quietFeedback:true});
+  roadOffer={id,phase,until:now+roadOfferMs};
+  roadFlyerButton.lastElementChild.textContent=settlementSpots[id].button;
+  roadFlyerButton.dataset.roadOffer=id;
+  roadFlyerButton.style.setProperty('--offer-duration',roadOfferMs+'ms');
+  roadFlyerButton.hidden=false;
+  try {navigator.vibrate?.(28);}catch { /* Haptics are optional. */ }
 }
 
 function updateSettlementWorld(delta,elapsed,now) {
@@ -4447,6 +4470,9 @@ function updateSettlementWorld(delta,elapsed,now) {
   centerFlyerPole??=active?settlementFlyerPole(street,centerAnchor.x,centerAnchor.z+.68):null;
   if(storeFlyerPole)storeFlyerPole.visible=!!settlementOf(game);
   if(centerFlyerPole)centerFlyerPole.visible=!!settlementOf(game);
+  const showingVilla=!panel&&!roadToast.hidden&&roadToast.dataset.roadToast==='spot_alley_afterimage'&&phase==='walk-yuri';
+  if(showingVilla&&!afterimageVilla)afterimageVilla=settlementAfterimageVilla(street,alleyAfterimage.x,alleyAfterimage.z+2);
+  if(afterimageVilla)afterimageVilla.visible=showingVilla;
   const leaving=mentorLeavingAt&&now-mentorLeavingAt<1350;
   if(phase==='walk-mentor'||phase==='mentor'||leaving) {
     mentor??=createSettlementMentor(street);
@@ -4463,7 +4489,7 @@ function updateSettlementWorld(delta,elapsed,now) {
     settlementPin.hidden=true;
     return;
   }
-  updateSettlementRoadSpots(phase,delta);
+  updateSettlementRoadSpots(phase,now);
   const goal=settlementGoal();
   if(!goal||phase==='walk-mentor'||view==='inside'||panel){settlementPin.hidden=true;return;}
   const projected=settlementPoint.set(goal.x,groundHeight(goal.x,goal.z)+goal.y,goal.z).project(camera);
@@ -4480,6 +4506,7 @@ const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,
+  roadCollected:showRoadToast,
   hideCutIn(){
     const card=sheet.querySelector('.rebut-cutin');
     if(!card)return;

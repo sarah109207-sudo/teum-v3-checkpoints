@@ -6,6 +6,12 @@ export const opening=Object.fromEntries(source.s0_opening.shots.map(shot=>[shot.
 export const contract=Object.fromEntries(source.s3_contract.steps.map(step=>[step.id,step]));
 export const ending=source.s5_ending.shots;
 export const settlementSpots=Object.fromEntries(roadSpots.spots.map(spot=>[spot.id,spot]));
+export const roadSpotsForLeg={
+  'walk-yuri':['spot_store_flyer','spot_alley_afterimage'],
+  'walk-office':['spot_center_flyer'],
+};
+export const roadOfferMs=4500;
+export const roadToastMs=2500;
 export const address=opening.message.lines[1].split('📍')[1];
 export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));

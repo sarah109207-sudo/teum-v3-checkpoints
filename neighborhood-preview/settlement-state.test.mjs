@@ -3,10 +3,10 @@ import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
-import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,settlementScript } from './settlement-data.mjs';
+import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
 import { createSettlementFlow,settlementDialoguePage,settlementEndingPage,settlementEndingText,settlementLines } from './settlement-flow.mjs';
-import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,
-  settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement } from './settlement-state.mjs';
+import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,
+  settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
 import { futureStory } from './story-state.mjs';
 import { centerJourney } from './settlement-route.mjs';
@@ -58,7 +58,9 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
   assert.equal(settlementLines(item()).find(line=>line.text.includes('아직 3학년')).who,'나');
   while(item().phase==='mentor'||item().phase==='taeo')flow.action('next');
   assert.equal(item().phase,'walk-yuri');
+  assert.deepEqual(unreadRoadSpots(state),[]);
   flow.arrive();
+  assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),roadSpotsForLeg['walk-yuri']);
   while(item().phase==='yuri')flow.action('next');
   assert.equal(item().phase,'walk-contract');
 });
@@ -66,7 +68,7 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
 test('center travel collects the same flyer once on either route, including after reload',()=>{
   const start=settlementPatch(fresh(),{phase:'office-travel-choice',choice:'go',late:false});
   let state=start;
-  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},scene(){},show(){},walk(){}});
+  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},near:()=>true,scene(){},show(){},walk(){}});
   flow.action('office-travel','short');
   assert.equal(settlementOf(state).phase,'office-journey');
   flow.tick((centerJourney.flyerStart-1)/1000);
@@ -83,9 +85,25 @@ test('center travel collects the same flyer once on either route, including afte
   flow.action('office-travel','walk');
   assert.equal(settlementOf(state).phase,'walk-office');
   assert.equal(settlementStability(state),8);
+  flow.arrive();
+  assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),roadSpotsForLeg['walk-office']);
   state=collectRoadSpot(collectRoadSpot(state,'spot_center_flyer'),'spot_store_flyer');
   assert.equal(futureStory(state).stability,12);
   assert.equal(collectRoadSpot(state,'spot_center_flyer'),state);
+});
+
+test('skipped road spots are recoverable from the phone after a save or an ending, once each',()=>{
+  const ids=Object.values(roadSpotsForLeg).flat();
+  let state=queueRoadSpots(fresh(),ids);
+  assert.equal(queueRoadSpots(state,ids),state);
+  assert.equal(settlementStability(state),8);
+  state=readSave(writeSave(settlementPatch(state,{phase:'done'})));
+  assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),ids);
+  for(const id of ids)state=collectRoadSpot(state,id);
+  assert.deepEqual(settlementOf(state).roadSpots,ids);
+  assert.deepEqual(unreadRoadSpots(state),[]);
+  assert.equal(settlementStability(state),14);
+  assert.equal(collectRoadSpot(state,ids[0]),state);
 });
 
 test('the scripted gains persist once and the four ending scores average to the unlocked meter',()=>{
@@ -184,9 +202,9 @@ test('rebuttal clues, two legal conditions, and the registry pressure round conn
   deck('s3');act('card','fixed_date');act('submit');
   assert.equal(get().rebuttal.verdict,'partial');
   assert.equal(get().rebuttal.trust,3);
-  act('next');act('pair');act('card','move_in_report');act('submit');act('next');
+  act('next');act('card','move_in_report');act('submit');act('next');
   assert.equal(get().phase,'rebut-pressure');
-  deck('s2');act('card','registry_mortgage_line');act('pair');act('card','clue_landlord_loan');act('submit');
+  deck('s2');act('card','registry_mortgage_line');act('card','clue_landlord_loan');act('submit');
   reload();
   assert.equal(get().rebuttal.verdict,'correct');
   act('next');
@@ -200,7 +218,7 @@ test('rebuttal clues, two legal conditions, and the registry pressure round conn
 test('the missing-loan route reaches the optional clause without the pressure combo',()=>{
   const {get,act,deck}=rebuttalFixture();
   deck('s3');act('card','move_in_report');act('submit');act('next');
-  deck('s3');act('card','move_in_report');act('pair');act('card','fixed_date');act('submit');act('next');
+  deck('s3');act('card','move_in_report');act('card','fixed_date');act('submit');act('next');
   deck('s2');
   assert.equal(get().rebuttal.mode,'testimony');
   act('next');

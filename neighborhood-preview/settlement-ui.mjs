@@ -1,8 +1,8 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
-  partialEnding,registryRows,settlementScript,settlementSpots } from './settlement-data.mjs';
+  partialEnding,registryRows,settlementScript } from './settlement-data.mjs';
 import { collectedRoadSpots,countdownText,settlementAppLock,settlementFutureMeters,settlementOf,settlementRank,
-  settlementStability } from './settlement-state.mjs';
+  settlementStability,unreadRoadSpots } from './settlement-state.mjs';
 import { settlementDialoguePage,settlementEndingPage,settlementEndingText } from './settlement-flow.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { centerJourney } from './settlement-route.mjs';
@@ -11,12 +11,29 @@ import { story } from './story-state.mjs';
 const actors={'유리':'yuri','나':'me','꿀팁 형':'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
 const stages={yuri:'해든빌 앞 골목',mentor:'모퉁이 마트 앞',taeo:'모퉁이 마트 앞',office:'민원 창구'};
-export function settlementFlyerCatalog(state,esc) {
+export function roadSpotCopy(spot,esc) {
+  const {card}=spot;
+  return `<b>${esc(card.title)}</b>
+    ${spot.type==='afterimage'?'<small class="road-fiction">게임 속 가상 빌라</small>':''}
+    <span class="road-card-copy">${esc(card.text)}</span>
+    ${card.after?`<small>${esc(card.after)}</small>`:''}
+    ${card.lesson&&!card.needs_source?`<small>${esc(card.lesson)}</small>`:''}`;
+}
+
+export function settlementFlyerCatalog(state,esc,showHeading=true) {
   const spots=collectedRoadSpots(state);
   if(!spots.length)return '';
-  return `<section class="settlement-flyer-catalog"><h3>길에서 주운 전단</h3>
-    <p>전단 보상 · 미래 안정도 +${spots.length*2}</p>${spots.map(({id,card})=>
-      `<details data-road-record="${id}"><summary>${esc(card.title)}</summary><p>${esc(card.text)}</p></details>`).join('')}</section>`;
+  return `<section class="settlement-flyer-catalog">${showHeading?'<h3>수상한 전단지 도감</h3>':''}
+    <p>미래 데이터 수집 · 미래 안정도 +${spots.length*2}</p>${spots.map(spot=>
+      `<details data-road-record="${spot.id}"><summary>${esc(spot.card.title)}</summary><div class="road-catalog-entry">${roadSpotCopy(spot,esc)}</div></details>`).join('')}</section>`;
+}
+
+export function settlementRoadInbox(state,button) {
+  const notices=unreadRoadSpots(state);
+  return `<section class="settlement-flyer-catalog road-inbox"><h3>알림함</h3>
+    ${notices.length?notices.map(({id,card})=>button(card.title,'road-inbox-collect',id)).join(''):
+      '<p>놓친 길 위 알림이 여기에 와요.</p>'}
+    ${button('수상한 전단지 도감','road-catalog')}</section>`;
 }
 
 export function settlementFutureCard(state,showRank=false) {
@@ -61,8 +78,11 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       return `<article><b>${esc(freeTitles[id])}</b>${done?'<small>기록 완료</small>':item.free&&!active?'<small>다른 퀘스트 진행 중</small>':
         action(active?'이어서 보기':'수락',active?'resume-free':'accept-free',id,active)}</article>`;
     }).join('')}</div>${footer(close(),!state.chapterTwo?action('2장 · 종강 시작','start-two'):'')}`;
-  if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${article(diary.date,diary.lines.map(p).join('')+label(address))}
-    ${label(opening.countdown.text)}${time}${footer(...futureLinks)}${settlementFlyerCatalog(state,esc)}${footer(button('설정','player-settings'),close())}`;
+  if(panel.kind==='settlement-road-catalog')return `${title('3년 뒤 내 폰','수상한 전단지 도감')}
+    ${settlementFlyerCatalog(state,esc,false)||p('아직 수집한 알림이 없어요.')}${footer(close())}`;
+  if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${settlementRoadInbox(state,button)}
+    ${article(diary.date,diary.lines.map(p).join('')+label(address))}${label(opening.countdown.text)}${time}
+    ${footer(...futureLinks)}${footer(button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
@@ -82,9 +102,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'office-travel-choice':return `${title('해든빌 앞 골목','행정복지센터에 갈까?')}
       ${footer(action('같이 빠르게 이동(기본)','office-travel','short'),action('직접 걸어갈래(약 1분)','office-travel','walk',false))}`;
     case 'office-journey':{
-      const {card}=settlementSpots.spot_center_flyer;
       return `<h2 class="settlement-travel-title" id="panel-title">행정복지센터 가는 길</h2>
-        <aside hidden class="settlement-road-flyer" role="status"><b>${esc(card.title)}</b>${p(card.text)}<small>도감 저장 · 미래 안정도 +2</small></aside>
         <div class="settlement-travel-lines">${centerJourney.dialogue.map(([who,line],index)=>
           `<article data-travel-line="${index}" ${index?'hidden':''}><b>${esc(who)}</b>${p(line)}</article>`).join('')}</div>`;
     }

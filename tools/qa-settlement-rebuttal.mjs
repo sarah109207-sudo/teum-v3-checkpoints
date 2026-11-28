@@ -13,7 +13,8 @@ const app=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/rebuttal/',import.meta.url);
-const polish=new URL('../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
+const deckReview=process.env.TEUM_REBUTTAL_DECK_REVIEW==='1';
+const polish=new URL(deckReview?'../reviews/settlement-v2/road-spots/':'../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
 const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
@@ -37,7 +38,8 @@ async function open(reducedMotion='no-preference') {
   const phase=expected=>page.locator(`#preview[data-settlement-phase="${expected}"]`).waitFor();
   const snap=name=>process.env.TEUM_REBUTTAL_ONLY_NEW==='1'?undefined:
     page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
-  const review=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',polish)),scale:'css'});
+  const review=name=>deckReview&&name!=='06-deck-direct-select'?undefined:
+    page.screenshot({path:fileURLToPath(new URL(name+'.png',polish)),scale:'css'});
   const portrait=async(speaker,selector='.rebut-base')=>{
     const art=page.locator(`${selector} [data-speaker="${speaker}"][data-resolved-slot="default"]`);
     await art.waitFor();
@@ -107,7 +109,6 @@ async function solve() {
     await page.getByText('두 조건을 함께 확인해요',{exact:true}).waitFor();
     assert.equal((await saved()).depth.settlement.rebuttal.trust,3);
     await act('next');
-    await act('pair');
     await chooseCard('move_in_report');
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
     await snap('06-priority-combo');
@@ -140,9 +141,21 @@ async function solve() {
     assert.match(await deck.locator('[data-value=clue_landlord_loan]').textContent(),/집주인 대출 계획/);
     assert.match(await deck.locator('[data-value=registry_mortgage_line]').textContent(),/등기부 근저당 줄/);
     await review('04-broker-evidence-deck');
+    await chooseCard('registry_mortgage_line');await chooseCard('clue_landlord_loan');
+    assert.equal(await page.locator('.rebut-slot.filled').count(),2);
+    await page.getByRole('button',{name:'등기부 근저당 줄 내려놓기'}).tap();
+    assert.equal(await page.locator('.rebut-slot.filled').count(),1);
     await chooseCard('registry_mortgage_line');
-    await act('pair');
-    await chooseCard('clue_landlord_loan');
+    await review('06-deck-direct-select');
+    const back=page.getByRole('button',{name:'← 문장 다시 고르기'});
+    assert((await back.boundingBox()).height>=44);
+    await back.tap();
+    assert.equal(await page.locator('button.rebut-statement').count(),3);
+    assert.equal(await page.locator('button.rebut-statement[aria-expanded="true"]').count(),0);
+    assert.equal(await page.locator('.rebut-slot.filled').count(),0);
+    assert.equal((await saved()).depth.settlement.rebuttal.trust,3);
+    await statement('s2');await act('open-deck');
+    await chooseCard('registry_mortgage_line');await chooseCard('clue_landlord_loan');
     await act('submit');
     await reveal();
     await act('next');
@@ -225,7 +238,7 @@ async function proceedWithoutLoanClue() {
     assert.deepEqual(await reaction.evaluate(node=>[getComputedStyle(node).transform,node.getAnimations().length]),['none',0]);
     await act('next');
     await phase('rebut-agent');
-    await statement('s3');await act('open-deck');await chooseCard('move_in_report');await act('pair');
+    await statement('s3');await act('open-deck');await chooseCard('move_in_report');
     await chooseCard('fixed_date');await act('submit');await act('next');
     await phase('rebut-pressure');
     assert.deepEqual((await saved()).depth.settlement.rebuttal.evidence,['registry_mortgage_line']);

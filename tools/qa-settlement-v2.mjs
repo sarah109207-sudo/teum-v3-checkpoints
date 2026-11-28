@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
-import { firstMessage,leaseReportCardId,legalURL,settlementScript } from '../neighborhood-preview/settlement-data.mjs';
+import { firstMessage,leaseReportCardId,legalURL,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
@@ -21,13 +21,16 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
 const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
+const roadOut=new URL('road-spots/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
+const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
-const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled?['rent']:Object.keys(homeOptions);
+const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled||roadReviewEnabled?['rent']:Object.keys(homeOptions);
 const saveKey='teum.chapter1.test.v1';
 await mkdir(out,{recursive:true});
 await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
+if(roadReviewEnabled)await mkdir(roadOut,{recursive:true});
 
 async function reviewRevisedFrames() {
   const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-27',profile:{housing:'월세'}})));
@@ -152,6 +155,7 @@ async function play(route) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
   const meterReview=meterReviewEnabled&&capture;
+  const roadReview=roadReviewEnabled&&capture;
   const timing={};
   page.setDefaultTimeout(22000);
   let fail;
@@ -166,10 +170,11 @@ async function play(route) {
     if(raw){localStorage.setItem(key,raw);sessionStorage.removeItem(key+'-late');}
   },saveKey);
   const snap=async(name,force=false)=>{
-    if(!meterReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
+    if(!meterReview&&!roadReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
       await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   const meterSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',meterOut)),scale:'css'});
+  const roadSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
@@ -177,6 +182,8 @@ async function play(route) {
   const now=()=>page.evaluate(()=>performance.now());
   const collected=id=>page.waitForFunction(({key,id})=>
     JSON.parse(localStorage.getItem(key))?.depth.settlement.roadSpots.includes(id),{key:saveKey,id},{timeout:3500});
+  const roadOffer=id=>page.locator(`[data-road-offer="${id}"]`);
+  const roadToast=id=>page.locator(`[data-road-toast="${id}"]`);
   const press=(id,value)=>page.locator(`#overlays [data-action="settlement-${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
   const arrive=page.locator('#actions [data-chapter="settlement-arrive"]');
   let mark='identity';
@@ -202,16 +209,29 @@ async function play(route) {
     } else if(!await arrive.isVisible()) {
       await page.locator('#follow-route').tap();
       if(phase==='walk-office') {
-        const notice=page.locator('[data-road-offer="spot_center_flyer"]');
+        const notice=roadOffer('spot_center_flyer');
         await notice.waitFor({timeout:75000});await notice.tap();
         await collected('spot_center_flyer');
+        if(roadReview) {
+          const toast=roadToast('spot_center_flyer');
+          await toast.waitFor();
+          assert.equal(await toast.getByText(settlementSpots.spot_center_flyer.card.lesson,{exact:true}).count(),0);
+          await roadSnap('03-center-flyer');
+        }
+      }
+      if(phase==='walk-yuri'&&roadReview) {
+        const notice=roadOffer('spot_alley_afterimage'),toast=roadToast('spot_alley_afterimage');
+        await notice.waitFor();await notice.tap();
+        await collected('spot_alley_afterimage');
+        await toast.getByText('게임 속 가상 빌라').waitFor();
+        await roadSnap('02-alley-afterimage');
       }
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
     walks.push([phase,Number((((await now())-time)/1000).toFixed(2))]);
     if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
     if(phase==='walk-mentor') {
-      if(capture&&!meterReview) {
+      if(capture&&!meterReview&&!roadReview) {
         await page.locator('#overlays .dialogue-portrait[data-source="character-sheet"]').waitFor();
         await page.screenshot({path:fileURLToPath(new URL('01-mentor-encounter.png',routeOut)),scale:'css'});
       }
@@ -252,10 +272,26 @@ async function play(route) {
       await page.locator('#overlays [data-action=close]').tap();
     }
     await walk('walk-mentor','mentor');
-    const storeFlyer=page.locator('[data-road-offer="spot_store_flyer"]');
+    const storeFlyer=roadOffer('spot_store_flyer');
     assert(!await storeFlyer.isVisible());
     await dialogue('walk-yuri');await storeFlyer.waitFor();
-    if(capture){await storeFlyer.tap();await collected('spot_store_flyer');}
+    if(roadReview) {
+      assert.equal(await storeFlyer.locator('circle').last().evaluate(el=>getComputedStyle(el).animationDuration),'4.5s');
+      await roadSnap('01-store-offer');
+      await storeFlyer.waitFor({state:'hidden',timeout:5400});
+      assert((await state()).depth.settlement.roadInbox.includes('spot_store_flyer'));
+      assert.equal(settlementStability(await state()),8);
+      await page.locator('#phone').tap();
+      const inbox=page.locator('.road-inbox');
+      await inbox.getByRole('button',{name:'수상한 전단지 #1'}).waitFor();
+      await roadSnap('05-inbox-recovery');
+      await inbox.getByRole('button',{name:'수상한 전단지 #1'}).tap();
+      await collected('spot_store_flyer');
+      const toast=roadToast('spot_store_flyer');
+      await toast.waitFor();
+      await toast.getByRole('button').tap();assert(!await toast.isVisible());
+      await page.locator('#overlays [data-action=close]').tap();
+    } else if(capture){await storeFlyer.tap();await collected('spot_store_flyer');}
     await walk('walk-yuri','yuri');
     if(meterReview) {
       await page.getByText(settlementScript.s1_yuri.lines[1].text,{exact:true}).waitFor();
@@ -282,7 +318,7 @@ async function play(route) {
       const present=async (statement,first,second)=>{
         await press('rebuttal-statement',statement);await press('rebuttal-open-deck');
         await press('rebuttal-card',first);
-        if(second){await press('rebuttal-pair');await press('rebuttal-card',second);}
+        if(second)await press('rebuttal-card',second);
         await press('rebuttal-submit');
       };
       const verifyRule=async id=>{
@@ -321,7 +357,7 @@ async function play(route) {
       await press('rebuttal-next');
       await stage('clause');await press('clause',capture?'yes':'no');
       await dialogue('office-travel-choice');
-      if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
+      if(roadReview||process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
         await press('office-travel','walk');await walk('walk-office','office');
       } else {
         await press('office-travel','short');
@@ -357,6 +393,9 @@ async function play(route) {
       await page.getByRole('button',{name:'렌즈 들기'}).first().waitFor();
       await page.getByRole('button',{name:'‹ 돌아가기'}).tap();
       await stage('receipt');
+    }
+    if(roadReview) {
+      assert.equal(settlementStability(await state()),59);
     }
     await snap('07-defence');
     await press('next');await stage('ending');
@@ -397,6 +436,16 @@ async function play(route) {
     assert.equal(finished.depth.settlement.late,late);
     assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
     assert.equal(finished.depth.settlement.roadSpots.filter(id=>id==='spot_center_flyer').length,1);
+    if(roadReview) {
+      assert.deepEqual(finished.depth.settlement.roadSpots,['spot_store_flyer','spot_alley_afterimage','spot_center_flyer']);
+      assert.deepEqual(finished.depth.settlement.roadInbox,[]);
+      await page.locator('#phone').tap();
+      await page.getByRole('button',{name:'수상한 전단지 도감'}).tap();
+      assert.equal(await page.locator('[data-road-record]').count(),3);
+      await roadSnap('04-catalog');
+      await page.locator('#overlays [data-action=close]').tap();
+      await page.locator('#overlays [data-action=close]').tap();
+    }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
     const duration=((await now())-started)/1000;
     await page.locator('#quest-log').tap();
@@ -423,7 +472,7 @@ async function play(route) {
     return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});
-    await page.screenshot({path:fileURLToPath(new URL('diagnostic-'+route+'.png',meterReview?meterOut:routeOut)),scale:'css'}).catch(()=>{});
+    await page.screenshot({path:fileURLToPath(new URL('diagnostic-'+route+'.png',roadReview?roadOut:meterReview?meterOut:routeOut)),scale:'css'}).catch(()=>{});
     throw error;
   } finally {await page.close();}
 }

@@ -13,8 +13,8 @@ export const settlementActive=state=>!!settlementOf(state)&&settlementOf(state).
 export const settlementWalking=state=>walks.includes(settlementOf(state)?.phase);
 export const settlementFree=state=>settlementOf(state)?.phase==='done';
 export const settlementPatch=(state,patch)=>({...state,depth:{...state.depth,settlement:{...settlementOf(state),...patch}}});
-const collectibleSpots=['spot_store_flyer','spot_center_flyer'];
 export const collectedRoadSpots=state=>(settlementOf(state)?.roadSpots??[]).map(id=>settlementSpots[id]);
+export const unreadRoadSpots=state=>(settlementOf(state)?.roadInbox??[]).map(id=>settlementSpots[id]);
 const authoredMeter=rebuttalScript.future_meter;
 export const settlementMeterName=authoredMeter.name;
 export const settlementMeterKeys=['money','home','school','people'];
@@ -28,7 +28,7 @@ const weights={
 };
 const rewards=Object.fromEntries(Object.entries(rewardEvents).map(([id,event])=>
   [id,{...authoredMeter.gains.find(gain=>gain.on===event),weights:weights[id]}]));
-const roadReward={add:2,line:'길에서 주운 전단을 도감에 담았어요.',weights:[1,1,1,1]};
+const roadReward={add:2,weights:[1,1,1,1]};
 const thresholds={gallery:authoredMeter.unlocks.find(item=>item.unlock==='미래 사진첩').at,
   lens:authoredMeter.unlocks.find(item=>item.unlock==='미래 렌즈').at};
 const unlockMessages={gallery:'사진첩이 열렸어요',lens:'미래 렌즈가 열렸어요'};
@@ -84,7 +84,7 @@ export function settlementStabilityFeedback(previous,state) {
   const change=earnedStability(state).filter(id=>!before.has(id)).at(-1);
   const from=settlementStability(previous),to=settlementStability(state);
   const unlocks=Object.entries(thresholds).filter(([,at])=>from<at&&to>=at);
-  return {line:change?(rewards[change]??roadReward).line:'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
+  return {line:rewards[change]?.line??'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
 }
 
 export function settlementAppLock(state,app) {
@@ -97,9 +97,19 @@ export function settlementRank(state) {
   return item?.rebuttal?rebuttalGrade(item.rebuttal):'B';
 }
 export function collectRoadSpot(state,id) {
-  if(!settlementActive(state)||!collectibleSpots.includes(id))return state;
-  const previous=settlementOf(state).roadSpots??[];
-  return previous.includes(id)?state:settlementPatch(state,{roadSpots:[...previous,id]});
+  const item=settlementOf(state);
+  if(!item||!Object.hasOwn(settlementSpots,id))return state;
+  const {roadSpots=[],roadInbox=[]}=item;
+  if(roadSpots.includes(id)||!settlementActive(state)&&!roadInbox.includes(id))return state;
+  return settlementPatch(state,{roadSpots:[...roadSpots,id],roadInbox:roadInbox.filter(entry=>entry!==id)});
+}
+
+export function queueRoadSpots(state,ids) {
+  const item=settlementOf(state);
+  if(!settlementActive(state)||!item)return state;
+  const {roadSpots=[],roadInbox=[]}=item;
+  const next=[...new Set([...roadInbox,...ids.filter(id=>Object.hasOwn(settlementSpots,id)&&!roadSpots.includes(id))])];
+  return next.length===roadInbox.length?state:settlementPatch(state,{roadInbox:next});
 }
 
 const [hours,minutes,seconds]=opening.countdown.value.split(':').map(Number);
@@ -108,7 +118,7 @@ export const settlementClockRate=12;
 export function startSettlement(state) {
   return settlementOf(state)?state:settlementPatch(state,{
     phase:'black',line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
-    mentorSeen:false,yuriSeen:false,roadSpots:[],stabilityAwards:[],
+    mentorSeen:false,yuriSeen:false,roadSpots:[],roadInbox:[],stabilityAwards:[],
   });
 }
 
@@ -142,8 +152,9 @@ export function settlementSaveShape(item) {
     Number.isInteger(item.shot)&&item.shot>=0&&item.shot<ending.length&&Number.isFinite(item.remaining)&&
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&
     [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&
-    (item.roadSpots===undefined||Array.isArray(item.roadSpots)&&new Set(item.roadSpots).size===item.roadSpots.length&&
-      item.roadSpots.every(id=>collectibleSpots.includes(id)))&&
+    [item.roadSpots,item.roadInbox].every(ids=>ids===undefined||Array.isArray(ids)&&
+      new Set(ids).size===ids.length&&ids.every(id=>Object.hasOwn(settlementSpots,id)))&&
+    !(item.roadInbox??[]).some(id=>item.roadSpots?.includes(id))&&
     (item.stabilityAwards===undefined||Array.isArray(item.stabilityAwards)&&new Set(item.stabilityAwards).size===item.stabilityAwards.length&&
       item.stabilityAwards.every(id=>Object.hasOwn(rewards,id)))&&
     (!item.rebuttal&&!Object.hasOwn(rebuttalRounds,item.phase)||validRebuttal(item.rebuttal,item.phase));

@@ -73,6 +73,22 @@ export function settlementFlyerPole(parent,x,z) {
   return pole;
 }
 
+export function settlementAfterimageVilla(parent,x,z) {
+  const villa=group(parent,x,0,z);
+  villa.name='fictional-afterimage-villa';
+  const plaster=clay('#9fb7ad'),stone=clay('#e6d7b6'),window=clay('#385f61'),paper=clay('#fff2d1');
+  block(villa,plaster,[1.65,2.05,1.45],[0,1.025,0],.11);
+  block(villa,stone,[1.78,.16,1.57],[0,2.11,0],.065);
+  for(const left of [-.42,.42]) {
+    block(villa,stone,[.43,.36,.065],[left,1.6,.73],.045);
+    block(villa,window,[.33,.27,.035],[left,1.6,.77],.027);
+  }
+  block(villa,window,[.45,.76,.07],[.34,.44,.74],.055);
+  block(villa,paper,[1.42,.27,.035],[0,1.16,.76],.025);
+  villa.visible=false;
+  return villa;
+}
+
 export function settlementContractRoom() {
   const room=chapterInterior('settlement-contract');
   const wood=clay('#987963'),cream=clay('#e8dbc0'),glass=clay('#9cbeae'),paper=clay('#f7eed8');

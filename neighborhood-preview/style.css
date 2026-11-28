@@ -1076,14 +1076,31 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #overlays .settlement-travel { position:relative; width:100%; height:100%; max-height:none; border:0; border-radius:0; padding:0; box-shadow:none; background:linear-gradient(#18342b66,transparent 22% 68%,#18342ba6); }
 .settlement-travel-title { position:absolute; top:max(16px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); margin:0; background:#233d35; color:#fff6e5; padding:8px 13px; border-radius:12px; font-size:.95rem; white-space:nowrap; }
 .settlement-travel-lines { position:absolute; inset:auto 14px max(30px,env(safe-area-inset-bottom)); }
-.settlement-travel-lines article,.settlement-road-flyer { padding:11px 14px; border:1px solid #c6c9af; border-radius:13px; background:#fcf8eb; color:#243d35; box-shadow:0 4px 15px #13292033; word-break:keep-all; }
-.settlement-travel-lines p,.settlement-road-flyer p { margin:4px 0 0; line-height:1.4; }
-.settlement-road-flyer { position:absolute; top:calc(max(16px,env(safe-area-inset-top)) + 48px); inset-inline:14px; font-size:.875rem; background:#fff1d8; }
-.settlement-road-flyer small { display:block; margin-top:4px; color:#495850; }
-.settlement-store-flyer { position:absolute; z-index:7; left:50%; top:118px; translate:-50%; min-height:44px; padding:6px 12px; border:1px solid #b3996e; border-radius:10px; background:#ffefcf; color:#243d35; font-size:.875rem; white-space:nowrap; }
+.settlement-travel-lines article { padding:11px 14px; border:1px solid #c6c9af; border-radius:13px; background:#fcf8eb; color:#243d35; box-shadow:0 4px 15px #13292033; word-break:keep-all; }
+.settlement-travel-lines p { margin:4px 0 0; line-height:1.4; }
+.settlement-road-flyer { position:absolute; z-index:13; inset:calc(144px + env(safe-area-inset-top)) 16px auto; margin-inline:auto; max-width:368px; }
+#preview:has(#overlays[data-kind="settlement-travel"]) .settlement-road-flyer { top:calc(max(16px,env(safe-area-inset-top)) + 48px); }
+.settlement-road-flyer button { position:relative; display:grid; justify-items:start; width:100%; min-height:44px; gap:4px;
+  padding:11px 32px 12px 13px; border:1px solid #c2a977; border-radius:13px; background:#fff1d8; color:#243d35;
+  box-shadow:0 4px 15px #13292033; text-align:left; word-break:keep-all; font-size:.875rem; line-height:1.38; }
+.settlement-road-flyer small,.road-catalog-entry small { color:#40594d; display:block; }
+.road-card-copy { display:block; }
+.road-toast-close { position:absolute; top:8px; right:11px; font-size:1.1rem; }
+.settlement-store-flyer { position:absolute; z-index:7; left:50%; bottom:calc(129px + env(safe-area-inset-bottom)); translate:-50%;
+  display:flex; align-items:center; gap:8px; min-height:46px; padding:7px 14px; border:1px solid #ab9062; border-radius:12px;
+  background:#ffefcf; color:#243d35; font-size:.875rem; font-weight:800; white-space:nowrap; box-shadow:0 4px 13px #30352f42; }
+.settlement-store-flyer svg { width:24px; height:24px; flex:none; fill:none; stroke:#24574a; stroke-width:2.5; rotate:-90deg; }
+.settlement-store-flyer circle:first-child { opacity:.26; }
+.settlement-store-flyer circle:last-child { stroke-dasharray:100; animation:road-offer-clock var(--offer-duration,4500ms) linear forwards; }
+@keyframes road-offer-clock { to { stroke-dashoffset:100; } }
+#preview:has(#road-offer:not([hidden])) :is(.thought,.settlement-hint) { visibility:hidden; }
 .settlement-flyer-catalog { padding:12px; background:#fff5df; color:#29483c; border-radius:12px; }
 .settlement-flyer-catalog :is(h3,p) { margin:0 0 6px; }
 .settlement-flyer-catalog summary { align-content:center; min-height:44px; cursor:pointer; }
+#preview:has(#overlays[data-kind="settlement-road-catalog"]) .street-notice { visibility:hidden; }
+.road-inbox { display:grid; justify-items:start; gap:6px; margin-bottom:10px; }
+.road-catalog-entry { display:grid; gap:4px; padding:0 0 10px 16px; line-height:1.45; }
+.road-catalog-entry>b { display:none; }
 .settlement-dialogue-page { align-items:center; }
 .settlement-bubble+.settlement-bubble { margin-top:7px; padding-top:7px; border-top:1px solid #d8c9ac; }
 .settlement-bubble p { margin:0; }
@@ -1161,7 +1178,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .rebut-slots,.rebut-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
 .rebut-slot{min-height:44px;display:grid;place-items:center;background:#ede6d3;border:1px dashed #9b9277;border-radius:9px;font-size:.78rem;font-weight:700;text-align:center}
 .rebut-slot.filled{background:#dcebdd;border-color:#638575;border-style:solid}
-.rebut-slot button{width:100%;background:none;border:0;color:inherit}
+.rebut-slot button{width:100%;min-height:44px;background:none;border:0;color:inherit}
+.rebut-deck-heading { margin-bottom:7px; }
+.rebut-deck-heading button { min-height:44px; padding:7px 12px; border:1px solid #b9bca3; border-radius:9px;
+  color:#234338; background:#f3eedb; font-size:.875rem; font-weight:750; }
 .rebut-testimony{display:grid;gap:6px}
 .rebut-statement{display:block;width:100%;min-height:44px;margin:0;padding:8px 10px;border:1px solid #b9bca3;border-radius:9px;background:#f3eedb;color:#263d35;text-align:left;font-weight:690;word-break:keep-all;font-size:.92rem}
 button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#528171}

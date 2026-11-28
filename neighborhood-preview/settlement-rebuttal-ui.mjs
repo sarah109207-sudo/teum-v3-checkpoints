@@ -30,9 +30,9 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const slot=(index)=>{
     const id=progress.hand[index];
     if(!round||mode!=='deck')return `<span data-slot="${index+1}" class="rebut-slot ${id?'filled':''}">${esc(id?cardTitle(id):`카드 ${index+1}`)}</span>`;
-    if(id)return `<span data-slot="${index+1}" class="rebut-slot filled">${action(cardTitle(id),'card',id)}</span>`;
-    if(index===1&&progress.hand.length&&!progress.pairing)return `<span data-slot="2" class="rebut-slot">${action('＋ 겹치기','pair')}</span>`;
-    return `<span data-slot="${index+1}" class="rebut-slot">${index===1&&progress.pairing?'두 번째 카드 선택':`카드 ${index+1}`}</span>`;
+    if(id)return `<span data-slot="${index+1}" class="rebut-slot filled">
+      <button type="button" data-action="settlement-rebuttal-card" data-value="${id}" aria-label="${esc(cardTitle(id)+' 내려놓기')}">${esc(cardTitle(id))}</button></span>`;
+    return `<span data-slot="${index+1}" class="rebut-slot">카드 ${index+1}</span>`;
   };
   const slots=`<div class="rebut-slots" aria-label="제시할 카드 2칸">${slot(0)}${slot(1)}</div>`;
   let body='';
@@ -50,13 +50,13 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=`<blockquote>${esc(selected.text)}</blockquote>${copy}${footer(action('다음','press-next','',true))}`;
   } else if(mode==='deck') {
     body=`<blockquote>${esc(selected.text)}</blockquote><div class="rebut-deck" aria-label="카드 덱">
-      ${availableEvidence(phase,progress).map(id=>{
+      ${availableEvidence(progress).map(id=>{
         const {title,type}=rebuttalCards[id];
-        const picked=progress.hand.includes(id),disabled=!picked&&progress.hand.length>0&&!progress.pairing;
+        const picked=progress.hand.includes(id),disabled=!picked&&progress.hand.length===2;
         const clue=type==='단서';
         return `<button type="button" data-action="settlement-rebuttal-card" data-value="${id}" aria-pressed="${picked}"
           ${clue?'data-clue-card':''} ${disabled?'disabled':''}><small${clue?' class="rebut-card-clue"':''}>${type}</small><b>${esc(title)}</b></button>`;
-      }).join('')}</div>${footer(action('증언 보기','close-deck'),
+      }).join('')}</div>${footer(
         progress.hand.length?action('내밀기','submit','',true):'<button type="button" class="primary" disabled>내밀기</button>')}`;
   } else if(mode==='result') {
     const reply=rebuttalReaction(phase,progress.verdict);
@@ -102,7 +102,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">
-      <header><h2 id="panel-title">${title}</h2>${hasLoanClue(progress)?'<span class="rebut-clue-tag">대출 계획 단서</span>':''}</header>
+      ${mode==='deck'?'<div class="rebut-deck-heading"><h2 id="panel-title" class="sr-only">카드 덱</h2><button type="button" data-action="settlement-rebuttal-close-deck">← 문장 다시 고르기</button></div>':
+        `<header><h2 id="panel-title">${title}</h2>${hasLoanClue(progress)?'<span class="rebut-clue-tag">대출 계획 단서</span>':''}</header>`}
       ${slots}${body}
     </section>
     ${motion&&progress.hand.length?`<div class="rebut-flying" aria-hidden="true">${esc(progress.hand.map(cardTitle).join(' + '))}</div>`:''}
