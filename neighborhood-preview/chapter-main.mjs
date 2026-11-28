@@ -3040,9 +3040,35 @@ function stride(delta) {
   return moved>.0001;
 }
 
-function nearbyPeople() {
+function settlementWalkingLane() {
+  if(!safeTrip?.target?.settlement||!safeTrip.path.length)return [];
+  const points=[[position.x,position.z]];
+  let remaining=6;
+  for(const step of safeTrip.path) {
+    const [x,z]=points.at(-1);
+    const distance=where(step,x,z);
+    if(distance<=.001)continue;
+    if(distance>=remaining) {
+      points.push([x+(step.x-x)*remaining/distance,z+(step.z-z)*remaining/distance]);
+      break;
+    }
+    points.push([step.x,step.z]);remaining-=distance;
+  }
+  return points.slice(1).map((to,index)=>[points[index],to]);
+}
+
+function occupiesStoryLane(lane,person) {
+  if(!lane.length||!person||where(person,position.x,position.z)>7)return false;
+  const at=[person.x,person.z];
+  return lane.some(([from,to])=>{
+    const projected=onSegment(at,from,to).point;
+    return Math.hypot(at[0]-projected[0],at[1]-projected[1])<characterGap+.18;
+  });
+}
+
+function nearbyPeople(lane) {
   const actors=[...avatars.values()].map(model=>model.root).filter(actor=>actor.parent===street&&actor.visible).map(actor=>actor.position);
-  for(const person of ambient)if(person.visible&&person.track?.pose)actors.push(person.track.pose);
+  for(const person of ambient)if(person.visible&&person.track?.pose&&!occupiesStoryLane(lane,person.track.pose))actors.push(person.track.pose);
   for(const patrol of patrols)if(patrol.spec.kind==='foot')actors.push(patrol.pose);
   actors.push(busGrandma.root.position);
   return actors.filter(person=>where(person,position.x,position.z)<2.8&&
@@ -3086,12 +3112,13 @@ function updateNearbyActions() {
   if (spot!==priorNear) {priorNear=spot;hud();}
 }
 
-function pedestrianTraffic(delta) {
+function pedestrianTraffic(delta,lane) {
   const officers=patrols.filter(patrol=>patrol.spec.kind==='foot').map(patrol=>patrol.pose);
   const goal=settlementGoal();
   const fixed=[...permanentStreet,...officers,...(goal?[goal]:[])];
   for (const [index,person] of ambient.entries()) {
-    person.visible=animateTown&&where(person.anchor,position.x,position.z)<35&&(!goal||where(goal,person.anchor.x,person.anchor.z)>3.4);
+    person.visible=animateTown&&where(person.anchor,position.x,position.z)<35&&
+      (!goal||where(goal,person.anchor.x,person.anchor.z)>3.4)&&!occupiesStoryLane(lane,person.track?.pose);
     if(person.visible)wakeResident(person,index);
   }
   moveWalkers(ambient,delta,[...fixed,...(rideType()==='bus'?[]:[position])]);
@@ -3230,7 +3257,8 @@ function tick(t) {
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
   const walkingDelta=__TEUM_PORTRAIT_AUDIT__&&safeTrip&&!safeTrip.manual?delta*auditWalkMultiplier:delta;
   const steps=Math.max(1,Math.ceil(walkingDelta/stepLimit));
-  streetPeople=view==='inside'||rideType()==='bus'?[]:nearbyPeople();
+  const storyLane=settlementWalkingLane();
+  streetPeople=view==='inside'||rideType()==='bus'?[]:nearbyPeople(storyLane);
   if(!panel&&streetPeople.length) {
     const safe=separateSpawn(position,streetPeople,(dx,dz)=>terrainStep(position.x,position.z,dx,dz));
     if(safe!==position)position.set(safe.x,groundHeight(safe.x,safe.z),safe.z);
@@ -3250,7 +3278,7 @@ function tick(t) {
   syncThought(t,moving);
   if(game&&!panel)showMapIntro();
   if(moving){lastInput=t;friendTest?.activity();if(!panel)updateNearbyActions();}
-  const occupied=view==='inside' ? null : pedestrianTraffic(delta);
+  const occupied=view==='inside' ? null : pedestrianTraffic(delta,storyLane);
   const walkingOrPushing=!rideType()||rideType()==='bike'&&bikePushing;
   const roadOccupant=!safeThisFrame&&view!=='inside'&&walkingOrPushing ? streetAt(position.x,position.z) : null;
   roadSeconds=roadOccupant?.type==='road' ? roadSeconds+(!panel?delta:0) : 0;
