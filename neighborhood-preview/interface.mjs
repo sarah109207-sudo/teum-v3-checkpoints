@@ -29,6 +29,7 @@ import { chapterThreeOverlay } from './chapter-three-ui.mjs';
 import { housingOverlay } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
+import { settlementFlyerCatalog } from './settlement-ui.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -278,7 +279,7 @@ function phone(state, panel) {
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}${chapterOneLocked(state)?'<small>전체 지도·동네 교통·체력은 1장 끝나면 열림</small>':''}`);
-  else if (tab === 'dex') content = `<div class="phone-list">${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
+  else if (tab === 'dex') content = `<div class="phone-list">${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
     if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
     const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
     return button(`${card.t} · ${label}`,'view-card',id);

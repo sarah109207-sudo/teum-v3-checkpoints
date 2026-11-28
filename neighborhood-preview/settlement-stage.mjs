@@ -65,6 +65,14 @@ export function createSettlementMentor(parent) {
   return model;
 }
 
+export function settlementFlyerPole(parent,x,z) {
+  const pole=group(parent,x,0,z);
+  const steel=clay('#65766d'),paper=clay('#f7e9c5');
+  block(pole,steel,[.09,2.55,.09],[0,1.275,0],.022);
+  block(pole,paper,[.26,.33,.031],[0,1.28,.063],.012).rotation.z=.08;
+  return pole;
+}
+
 export function settlementContractRoom() {
   const room=chapterInterior('settlement-contract');
   const wood=clay('#987963'),cream=clay('#e8dbc0'),glass=clay('#9cbeae'),paper=clay('#f7eed8');

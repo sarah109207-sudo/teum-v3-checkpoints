@@ -41,7 +41,7 @@ export function housingCuts(outfit) {
   const hallway=vestibule(),train=travelWindow(outfit);
   const camera=new T.PerspectiveCamera(50,1,.05,20);
   return (renderer,aspect,step,t,started,reduced)=>{
-    if(step==='train'){train(renderer,aspect,'train',t,started,reduced);return;}
+    if(step==='train'||step==='bus'){train(renderer,aspect,step,t,started,reduced);return;}
     const drift=reduced?0:Math.min(1,Math.max(0,t-started)/3300);
     hallway.mom.animate(.017,t/1000,false);
     camera.position.set(.20-drift*.12,1.31,1.96-drift*.13);

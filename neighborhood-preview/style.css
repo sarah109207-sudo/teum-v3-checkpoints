@@ -1057,6 +1057,19 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #overlays .settlement-scene { width:min(100%,460px); padding:15px; background:#f7f5e9; color:#223d36; border-color:#b0b9a5; }
 .settlement-scene .panel-head { margin-bottom:8px; }
 .settlement-scene .panel-head h2 { font-size:1.3rem; }
+#preview:has(#overlays[data-kind="settlement-travel"]) :is(.heading,.mini,.camera-tools,.bottom,#look-actions,#joystick,#sound-toggle,#settlement-clock) { visibility:hidden; }
+#overlays[data-kind="settlement-travel"] { align-items:stretch; padding:0; background:none; }
+#overlays .settlement-travel { position:relative; width:100%; height:100%; max-height:none; border:0; border-radius:0; padding:0; box-shadow:none; background:linear-gradient(#18342b66,transparent 22% 68%,#18342ba6); }
+.settlement-travel-title { position:absolute; top:max(16px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); margin:0; background:#233d35; color:#fff6e5; padding:8px 13px; border-radius:12px; font-size:.95rem; white-space:nowrap; }
+.settlement-travel-lines { position:absolute; inset:auto 14px max(30px,env(safe-area-inset-bottom)); }
+.settlement-travel-lines article,.settlement-road-flyer { padding:11px 14px; border:1px solid #c6c9af; border-radius:13px; background:#fcf8eb; color:#243d35; box-shadow:0 4px 15px #13292033; word-break:keep-all; }
+.settlement-travel-lines p,.settlement-road-flyer p { margin:4px 0 0; line-height:1.4; }
+.settlement-road-flyer { position:absolute; top:calc(max(16px,env(safe-area-inset-top)) + 48px); inset-inline:14px; font-size:.875rem; background:#fff1d8; }
+.settlement-road-flyer small { display:block; margin-top:4px; color:#495850; }
+.settlement-store-flyer { position:absolute; z-index:7; left:50%; top:118px; transform:translateX(-50%); min-height:44px; padding:6px 12px; border:1px solid #b3996e; border-radius:10px; background:#ffefcf; color:#243d35; font-size:.875rem; white-space:nowrap; }
+.settlement-flyer-catalog { padding:12px; background:#fff5df; color:#29483c; border-radius:12px; }
+.settlement-flyer-catalog :is(h3,p) { margin:0 0 6px; }
+.settlement-flyer-catalog summary { align-content:center; min-height:44px; cursor:pointer; }
 .settlement-paper { margin:8px 0; padding:12px; border:1px solid #c7c4a8; background:#fffaf0; color:#263d34; border-radius:9px; word-break:keep-all; }
 .settlement-paper > small,.settlement-label { font-size:.78rem; color:#516452; font-weight:700; }
 .settlement-paper p { margin:7px 0; }

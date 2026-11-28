@@ -1,14 +1,22 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
-  partialEnding,registryRows,settlementScript } from './settlement-data.mjs';
-import { countdownText,settlementOf } from './settlement-state.mjs';
+  partialEnding,registryRows,settlementScript,settlementSpots } from './settlement-data.mjs';
+import { collectedRoadSpots,countdownText,settlementOf,settlementStability } from './settlement-state.mjs';
 import { settlementEndingText,settlementLines } from './settlement-flow.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
+import { centerJourney } from './settlement-route.mjs';
 
 const actors={'유리':'yuri','나':'me','꿀팁 형':'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
-const stages={yuri:'해든빌 앞 골목',mentor:'골목 편의점',taeo:'모퉁이 편의점',office:'민원 창구'};
+const stages={yuri:'해든빌 앞 골목',mentor:'모퉁이 마트 앞',taeo:'모퉁이 마트 앞',office:'민원 창구'};
+export function settlementFlyerCatalog(state,esc) {
+  const spots=collectedRoadSpots(state);
+  if(!spots.length)return '';
+  return `<section class="settlement-flyer-catalog"><h3>길에서 주운 전단</h3>
+    <p>미래 안정도 +${settlementStability(state)}</p>${spots.map(({id,card})=>
+      `<details data-road-record="${id}"><summary>${esc(card.title)}</summary><p>${esc(card.text)}</p></details>`).join('')}</section>`;
+}
 
 export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const item=settlementOf(state),phase=item.phase,shot=ending[item.shot];
@@ -36,7 +44,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         action(active?'이어서 보기':'수락',active?'resume-free':'accept-free',id,active)}</article>`;
     }).join('')}</div>${footer(close(),!state.chapterTwo?action('2장 · 종강 시작','start-two'):'')}`;
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${article(diary.date,diary.lines.map(p).join('')+label(address))}
-    ${label(opening.countdown.text)}${time}${footer(button('설정','player-settings'),close())}`;
+    ${label(opening.countdown.text)}${time}${settlementFlyerCatalog(state,esc)}${footer(button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
@@ -52,6 +60,16 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'message':return `${title('지금 받은 메시지',opening.message.from)}
       <div class="settlement-thread">${firstMessage(state.housingStory.origin).map(text=>`<p>${esc(text)}</p>`).join('')}</div>
       ${footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id)))}`;
+    case 'commute-train':case 'commute-bus':return `<h2 class="settlement-travel-title" id="panel-title">${phase==='commute-train'?'통학길 · 기차':'서창리 정류장 · 하차'}</h2>`;
+    case 'office-travel-choice':return `${title('해든빌 앞 골목','행정복지센터에 갈까?')}
+      ${footer(action('같이 빠르게 이동(기본)','office-travel','short'),action('직접 걸어갈래(약 1분)','office-travel','walk',false))}`;
+    case 'office-journey':{
+      const {card}=settlementSpots.spot_center_flyer;
+      return `<h2 class="settlement-travel-title" id="panel-title">행정복지센터 가는 길</h2>
+        <aside hidden class="settlement-road-flyer" role="status"><b>${esc(card.title)}</b>${p(card.text)}<small>도감 저장 · 미래 안정도 +2</small></aside>
+        <div class="settlement-travel-lines">${centerJourney.dialogue.map(([who,line],index)=>
+          `<article data-travel-line="${index}" ${index?'hidden':''}><b>${esc(who)}</b>${p(line)}</article>`).join('')}</div>`;
+    }
     case 'registry':case 'registry-result':{
       const marked=phase==='registry-result';
       return `${title('해든빌 203호 · 게임용 서류','등기사항전부증명서')}

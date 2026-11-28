@@ -150,6 +150,8 @@ async function recover() {
     await act('next');
     await phase('late');
     await tap('next');
+    await phase('office-travel-choice');
+    await page.locator('[data-action="settlement-office-travel"][data-value="walk"]').tap();
     await phase('walk-office');
     assert.equal((await saved()).depth.settlement.late,true);
     assert.deepEqual(errors,[]);

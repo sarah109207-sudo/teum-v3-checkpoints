@@ -1,9 +1,11 @@
 import source from './teum-story-ch1-v2.json' with {type:'json'};
+import roadSpots from './teum-road-spots-ch1.json' with {type:'json'};
 
 export const settlementScript=source;
 export const opening=Object.fromEntries(source.s0_opening.shots.map(shot=>[shot.type,shot]));
 export const contract=Object.fromEntries(source.s3_contract.steps.map(step=>[step.id,step]));
 export const ending=source.s5_ending.shots;
+export const settlementSpots=Object.fromEntries(roadSpots.spots.map(spot=>[spot.id,spot]));
 export const address=opening.message.lines[1].split('📍')[1];
 export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));
@@ -35,7 +37,7 @@ export function firstMessage(housing) {
   const lines=[...opening.message.lines];
   const variants=source.s0_opening.housing_variants;
   if(housing==='dorm')lines[0]=variants.dorm.split('"')[1];
-  if(housing==='commute')lines.push(variants.commute.split('"')[1]);
+  if(housing==='commute')lines.push('서창리 정류장에서 가까워. 오는 길에 와.');
   return lines;
 }
 

@@ -5,8 +5,11 @@ import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
 import { approval,firstMessage,freeQuestIds,leaseReportCardId,settlementScript } from './settlement-data.mjs';
 import { createSettlementFlow,settlementEndingText,settlementLines } from './settlement-flow.mjs';
-import { acceptFreeQuest,arriveAtContract,countdownText,elapseSettlement,settlementOf,settlementPatch,startSettlement } from './settlement-state.mjs';
+import { acceptFreeQuest,arriveAtContract,collectRoadSpot,countdownText,elapseSettlement,
+  settlementOf,settlementPatch,settlementStability,startSettlement } from './settlement-state.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
+import { futureStory } from './story-state.mjs';
+import { centerJourney } from './settlement-route.mjs';
 
 const fresh=()=>startSettlement(activateDiary(startChapter({seed:37,date:'2026-11-27'})));
 
@@ -43,7 +46,46 @@ test('only the authored first message differs between homes',()=>{
   assert.deepEqual(dorm.slice(1),rent.slice(1));
   assert.deepEqual(commute.slice(0,-1),rent);
   assert.match(dorm[0],/생활관/);
-  assert.match(commute.at(-1),/역에서/);
+  assert.match(commute.at(-1),/서창리 정류장/);
+});
+
+test('the mentor starts the hallway-to-contract route before Yuri and the player asks his question',()=>{
+  let state=settlementPatch(fresh(),{phase:'walk-mentor',choice:'go'});
+  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},near:()=>true,scene(){},show(){},walk(){},mentorExit(){}});
+  flow.arrive();
+  const item=()=>settlementOf(state);
+  assert.equal(item().phase,'mentor');
+  assert.equal(settlementLines(item()).find(line=>line.text.includes('아직 3학년')).who,'나');
+  while(item().phase==='mentor'||item().phase==='taeo')flow.action('next');
+  assert.equal(item().phase,'walk-yuri');
+  flow.arrive();
+  while(item().phase==='yuri')flow.action('next');
+  assert.equal(item().phase,'walk-contract');
+});
+
+test('center travel collects the same flyer once on either route, including after reload',()=>{
+  const start=settlementPatch(fresh(),{phase:'office-travel-choice',choice:'go',late:false});
+  let state=start;
+  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},scene(){},show(){},walk(){}});
+  flow.action('office-travel','short');
+  assert.equal(settlementOf(state).phase,'office-journey');
+  flow.tick((centerJourney.flyerStart-1)/1000);
+  assert.equal(settlementStability(state),0);
+  flow.tick(.002);
+  assert.deepEqual(settlementOf(state).roadSpots,['spot_center_flyer']);
+  assert.equal(futureStory(state).stability,2);
+  state=readSave(writeSave(state));
+  flow.resume();
+  flow.tick(centerJourney.duration/1000+.001);
+  assert.equal(settlementOf(state).phase,'office');
+  assert.equal(futureStory(state).stability,2);
+  state=start;
+  flow.action('office-travel','walk');
+  assert.equal(settlementOf(state).phase,'walk-office');
+  assert.equal(settlementStability(state),0);
+  state=collectRoadSpot(collectRoadSpot(state,'spot_center_flyer'),'spot_store_flyer');
+  assert.equal(futureStory(state).stability,4);
+  assert.equal(collectRoadSpot(state,'spot_center_flyer'),state);
 });
 
 test('both approved settlement beats are active and only the accepted clause changes the diary',()=>{
@@ -143,6 +185,8 @@ test('wrong statement and wrong evidence cost one heart each, then existing part
   act('next');act('open-deck');act('card','fixed_date');act('submit');
   assert.equal(get().rebuttal.trust,0);
   reload();act('next');flow.action('next');
+  assert.equal(get().phase,'office-travel-choice');
+  flow.action('office-travel','walk');
   assert.equal(get().phase,'walk-office');
   assert.match(settlementEndingText(get()),/먼저 서명했다/);
 });

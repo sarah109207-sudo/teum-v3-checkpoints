@@ -73,9 +73,12 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
-import { settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
-import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
+import { collectRoadSpot,settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
+import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
+import { settlementSpots } from './settlement-data.mjs';
+import { centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
+  roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
 import { iconLabels } from './icon-labels.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -521,8 +524,25 @@ function setWalkPosition(x,z) {
 
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
 const approaches=Object.fromEntries(Object.values(byPlace).map(item=>[item.id,doorApproach(item)]));
-const storyYuriApproach=nearestOpen({x:points.yuri.at[0]-.90,z:points.yuri.at[2]+1.05});
 const storyYuriRest=nearestOpen({x:points.yuri.at[0]+4.3,z:points.yuri.at[2]+3.2});
+let storeFlyerPole,centerFlyerPole,roadOffer;
+const offeredRoadSpots=new Set();
+const roadFlyerButton=document.createElement('button');
+roadFlyerButton.type='button';
+roadFlyerButton.className='settlement-store-flyer';
+roadFlyerButton.hidden=true;
+root.append(roadFlyerButton);
+roadFlyerButton.addEventListener('click',()=>{
+  if(!roadOffer||panel||roadFlyerButton.hidden)return;
+  const {card}=settlementSpots[roadOffer.id];
+  const next=collectRoadSpot(game,roadOffer.id);
+  roadOffer=null;
+  roadFlyerButton.hidden=true;
+  if(game===next)return;
+  game=next;
+  save();
+  feedback.announce(card.title+' · 도감 저장','story',{hint:card.text,hold:2500});
+});
 const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>where(item,position.x,position.z)<1.1||
   where(approaches[item.id],position.x,position.z)<.91);
 const rideType=()=>game?.mobility.ride?.type;
@@ -970,7 +990,7 @@ function hud() {
     thoughtBox.hidden=true;
     markerLayer.replaceChildren();markerControls.clear();previousMarker='';
     $('#actions').innerHTML=settlementWalking(game)?indoor?button('방 나가기','settlement-leave'):
-      settlementNear()?button(settlementTalkLabel(),'settlement-arrive'):'':'';
+      settlementOf(game).phase!=='walk-mentor'&&settlementNear()?button(settlementTalkLabel(),'settlement-arrive'):'':'';
     settlementHint.hidden=!settlementWalking(game)||!!panel||settlementNear();
     settlementHint.textContent=indoor?'문을 눌러 밖으로 나가요.':settlementGoal()?.hint??'';
     $('#exit').hidden=true;
@@ -1478,7 +1498,7 @@ function setPanel(next) {
       field.inert=checkingOut;
   }
   root.toggleAttribute('data-seoul',!!game?.chapterThree);
-  root.toggleAttribute('data-seoul-cut',!!panel?.cinematic);
+  root.toggleAttribute('data-seoul-cut',!!panel?.cinematic&&settlementOf(game)?.phase!=='office-journey');
   if(friendTest) {
     recordChapterOne();
     recordScreen();
@@ -1548,12 +1568,16 @@ function resumeHousingIntro() {
     return true;
   }
   setPanel({kind:'housing-cut',step,startedAt:performance.now(),mandatory:true});
+  loadHousingCut();
+  return true;
+}
+
+function loadHousingCut() {
   if(!housingCutDraw&&!housingCutLoad) {
     const outfit=game.personal.playerOutfit;
     housingCutLoad=import('./housing-cut-scene.mjs').then(({housingCuts})=>{housingCutDraw=housingCuts(outfit);})
       .catch(error=>console.warn('통학 컷을 불러오지 못했어요.',error)).finally(()=>{housingCutLoad=null;});
   }
-  return true;
 }
 
 function continueHousingIntro(skip=false) {
@@ -3183,8 +3207,10 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
-  if(panel?.kind==='housing-cut'&&housingCutDraw) {
-    housingCutDraw(renderer,camera.aspect,panel.step,t,panel.startedAt,reduced.matches);
+  const settlementPhase=settlementOf(game)?.phase;
+  const commuteScene=panel?.kind==='settlement-travel'&&settlementPhase.startsWith('commute-')&&settlementPhase.slice(8);
+  if((panel?.kind==='housing-cut'||commuteScene)&&housingCutDraw) {
+    housingCutDraw(renderer,camera.aspect,commuteScene||panel.step,t,panel.startedAt,reduced.matches);
     sheet.dataset.housingRenderer='three';
     finishLoadingFrame();requestAnimationFrame(tick);return;
   }
@@ -3216,6 +3242,9 @@ function tick(t) {
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(walkingDelta/steps)||moving;
   if(roomOpen)moving=walkRoom(delta,elapsed);
+  const journey=panel?.kind==='settlement-travel'&&settlementPhase==='office-journey'?
+    drawSettlementWalk(delta,elapsed):null;
+  if(journey)moving=!reduced.matches;
   updateWalkingGuide(moving,Math.min(frame/1000,.5));
   if(moving!==isMoving)thoughtBox.toggleAttribute('data-moving',moving);
   syncThought(t,moving);
@@ -3235,7 +3264,7 @@ function tick(t) {
   if(roomOpen&&scene===roomScene) {
     updateRoomEdit(scene,{shown:panel?.kind==='depth-decor',placing:panel?.placing,cell:roomCell,selected:panel?.selected});
   }
-  faceCamera(delta);
+  if(!journey&&!frameMentorEncounter())faceCamera(delta);
   faceSpeaker();
   let trafficNear,vehicle=Infinity,patrolAudio;
   if (view!=='inside') {
@@ -3335,7 +3364,7 @@ function tick(t) {
     chapterFlow.tick(delta,{moving:Math.hypot(position.x-before.x,position.z-before.z)>.001,mode:rideType()??'walk',
       road:roadOccupant?.type==='road',safe:safeThisFrame,nearPatrol:patrols.some(item=>item.pose&&where(item.pose,position.x,position.z)<6)});
   }
-  for (const [id, model] of avatars) if (!roomOpen&&gamePoint(id,game?.personal).place===(place||'street')) {
+  for (const [id, model] of avatars) if (!(journey&&id==='yuri')&&!roomOpen&&gamePoint(id,game?.personal).place===(place||'street')) {
     model.animate(delta,elapsed,false,panel?.kind==='dialogue'&&panel.lines[panel.index][0]===id);
   }
   if(lastScene!==scene||t>nextShadow) {renderer.shadowMap.needsUpdate=true;nextShadow=t+150;lastScene=scene;}
@@ -4231,8 +4260,9 @@ function setSettlementStart() {
   game=housingPatch({...game,story:{...game.story,openingSeen:true,charged:true}},{intro:'done'});
   place=housing==='dorm'?housingPlace(game.personal):'';
   view=place?'inside':'overhead';
-  angleSnap=true;mentorLeavingAt=0;
-  const start=approaches[housing==='commute'?'station':housing==='dorm'?place:'home'];
+  angleSnap=true;mentorLeavingAt=0;roadOffer=null;offeredRoadSpots.clear();
+  const start=settlementStarts[housing];
+  if(housing==='commute')loadHousingCut();
   if(place)position.set(start.x,0,start.z);
   else setWalkPosition(start.x,start.z);
 }
@@ -4240,8 +4270,7 @@ function setSettlementStart() {
 function settlementGoal() {
   const phase=settlementOf(game)?.phase,goal=settlementDestinations[phase];
   if(!goal)return null;
-  const spot=phase==='walk-yuri'?storyYuriApproach:
-    approaches[{'walk-mentor':'cornerShop','walk-contract':'home','walk-office':'office'}[phase]];
+  const spot={'walk-yuri':yuriMeet,'walk-mentor':mentorMeet,'walk-contract':contractEntry,'walk-office':officeEntry}[phase];
   return spot&&{...spot,...goal,settlement:true};
 }
 
@@ -4261,16 +4290,25 @@ function settlementTalkLabel() {
 function settlementInContract() {
   if(!settlementActive(game))return false;
   const {phase,late}=settlementOf(game);
-  return /^(registry|rebut-|rebut1|clause)/.test(phase)||['sign','late'].includes(phase)||!late&&phase.startsWith('rebut2');
+  return /^(registry|rebut-|rebut1|clause)/.test(phase)||['sign','late','office-travel-choice'].includes(phase)||!late&&phase.startsWith('rebut2');
 }
 
 function manageSettlementScene(phase) {
   const housing=housingKind(game.personal);
   if(['black','lock','diary','present','message','reply'].includes(phase)&&housing==='dorm'&&!roomOpen)
     enterPersonalRoom();
+  if(phase==='commute-train'||phase==='commute-bus') {
+    loadHousingCut();
+    roomOpen=false;roomThird=false;place='';view='overhead';angleSnap=true;
+    setWalkPosition(settlementStarts.commute.x,settlementStarts.commute.z);
+  }
+  if(phase==='office-journey') {
+    roomOpen=false;roomThird=false;place='';view='overhead';angleSnap=true;
+  }
   const destination=settlementInContract()?'home':
     phase==='office'||phase==='receipt'||phase==='ending'||settlementOf(game).late&&phase.startsWith('rebut2')?'office':'';
   if(destination&&place!==destination) {
+    if(destination==='office')setWalkPosition(officeEntry.x,officeEntry.z);
     roomOpen=false;roomThird=false;place=destination;view='inside';angleSnap=true;
     save({quietFeedback:true});
   }
@@ -4282,31 +4320,106 @@ function manageSettlementScene(phase) {
   priorNear='';hud();
 }
 
+function drawSettlementWalk(delta,elapsed) {
+  const progress=settlementFlow.journeyMs();
+  const {x,z,dx,dz,yx,yz,eye,second}=centerJourneyPose(progress,reduced.matches);
+  position.set(x,groundHeight(x,z),z);
+  player.root.rotation.y=Math.atan2(dx,dz);
+  const yuri=avatars.get('yuri');
+  yuri.root.position.set(yx,groundHeight(yx,yz),yz);
+  yuri.root.rotation.y=player.root.rotation.y;
+  yuri.animate(delta,elapsed,!reduced.matches);
+  focus.set((x+yx)/2,position.y+.86,(z+yz)/2);
+  setSettlementCamera(x+eye[0],position.y+eye[1],z+eye[2],48);
+  const lines=sheet.querySelectorAll('[data-travel-line]');
+  lines[0].hidden=progress>=centerJourney.secondLineAt;
+  lines[1].hidden=progress<centerJourney.secondLineAt||second;
+  sheet.querySelector('.settlement-road-flyer').hidden=!second;
+  return true;
+}
+
+function setSettlementCamera(x,y,z,fov) {
+  camera.position.set(x,y,z);
+  keepOutdoorEyeClear();
+  camera.lookAt(focus);
+  if(camera.fov!==fov) {camera.fov=fov;camera.updateProjectionMatrix();}
+  camera.updateMatrixWorld();
+}
+
+function frameMentorEncounter() {
+  if(!panel||view==='inside'||!['mentor','taeo'].includes(settlementOf(game)?.phase))return false;
+  focus.set(mentorPoint.x+.45,position.y+1.10,mentorPoint.z-.63);
+  setSettlementCamera(mentorPoint.x-.2,position.y+5.4,mentorPoint.z+8.4,58);
+  player.root.rotation.y=Math.atan2(mentorPoint.x-position.x,mentorPoint.z-position.z);
+  return true;
+}
+
+function updateSettlementRoadSpots(phase,delta) {
+  const id=phase==='walk-yuri'?'spot_store_flyer':phase==='walk-office'?'spot_center_flyer':null;
+  if(roadOffer?.id!==id)roadOffer=null;
+  if(!id||panel||document.hidden||view==='inside') {
+    roadFlyerButton.hidden=true;
+    return;
+  }
+  const spot=settlementSpots[id],alreadyCollected=settlementOf(game)?.roadSpots?.includes(id);
+  const close=where(spot.anchor,position.x,position.z)<roadSpotRadius;
+  const encounterEnded=id!=='spot_store_flyer'||settlementOf(game)?.mentorSeen;
+  if(close&&encounterEnded&&!alreadyCollected&&!offeredRoadSpots.has(id)) {
+    roadOffer={id,remaining:4.5};
+    offeredRoadSpots.add(id);
+    roadFlyerButton.textContent=spot.button;
+    roadFlyerButton.dataset.roadOffer=id;
+  }
+  if(roadOffer) {
+    roadOffer.remaining-=delta;
+    if(roadOffer.remaining<=0)roadOffer=null;
+  }
+  roadFlyerButton.hidden=!roadOffer;
+}
+
 function updateSettlementWorld(delta,elapsed,now) {
   const phase=settlementOf(game)?.phase;
   const active=settlementActive(game),yuri=avatars.get('yuri').root;
   const [yx,yy,yz]=points.yuri.at;
-  const waitsOffPath=active&&settlementOf(game).choice&&phase!=='walk-yuri'&&phase!=='yuri'&&phase!=='reply';
-  if(waitsOffPath&&storyYuriRest)yuri.position.set(storyYuriRest.x,groundHeight(storyYuriRest.x,storyYuriRest.z),storyYuriRest.z);
-  else yuri.position.set(yx,yy,yz);
+  if(phase!=='office-journey') {
+    const waiting=phase==='walk-yuri'||phase==='yuri';
+    if(waiting) {
+      yuri.position.set(yuriPoint.x,groundHeight(yuriPoint.x,yuriPoint.z),yuriPoint.z);
+      yuri.rotation.y=Math.atan2(position.x-yuriPoint.x,position.z-yuriPoint.z);
+    } else if(active&&settlementOf(game).choice&&storyYuriRest)
+      yuri.position.set(storyYuriRest.x,groundHeight(storyYuriRest.x,storyYuriRest.z),storyYuriRest.z);
+    else yuri.position.set(yx,yy,yz);
+  }
   permanentStreet[0].x=yuri.position.x;permanentStreet[0].z=yuri.position.z;
   if(active) {
     avatars.get('landlord').root.visible=false;
     avatars.get('neighbor').root.visible=false;
   }
-  const spot=approaches.cornerShop;
+  const spot=mentorPoint;
+  storeFlyerPole??=active?settlementFlyerPole(street,spot.x-.62,spot.z-.65):null;
+  const centerAnchor=settlementSpots.spot_center_flyer.anchor;
+  centerFlyerPole??=active?settlementFlyerPole(street,centerAnchor.x,centerAnchor.z+.68):null;
+  if(storeFlyerPole)storeFlyerPole.visible=!!settlementOf(game);
+  if(centerFlyerPole)centerFlyerPole.visible=!!settlementOf(game);
   const leaving=mentorLeavingAt&&now-mentorLeavingAt<1350;
   if(phase==='walk-mentor'||phase==='mentor'||leaving) {
     mentor??=createSettlementMentor(street);
     const retreat=leaving?(now-mentorLeavingAt)/1000:0;
-    const x=spot.x+.10-retreat*.06,z=spot.z+1.1+retreat*.97;
+    const x=spot.x-retreat*.06,z=spot.z+retreat*.97;
     mentor.root.position.set(x,groundHeight(x,z),z);
     mentor.root.rotation.y=leaving?1.04:Math.atan2(position.x-x,position.z-z);
     mentor.root.visible=true;
     mentor.animate(delta,elapsed,!!leaving,phase==='mentor');
   } else if(mentor)mentor.root.visible=false;
+  if(active&&phase==='walk-mentor'&&!panel&&settlementNear()) {
+    setWalkPosition(mentorTalkPosition.x,mentorTalkPosition.z);
+    settlementFlow.arrive();
+    settlementPin.hidden=true;
+    return;
+  }
+  updateSettlementRoadSpots(phase,delta);
   const goal=settlementGoal();
-  if(!goal||view==='inside'||panel){settlementPin.hidden=true;return;}
+  if(!goal||phase==='walk-mentor'||view==='inside'||panel){settlementPin.hidden=true;return;}
   const projected=settlementPoint.set(goal.x,groundHeight(goal.x,goal.z)+goal.y,goal.z).project(camera);
   settlementPin.hidden=projected.z>1||Math.abs(projected.x)>1||Math.abs(projected.y)>.83;
   if(!settlementPin.hidden) {
@@ -4335,8 +4448,11 @@ const settlementFlow=createSettlementFlow({
     }
   },
   walk(){
-    if(view==='inside'&&!(settlementOf(game).phase==='walk-yuri'&&place===housingPlace(game.personal)&&housingKind(game.personal)==='dorm'))
+    const phase=settlementOf(game).phase,fromContract=phase==='walk-office'&&place==='home';
+    if(view==='inside'&&!(phase==='walk-mentor'&&place===housingPlace(game.personal)&&housingKind(game.personal)==='dorm')) {
       leave(true);
+      if(fromContract){setWalkPosition(contractEntry.x,contractEntry.z);save({quietFeedback:true});}
+    }
     if(view==='inside'&&!roomOpen)enterPersonalRoom();
     guide='settlement';priorNear='';setPanel(null);hud();updateGuide();
   },

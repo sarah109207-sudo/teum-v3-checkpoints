@@ -11,16 +11,19 @@ import { settlementEndingText,settlementLines } from '../neighborhood-preview/se
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
 import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
+import { mentorMeet,settlementStarts } from '../neighborhood-preview/settlement-route.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const app=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
+const routeOut=new URL('shorter-route/',out);
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
 const routes=process.argv.slice(3).length?process.argv.slice(3):Object.keys(homeOptions);
 const saveKey='teum.chapter1.test.v1';
 await mkdir(out,{recursive:true});
+await mkdir(routeOut,{recursive:true});
 
 async function reviewRevisedFrames() {
   const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-27',profile:{housing:'월세'}})));
@@ -33,7 +36,7 @@ async function reviewRevisedFrames() {
   for(const frame of frames) {
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
-    const {x,z}=doorApproach(byPlace[frame.site]);
+    const {x,z}=frame.phase==='mentor'?mentorMeet:doorApproach(byPlace[frame.site]);
     const state=settlementPatch({...base,place:frame.place,position:[x,z],story:{...base.story,openingSeen:true,charged:true}},
       {phase:frame.phase,choice:'go',remaining:5819,late:frame.phase==='mentor'?null:false});
     await page.addInitScript(({key,raw})=>localStorage.setItem(key,raw),{key:saveKey,raw:writeSave(state)});
@@ -139,6 +142,7 @@ async function reviewSettlementFinish() {
 async function play(route) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
+  const timing={};
   page.setDefaultTimeout(22000);
   let fail;
   const runtimeError=new Promise((_,reject)=>{fail=reject;});
@@ -151,9 +155,12 @@ async function play(route) {
     const raw=sessionStorage.getItem(key+'-late');
     if(raw){localStorage.setItem(key,raw);sessionStorage.removeItem(key+'-late');}
   },saveKey);
-  const snap=async(name,force=false)=>{if(capture||force)await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});};
+  const snap=async(name,force=false)=>{
+    if(process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
+      await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  };
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
-  const stage=phase=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase);
+  const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
   const heading=text=>page.getByRole('heading',{name:text,exact:true});
   const now=()=>page.evaluate(()=>performance.now());
@@ -170,15 +177,25 @@ async function play(route) {
     const time=await now();
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
     if(await leave.isVisible())await leave.tap();
-    if(!await arrive.isVisible()) {
+    if(phase==='walk-mentor') {
+      if(await current()===phase)await page.locator('#follow-route').tap();
+      await Promise.race([stage(next,45000),runtimeError]);
+    } else if(!await arrive.isVisible()) {
       await page.locator('#follow-route').tap();
+      if(phase==='walk-office') {
+        const notice=page.locator('[data-road-offer="spot_center_flyer"]');
+        await notice.waitFor({timeout:75000});await notice.tap();
+        assert((await state()).depth.settlement.roadSpots.includes('spot_center_flyer'));
+      }
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
     walks.push([phase,Number((((await now())-time)/1000).toFixed(2))]);
-    await arrive.tap();await stage(next);
-    if(phase==='walk-mentor'&&capture) {
-      await page.locator('#overlays .dialogue-portrait[data-source="character-sheet"]').waitFor();
-      await snap('04-mentor');
+    if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
+    if(phase==='walk-mentor') {
+      if(capture) {
+        await page.locator('#overlays .dialogue-portrait[data-source="character-sheet"]').waitFor();
+        await page.screenshot({path:fileURLToPath(new URL('01-mentor-encounter.png',routeOut)),scale:'css'});
+      }
     }
   }
   try {
@@ -197,13 +214,24 @@ async function play(route) {
     await snap('03-yuri-reply');
     await press('reply',route==='dorm'?'stop':'go');
     const choiceTime=((await now())-started)/1000;
-    await dialogue('walk-yuri');
+    if(route==='commute') {
+      await dialogue('commute-train');
+      await page.locator('#overlays[data-housing-renderer="three"]').waitFor();
+      await stage('commute-bus');
+      assert(await heading('서창리 정류장 · 하차').isVisible());
+      await stage('walk-mentor');
+    } else await dialogue('walk-mentor');
     if(route==='dorm')assert.equal(await page.locator('#preview').getAttribute('data-room'),'true');
     const checkpoint=await state();
     assert.equal(checkpoint.housingStory.origin,route);
     assert.equal(checkpoint.place,route==='dorm'?'kusDorm':'street');
-    await walk('walk-yuri','yuri');await dialogue('walk-mentor');
-    await walk('walk-mentor','mentor');await dialogue('walk-contract');
+    assert(Math.hypot(checkpoint.position[0]-settlementStarts[route].x,checkpoint.position[1]-settlementStarts[route].z)<.01);
+    await walk('walk-mentor','mentor');
+    const storeFlyer=page.locator('[data-road-offer="spot_store_flyer"]');
+    assert(!await storeFlyer.isVisible());
+    await dialogue('walk-yuri');await storeFlyer.waitFor();
+    if(capture){await storeFlyer.tap();assert((await state()).depth.settlement.roadSpots.includes('spot_store_flyer'));}
+    await walk('walk-yuri','yuri');await dialogue('walk-contract');
     if(late) {
       await page.evaluate(key=>{
         const saved=JSON.parse(localStorage.getItem(key));
@@ -217,7 +245,7 @@ async function play(route) {
     if(late){
       await dialogue('rebut1-pick');
       await press('pick','jeonip');await dialogue('rebut1-key');await press('next');
-      await walk('walk-office','office');
+      await press('office-travel','walk');await walk('walk-office','office');
       await dialogue('rebut2-pick');await press('pick','fixed_date');await dialogue('rebut2-key');await press('next');
     } else {
       const present=async (statement,first,second)=>{
@@ -238,7 +266,32 @@ async function play(route) {
       await press('rebuttal-next');
       await stage('rebut-pressure');await press('rebuttal-next');
       await stage('clause');await press('clause',capture?'yes':'no');
-      await dialogue('walk-office');await walk('walk-office','office');await dialogue('receipt');
+      await dialogue('office-travel-choice');
+      if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
+        await press('office-travel','walk');await walk('walk-office','office');
+      } else {
+        await press('office-travel','short');
+        await stage('office-journey');
+        const travelStarted=await page.evaluate(()=>performance.now());
+        const flyer=page.locator('.settlement-road-flyer'),secondLine=page.locator('[data-travel-line="1"]');
+        await secondLine.waitFor();
+        assert(!await flyer.isVisible());
+        if(capture) {
+          await page.screenshot({path:fileURLToPath(new URL('02-center-dialogue.png',routeOut)),scale:'css'});
+        }
+        await flyer.waitFor();
+        const flyerStarted=await now();
+        assert.equal(await page.locator('[data-travel-line]:not([hidden])').count(),0);
+        assert((await state()).depth.settlement.roadSpots.includes('spot_center_flyer'));
+        if(capture) {
+          await page.screenshot({path:fileURLToPath(new URL('03-center-flyer.png',routeOut)),scale:'css'});
+        }
+        await stage('office');
+        timing.centerJourney=Number((((await now())-travelStarted)/1000).toFixed(2));
+        timing.flyerSeconds=Number((((await now())-flyerStarted)/1000).toFixed(2));
+        assert(timing.centerJourney>=6&&timing.centerJourney<=8,JSON.stringify(timing));
+      }
+      await dialogue('receipt');
     }
     await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 유리 보증금 지킴').waitFor();
     assert(await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).isVisible());
@@ -260,6 +313,7 @@ async function play(route) {
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
     assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
+    assert.equal(finished.depth.settlement.roadSpots.filter(id=>id==='spot_center_flyer').length,1);
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
     const duration=((await now())-started)/1000;
     await page.locator('#quest-log').tap();
@@ -277,7 +331,13 @@ async function play(route) {
       await press('start-two');await page.locator('#overlays[data-kind=c2-opening]').waitFor();
     }
     assert.deepEqual(issues,[]);
-    return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks};
+    timing.startToHaedeun=Number(walks.filter(([key])=>['walk-mentor','walk-yuri','walk-contract'].includes(key))
+      .reduce((total,[,seconds])=>total+seconds,0).toFixed(2));
+    assert(timing.startToHaedeun<=40,JSON.stringify(timing));
+    timing.mentorToHaedeun=Number(walks.filter(([key])=>['walk-yuri','walk-contract'].includes(key))
+      .reduce((total,[,seconds])=>total+seconds,0).toFixed(2));
+    assert(timing.mentorToHaedeun>=10&&timing.mentorToHaedeun<=15,JSON.stringify(timing));
+    return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});
     await snap('diagnostic-'+route,true);
@@ -373,7 +433,7 @@ async function reviewOnboarding() {
     await page.getByRole('button',{name:'지금으로 돌아가기',exact:true}).waitFor();
     await step('next');
     await step('reply');
-    for(let i=0;i<3&&await page.locator('#preview').getAttribute('data-settlement-phase')!=='walk-yuri';i++)await step('next');
+    for(let i=0;i<3&&await page.locator('#preview').getAttribute('data-settlement-phase')!=='walk-mentor';i++)await step('next');
     const controls=['look','phone','follow-route','sound-toggle'];
     await page.waitForFunction(ids=>ids.every(id=>document.getElementById(id).hasAttribute('data-label-visible')),controls);
     await snap('18-icon-labels');

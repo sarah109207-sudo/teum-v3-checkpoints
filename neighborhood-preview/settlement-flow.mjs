@@ -2,30 +2,32 @@ import { addCard } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,settlementScript } from './settlement-data.mjs';
-import { acceptFreeQuest,arriveAtContract,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
+import { acceptFreeQuest,arriveAtContract,collectRoadSpot,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
   settlementWalking } from './settlement-state.mjs';
 import { canPresent,rebuttalRounds,startRebuttal,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
+import { centerJourney } from './settlement-route.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
 
 export const destinations={
   'walk-yuri':{name:'유리',label:'해든빌 앞 골목',hint:'유리가 있는 골목으로 가자.',y:1.9},
-  'walk-mentor':{name:'꿀팁 형',label:'골목 편의점 앞',hint:'편의점 앞에서 유리가 아는 형을 만나자.',y:1.9},
+  'walk-mentor':{name:'해든빌 가는 길',label:'서창리 골목',hint:'해든빌 쪽으로 걸어가자.',y:1.9},
   'walk-contract':{name:'해든빌 203호',label:'해든빌 203호',hint:'서명하기 전에 등기부부터 확인하자.',y:1.35},
   'walk-office':{name:'민원 창구',label:settlementScript.s4_center.place,hint:'행정복지센터에 서류를 가져가자.',y:1.6},
 };
 
 const openingStages=new Set(['black','lock','diary','present','message','reply']);
+const commuteTimes={'commute-train':1500,'commute-bus':1000};
 const legacyRebuttal={
   'rebut1-trap':'rebut-landlord','rebut1-pick':'rebut-landlord','rebut1-wrong':'rebut-landlord',
   'rebut2-trap':'rebut-agent','rebut2-pick':'rebut-agent','rebut2-wrong':'rebut-agent',
 };
-const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message',reply:'walk-yuri',yuri:'walk-mentor',
-  mentor:'taeo',taeo:'walk-contract','registry-intro':'registry',
+const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
+  'commute-bus':'walk-mentor','office-journey':'office',mentor:'taeo','registry-intro':'registry',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
-  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'walk-office'};
+  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice'};
 
 function splitDialogue(rows) {
   return rows.flatMap(row=>{
@@ -52,7 +54,8 @@ export function settlementLines(item) {
   switch(beat) {
     case 'reply':return opening.choice.options.find(option=>option.id===item.choice).reply.map(text=>({who:'유리',text}));
     case 'yuri':return splitDialogue(settlementScript.s1_yuri.lines);
-    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines);
+    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines.map(row=>
+      row.who==='유리'?{...row,who:'나'}:row));
     case 'taeo':return settlementScript.s2_kkultip.taeo_cameo.lines;
     case 'registry-intro':return contract.registry.lines;
     case 'registry-result':return [contract.registry.result_line];
@@ -76,13 +79,16 @@ export function settlementEndingText(item) {
 }
 
 export function createSettlementFlow(api) {
-  let timer,unsaved=0,clockDebt=0;
+  let timer,unsaved=0,clockDebt=0,journeyMs=0;
   const item=()=>settlementOf(api.get());
   const change=(patch,store=true)=>api.set(settlementPatch(api.get(),patch),store);
   const move=(phase,patch)=>{change({phase,line:0,...patch});resume();};
   function resume(effect) {
     clearTimeout(timer);
     if(!settlementActive(api.get()))return false;
+    const pending=item();
+    if(pending.yuriSeen===undefined&&['walk-mentor','mentor','taeo'].includes(pending.phase))
+      change({yuriSeen:true});
     if(settlementWalking(api.get())){api.walk();return true;}
     const oldPhase=legacyRebuttal[item().phase];
     if(oldPhase&&!item().late)change({phase:oldPhase,line:0,rebuttal:startRebuttal()});
@@ -92,12 +98,15 @@ export function createSettlementFlow(api) {
       if(next!==state)api.set(next);
     }
     api.scene(phase);
-    api.show({kind:rebuttalLayout(item())?'settlement-rebuttal':openingStages.has(phase)?'settlement-intro':'settlement-scene',
-      mandatory:true,effect});
+    const cinematic=Object.hasOwn(commuteTimes,phase)||phase==='office-journey';
+    if(phase==='office-journey')journeyMs=0;
+    api.show({kind:cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
+      openingStages.has(phase)?'settlement-intro':'settlement-scene',
+      mandatory:true,effect,startedAt:cinematic?performance.now():null,cinematic});
     if(effect==='correct')api.rebuttalImpact?.();
     const endingShot=ending[shot];
-    const duration=phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
-      phase==='ending'&&ending[shot+1]?(ending[shot+1].t-endingShot.t)*1000:0;
+    const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
+      phase==='ending'&&ending[shot+1]?(ending[shot+1].t-endingShot.t)*1000:0);
     if(duration) {
       const active=api.panel();
       const advance=()=>{
@@ -116,7 +125,8 @@ export function createSettlementFlow(api) {
     if(phase==='walk-contract') {
       api.set(arriveAtContract(api.get()));
       resume();
-    } else move({'walk-yuri':'yuri','walk-mentor':'mentor','walk-office':'office'}[phase]);
+    } else if(phase==='walk-mentor')move('mentor',{mentorSeen:true});
+    else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
   }
 
   function finish() {
@@ -170,6 +180,9 @@ export function createSettlementFlow(api) {
       return;
     }
     if(name==='reply'&&phase==='message'&&opening.choice.options.some(option=>option.id===value)){move('reply',{choice:value});return;}
+    if(name==='office-travel'&&phase==='office-travel-choice'&&['walk','short'].includes(value)){
+      move(value==='walk'?'walk-office':'office-journey');return;
+    }
     if(name==='registry'&&phase==='registry') {
       if(value==='loan')move('registry-result');
       else api.hint('소유권 아래의 을구를 더 살펴봐요.');
@@ -194,18 +207,31 @@ export function createSettlementFlow(api) {
     }
     const rows=settlementLines(record);
     if(record.line+1<rows.length){change({line:record.line+1});resume();return;}
+    if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':'walk-mentor');return;}
+    if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
+    if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
     if(phase==='mentor')api.mentorExit();
     if(phase==='registry-result'){move('rebut-landlord',{rebuttal:startRebuttal()});return;}
-    if(phase==='late'&&record.rebuttal?.trust===0){move('walk-office');return;}
-    if(phase==='rebut1-key'){move(record.late?'walk-office':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
+    if(phase==='late'&&record.rebuttal?.trust===0){move('office-travel-choice');return;}
+    if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
     if(phase==='receipt'){move('ending');return;}
     if(nextPhase[phase])move(nextPhase[phase]);
   }
 
-  return {resume,action,arrive,tick(seconds){
+  return {resume,action,arrive,journeyMs:()=>journeyMs,tick(seconds){
     if(!settlementActive(api.get()))return;
+    if(item().phase==='office-journey') {
+      const last=journeyMs;
+      journeyMs+=seconds*1000;
+      if(last<centerJourney.flyerStart&&journeyMs>=centerJourney.flyerStart) {
+        const state=api.get(),next=collectRoadSpot(state,'spot_center_flyer');
+        if(next!==state)api.set(next);
+      }
+      if(journeyMs>=centerJourney.duration)action('next');
+      return;
+    }
     clockDebt+=seconds;
     if(clockDebt<.10)return;
     const state=api.get(),next=elapseSettlement(state,clockDebt);
