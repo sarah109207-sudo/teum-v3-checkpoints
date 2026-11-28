@@ -74,8 +74,9 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations } from './settlement-flow.mjs';
 import { settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
-import { createSettlementClerk,createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
+import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
+import { iconLabels } from './icon-labels.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -269,8 +270,7 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer
 
 function actor(id, scene) {
   const point=points[id];
-  const model=id==='clerk'?createSettlementClerk(scene):point.coat?
-    createAvatar(scene,point):createProjectedCast(scene,id==='neighbor'?'youngMan':id);
+  const model=point.coat?createAvatar(scene,point):createNeighborhoodCast(scene,id);
   model.root.position.set(...point.at);
   if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
@@ -302,7 +302,7 @@ function sceneFor(id) {
     for (const [name,point] of Object.entries(points)) if (name!=='prof'&&gamePoint(name,game?.personal).place===id&&point.type==='npc') actor(name,scene);
     if (id===professorPlace(game?.personal)) actor('prof',scene);
     if (id==='cafe') {
-      cafeYuri=createProjectedCast(scene,'yuri');
+      cafeYuri=createNeighborhoodCast(scene,'yuri');
       cafeYuri.root.position.set(-.69,0,-1.07);cafeYuri.root.rotation.y=.20;
       avatars.get('minji').root.position.set(1.43,0,-1.43);
       avatars.get('taeo').root.rotation.y=-.17;
@@ -459,7 +459,7 @@ const screenLabels={
   quest:'퀘스트',clear:'1장 엔딩','diary-end':'일기 마지막 페이지','diary-quest':'일기 퀘스트','diary-choice':'일기 선택',
   'diary-rewrite':'나비효과','diary-lens':'미래 렌즈','depth-log':'퀘스트 목록','depth-day':'하루 일정',
   'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'카드 내밀기','depth-papers':'서류 고르기',
-  'c2-accident':'사고 카드 고르기','c2-ending':'2장 엔딩',finances:'나 확인하기',preset:'외모 꾸미기',
+  'c2-accident':'사고 카드 고르기','c2-ending':'2장 엔딩',finances:'나 확인하기','edit-profile':'내 정보 수정',preset:'외모 꾸미기',
   'housing-cut':'통학 오프닝','housing-first':'사는 곳 첫 퀘스트','housing-rental-choice':'통학 중간 점검',
   'housing-last-train':'막차 놓친 날','housing-checkout':'기숙사 퇴사',
   'save-recovery':'저장 복구','save-import':'백업 불러오기','save-reset':'처음부터 다시','player-settings':'설정',
@@ -905,8 +905,21 @@ function syncMovementHud() {
 function routeButton(active) {
   const follow=$('#follow-route');
   const label=active?'안내 그만':'길 따라 가기';
-  follow.title=label;follow.querySelector('span').textContent=label;
+  follow.querySelector('span').textContent=label;
   follow.setAttribute('aria-pressed',String(active));
+}
+
+function locationTitle() {
+  const chosen=game?.personal.housing??sheet.querySelector('#identity select[name=housing]')?.value;
+  const homeTitle={'월세':'서창리 원룸','기숙사':'호연학사','본가·통학':'본가 통학'}[chosen]??'서창리 원룸';
+  if(!game)return homeTitle;
+  if(settlementInContract())return '해든빌 203호';
+  if(roomOpen)return roomLabel(game.personal);
+  if(view==='inside')return byPlace[place].title;
+  const phase=settlementOf(game)?.phase;
+  const start=approaches[housingKind(game.personal)==='commute'?'station':'home'];
+  if(phase==='walk-yuri'&&where(start,position.x,position.z)<10)return homeTitle;
+  return districtOf(position.x,position.z);
 }
 
 function hud() {
@@ -926,10 +939,10 @@ function hud() {
   root.dataset.room=String(roomOpen);
   root.toggleAttribute('data-chapter-one-locked',locked);
   $('#district').textContent=roomOpen&&housingPlace(game.personal)==='kusDorm'?'2인실 · 룸메이트 유리':'세종 · 조치원';
-  $('#place').textContent=settlementInContract()?'해든빌 203호':roomOpen?roomLabel(game.personal):indoor ? byPlace[place].title : districtOf(position.x,position.z);
+  $('#place').textContent=locationTitle();
   $('#look').hidden=indoor&&!roomOpen;$('#look').setAttribute('aria-pressed',String(roomOpen?!roomThird:view==='shoulder'));
   const lookLabel=roomOpen?(roomThird?'가까이 보기':'방 전체 보기'):view==='shoulder'?'위에서 보기':'둘러보기';
-  $('#look').title=lookLabel;$('#look').setAttribute('aria-label',lookLabel);
+  $('#look').setAttribute('aria-label',lookLabel);
   $('#phone').hidden=!game?.story.charged;
   $('#friend-shortcut').hidden=!friendTest||!game||game.story.charged;
   $('.mini').hidden=indoor||!!lesson&&['desk','phone','door'].includes(lesson.id);
@@ -1092,7 +1105,6 @@ function hud() {
 function syncSoundControls() {
   const settings=audio.settings();
   soundToggle.setAttribute('aria-pressed',String(settings.enabled));
-  soundToggle.title=settings.enabled?'소리 끄기':'소리 켜기';
   const toggle=sheet.querySelector('[data-action="sound-toggle"]');
   if(toggle) {
     toggle.setAttribute('aria-pressed',String(settings.enabled));
@@ -2095,7 +2107,7 @@ function getPersonalRoom() {
     roommate?.root.traverse(node=>node.skeleton?.dispose());
     roomDraft=design;roomDorm=dorm;
     roomScene=personalRoom(design,cardsFor(game)[design.poster]?.t,{dorm});
-    roommate=dorm?createProjectedCast(roomScene,'yuri'):null;
+    roommate=dorm?createNeighborhoodCast(roomScene,'yuri'):null;
     if(roommate) {
       roommate.root.position.set(.30,0,-.73);roommate.root.rotation.y=.07;
     }
@@ -3357,7 +3369,7 @@ function tick(t) {
     root.dataset.measuredView=roomOpen&&roomThird?'room':view;
     nextMeasure=t+135;
   }
-  if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=statusLine();$('#place').textContent=districtOf(position.x,position.z);}nextMap=t+210; }
+  if (t>nextMap) { paintMap(); if (view!=='inside') {$('#hint').textContent=statusLine();$('#place').textContent=locationTitle();}showFirstIconLabels();nextMap=t+210; }
   root.dataset.walking=String(moving);root.dataset.position=`${position.x.toFixed(2)},${position.z.toFixed(2)}`;
   root.dataset.bikePushing=String(bikePushing);
   root.dataset.running=String(running);
@@ -3372,6 +3384,7 @@ function tick(t) {
   requestAnimationFrame(tick);
 }
 
+const showFirstIconLabels=iconLabels(root,()=>!!game&&!panel&&!document.hidden&&$('#app-loading').hidden);
 $('#map-button').addEventListener('click',()=>{
   if(!game||panel||chapterOneLocked(game))return;
   setPanel({kind:'map'});
@@ -3784,7 +3797,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
   else if (name==='toggle-fps') toggleFPS();
-  else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
+  else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone','settlement-info'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
   else if(name==='ride-skip-setting'&&panel.kind==='player-settings') {
     alwaysSkipRides=!alwaysSkipRides;
     try {safeStorage()?.setItem(rideSkipKey,alwaysSkipRides?'1':'0');}catch { /* Keep the choice for this page. */ }
@@ -3806,6 +3819,7 @@ sheet.addEventListener('click',event=>{
     sheet.querySelector('[data-action="player-look"][aria-pressed="true"]')?.focus({preventScroll:true});
   }
   else if (name==='edit-finances') setPanel({kind:'finances'});
+  else if (name==='edit-profile') setPanel({kind:'edit-profile',back:panel});
   else if (name==='edit-outfit') setPanel({kind:'outfit'});
   else if (name==='edit-preset') setPanel({kind:'preset',back:panel});
   else if (name==='rent-check') continueRentCheck();
@@ -3877,7 +3891,10 @@ sheet.addEventListener('input',event=>{
   }
   else if(event.target.form?.id==='friend-survey')friendTest?.answer(Object.fromEntries(new FormData(event.target.form)));
   else if (event.target.matches('[data-finance]')) refreshFinanceInput(event.target);
-  else if (event.target.form?.id==='identity') refreshIdentity(event.target.form);
+  else if (event.target.form?.id==='identity') {
+    refreshIdentity(event.target.form);
+    $('#place').textContent=locationTitle();
+  }
 });
 sheet.addEventListener('submit',event=>{
   if(event.target.id==='save-import-form') {
@@ -3908,6 +3925,18 @@ sheet.addEventListener('submit',event=>{
     game={...game,personal:normalizeProfile({...game.personal,playerOutfit:event.target.elements.playerOutfit.value})};
     addPlayer(game.personal);save();setPanel({kind:'phone',tab:'messages'});return;
   }
+  if(event.target.id==='edit-profile') {
+    event.preventDefault();
+    const before=game.personal,personal=normalizeProfile(readProfile(event.target,before));
+    const changeLook=['face','playerOutfit'].some(key=>personal[key]!=='모름'&&personal[key]!==before[key]);
+    game={...game,personal,brain:{...game.brain,profile:{...game.brain.profile,name:personal.name,age:personal.age,region:personal.region,face:personal.face}}};
+    if(changeLook){
+      playerLook='existing';
+      try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
+      addPlayer(personal);
+    }
+    save();setPanel(panel.back);return;
+  }
   if(event.target.id==='edit-preset') {
     event.preventDefault();
     game={...game,personal:normalizeProfile({...game.personal,preset:event.target.elements.preset.value})};
@@ -3918,7 +3947,10 @@ sheet.addEventListener('submit',event=>{
   const date=today();
   friendTest?.newChapterOne();
   game=startSettlement(activateDiary(startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date})));
-  if(game.personal.preset)chooseProjectedLook();
+  if(game.personal.face!=='모름'||game.personal.playerOutfit!=='모름'){
+    playerLook='existing';
+    try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
+  } else if(game.personal.preset)chooseProjectedLook();
   setSettlementStart();
   initializePatrols();placeLandlord();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();

@@ -33,7 +33,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         action(active?'이어서 보기':'수락',active?'resume-free':'accept-free',id,active)}</article>`;
     }).join('')}</div>${footer(close(),!state.chapterTwo?action('2장 · 종강 시작','start-two'):'')}`;
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${article(diary.date,diary.lines.map(p).join('')+label(address))}
-    ${label(opening.countdown.text)}${time}${footer(close())}`;
+    ${label(opening.countdown.text)}${time}${footer(button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;

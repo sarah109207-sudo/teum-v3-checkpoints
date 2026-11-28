@@ -139,6 +139,26 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .finance-fields .finance-warning { display:block; margin-top:3px; color:#854a31; font-size:0.75rem; word-break:keep-all; }
 .finance-fields p { margin:7px 0 0; color:#615348; font-size:0.8125rem; }
 .identity #fallback { padding:4px 0; font-size:0.8125rem; color:#794a40; font-weight:800; }
+.panel .identity-school{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 0 10px;background:#ece8dc;border-radius:10px}
+.identity-school span{font-size:.75rem;color:#4b685c;font-weight:800}
+.identity-school strong{font-size:.875rem}
+.identity-start .preset-picker{padding:7px;margin:12px 0 8px}
+.identity-start .preset-row{grid-auto-flow:initial;grid-auto-columns:auto;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;overflow:visible}
+.identity-start .preset-tile{padding:2px;min-height:48px}
+.identity-start .preset-tile b{font-size:.64rem}
+.identity-more{margin:4px 0 0;border-top:1px solid #d7cbb9}
+.identity-more summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;color:#335d50;font-weight:800;cursor:pointer;list-style:none}
+.identity-more summary::-webkit-details-marker{display:none}
+.identity-more summary::after{content:"+";font-size:1.2rem}
+.identity-more[open] summary::after{content:"−"}
+.identity-more .finance-fields{margin-bottom:10px}
+.identity .fields .license-field{margin-top:0}
+.identity-start>.primary{margin-top:4px}
+@media(max-width:365px){
+  .identity-start .preset-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .identity-start .preset-thumb{width:100%;max-width:49px;justify-self:center}
+}
+#preview:has(#overlays[data-kind="identity"]) :is(.bottom,#look-actions,#sound-toggle,.mini){visibility:hidden}
 .panel.quest,.panel.clear,.panel.level,.panel.party { background:#253248; color:#fff4de; border-color:#7d9892; }
 :is(.quest,.clear,.level,.party) .panel-head p { color:#b8e1d0; }
 .short-copy { font-size:0.875rem; color:#e6dece; }
@@ -906,6 +926,10 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 
 .icon-control { width:44px; min-width:44px; min-height:44px; padding:0; display:inline-grid; place-items:center; }
 .icon-control svg,#tracker>svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+[data-icon-label]{position:relative;touch-action:manipulation;-webkit-touch-callout:none}
+[data-label-visible]::after{content:attr(data-icon-label);position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);padding:6px 8px;border-radius:8px;background:#263e36;color:#fffaf0;font-size:.8125rem;font-weight:740;white-space:nowrap;pointer-events:none}
+#follow-route[data-label-visible]::after{right:0;top:auto;bottom:calc(100% + 7px);transform:none}
+#preview[data-panel-open] [data-icon-label]::after{display:none}
 #preview .heading { left:14px; right:14px; width:auto; grid-template-columns:max-content max-content 1fr; }
 .heading .location { grid-column:1/-1; max-width:100%; gap:5px; padding:6px 10px; border-radius:13px; }
 .heading #place { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.875rem; letter-spacing:-.035em; }
@@ -1000,6 +1024,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .settlement-timer b,.settlement-deadline strong { font-variant-numeric:tabular-nums; }
 .settlement-pin { position:absolute; z-index:7; transform:translate(-50%,-100%); }
 .settlement-hint { position:absolute; z-index:5; left:50%; bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px)); transform:translateX(-50%); margin:0; width:max-content; max-width:calc(100% - 84px); padding:8px 12px; background:#f8f4e8; border-radius:10px; color:#234338; box-shadow:0 5px 20px #162f302f; font-size:.875rem; word-break:keep-all; text-align:center; pointer-events:none; }
+#preview:has([data-label-visible]) .settlement-hint{bottom:calc(146px + env(safe-area-inset-bottom))}
 #preview[data-settlement] #actions [data-chapter^="settlement-"] { min-height:44px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #preview[data-settlement] :is(#room-actions,#coach) { visibility:hidden; }
 #preview:has(#overlays[data-kind="settlement-intro"]) :is(.heading,.mini,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit,#settlement-clock) { visibility:hidden; }

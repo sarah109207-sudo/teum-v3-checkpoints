@@ -58,15 +58,15 @@ export function normalizeProfile(input) {
   return { ...values, age, ageProvided,department:departments.some(([id])=>id===values.department)?values.department:'모름',
     schoolYear:['1','2','3','4'].includes(String(values.schoolYear)) ? String(values.schoolYear) : '모름',
     name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
-    face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
-    playerOutfit:Object.hasOwn(playerOutfits,values.playerOutfit) ? values.playerOutfit : base.playerOutfit,
+    face: values.face==='모름'||Object.hasOwn(faces,values.face)?values.face:'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
+    playerOutfit:values.playerOutfit==='모름'||Object.hasOwn(playerOutfits,values.playerOutfit)?values.playerOutfit:base.playerOutfit,
     preset:playerPreset(values.preset)?.id??'',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
 }
 
 const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
 
-export const alternateRoute = values => !!values.region&&values.region!==base.region;
+export const alternateRoute = values => !!values.region&&values.region!=='모름'&&values.region!==base.region;
 export const defaultProfile = () => ({ ...base });
 
 export function startChapter({ profile, seed, date }) {

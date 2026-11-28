@@ -5,9 +5,20 @@ import { block,clay,group,oval,tube } from './model.mjs';
 export const settlementBrokerCast='sheet-m3';
 
 const lanyard=clay('#3f7978'),cardPaper=clay('#f9f1df'),badgeInk=clay('#677c84');
+const glasses=clay('#463e38'),hairClip=clay('#e4bc75'),tie=clay('#933f4f');
+const outfitTints={yuri:'#655283',taeo:'#5b9b91',broker:'#786c54',clerk:'#758b8d'};
 
-export function createSettlementClerk(parent,options) {
-  const model=createProjectedCast(parent,'sheet-f1',options);
+function clerkAccessories(model) {
+  const {root}=model;
+  const eyes=group(root,0,1.575,.180);
+  for(const x of [-.080,.080]){
+    const rim=Array.from({length:13},(_,i)=>{
+      const angle=i*Math.PI/6;
+      return [x+.051*Math.cos(angle),.043*Math.sin(angle),.018-.013*Math.abs(x/.08+.55*Math.cos(angle))];
+    });
+    tube(eyes,glasses,rim,.0065,5);
+  }
+  tube(eyes,glasses,[[-.03,.009,.012],[0,.017,.023],[.03,.009,.012]],.005,5);
   const badge=group(model.root,0,1.073,.170);
   badge.name='StaffLanyard';
   tube(badge,lanyard,[[-.109,.297,-.016],[-.105,.175,.004],[-.051,.097,.009],[0,.065,.012],
@@ -17,6 +28,21 @@ export function createSettlementClerk(parent,options) {
   block(badge,cardPaper,[.122,.090,.008],[0,0,.032],.008);
   block(badge,badgeInk,[.031,.043,.003],[-.031,-.008,.038],.003);
   for(const y of [-.005,-.024])block(badge,badgeInk,[.045,.007,.004],[.021,y,.038],.002);
+}
+
+export function createNeighborhoodCast(parent,role,options) {
+  if(role==='mentor')return createSettlementMentor(parent);
+  const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan'}[role]??role;
+  const tint=outfitTints[role];
+  const model=createProjectedCast(parent,key,tint?{...options,outfitTint:tint}:options);
+  if(tint)model.root.name='StoryCast:'+role;
+  const {root}=model;
+  if(role==='clerk')clerkAccessories(model);
+  if(role==='broker') {
+    block(root,tie,[.052,.082,.018],[0,1.322,.178],.012);
+    block(root,tie,[.043,.136,.011],[0,1.226,.181],.012);
+  }
+  if(role==='yuri')for(const y of [1.654,1.680])block(root,hairClip,[.068,.017,.014],[-.132,y,.173],.008).rotation.z=-.32;
   return model;
 }
 
@@ -49,8 +75,8 @@ export function settlementContractRoom() {
   block(room,cream,[1.78,1.06,.094],[-.91,1.91,-2.05],.04);
   block(room,glass,[1.58,.86,.10],[-.91,1.91,-2.00],.022);
   block(room,cream,[.055,.86,.11],[-.91,1.91,-1.94],.012);
-  for(const [role,cast,x] of [['landlord','landlord',-.84],['broker',settlementBrokerCast,.15],['yuri','yuri',1.08]]) {
-    const model=createProjectedCast(room,cast,{shadow:false});
+  for(const [role,x] of [['landlord',-.84],['broker',.15],['yuri',1.08]]) {
+    const model=createNeighborhoodCast(room,role,{shadow:false});
     model.root.userData.settlementRole=role;
     model.root.position.set(x,0,-1.05);model.root.rotation.y=-x*.13;
   }

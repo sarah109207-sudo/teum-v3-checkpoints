@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
-import { createSettlementClerk,createSettlementMentor,settlementBrokerCast } from './settlement-stage.mjs';
+import { createNeighborhoodCast } from './settlement-stage.mjs';
 
-const castAliases={broker:settlementBrokerCast,boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6',neighbor:'youngMan'};
+const castAliases={boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6'};
 const speakerNames=Object.freeze({
   '집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','모퉁이 편의점':'boss',
@@ -42,8 +42,8 @@ export function portraitStage() {
     camera.updateProjectionMatrix();
   }
 
-  function portrait(key,expression) {
-    const cacheKey=key+'/'+(expression??'plain');
+  function portrait(key,expression,player) {
+    const cacheKey=(player?'player/':'npc/')+key+'/'+(expression??'plain');
     if(frames.has(cacheKey))return frames.get(cacheKey);
     const task=(async()=>{
       if(!renderer) {
@@ -54,8 +54,7 @@ export function portraitStage() {
       }
       // Never put a world actor or world geometry in this scene.
       const options={shadow:false,expression};
-      const model=key==='mentor'?createSettlementMentor(stage):key==='clerk'?
-        createSettlementClerk(stage,options):createProjectedCast(stage,key,options);
+      const model=player?createProjectedCast(stage,key,options):createNeighborhoodCast(stage,key,options);
       stage.remove(model.root);
       await model.ready;
       stage.add(model.root);
@@ -86,7 +85,7 @@ export function portraitStage() {
       const speaker=mount.dataset.speaker;
       const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
       try {
-        const art=await portrait(key,mount.closest('.settlement-face')?.dataset.face);
+        const art=await portrait(key,mount.closest('.settlement-face')?.dataset.face,speaker==='me');
         if(current!==generation)return;
         mount.firstElementChild.getContext('2d').drawImage(art.canvas,0,0);
         mount.dataset.source='character-sheet';

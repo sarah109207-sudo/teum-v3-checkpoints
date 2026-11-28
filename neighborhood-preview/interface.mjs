@@ -56,7 +56,9 @@ const outcomeClass = result => result === '맞음' ? 'eligible' : ['지금은 �
 
 export function dialogueLines(source, personal) {
   return source.flatMap(([id, value]) => {
-    const line = personal.name === '고세종' ? value : value.replace('세종아!', `${personal.name}!`).replace('세종 학생', `${personal.name} 학생`).replace('새로 온 학생이지?', `${personal.name} 학생이지?`);
+    const line = personal.name === '고세종' ? value : personal.name === '모름' ?
+      value.replace('세종아!', '저기!').replace('세종 학생', '학생') :
+      value.replace('세종아!', `${personal.name}!`).replace('세종 학생', `${personal.name} 학생`).replace('새로 온 학생이지?', `${personal.name} 학생이지?`);
     const chars = Array.from(line);
     const result = [];
     while (chars.length) result.push([id,chars.splice(0,40).join('').trim()]);
@@ -89,8 +91,8 @@ function licenseField(license,disabled=false) {
   return `<label class="license-field">운전면허<select name="license" ${disabled?'disabled':''}>${licenseOptions.map(value=>`<option ${license===value?'selected':''}>${value}</option>`).join('')}</select></label>`;
 }
 
-function outfitField(current) {
-  return `<label>옷차림<select name="playerOutfit">${Object.entries(playerOutfits).map(([key,label])=>
+function outfitField(current,optional=false) {
+  return `<label>옷차림<select name="playerOutfit">${(optional?[['모름','모름'],...Object.entries(playerOutfits)]:Object.entries(playerOutfits)).map(([key,label])=>
     `<option value="${key}" ${key===current?'selected':''}>${label}</option>`).join('')}</select></label>`;
 }
 
@@ -98,7 +100,7 @@ export function usePresetTexture(root) {
   if(assets.cast?.map)root.style.setProperty('--preset-atlas',`url("${assets.cast.map}")`);
 }
 
-function presetPicker(current='') {
+function presetPicker(current='',onboarding=false) {
   if(!assets.cast)return '';
   const [width,height]=assets.cast.atlas;
   const tile=({id,cast,label})=>{
@@ -109,24 +111,41 @@ function presetPicker(current='') {
     return `<label class="preset-tile"><input type="radio" name="preset" value="${id}" ${id===current?'checked':''}>
       <span class="preset-thumb" style="${frame}" aria-hidden="true"></span><b>${esc(label)}</b></label>`;
   };
-  return `<fieldset class="preset-picker"><legend>외모 꾸미기</legend>
-    <label class="preset-default"><input type="radio" name="preset" value="" ${current?'':'checked'}>기본 캐릭터</label>
+  return `<fieldset class="preset-picker"><legend>${onboarding?'캐릭터 고르기':'외모 꾸미기'}</legend>
+    ${onboarding?'':`<label class="preset-default"><input type="radio" name="preset" value="" ${current?'':'checked'}>기본 캐릭터</label>`}
     ${presetGroups.map(group=>`<div role="group" aria-label="${group.label}"><p>${group.label}</p><div class="preset-row">${group.items.map(tile).join('')}</div></div>`).join('')}</fieldset>`;
 }
 
-function identity(test=false) {
-  const sample = defaultProfile();
-  const select = (name, label, values) => `<label>${label}<select name="${name}">${values.map(([value,text]) => `<option value="${esc(value)}" ${sample[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
+const housingOptions=[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']];
+const profileSelect=(profile,name,label,values)=>`<label>${label}<select name="${name}">${values.map(([value,text])=>
+  `<option value="${esc(value)}" ${profile[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
+
+function additionalProfileFields(profile,ride=false) {
+  const select=(...args)=>profileSelect(profile,...args);
   const list = (...values) => values.map(value => [value,value]);
-  const school=`<label>학교<select name="school"><option>${esc(schoolChoice.kus)}</option>
-    ${[schoolChoice.hongik,schoolChoice.other].map(name=>`<option disabled>${esc(name)} · 준비 중</option>`).join('')}</select></label>`;
-  return `${head(test?'틈 · 친구 테스트':'틈 · 1장', '나 확인하기',false)}${test?`<div class="friend-entry"><p class="friend-test-note">플레이 기록은 이 기기 안에만 저장돼요.</p>${button('테스트 설정','friend-settings')}</div>`:''}<form class="identity" id="identity" autocomplete="off"><div class="fields">
-    ${select('region','지역',list('세종','서울','대전','충남','다른 지역','모름'))}${school}
-    ${select('status','상태',list('대학생·알바','대학생','직장인','구직 중','모름'))}${select('housing','사는 곳',[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']])}
+  const regions=['모름','세종','서울','대전','충남','다른 지역'];
+  if(profile.region&&!regions.includes(profile.region))regions.push(profile.region);
+  return `<div class="fields">
+    ${select('region','지역',list(...regions))}
+    ${select('status','상태',list('모름','대학생·알바','대학생','직장인','구직 중'))}
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
-    <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="선택 입력"></label><label>이름<input name="name" maxlength="12" placeholder="선택 입력"></label>
-    ${select('face','얼굴',[['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(sample.playerOutfit)}</div>
-    ${presetPicker()}${licenseField(sample.license)}${finances(sample)}<p id="fallback" hidden>세종 체험 구역에서 시작해요.</p><button type="submit" class="primary">내 집에서 시작</button></form>`;
+    <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="${profile.ageProvided?esc(profile.age):''}"></label>
+    <label>이름<input name="name" maxlength="12" placeholder="모름" value="${profile.name==='모름'?'':esc(profile.name)}"></label>
+    ${select('face','얼굴',[['모름','모름'],['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(profile.playerOutfit,true)}
+    ${licenseField(profile.license,ride)}</div>${finances(profile)}`;
+}
+
+function identity(test=false) {
+  const sample={...defaultProfile(),region:'모름',status:'모름',name:'모름',face:'모름',playerOutfit:'모름'};
+  return `${head(test?'틈 · 친구 테스트':'틈 · 1장','나 확인하기',false)}
+    <form class="identity identity-start" id="identity" autocomplete="off">
+    <p class="identity-school"><span>학교</span><strong>${esc(schoolChoice.kus)}</strong></p>
+    ${profileSelect(sample,'housing','사는 곳',housingOptions)}
+    ${presetPicker('f3',true)}
+    <details class="identity-more"><summary>더 입력하기</summary>${additionalProfileFields(sample)}
+    <p id="fallback" hidden>세종 체험 구역에서 시작해요.</p>
+    ${test?button('테스트 설정','friend-settings'):''}</details>
+    <button type="submit" class="primary">내 집에서 시작</button></form>`;
 }
 
 function questPanel(q) {
@@ -404,6 +423,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'save-reset') return `${head('기기 저장','처음부터 다시 시작할까요?')}<p>이 기기에 저장된 이번 게임의 진행 기록이 지워져요.</p>
     ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('취소','close'),button('처음부터 다시','save-reset-confirm','',true))}`;
   if (kind === 'finances') return `${head('내 폰','나 확인하기')}<form class="identity" id="edit-finances" autocomplete="off">${licenseField(state.personal.license,!!state.mobility.ride)}${finances(state.personal)}<button type="submit" class="primary">저장</button></form>`;
+  if (kind === 'edit-profile') return `${head('폰 설정','내 정보 수정')}<form class="identity" id="edit-profile" autocomplete="off">${additionalProfileFields(state.personal,!!state.mobility.ride)}<button type="submit" class="primary">저장</button></form>`;
   if(kind==='sound-settings') {
     const sound=panel.sound??soundDefaults;
     return `${head('설정','소리')}<div class="sound-controls">
@@ -413,6 +433,7 @@ export function overlayContent(state, panel, map) {
       </div>`;
   }
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
+    ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
@@ -448,7 +469,7 @@ export function overlayContent(state, panel, map) {
   if (kind === 'rent-question') return rentQuestion(panel);
   if (kind === 'dialogue') {
     const [speaker,line] = panel.lines[panel.index];
-    const name = speaker === 'me' ? state.personal.name : npcName(speaker);
+    const name = speaker==='me'?(state.personal.name==='모름'?'나':state.personal.name):npcName(speaker);
     const picks = panel.index === panel.lines.length-1 && panel.choices;
     const controls=picks?picks.map(([text],i)=>button(text,'choice',i,i===0)):
       [button(panel.index===panel.lines.length-1?'계속':'다음','next-line','',true)];
@@ -472,9 +493,10 @@ export function overlayContent(state, panel, map) {
   return mobilityPanel(state,panel);
 }
 
-export function readProfile(form) {
+export function readProfile(form,profile) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...data,school:schoolChoice.kus,age:data.age ? Number(data.age) : defaultProfile().age, ageProvided:!!data.age, ...readFinances(form) };
+  return { ...profile,...data,school:profile?.school??schoolChoice.kus,name:data.name.trim()||'모름',
+    age:data.age?Number(data.age):null,ageProvided:!!data.age,...readFinances(form,profile) };
 }
 
 export function readFinances(form, profile) {

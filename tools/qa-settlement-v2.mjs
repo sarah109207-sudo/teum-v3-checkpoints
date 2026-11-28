@@ -10,6 +10,7 @@ import { settlementPatch,startSettlement } from '../neighborhood-preview/settlem
 import { settlementEndingText,settlementLines } from '../neighborhood-preview/settlement-flow.mjs';
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
+import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const app=await serveBuild(process.argv[2]??'dist');
@@ -97,7 +98,7 @@ async function reviewSettlementFinish() {
       const portrait=page.locator('.dialogue-portrait[data-speaker=clerk][data-source="character-sheet"]');
       await portrait.waitFor();
       const clerkArt=await portrait.getAttribute('data-model');
-      assert.equal(clerkArt,'ProjectedCast:sheet-f1');
+      assert.equal(clerkArt,'StoryCast:clerk');
       await page.waitForFunction(expected=>window.portraitAudit.sceneCast('clerk')===expected,clerkArt);
       await snap('14-clerk');
       for(const [index,row] of settlementLines({phase:'office'}).entries()) {
@@ -298,6 +299,8 @@ async function reviewSettlementCast() {
     }
   },saveKey);
   const models={};
+  const presetModels=new Set(presetGroups.flatMap(group=>group.items.map(item=>'ProjectedCast:'+item.cast)));
+  assert.equal(presetModels.size,12);
   try {
     await page.goto(new URL('?test=1',app.url).href);
     for(const [name,actor,phase,place,site] of cast) {
@@ -313,6 +316,7 @@ async function reviewSettlementCast() {
       const portrait=page.locator(`.dialogue-portrait[data-speaker="${actor}"][data-source="character-sheet"]`);
       await portrait.waitFor();
       models[actor]=await portrait.getAttribute('data-model');
+      assert(!presetModels.has(models[actor]),name+' shares the exact appearance of a player preset');
       assert(!Object.entries(models).some(([id,model])=>id!==actor&&model===models[actor]),
         name+' shares a cast model');
       if(actor==='taeo')await page.evaluate(raw=>window.portraitAudit.stage(raw,'cafe'),raw);
@@ -320,7 +324,7 @@ async function reviewSettlementCast() {
       if(actor==='clerk') {
         assert.equal(await portrait.getAttribute('data-staff-badge'),'true');
         assert(await page.evaluate(()=>window.portraitAudit.clerkBadge()));
-        await page.screenshot({path:fileURLToPath(new URL('15-clerk-staff-lanyard.png',out)),scale:'css'});
+        await page.screenshot({path:fileURLToPath(new URL('19-clerk-glasses.png',out)),scale:'css'});
       }
     }
     assert.deepEqual(errors,[]);
@@ -328,8 +332,79 @@ async function reviewSettlementCast() {
   } finally {await page.close();}
 }
 
+async function reviewOnboarding() {
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  const step=action=>page.locator(`#overlays [data-action="settlement-${action}"]`).first().tap();
+  const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
+  try {
+    await page.goto(new URL('?test=1',app.url).href);
+    await page.locator('#app-loading').waitFor({state:'hidden'});
+    const identity=page.locator('#identity'),more=identity.locator('details');
+    assert.equal(await identity.locator('input[name=preset]').count(),12);
+    assert(!await identity.locator('[name=region]').isVisible());
+    await snap('16-first-profile');
+    await more.locator('summary').tap();
+    assert.equal(await identity.locator('[name=region]').inputValue(),'모름');
+    assert.equal(await identity.locator('[name=age]').inputValue(),'');
+    await identity.evaluate(form=>{
+      const panel=form.closest('.panel'),summary=form.querySelector('summary');
+      panel.scrollTop+=summary.getBoundingClientRect().top-panel.getBoundingClientRect().top-20;
+    });
+    await snap('17-more-profile');
+    const housing=identity.locator('[name=housing]');
+    for(const [value,title] of [['기숙사','호연학사'],['본가·통학','본가 통학'],['월세','서창리 원룸']]){
+      await housing.selectOption(value);
+      assert.equal(await page.locator('#place').textContent(),title);
+    }
+    await identity.locator('button[type=submit]').tap();
+    await page.getByRole('button',{name:'일기 열기',exact:true}).waitFor();
+    await step('next');
+    await page.getByRole('button',{name:'지금으로 돌아가기',exact:true}).waitFor();
+    await step('next');
+    await step('reply');
+    for(let i=0;i<3&&await page.locator('#preview').getAttribute('data-settlement-phase')!=='walk-yuri';i++)await step('next');
+    const controls=['look','phone','follow-route','sound-toggle'];
+    await page.waitForFunction(ids=>ids.every(id=>document.getElementById(id).hasAttribute('data-label-visible')),controls);
+    await snap('18-icon-labels');
+    await page.locator('[data-label-visible]').first().waitFor({state:'hidden'});
+    const personal=(await state()).personal;
+    assert.equal(personal.preset,'f3');
+    assert.equal(personal.school,'고려대 세종캠퍼스');
+    for(const key of ['region','status','department','schoolYear','name','face','playerOutfit','license'])assert.equal(personal[key],'모름',key);
+    for(const key of ['age','monthlyIncome','assets'])assert.equal(personal[key],null,key);
+    await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
+    await page.locator('#phone').waitFor({state:'visible'});
+    assert.equal(await page.locator('[data-label-visible]').count(),0);
+    const target=await page.locator('#phone').boundingBox();
+    const client=await page.context().newCDPSession(page);
+    await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:target.x+20,y:target.y+20}]});
+    await page.locator('#phone[data-label-visible]').waitFor();
+    await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    assert.equal(await page.locator('#overlays').getAttribute('data-kind'),'');
+    await page.locator('#phone').tap();
+    await page.getByRole('button',{name:'설정',exact:true}).tap();
+    await page.getByRole('button',{name:'내 정보 수정',exact:true}).tap();
+    const edit=page.locator('#edit-profile');
+    await edit.locator('[name=name]').fill('하나');
+    await edit.locator('[name=age]').fill('24');
+    await edit.locator('[name=region]').selectOption('서울');
+    await edit.locator('[name=monthlyIncome]').fill('50');
+    await edit.locator('[type=submit]').tap();
+    await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
+    const updated=(await state()).personal;
+    assert.equal(updated.name,'하나');assert.equal(updated.age,24);
+    assert.equal(updated.region,'서울');assert.equal(updated.monthlyIncome,500000);
+    assert.deepEqual(errors,[]);
+    console.log('390px onboarding, residence titles, once/hold labels and post-reload edited profile verified.');
+  } finally {await page.close();}
+}
+
 try {
-  if(process.env.TEUM_SETTLEMENT_CAST==='1')await reviewSettlementCast();
+  if(process.env.TEUM_SETTLEMENT_INTRO==='1')await reviewOnboarding();
+  else if(process.env.TEUM_SETTLEMENT_CAST==='1')await reviewSettlementCast();
   else if(process.env.TEUM_SETTLEMENT_FINISH==='1')await reviewSettlementFinish();
   else if(process.env.TEUM_SETTLEMENT_REVIEW==='1')await reviewRevisedFrames();
   else for(const route of routes)console.log(JSON.stringify(await play(route)));

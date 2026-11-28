@@ -6,6 +6,7 @@ import { playerGait } from './player-gait.mjs';
 const shells=new Map();
 const slices=10;
 let material, textureReady;
+const tintedCasts=new Map();
 
 function castMaterial() {
   if(material)return material;
@@ -26,6 +27,30 @@ function castMaterial() {
   };
   material.customProgramCacheKey=()=> 'teum-cast-projection';
   return material;
+}
+
+function outfitMaterial(tint) {
+  const base=castMaterial();
+  if(!tint)return base;
+  if(tintedCasts.has(tint))return tintedCasts.get(tint);
+  const chosen=base.clone();
+  chosen.onBeforeCompile=shader=>{
+    base.onBeforeCompile(shader);
+    shader.uniforms.outfitTint={value:new T.Color(tint)};
+    shader.vertexShader='varying float outfitY;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\noutfitY = position.y;');
+    shader.fragmentShader='uniform vec3 outfitTint; varying float outfitY;\n'+shader.fragmentShader
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        vec3 original = diffuseColor.rgb;
+        float cloth = smoothstep(.72,.83,outfitY) * (1.0-smoothstep(1.23,1.36,outfitY));
+        float skin = smoothstep(1.20,1.45,original.r/max(.001,original.g));
+        float lightness = dot(original,vec3(.2126,.7152,.0722));
+        diffuseColor.rgb = mix(original,outfitTint*(.54+lightness*.70),cloth*(1.0-skin)*.88);
+      `);
+  };
+  chosen.customProgramCacheKey=()=> 'teum-cast-outfit';
+  tintedCasts.set(tint,chosen);
+  return chosen;
 }
 
 function shell(rows,spec,pivotX,pivotY,body=false) {
@@ -114,14 +139,14 @@ function expressionBody(geometry,expression) {
   return result;
 }
 
-export function createProjectedCast(parent,key,{seated=false,shadow=true,expression}={}) {
+export function createProjectedCast(parent,key,{seated=false,shadow=true,expression,outfitTint}={}) {
   if(!assets.cast?.figures[key])throw new Error('Missing character-sheet figure: '+key);
   const spec=buildShells(key), root=group(parent), pose=group(root);
   root.name='ProjectedCast:'+key;
   root.userData.actorHeight=1.88*spec.scale;
   pose.scale.setScalar(spec.scale);
   function mount(part,geometry) {
-    const mesh=new T.Mesh(geometry,castMaterial());
+    const mesh=new T.Mesh(geometry,outfitMaterial(outfitTint));
     mesh.castShadow=shadow;
     part.add(mesh);
   }
