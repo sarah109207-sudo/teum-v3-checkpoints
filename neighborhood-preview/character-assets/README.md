@@ -27,6 +27,8 @@
 
 대화 초상화는 `cast/atlas.webp`의 캐릭터 시트를 별도 Three.js 장면에서 렌더한다. 플레이어는 선택한 시트 프리셋을 쓴다. `portraits/player/neutral.png`는 보존한 A포즈 원본 크롭이다.
 
+반박 화면의 표정은 `portraits/rebuttal/{landlord,broker,yuri}/`에 `default.png`, `flustered.png`, `sweat.png`를 각각 넣어 교체한다. 투명 배경의 세로 상반신 PNG를 사용한다. 표정 파일이 비어 있으면 같은 인물의 `default.png`를, 기본 PNG도 비어 있으면 기존 시트의 기본 렌더를 쓴다. 웹 배포에 반영할 때는 다시 빌드한다.
+
 ## 캐릭터 모델
 
 `model/player.glb` 또는 `model/player.vrm`을 넣는다. 두 파일이 모두 있으면 VRM을 쓰고, 게임이 모델을 기본 키와 바닥 높이에 맞춘다. 앞쪽은 +Z 방향이다. GLB의 대기·걷기 클립을 이름으로 찾아 우선 재생한다. 걷기 클립이 없으면 기존 걸음 동작을 팔·다리 관절에 적용한다. 모델을 읽지 못하면 기본 클레이 캐릭터로 돌아간다.

@@ -23,6 +23,7 @@ export const availableEvidence=(phase,progress)=>['move_in_report','fixed_date',
   ...(phase==='rebut-pressure'?progress.evidence:[])];
 export const rebuttalGrade=progress=>progress.mistakes===0&&hasLoanClue(progress)?'S':progress.mistakes<=1?'A':'B';
 export const zeroTrustLine=rules.trust.on_zero.match(/"([^"]+)"/)[1];
+export const trustCutIn=remaining=>remaining===0?zeroTrustLine:rules.trust.on_loss[rules.trust.start-remaining-1];
 
 export function startRebuttal(progress) {
   return {

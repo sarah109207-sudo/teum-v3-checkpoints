@@ -10,6 +10,7 @@
         "틀린 카드 제시"
       ],
       "press_never_costs": true,
+      "on_loss": ["야 그냥 좋은 게 좋은 거지…", "나 그냥 서명할까…"],
       "on_zero": "유리: \"야 그냥 좋은 게 좋은 거지… 나 계약할래.\" → story-ch1-v2 countdown_fail과 같은 부분 성공 흐름"
     },
     "combo": "카드 최대 2장을 겹쳐 제시 가능(카드 하나 고른 뒤 '겹치기'로 두 번째 선택)",
@@ -257,7 +258,7 @@
             "from": "집주인 흔들기 s2"
           },
           "registry_mortgage_line": {
-            "title": "등기부 을구 · 근저당",
+            "title": "등기부 근저당 줄",
             "from": "s3_contract registry 조사"
           }
         }

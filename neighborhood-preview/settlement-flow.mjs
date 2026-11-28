@@ -4,7 +4,7 @@ import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,settlementScript } from './settlement-data.mjs';
 import { acceptFreeQuest,arriveAtContract,collectRoadSpot,countdownText,elapseSettlement,settlementActive,settlementOf,settlementPatch,
   settlementWalking } from './settlement-state.mjs';
-import { canPresent,rebuttalRounds,startRebuttal,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
+import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
@@ -79,12 +79,19 @@ export function settlementEndingText(item) {
 }
 
 export function createSettlementFlow(api) {
-  let timer,unsaved=0,clockDebt=0,journeyMs=0;
+  let timer,cutInTimer,cutIn,unsaved=0,clockDebt=0,journeyMs=0;
   const item=()=>settlementOf(api.get());
   const change=(patch,store=true)=>api.set(settlementPatch(api.get(),patch),store);
   const move=(phase,patch)=>{change({phase,line:0,...patch});resume();};
+  function dismissCutIn() {
+    if(!cutIn)return;
+    clearTimeout(cutInTimer);
+    cutIn=null;
+    api.hideCutIn?.();
+  }
   function resume(effect) {
     clearTimeout(timer);
+    if(!rebuttalLayout(item()))dismissCutIn();
     if(!settlementActive(api.get()))return false;
     const pending=item();
     if(pending.yuriSeen===undefined&&['walk-mentor','mentor','taeo'].includes(pending.phase))
@@ -102,7 +109,7 @@ export function createSettlementFlow(api) {
     if(phase==='office-journey')journeyMs=0;
     api.show({kind:cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
       openingStages.has(phase)?'settlement-intro':'settlement-scene',
-      mandatory:true,effect,startedAt:cinematic?performance.now():null,cinematic});
+      mandatory:true,effect,cutIn,startedAt:cinematic?performance.now():null,cinematic});
     if(effect==='correct')api.rebuttalImpact?.();
     const endingShot=ending[shot];
     const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
@@ -157,12 +164,19 @@ export function createSettlementFlow(api) {
     }
     const action=name.slice('rebuttal-'.length),next=updateRebuttal(phase,rebuttal,action,value);
     if(next===rebuttal)return;
+    if(next.trust<rebuttal.trust){
+      clearTimeout(cutInTimer);
+      cutIn=trustCutIn(next.trust);
+      cutInTimer=setTimeout(dismissCutIn,2500);
+      cutInTimer.unref?.();
+    }
     change({rebuttal:next});
     resume(action==='submit'&&next.mode==='result'?next.verdict:undefined);
   }
 
   function action(name,value) {
     const record=item(),phase=record?.phase;
+    if(name==='rebuttal-dismiss-cutin'){dismissCutIn();return;}
     if(name==='arrive'){arrive();return;}
     if(name==='board'&&phase==='done'){api.show({kind:'settlement-board'});return;}
     if(name==='info'&&record){api.show({kind:'settlement-info'});return;}

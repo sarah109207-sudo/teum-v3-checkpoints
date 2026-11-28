@@ -6,7 +6,7 @@ export const settlementBrokerCast='sheet-m3';
 
 const lanyard=clay('#3f7978'),cardPaper=clay('#f9f1df'),badgeInk=clay('#677c84');
 const glasses=clay('#463e38'),hairClip=clay('#e4bc75'),tie=clay('#933f4f');
-const outfitTints={yuri:'#655283',taeo:'#5b9b91',broker:'#786c54',clerk:'#758b8d'};
+const outfitTints={yuri:'#655283',taeo:'#5b9b91',clerk:'#758b8d'};
 
 function clerkAccessories(model) {
   const {root}=model;
@@ -35,7 +35,7 @@ export function createNeighborhoodCast(parent,role,options) {
   const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan'}[role]??role;
   const tint=outfitTints[role];
   const model=createProjectedCast(parent,key,tint?{...options,outfitTint:tint}:options);
-  if(tint)model.root.name='StoryCast:'+role;
+  if(tint||role==='broker')model.root.name='StoryCast:'+role;
   const {root}=model;
   if(role==='clerk')clerkAccessories(model);
   if(role==='broker') {

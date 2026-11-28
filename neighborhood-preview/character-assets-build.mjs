@@ -6,6 +6,9 @@ const faces=[
   'eyes-open','eyes-closed','eyes-smile','eyes-surprise','brows-soft','brows-smile','brows-raised',
   'mouth-neutral','mouth-smile','mouth-surprise','mouth-speak','blush',
 ];
+const rebuttalActors=['landlord','broker','yuri'];
+const rebuttalSlots=['default','flustered','sweat'];
+const rebuttalPath=(actor,slot)=>`portraits/rebuttal/${actor}/${slot}.png`;
 
 async function asset(path,required=false) {
   try {
@@ -52,7 +55,12 @@ export async function readCharacterAssets(root=resolve(import.meta.dirname,'char
   const castSpec=await asset(resolve(castRoot,'cast.json'));
   const cast=castSpec?{...JSON.parse(castSpec),'map':'data:image/webp;base64,'+
     (await asset(resolve(castRoot,'atlas.webp'),true)).toString('base64')}:null;
-  return JSON.stringify({face,model,projection,cast}).replaceAll('<','\\u003c');
+  const rebuttalPortraits={};
+  for(const actor of rebuttalActors)for(const slot of rebuttalSlots) {
+    const image=await asset(resolve(root,rebuttalPath(actor,slot)));
+    if(image)(rebuttalPortraits[actor]??={})[slot]='data:image/png;base64,'+image.toString('base64');
+  }
+  return JSON.stringify({face,model,projection,cast,rebuttalPortraits}).replaceAll('<','\\u003c');
 }
 
 export const characterSignature=json=>createHash('sha256').update(json).digest('hex');
@@ -71,6 +79,8 @@ export async function webCharacterAssetModule(emit,root=resolve(import.meta.dirn
     return placeholder;
   }
   for(const name of Object.keys(json.face))json.face[name]=await external('face/'+name+'.png');
+  for(const [actor,slots] of Object.entries(json.rebuttalPortraits))for(const slot of Object.keys(slots))
+    slots[slot]=await external(rebuttalPath(actor,slot));
   for(const [part,filename] of [['projection','projection/wrap-web.webp'],['cast','cast/atlas-web.webp']]) {
     if(!json[part])continue;
     json[part].map=await external(filename);

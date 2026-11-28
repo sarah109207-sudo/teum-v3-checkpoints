@@ -4462,6 +4462,14 @@ const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,
+  hideCutIn(){
+    const card=sheet.querySelector('.rebut-cutin');
+    if(!card)return;
+    const restoreFocus=card.contains(document.activeElement);
+    card.remove();
+    if(restoreFocus)(sheet.querySelector('.rebut-lower .primary:not(:disabled), .rebut-statement[aria-expanded="true"]')??
+      sheet.querySelector('.panel'))?.focus({preventScroll:true});
+  },
   rebuttalImpact(){
     const active=panel;
     const sound=()=>{

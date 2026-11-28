@@ -1092,8 +1092,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #overlays[data-kind="settlement-rebuttal"]{padding:0;background:#203530}
 #overlays .settlement-rebuttal{position:relative;width:min(100%,520px);height:100%;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:#e1d8c8;box-shadow:none}
 #preview:has(#overlays[data-kind="settlement-rebuttal"]) :is(.heading,.mini,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit){visibility:hidden}
-.rebuttal{height:100%;display:grid;grid-template-rows:15% 35% minmax(0,1fr);color:#223a32}
-.rebut-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(10px,env(safe-area-inset-top)) 17px 8px;color:#fff6e5;background:#233e36}
+.rebuttal{height:100%;display:grid;grid-template-rows:max(15%,calc(118px + env(safe-area-inset-top))) 35% minmax(0,1fr);color:#223a32}
+.rebut-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 17px 8px;color:#fff6e5;background:#233e36}
 .rebut-gauge,.rebut-trust{display:grid;gap:4px;font-size:.81rem}
 .rebut-gauge b{color:#f3e1a9;font-size:1.04rem}
 .rebut-panes,.rebut-hearts{display:flex;align-items:center;gap:5px}
@@ -1111,14 +1111,21 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .rebut-hearts :is([data-heart="lost"],[data-heart="empty"]) svg{fill:#3c4840;stroke:#acb09b}
 .rebut-hearts .heart-crack{fill:none;stroke:#fff1d4;stroke-width:1.5;opacity:0}
 .rebut-hearts [data-heart="lost"] .heart-crack{opacity:1}
+.rebut-cutin{position:absolute;z-index:2;inset:auto 12px 6px auto;max-width:calc(100% - 24px);color:#233e36}
+.rebut-cutin button{position:relative;display:grid;gap:2px;justify-items:start;width:min(268px,calc(100vw - 24px));min-height:48px;padding:5px 25px 5px 54px;border:1px solid #d4c5a6;border-radius:15px;background:#fff3db;color:inherit;text-align:left;line-height:1.22}
+.rebut-cutin button b{font-size:.72rem;color:#5d435a}
+.rebut-cutin button span{font-size:.82rem}
+.rebut-cutin button i{position:absolute;right:9px;top:7px;color:#597167;font-size:1rem;font-style:normal}
+.rebut-cutin .dialogue-portrait{pointer-events:none;position:absolute;z-index:1;left:7px;top:50%;translate:0 -50%;width:38px;height:38px;overflow:hidden;border:1px solid #c1b2bf;border-radius:50%;background:#e9d5db}
+.rebut-cutin .dialogue-portrait canvas{position:absolute;width:147%;height:auto;max-width:none;left:50%;top:-3px;translate:-50%}
 .rebut-person{position:relative;min-height:0;margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 32%,#e7dccb 12%,#d2b69a 96%);isolation:isolate}
 .rebut-portrait{position:absolute;inset:3px 0 0;margin:auto;width:min(100%,275px);height:100%}
 .rebut-portrait .dialogue-portrait{height:100%;background:transparent;mask-image:radial-gradient(ellipse 59% 68% at 50% 55%,#000 55%,transparent 91%)}
 .rebut-portrait canvas{object-fit:contain;object-position:center bottom}
-.rebut-reaction canvas{transform:rotate(-1.4deg) scale(1.025);transform-origin:center 82%}
+.rebut-reaction .dialogue-portrait{transform:rotate(-5deg);transform-origin:center 82%}
 .rebut-person figcaption{z-index:1;position:absolute;bottom:9px;left:13px;padding:5px 9px;border-radius:8px;background:#234038;color:#fff7df;font-weight:760;font-size:.79rem}
-.rebut-reaction i{position:absolute;top:33%;left:64%;width:13px;height:18px;background:#6ba3b5;border:1px solid #e2f0ee;border-radius:75% 28% 71% 66%;transform:rotate(27deg)}
-.rebut-person:has(.rebut-reaction) .rebut-portrait:first-child{visibility:hidden}
+.rebut-sweat{position:absolute;top:25%;left:67%;width:39px;height:54px;border:2px solid #e0f1ee;border-radius:81% 23% 70% 56%;background:radial-gradient(ellipse at 32% 28%,#e9ffff 0 9%,#a5dce9 25%,#629cb8 100%);transform:rotate(27deg);box-shadow:0 3px 7px #334b6866}
+.rebut-person:has(.rebut-reaction) .rebut-base{visibility:hidden}
 .rebut-lower{min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 13px max(12px,env(safe-area-inset-bottom));background:#fff8e8}
 .rebut-lower>header{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px}
 .rebut-lower h2{font-size:1.2rem;line-height:1.16;margin:0;word-break:keep-all}
@@ -1134,10 +1141,12 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 .rebuttal .primary:disabled{background:#e9e4d5;color:#645e51;box-shadow:none}
 .rebut-testimony .panel-buttons{margin:5px 0 3px}
 .rebuttal blockquote{margin:0 0 8px;padding:6px 9px;background:#eee4ce;border-left:3px solid #809a80;border-radius:4px;font-size:.86rem;line-height:1.3;word-break:keep-all}
-.rebut-deck button{min-height:50px;display:grid;justify-items:start;align-content:center;gap:2px;padding:6px 8px;border:1px solid #9ba58e;border-radius:8px;background:#fff6df;color:#214038;word-break:keep-all;text-align:left}
+.rebut-deck button{position:relative;min-height:50px;display:grid;justify-items:start;align-content:center;gap:2px;padding:6px 8px;border:1px solid #9ba58e;border-radius:8px;background:#fff6df;color:#214038;word-break:keep-all;text-align:left}
 .rebut-deck button[aria-pressed="true"]{background:#d7eadc;border-color:#487d68}
 .rebut-deck button:disabled{background:#f0ede2;color:#625f55;border-color:#b8ad99}
 .rebut-deck small{font-size:.69rem;font-weight:780;color:#655242}
+.rebut-deck button[data-clue-card]{padding-top:18px}
+.rebut-deck .rebut-card-clue{position:absolute;top:4px;right:5px;padding:2px 5px;border-radius:5px;line-height:1;color:#563d2a;background:#ecdbac}
 .rebut-clause-picks{display:grid;gap:6px;margin-top:8px}
 .rebut-result{padding:8px 10px;background:#f5ead0;border:1px solid #cbbb93;border-radius:9px}
 .rebut-result-title{font-size:.87rem;color:#684924}
@@ -1153,7 +1162,8 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 .rebuttal[data-effect="correct"] [data-pane="broken"]:not([data-prior-pane="broken"]) :is(.pane,.sheen){animation:rebut-glass-away .09s .44s both}
 .rebuttal[data-effect="correct"] [data-pane="broken"]:not([data-prior-pane="broken"]) .shard{transform-origin:18px 18px;animation:rebut-shatter .31s .44s both}
 .rebuttal[data-effect="correct"] .rebut-reaction{animation:rebut-show .12s .52s both}
-.rebuttal[data-effect="correct"] .rebut-person .rebut-portrait:first-child{visibility:visible;animation:rebut-hide .12s .52s both}
+.rebuttal[data-effect="correct"] .rebut-reaction .dialogue-portrait{animation:rebut-flinch .3s .52s both}
+.rebuttal[data-effect="correct"] .rebut-base{visibility:visible;animation:rebut-hide .12s .52s both}
 .rebuttal[data-effect="correct"] .rebut-lower :is(.rebut-result,.panel-buttons){animation:rebut-show .18s .61s both}
 .rebuttal:is([data-effect="card"],[data-effect="statement"]) .rebut-flying{display:block;animation:rebut-reject .44s both}
 .rebuttal :is([data-heart="lost"]) svg{animation:rebut-heart .37s both}
@@ -1164,9 +1174,11 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 @keyframes rebut-hide{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
 @keyframes rebut-reject{0%{transform:translate(-50%,35px);opacity:1}45%{transform:translate(-42%,0) rotate(-5deg);opacity:1}100%{transform:translate(-115%,55px) rotate(-13deg);opacity:0}}
 @keyframes rebut-heart{0%{transform:scale(1.2)}60%{transform:scale(.86) rotate(-9deg)}100%{transform:scale(1)}}
+@keyframes rebut-flinch{0%,100%{transform:translateX(0) rotate(-5deg)}22%{transform:translateX(-8px) rotate(-5deg)}49%{transform:translateX(7px) rotate(-5deg)}73%{transform:translateX(-4px) rotate(-5deg)}}
 [data-reduced-motion="true"] .rebuttal *{animation:none!important}
 [data-reduced-motion="true"] .rebuttal .rebut-flying{display:none}
-[data-reduced-motion="true"] .rebuttal[data-effect="correct"] .rebut-person .rebut-portrait:first-child{visibility:hidden}
+[data-reduced-motion="true"] .rebuttal[data-effect="correct"] .rebut-base{visibility:hidden}
+[data-reduced-motion="true"] .rebut-reaction .dialogue-portrait{transform:none}
 .settlement-photo { margin:8px 0; padding:9px; border:1px solid #c2bba8; background:#fffaf0; border-radius:8px; }
 .settlement-photo-scene { position:relative; display:flex; justify-content:center; align-items:end; gap:18px; overflow:hidden; height:151px; background:radial-gradient(ellipse at 58% 22%,#eee0bc,#a0b8aa 92%); }
 .settlement-photo figcaption { padding-top:6px; font-size:.76rem; color:#526459; }

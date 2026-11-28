@@ -53,8 +53,9 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       ${availableEvidence(phase,progress).map(id=>{
         const {title,type}=rebuttalCards[id];
         const picked=progress.hand.includes(id),disabled=!picked&&progress.hand.length>0&&!progress.pairing;
+        const clue=type==='단서';
         return `<button type="button" data-action="settlement-rebuttal-card" data-value="${id}" aria-pressed="${picked}"
-          ${disabled?'disabled':''}><small>${type}</small><b>${esc(title)}</b></button>`;
+          ${clue?'data-clue-card':''} ${disabled?'disabled':''}><small${clue?' class="rebut-card-clue"':''}>${type}</small><b>${esc(title)}</b></button>`;
       }).join('')}</div>${footer(action('증언 보기','close-deck'),
         progress.hand.length?action('내밀기','submit','',true):'<button type="button" class="primary" disabled>내밀기</button>')}`;
   } else if(mode==='result') {
@@ -89,10 +90,14 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
         `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>
       <div class="rebut-trust"><b>유리의 신뢰</b><div class="rebut-hearts" aria-label="유리의 신뢰 ${progress.trust}점">${[0,1,2].map(index=>
         `<span data-heart="${index<progress.trust?'alive':index===progress.trust&&wrong?'lost':'empty'}">${heart}</span>`).join('')}</div></div>
+      ${panel.cutIn?`<aside class="rebut-cutin" aria-live="polite">${portraitSlot('yuri','default')}
+        <button type="button" data-action="settlement-rebuttal-dismiss-cutin" title="말풍선 닫기">
+          <b>유리</b><span>${esc(panel.cutIn)}</span><i aria-hidden="true">×</i>
+        </button></aside>`:''}
     </div>
     <figure class="rebut-person" aria-label="${person}">
-      <div class="rebut-portrait" data-face="plain">${portraitSlot(actor)}</div>
-      ${correct?`<div class="rebut-portrait rebut-reaction" data-face="surprised">${portraitSlot(actor)}<i aria-label="땀 한 방울"></i></div>`:''}
+      <div class="rebut-portrait rebut-base">${portraitSlot(actor,partial?'flustered':'default')}</div>
+      ${correct?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'sweat')}<i class="rebut-sweat" aria-label="땀 한 방울" role="img"></i></div>`:''}
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">

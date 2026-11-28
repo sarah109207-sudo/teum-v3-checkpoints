@@ -1,4 +1,5 @@
 import * as T from 'three';
+import assets from 'teum-character-assets';
 import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
 import { createNeighborhoodCast } from './settlement-stage.mjs';
@@ -11,17 +12,18 @@ const speakerNames=Object.freeze({
   '할머니':'grandma','동기':'classmate','꿀팁 형':'mentor','중개인':'broker',
 });
 
-export function portraitSlot(sender) {
+export function portraitSlot(sender,slot) {
   const speaker=speakerNames[sender]??sender;
   if(!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(speaker??'')||speaker==='sys')return '';
-  return `<div class="dialogue-portrait" aria-hidden="true" data-speaker="${speaker}"><canvas width="224" height="284"></canvas></div>`;
+  const expression=['default','flustered','sweat'].includes(slot)?` data-portrait-slot="${slot}"`:'';
+  return `<div class="dialogue-portrait" aria-hidden="true" data-speaker="${speaker}"${expression}><canvas width="224" height="284"></canvas></div>`;
 }
 
 export function portraitStage() {
   let renderer, generation=0;
-  const frames=new Map();
+  const frames=new Map(),images=new Map();
   const stage=new T.Scene();
-  stage.background=new T.Color('#e4d8c6');
+  const background=new T.Color('#e4d8c6');
   stage.add(new T.HemisphereLight('#fff5e7','#b3a097',2.05));
   const light=new T.DirectionalLight('#fff3e6',2.45);
   light.position.set(-3,4,5);stage.add(light);
@@ -42,12 +44,12 @@ export function portraitStage() {
     camera.updateProjectionMatrix();
   }
 
-  function portrait(key,expression,player) {
-    const cacheKey=(player?'player/':'npc/')+key+'/'+(expression??'plain');
+  function portrait(key,expression,player,transparent=false) {
+    const cacheKey=(player?'player/':'npc/')+key+'/'+(expression??'plain')+(transparent?'/transparent':'');
     if(frames.has(cacheKey))return frames.get(cacheKey);
     const task=(async()=>{
       if(!renderer) {
-        renderer=new T.WebGLRenderer({antialias:true});
+        renderer=new T.WebGLRenderer({antialias:true,alpha:true});
         renderer.setSize(224,284,false);
         renderer.outputColorSpace=T.SRGBColorSpace;
         renderer.toneMapping=T.NeutralToneMapping;
@@ -61,6 +63,7 @@ export function portraitStage() {
       try {
         const staffBadge=!!model.root.getObjectByName('StaffLanyard');
         frame(model.root,staffBadge);
+        stage.background=transparent?null:background;
         renderer.render(stage,camera);
         const canvas=document.createElement('canvas');
         canvas.width=224;canvas.height=284;
@@ -79,17 +82,54 @@ export function portraitStage() {
     return task;
   }
 
+  function image(url) {
+    if(!url)return null;
+    if(!images.has(url)){
+      const art=new Image();
+      art.src=url;
+      images.set(url,art.decode().then(()=>art,()=>null));
+    }
+    return images.get(url);
+  }
+
+  async function rebuttalPortrait(speaker,slot,key) {
+    const variants=assets.rebuttalPortraits?.[speaker];
+    const requested=await image(variants?.[slot]);
+    const art=requested??(slot==='default'?null:await image(variants?.default));
+    if(art)return {canvas:art,id:speaker,source:'rebuttal-image',slot:requested?slot:'default'};
+    return {...await portrait(key,undefined,false,true),source:'character-sheet',slot:'default'};
+  }
+
   async function show(container,profile) {
     const current=++generation;
     await Promise.all(Array.from(container.querySelectorAll('.dialogue-portrait[data-speaker]'),async mount=>{
       const speaker=mount.dataset.speaker;
       const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
       try {
-        const art=await portrait(key,mount.closest('[data-face]')?.dataset.face,speaker==='me');
+        const slot=mount.dataset.portraitSlot;
+        const art=slot?await rebuttalPortrait(speaker,slot,key):
+          await portrait(key,mount.closest('[data-face]')?.dataset.face,speaker==='me');
         if(current!==generation)return;
-        mount.firstElementChild.getContext('2d').drawImage(art.canvas,0,0);
-        mount.dataset.source='character-sheet';
+        const canvas=mount.firstElementChild,ctx=canvas.getContext('2d');
+        const scale=Math.min(canvas.width/art.canvas.width,canvas.height/art.canvas.height);
+        const width=art.canvas.width*scale,height=art.canvas.height*scale;
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(art.canvas,(canvas.width-width)/2,0,width,height);
+        if(slot==='sweat'){
+          ctx.save();
+          ctx.globalCompositeOperation='source-atop';
+          const shade=ctx.createLinearGradient(0,0,0,canvas.height*.56);
+          shade.addColorStop(0,'rgba(37, 53, 78, .64)');
+          shade.addColorStop(.58,'rgba(42, 56, 79, .45)');
+          shade.addColorStop(1,'rgba(42, 56, 79, 0)');
+          ctx.fillStyle=shade;
+          ctx.fillRect(0,0,canvas.width,canvas.height*.56);
+          ctx.restore();
+          mount.dataset.portraitShade='true';
+        }
+        mount.dataset.source=art.source??'character-sheet';
         mount.dataset.model=art.id;
+        if(slot)mount.dataset.resolvedSlot=art.slot;
         if(__TEUM_PORTRAIT_AUDIT__&&art.staffBadge)mount.dataset.staffBadge='true';
       } catch(error) {
         if(current!==generation)return;
@@ -102,6 +142,7 @@ export function portraitStage() {
   return {show,dispose(){
     ++generation;
     frames.clear();
+    images.clear();
     renderer?.dispose();
   }};
 }

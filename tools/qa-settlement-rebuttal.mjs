@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir,writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
+import { zeroTrustLine } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -12,12 +13,16 @@ const app=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/rebuttal/',import.meta.url);
+const polish=new URL('../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
+const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...state,story:{...state.story,openingSeen:true,charged:true}},
   {phase:'registry',choice:'go',remaining:5819,late:false});
 const timings={};
 await mkdir(out,{recursive:true});
+await mkdir(polish,{recursive:true});
+await mkdir(portraits,{recursive:true});
 
 async function open(reducedMotion='no-preference') {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
@@ -30,7 +35,15 @@ async function open(reducedMotion='no-preference') {
   const tap=(action,value)=>page.locator(`#overlays [data-action="settlement-${action}"]${value===undefined?'':`[data-value="${value}"]`}`).tap();
   const act=(action,value)=>tap('rebuttal-'+action,value);
   const phase=expected=>page.locator(`#preview[data-settlement-phase="${expected}"]`).waitFor();
-  const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  const snap=name=>process.env.TEUM_REBUTTAL_ONLY_NEW==='1'?undefined:
+    page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  const review=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',polish)),scale:'css'});
+  const portrait=async(speaker,selector='.rebut-base')=>{
+    const art=page.locator(`${selector} [data-speaker="${speaker}"][data-resolved-slot="default"]`);
+    await art.waitFor();
+    const url=await art.locator('canvas').evaluate(canvas=>canvas.toDataURL());
+    await writeFile(new URL(speaker+'.png',portraits),Buffer.from(url.split(',')[1],'base64'));
+  };
   const saved=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
   const now=()=>page.evaluate(()=>performance.now());
   const chooseCard=id=>page.locator(`.rebut-deck button[data-value="${id}"]`).tap();
@@ -42,17 +55,22 @@ async function open(reducedMotion='no-preference') {
   await tap('registry','loan');
   await tap('next');
   await phase('rebut-landlord');
-  await page.locator('.rebut-portrait [data-source="character-sheet"]').waitFor();
-  return {page,errors,tap,act,phase,snap,saved,now,chooseCard,statement,reveal};
+  await page.waitForFunction(()=>{
+    return document.querySelector('.rebut-base .dialogue-portrait:is([data-resolved-slot],[data-portrait-error])');
+  });
+  const error=await page.locator('.rebut-base .dialogue-portrait').getAttribute('data-portrait-error');
+  assert.equal(error,null);
+  return {page,errors,tap,act,phase,snap,review,portrait,saved,now,chooseCard,statement,reveal};
 }
 
 async function solve() {
-  const {page,errors,tap,act,phase,snap,saved,now,chooseCard,statement,reveal}=await open();
+  const {page,errors,tap,act,phase,snap,review,portrait,saved,now,chooseCard,statement,reveal}=await open();
   try {
     const landlord=await now();
     assert.equal(await page.locator('.rebut-statement').count(),3);
     assert.equal(await page.locator('.rebut-slot').count(),2);
     assert(await page.locator('#settlement-clock').isHidden());
+    await portrait('landlord');
     await snap('01-landlord-testimony');
     await statement('s2');
     await page.getByRole('button',{name:'캐묻기',exact:true}).waitFor();
@@ -78,6 +96,8 @@ async function solve() {
     await snap('05-cracked-windows');
     await act('next');
     await phase('rebut-agent');
+    await portrait('broker');
+    await review('01-broker-portrait');
     const agent=await now();
     timings.landlordMs=Math.round(agent-landlord);
     await statement('s3');
@@ -92,13 +112,34 @@ async function solve() {
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
     await snap('06-priority-combo');
     await act('submit');
+    const sweat=page.locator('.rebut-reaction [data-portrait-slot=sweat][data-resolved-slot=default][data-portrait-shade=true]');
+    await sweat.waitFor({state:'attached'});
+    const motion=await sweat.evaluate(node=>{
+      const effect=node.getAnimations().find(animation=>animation.animationName==='rebut-flinch');
+      const {duration,delay}=effect.effect.getTiming();
+      effect.pause();effect.currentTime=delay+65;
+      const matrix=new DOMMatrix(getComputedStyle(node).transform);
+      return {duration,angle:Math.round(Math.atan2(matrix.b,matrix.a)*180/Math.PI),offset:matrix.e};
+    });
+    assert.equal(motion.duration,300);
+    assert.equal(motion.angle,-5);
+    assert(Math.abs(motion.offset)>3);
     await reveal();
+    const droplet=await page.locator('.rebut-sweat').boundingBox();
+    assert(droplet.width>38&&droplet.height>53);
+    await review('02-broker-reaction');
     await act('next');
     await phase('rebut-pressure');
     const pressure=await now();
     timings.agentP1Ms=Math.round(pressure-agent);
     await statement('s2');
     await act('open-deck');
+    const deck=page.locator('.rebut-deck');
+    assert.equal(await deck.locator('button').count(),4);
+    assert.deepEqual(await deck.locator('[data-clue-card] .rebut-card-clue').allTextContents(),['단서','단서']);
+    assert.match(await deck.locator('[data-value=clue_landlord_loan]').textContent(),/집주인 대출 계획/);
+    assert.match(await deck.locator('[data-value=registry_mortgage_line]').textContent(),/등기부 근저당 줄/);
+    await review('04-broker-evidence-deck');
     await chooseCard('registry_mortgage_line');
     await act('pair');
     await chooseCard('clue_landlord_loan');
@@ -123,21 +164,36 @@ async function solve() {
 }
 
 async function recover() {
-  const {page,errors,tap,act,phase,snap,saved,chooseCard,statement}=await open('reduce');
+  const {page,errors,tap,act,phase,snap,review,portrait,saved,now,chooseCard,statement}=await open('reduce');
   try {
     await statement('s1');
     await act('open-deck');
     await chooseCard('move_in_report');
     await act('submit');
     await page.locator('[data-heart=lost]').waitFor();
+    const cutIn=page.locator('.rebut-cutin');
+    await cutIn.getByText('야 그냥 좋은 게 좋은 거지…',{exact:true}).waitFor();
     assert.equal(await page.locator('.rebut-flying').isVisible(),false);
     await snap('07-trust-heart');
     await act('next');
     await statement('s3');
     await act('open-deck');
+    await portrait('yuri','.rebut-cutin');
+    const hearts=await page.locator('.rebut-hearts').boundingBox();
+    const bubble=await cutIn.boundingBox();
+    const deck=await page.locator('.rebut-deck').boundingBox();
+    assert(bubble.y>=hearts.y+hearts.height);
+    assert(bubble.y+bubble.height<deck.y);
+    await review('03-yuri-cutin-and-deck');
+    await cutIn.getByRole('button').tap();
+    await cutIn.waitFor({state:'detached'});
     await chooseCard('fixed_date');
     await act('submit');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
+    await cutIn.getByText('나 그냥 서명할까…',{exact:true}).waitFor();
+    const shown=await now();
+    await cutIn.waitFor({state:'detached',timeout:3500});
+    assert((await now())-shown>=2150);
     await act('next');
     const selected=await page.locator('.rebut-statement[aria-expanded=true]').getAttribute('data-value');
     assert.equal(selected,'s3');
@@ -145,6 +201,7 @@ async function recover() {
     await chooseCard('fixed_date');
     await act('submit');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,0);
+    await cutIn.getByText(zeroTrustLine,{exact:true}).waitFor();
     await page.reload();
     await page.locator('#app-loading').waitFor({state:'hidden'});
     await act('next');
@@ -158,8 +215,35 @@ async function recover() {
   } finally {await page.close();}
 }
 
+async function proceedWithoutLoanClue() {
+  const {page,errors,tap,act,phase,review,saved,chooseCard,statement}=await open('reduce');
+  try {
+    await statement('s3');await act('open-deck');await chooseCard('move_in_report');await act('submit');
+    const reaction=page.locator('.rebut-reaction [data-portrait-slot=sweat][data-portrait-shade=true]');
+    await reaction.waitFor();
+    assert(await page.locator('.rebut-sweat').isVisible());
+    assert.deepEqual(await reaction.evaluate(node=>[getComputedStyle(node).transform,node.getAnimations().length]),['none',0]);
+    await act('next');
+    await phase('rebut-agent');
+    await statement('s3');await act('open-deck');await chooseCard('move_in_report');await act('pair');
+    await chooseCard('fixed_date');await act('submit');await act('next');
+    await phase('rebut-pressure');
+    assert.deepEqual((await saved()).depth.settlement.rebuttal.evidence,['registry_mortgage_line']);
+    assert.equal(await page.locator('.rebut-deck').count(),0);
+    assert.equal(await page.locator('button.rebut-statement').count(),0);
+    await review('05-broker-without-loan-clue');
+    await act('next');await phase('clause');await tap('clause','yes');
+    while((await saved()).depth.settlement.phase==='clause-response')await tap('next');
+    await page.getByText('특약을 계약서에 남겼어요',{exact:true}).waitFor();
+    await tap('next');await phase('sign');
+    assert.equal((await saved()).depth.settlement.rebuttal.finisher,false);
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}
+
 try {
   await solve();
   await recover();
+  await proceedWithoutLoanClue();
   console.log(JSON.stringify(timings));
 } finally {await browser.close();app.close();}
