@@ -1,0 +1,104 @@
+import { portraitSlot } from './dialogue-portrait.mjs';
+import { contract,legalURL } from './settlement-data.mjs';
+import { settlementLines } from './settlement-flow.mjs';
+import { availableEvidence,canPresent,hasLoanClue,pressLine,pressureNote,rebuttalCards,rebuttalReaction,
+  rebuttalRounds,rebuttalScript } from './settlement-rebuttal.mjs';
+
+const caseURL='https://www.law.go.kr/LSW/precInfoP.do?evtNo=99%EB%8B%A49981&mode=0';
+const windowPane=`<svg viewBox="0 0 36 36" aria-hidden="true"><rect class="pane" x="2" y="2" width="32" height="32" rx="7"/>
+  <path class="sheen" d="M7 24 24 7m-5 20 9-9"/><path class="crack" d="m16 5 5 7-5 6 9 3-4 10m-5-13-8 4m13-10 7-2"/>
+  <path class="shard" d="m4 10 11-6 2 13-12 7Zm17 0 12 7-4 11-11-9Zm-5 13 8 5-6 6-8-6Z"/></svg>`;
+const heart=`<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 22C4 16 2 12 2 8.6 2 3 9 2.5 13 7c4-4.5 11-4 11 1.6C24 12 22 16 13 22Z"/>
+  <path class="heart-crack" d="m14 5-4 7 5 2-4 8"/></svg>`;
+
+export function rebuttalOverlay(item,panel,{esc,footer,button}) {
+  const {phase,rebuttal:progress}=item;
+  const round=rebuttalRounds[phase],mode=round?progress.mode:phase;
+  const correct=mode==='result'&&progress.verdict==='correct';
+  const wrong=mode==='result'&&['statement','card'].includes(progress.verdict);
+  const partial=mode==='result'&&progress.verdict==='partial';
+  const noClue=round&&!canPresent(phase,progress);
+  const motion=panel.effect??'';
+  const actor=round?.actor??'broker';
+  const selected=round?.statements.find(row=>row.id===progress.selected);
+  const action=(label,name,value='',primary=false)=>button(label,'settlement-rebuttal-'+name,value,primary);
+  const next=label=>footer(button(label,'settlement-next','',true));
+  const cardTitle=id=>rebuttalCards[id]?.title;
+  const rule=(source,judgment=false)=>`<footer class="settlement-source rebut-source"><a href="${legalURL}" target="_blank" rel="noopener noreferrer">${esc(judgment?source.split(' · ')[0]:source)}</a>
+    ${judgment?`<a href="${caseURL}" target="_blank" rel="noopener noreferrer">대법원 판결</a>`:''}<time>${rebuttalScript.asof}</time></footer>`;
+  const speech=row=>`<div class="rebut-speech"><b>${esc(row.who)}</b><p>${esc(row.text)}</p></div>`;
+  const slot=(index)=>{
+    const id=progress.hand[index];
+    if(!round||mode!=='deck')return `<span data-slot="${index+1}" class="rebut-slot ${id?'filled':''}">${esc(id?cardTitle(id):`카드 ${index+1}`)}</span>`;
+    if(id)return `<span data-slot="${index+1}" class="rebut-slot filled">${action(cardTitle(id),'card',id)}</span>`;
+    if(index===1&&progress.hand.length&&!progress.pairing)return `<span data-slot="2" class="rebut-slot">${action('＋ 겹치기','pair')}</span>`;
+    return `<span data-slot="${index+1}" class="rebut-slot">${index===1&&progress.pairing?'두 번째 카드 선택':`카드 ${index+1}`}</span>`;
+  };
+  const slots=`<div class="rebut-slots" aria-label="제시할 카드 2칸">${slot(0)}${slot(1)}</div>`;
+  let body='';
+  if(mode==='testimony') {
+    body=`<div class="rebut-testimony">${round.statements.map(row=>`<article>
+      ${noClue?`<p class="rebut-statement">${esc(row.text)}</p>`:
+        `<button type="button" class="rebut-statement" data-action="settlement-rebuttal-statement" data-value="${row.id}" aria-expanded="${selected?.id===row.id}">${esc(row.text)}</button>`}
+      ${selected?.id===row.id?footer(action('캐묻기','press'),action('카드 내밀기','open-deck','',true)):''}
+      </article>`).join('')}</div>
+      ${noClue?`<p class="rebut-note">${esc(pressureNote(progress))}</p>${footer(action('특약 확인','next','',true))}`:''}`;
+  } else if(mode==='press') {
+    const row=pressLine(phase,progress);
+    const copy=row.clue?`<p class="rebut-clue" role="status">단서 획득 · ${esc(cardTitle(row.clue))}</p>`:
+      row.system?`<p class="rebut-note">대답이 흔들렸어요.</p>`:speech(row);
+    body=`<blockquote>${esc(selected.text)}</blockquote>${copy}${footer(action('다음','press-next','',true))}`;
+  } else if(mode==='deck') {
+    body=`<blockquote>${esc(selected.text)}</blockquote><div class="rebut-deck" aria-label="카드 덱">
+      ${availableEvidence(phase,progress).map(id=>{
+        const {title,type}=rebuttalCards[id];
+        const picked=progress.hand.includes(id),disabled=!picked&&progress.hand.length>0&&!progress.pairing;
+        return `<button type="button" data-action="settlement-rebuttal-card" data-value="${id}" aria-pressed="${picked}"
+          ${disabled?'disabled':''}><small>${type}</small><b>${esc(title)}</b></button>`;
+      }).join('')}</div>${footer(action('증언 보기','close-deck'),
+        progress.hand.length?action('내밀기','submit','',true):'<button type="button" class="primary" disabled>내밀기</button>')}`;
+  } else if(mode==='result') {
+    const reply=rebuttalReaction(phase,progress.verdict);
+    const detail=correct&&round.big_line?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
+      ${round.caution_line?`<p class="rebut-note">${esc(round.caution_line)}</p>`:''}${rule(round.source)}`:'';
+    const label=correct?(phase==='rebut-pressure'?'특약 제안':'반박 성공'):partial?'두 조건을 함께 확인해요':'유리의 신뢰가 흔들려요';
+    const buttonText=correct?(phase==='rebut-pressure'?'특약 확인':'다음'):partial?'카드 겹쳐 내밀기':progress.trust===0?'유리에게 듣기':'증언 다시 보기';
+    body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>${speech(reply)}
+      ${detail}${correct&&round.break_line?`<details class="rebut-explain"><summary>내가 내민 근거</summary>${speech(round.break_line)}</details>`:''}</div>
+      ${footer(action(buttonText,'next','',true))}`;
+  } else if(mode==='clause') {
+    body=speech(contract.special_clause.lines[0])+`<div class="rebut-clause-picks">${contract.special_clause.options.map((option,index)=>
+      button(option.text,'settlement-clause',index?'no':'yes',!index)).join('')}</div>`;
+  } else if(mode==='clause-response') {
+    body=speech(settlementLines(item)[item.line])+next('다음');
+  } else {
+    const finish=rebuttalRounds['rebut-pressure'].finisher;
+    body=`<div class="rebut-result"><b class="rebut-result-title">${progress.finisher?'특약으로 막은 하루':'특약을 계약서에 남겼어요'}</b>
+      <p class="rebut-note">입주와 전입신고를 모두 마쳤을 때의 대항력 기준이에요.</p>
+      <strong class="rebut-big-line">${esc(finish.big_line)}</strong>${rule(finish.source,true)}</div>${next('계약 이어가기')}`;
+  }
+
+  const priorPane=index=>phase==='rebut-pressure'&&index<2?'broken':
+    (progress.partial&&index===0?'broken':progress.cracked&&index===0||progress.partial&&index===1?'cracked':'whole');
+  const paneState=index=>correct||phase.startsWith('clause')?'broken':priorPane(index);
+  const title=round?.title??'특약으로 막는 하루';
+  const person=round?.npc??'중개인';
+  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}">
+    <div class="rebut-top">
+      <div class="rebut-gauge"><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
+        `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>
+      <div class="rebut-trust"><b>유리의 신뢰</b><div class="rebut-hearts" aria-label="유리의 신뢰 ${progress.trust}점">${[0,1,2].map(index=>
+        `<span data-heart="${index<progress.trust?'alive':index===progress.trust&&wrong?'lost':'empty'}">${heart}</span>`).join('')}</div></div>
+    </div>
+    <figure class="rebut-person" aria-label="${person}">
+      <div class="rebut-portrait" data-face="plain">${portraitSlot(actor)}</div>
+      ${correct?`<div class="rebut-portrait rebut-reaction" data-face="surprised">${portraitSlot(actor)}<i aria-label="땀 한 방울"></i></div>`:''}
+      <figcaption>${person}</figcaption>
+    </figure>
+    <section class="rebut-lower">
+      <header><h2 id="panel-title">${title}</h2>${hasLoanClue(progress)?'<span class="rebut-clue-tag">대출 계획 단서</span>':''}</header>
+      ${slots}${body}
+    </section>
+    ${motion&&progress.hand.length?`<div class="rebut-flying" aria-hidden="true">${esc(progress.hand.map(cardTitle).join(' + '))}</div>`:''}
+  </div>`;
+}

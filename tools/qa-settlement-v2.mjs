@@ -214,21 +214,29 @@ async function play(route) {
       if(process.env.TEUM_SETTLEMENT_FAST==='1')await page.evaluate(()=>window.portraitAudit.guideRate(3));
     }
     await walk('walk-contract',late?'late':'registry-intro');
-    if(late)await dialogue('rebut1-pick');
-    else {
+    if(late){
+      await dialogue('rebut1-pick');
+      await press('pick','jeonip');await dialogue('rebut1-key');await press('next');
+      await walk('walk-office','office');
+      await dialogue('rebut2-pick');await press('pick','fixed_date');await dialogue('rebut2-key');await press('next');
+    } else {
+      const present=async (statement,first,second)=>{
+        await press('rebuttal-statement',statement);await press('rebuttal-open-deck');
+        await press('rebuttal-card',first);
+        if(second){await press('rebuttal-pair');await press('rebuttal-card',second);}
+        await press('rebuttal-submit');
+      };
       await dialogue('registry');
       if(capture){await press('registry','owner');await stage('registry');}
-      await press('registry','loan');await stage('registry-result');await snap('05-registry-loan');await dialogue('rebut1-pick');
-    }
-    if(capture) {
-      await press('pick','fixed_date');await stage('rebut1-wrong');await dialogue('rebut1-pick');
-    }
-    await press('pick','jeonip');await dialogue('rebut1-key');
-    assert(await page.locator('.settlement-source time').isVisible());
-    await snap('06-rebuttal');await press('next');
-    if(late)await walk('walk-office','office');
-    await dialogue('rebut2-pick');await press('pick','fixed_date');await dialogue('rebut2-key');await press('next');
-    if(!late){
+      await press('registry','loan');await stage('registry-result');await snap('05-registry-loan');await press('next');
+      await stage('rebut-landlord');
+      await present('s3','move_in_report');
+      await page.locator('.rebut-source time').waitFor();
+      await press('rebuttal-next');
+      await stage('rebut-agent');
+      await present('s3','fixed_date','move_in_report');
+      await press('rebuttal-next');
+      await stage('rebut-pressure');await press('rebuttal-next');
       await stage('clause');await press('clause',capture?'yes':'no');
       await dialogue('walk-office');await walk('walk-office','office');await dialogue('receipt');
     }

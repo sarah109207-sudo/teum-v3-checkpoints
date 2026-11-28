@@ -3,6 +3,8 @@ import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,free
   partialEnding,registryRows,settlementScript } from './settlement-data.mjs';
 import { countdownText,settlementOf } from './settlement-state.mjs';
 import { settlementEndingText,settlementLines } from './settlement-flow.mjs';
+import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
+import { rebuttalGrade } from './settlement-rebuttal.mjs';
 
 const actors={'유리':'yuri','나':'me','꿀팁 형':'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -10,6 +12,7 @@ const stages={yuri:'해든빌 앞 골목',mentor:'골목 편의점',taeo:'모퉁
 
 export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const item=settlementOf(state),phase=item.phase,shot=ending[item.shot];
+  if(panel.kind==='settlement-rebuttal')return rebuttalOverlay(item,panel,{esc,footer,button});
   const action=(label,name='next',value='',primary=true)=>button(label,'settlement-'+name,value,primary);
   const close=()=>button('닫기','close');
   const more=(label='다음')=>footer(action(label));
@@ -103,6 +106,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       }
       const name={diary_rewrite:'다시 쓰이는 일기',contact_rename:'바뀐 이름',photo:'새 졸업사진',unknown_sender:'새 메시지',
         bank:'입금 예정일',kakao:'지금 받은 메시지',breadcrumb:'일기 마지막 장',chapter_card:'2장 · 종강',unlock:'동네가 열렸어요'}[shot.type]??'유리의 한마디';
+      if(shot.type==='unlock'&&item.rebuttal)return `${title('1장 · 정착',name)}${body}
+        ${label('1장 등급 '+rebuttalGrade(item.rebuttal))}${footer(button('친구에게 공유','share-ending'),action('동네로 돌아가기'))}`;
       return `${title('1장 · 정착',name)}${body}${more(shot.type==='unlock'?'동네로 돌아가기':'다음 기록')}`;
     }
     default:{

@@ -1076,6 +1076,84 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .settlement-source { display:flex; justify-content:space-between; gap:6px; border-top:1px solid #bfbda6; padding-top:8px; color:#465a4c; font-size:.74rem; word-break:keep-all; }
 .settlement-source a { color:inherit; }
 .settlement-receipt { border-left:4px solid #4e8066; }
+#overlays[data-kind="settlement-rebuttal"]{padding:0;background:#203530}
+#overlays .settlement-rebuttal{position:relative;width:min(100%,520px);height:100%;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:#e1d8c8;box-shadow:none}
+#preview:has(#overlays[data-kind="settlement-rebuttal"]) :is(.heading,.mini,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit){visibility:hidden}
+.rebuttal{height:100%;display:grid;grid-template-rows:15% 35% minmax(0,1fr);color:#223a32}
+.rebut-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:max(10px,env(safe-area-inset-top)) 17px 8px;color:#fff6e5;background:#233e36}
+.rebut-gauge,.rebut-trust{display:grid;gap:4px;font-size:.81rem}
+.rebut-gauge b{color:#f3e1a9;font-size:1.04rem}
+.rebut-panes,.rebut-hearts{display:flex;align-items:center;gap:5px}
+.rebut-panes span,.rebut-hearts span{display:block}
+.rebut-panes svg{display:block;width:clamp(27px,9vw,37px);height:auto}
+.rebut-panes .pane{fill:#a9d2b7;stroke:#d6eee0;stroke-width:1.25}
+.rebut-panes .sheen{fill:none;stroke:#edf6df;stroke-width:1.45;opacity:.72;stroke-linecap:round}
+.rebut-panes .crack{fill:none;stroke:#87552e;stroke-width:1.65;opacity:0}
+.rebut-panes .shard{fill:#e3b166;stroke:#f8dba2;stroke-width:1;opacity:0}
+.rebut-panes [data-pane="cracked"] .crack{opacity:1}
+.rebut-panes [data-pane="broken"] .pane,.rebut-panes [data-pane="broken"] .sheen{opacity:0}
+.rebut-panes [data-pane="broken"] .shard{opacity:1}
+.rebut-trust{justify-items:end}
+.rebut-hearts svg{display:block;width:clamp(20px,6.8vw,28px);fill:#ea8b86;stroke:#fad3bc;stroke-width:.8}
+.rebut-hearts :is([data-heart="lost"],[data-heart="empty"]) svg{fill:#3c4840;stroke:#acb09b}
+.rebut-hearts .heart-crack{fill:none;stroke:#fff1d4;stroke-width:1.5;opacity:0}
+.rebut-hearts [data-heart="lost"] .heart-crack{opacity:1}
+.rebut-person{position:relative;min-height:0;margin:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 32%,#e7dccb 12%,#d2b69a 96%);isolation:isolate}
+.rebut-portrait{position:absolute;inset:3px 0 0;margin:auto;width:min(100%,275px);height:100%}
+.rebut-portrait .dialogue-portrait{height:100%;background:transparent;mask-image:radial-gradient(ellipse 59% 68% at 50% 55%,#000 55%,transparent 91%)}
+.rebut-portrait canvas{object-fit:contain;object-position:center bottom}
+.rebut-reaction canvas{transform:rotate(-1.4deg) scale(1.025);transform-origin:center 82%}
+.rebut-person figcaption{z-index:1;position:absolute;bottom:9px;left:13px;padding:5px 9px;border-radius:8px;background:#234038;color:#fff7df;font-weight:760;font-size:.79rem}
+.rebut-reaction i{position:absolute;top:33%;left:64%;width:13px;height:18px;background:#6ba3b5;border:1px solid #e2f0ee;border-radius:75% 28% 71% 66%;transform:rotate(27deg)}
+.rebut-person:has(.rebut-reaction) .rebut-portrait:first-child{visibility:hidden}
+.rebut-lower{min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 13px max(12px,env(safe-area-inset-bottom));background:#fff8e8}
+.rebut-lower>header{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px}
+.rebut-lower h2{font-size:1.2rem;line-height:1.16;margin:0;word-break:keep-all}
+.rebut-clue-tag{background:#e9dfba;color:#64462b;padding:4px 7px;border-radius:6px;font-size:.73rem;font-weight:800;white-space:nowrap}
+.rebut-slots,.rebut-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
+.rebut-slot{min-height:44px;display:grid;place-items:center;background:#ede6d3;border:1px dashed #9b9277;border-radius:9px;font-size:.78rem;font-weight:700;text-align:center}
+.rebut-slot.filled{background:#dcebdd;border-color:#638575;border-style:solid}
+.rebut-slot button{width:100%;background:none;border:0;color:inherit}
+.rebut-testimony{display:grid;gap:6px}
+.rebut-statement{display:block;width:100%;min-height:44px;margin:0;padding:8px 10px;border:1px solid #b9bca3;border-radius:9px;background:#f3eedb;color:#263d35;text-align:left;font-weight:690;word-break:keep-all;font-size:.92rem}
+button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#528171}
+.rebuttal .panel-buttons{margin-top:7px}
+.rebuttal .primary:disabled{background:#e9e4d5;color:#645e51;box-shadow:none}
+.rebut-testimony .panel-buttons{margin:5px 0 3px}
+.rebuttal blockquote{margin:0 0 8px;padding:6px 9px;background:#eee4ce;border-left:3px solid #809a80;border-radius:4px;font-size:.86rem;line-height:1.3;word-break:keep-all}
+.rebut-deck button{min-height:50px;display:grid;justify-items:start;align-content:center;gap:2px;padding:6px 8px;border:1px solid #9ba58e;border-radius:8px;background:#fff6df;color:#214038;word-break:keep-all;text-align:left}
+.rebut-deck button[aria-pressed="true"]{background:#d7eadc;border-color:#487d68}
+.rebut-deck button:disabled{background:#f0ede2;color:#625f55;border-color:#b8ad99}
+.rebut-deck small{font-size:.69rem;font-weight:780;color:#655242}
+.rebut-clause-picks{display:grid;gap:6px;margin-top:8px}
+.rebut-result{padding:8px 10px;background:#f5ead0;border:1px solid #cbbb93;border-radius:9px}
+.rebut-result-title{font-size:.87rem;color:#684924}
+.rebut-big-line{display:block;margin-top:6px;font-size:clamp(.98rem,4.2vw,1.17rem);line-height:1.42;word-break:keep-all}
+.rebuttal .rebut-note,.rebuttal .rebut-speech p{font-size:.87rem;line-height:1.35;margin:3px 0 6px;word-break:keep-all}
+.rebut-speech b{font-size:.75rem;color:#505e49}
+.rebuttal .rebut-clue{margin:10px 0;padding:9px;background:#ead6a5;border-radius:8px;color:#523a21;font-weight:810}
+.rebut-source{margin-top:7px;flex-wrap:wrap}
+.rebut-explain summary{color:#3e6050;font-weight:750;font-size:.77rem;padding-block:8px;cursor:pointer}
+.rebut-flying{display:none;position:absolute;z-index:4;left:50%;top:52%;max-width:90%;padding:9px 13px;white-space:nowrap;pointer-events:none;border:1px solid #bf9462;border-radius:10px;background:#fff4d9;color:#47392d;font-weight:800;box-shadow:0 6px 22px #58433045}
+.rebuttal[data-effect="correct"] .rebut-flying{display:block;animation:rebut-flight .47s .15s both}
+.rebuttal[data-effect="correct"] [data-prior-pane="cracked"] .crack{animation:rebut-glass-away .09s .44s both}
+.rebuttal[data-effect="correct"] [data-pane="broken"]:not([data-prior-pane="broken"]) :is(.pane,.sheen){animation:rebut-glass-away .09s .44s both}
+.rebuttal[data-effect="correct"] [data-pane="broken"]:not([data-prior-pane="broken"]) .shard{transform-origin:18px 18px;animation:rebut-shatter .31s .44s both}
+.rebuttal[data-effect="correct"] .rebut-reaction{animation:rebut-show .12s .52s both}
+.rebuttal[data-effect="correct"] .rebut-person .rebut-portrait:first-child{visibility:visible;animation:rebut-hide .12s .52s both}
+.rebuttal[data-effect="correct"] .rebut-lower :is(.rebut-result,.panel-buttons){animation:rebut-show .18s .61s both}
+.rebuttal:is([data-effect="card"],[data-effect="statement"]) .rebut-flying{display:block;animation:rebut-reject .44s both}
+.rebuttal :is([data-heart="lost"]) svg{animation:rebut-heart .37s both}
+@keyframes rebut-flight{0%{transform:translate(-50%,95px) scale(.76);opacity:0}18%{opacity:1}57%{transform:translate(-50%,0) scale(1.11);opacity:1}100%{transform:translate(-50%,-10px);opacity:0}}
+@keyframes rebut-shatter{0%{opacity:0;transform:scale(.88)}45%{opacity:1;transform:scale(1.17) rotate(6deg)}100%{opacity:1;transform:scale(1)}}
+@keyframes rebut-glass-away{from{opacity:1}to{opacity:0}}
+@keyframes rebut-show{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
+@keyframes rebut-hide{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
+@keyframes rebut-reject{0%{transform:translate(-50%,35px);opacity:1}45%{transform:translate(-42%,0) rotate(-5deg);opacity:1}100%{transform:translate(-115%,55px) rotate(-13deg);opacity:0}}
+@keyframes rebut-heart{0%{transform:scale(1.2)}60%{transform:scale(.86) rotate(-9deg)}100%{transform:scale(1)}}
+[data-reduced-motion="true"] .rebuttal *{animation:none!important}
+[data-reduced-motion="true"] .rebuttal .rebut-flying{display:none}
+[data-reduced-motion="true"] .rebuttal[data-effect="correct"] .rebut-person .rebut-portrait:first-child{visibility:hidden}
 .settlement-photo { margin:8px 0; padding:9px; border:1px solid #c2bba8; background:#fffaf0; border-radius:8px; }
 .settlement-photo-scene { position:relative; display:flex; justify-content:center; align-items:end; gap:18px; overflow:hidden; height:151px; background:radial-gradient(ellipse at 58% 22%,#eee0bc,#a0b8aa 92%); }
 .settlement-photo figcaption { padding-top:6px; font-size:.76rem; color:#526459; }

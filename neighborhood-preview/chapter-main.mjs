@@ -72,7 +72,7 @@ import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan
 import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firstHousingQuest,housingKind,housingPatch,
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
-import { createSettlementFlow,destinations as settlementDestinations } from './settlement-flow.mjs';
+import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
 import { settlementActive,settlementFree,settlementOf,settlementWalking,startSettlement } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementContractRoom } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
@@ -962,7 +962,7 @@ function hud() {
   $('#hint').hidden=indoor;
   if (!indoor) $('#hint').textContent=statusLine();
   syncMovementHud();
-  settlementClock.hidden=!settlementActive(game)||['black','lock'].includes(settlementOf(game)?.phase);
+  settlementClock.hidden=!settlementActive(game)||rebuttalLayout(settlementOf(game))||['black','lock'].includes(settlementOf(game)?.phase);
   root.dataset.settlementPhase=settlementOf(game)?.phase??'';
   settlementClock.firstElementChild.textContent=settlementOf(game)?.late?'계약 시각 지남':settlementOf(game)?.late===false?'제시간에 도착':'유리 계약까지';
   root.toggleAttribute('data-settlement',settlementActive(game));
@@ -4261,7 +4261,7 @@ function settlementTalkLabel() {
 function settlementInContract() {
   if(!settlementActive(game))return false;
   const {phase,late}=settlementOf(game);
-  return /^(registry|rebut1|clause)/.test(phase)||['sign','late'].includes(phase)||!late&&phase.startsWith('rebut2');
+  return /^(registry|rebut-|rebut1|clause)/.test(phase)||['sign','late'].includes(phase)||!late&&phase.startsWith('rebut2');
 }
 
 function manageSettlementScene(phase) {
@@ -4321,6 +4321,19 @@ const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,
+  rebuttalImpact(){
+    const active=panel;
+    const sound=()=>{
+      if(panel!==active)return;
+      audio.cut('rebuttal');
+      try {navigator.vibrate?.(35);}catch { /* Haptics are optional. */ }
+    };
+    if(reduced.matches)sound();
+    else {
+      freezeUntil=performance.now()+150;
+      setTimeout(sound,450);
+    }
+  },
   walk(){
     if(view==='inside'&&!(settlementOf(game).phase==='walk-yuri'&&place===housingPlace(game.personal)&&housingKind(game.personal)==='dorm'))
       leave(true);

@@ -6,6 +6,7 @@ import { finishDiaryQuest } from './diary-progression.mjs';
 import { approval,firstMessage,freeQuestIds,leaseReportCardId,settlementScript } from './settlement-data.mjs';
 import { createSettlementFlow,settlementEndingText,settlementLines } from './settlement-flow.mjs';
 import { acceptFreeQuest,arriveAtContract,countdownText,elapseSettlement,settlementOf,settlementPatch,startSettlement } from './settlement-state.mjs';
+import { rebuttalGrade } from './settlement-rebuttal.mjs';
 
 const fresh=()=>startSettlement(activateDiary(startChapter({seed:37,date:'2026-11-27'})));
 
@@ -77,4 +78,71 @@ test('the clerk shows the filing deadline, and the receipt adds the reporting ca
   flow.action('lease-card');
   assert.equal(panel.id,leaseReportCardId);
   assert.equal(panel.back.kind,'settlement-scene');
+});
+
+function rebuttalFixture() {
+  let state=settlementPatch(fresh(),{phase:'registry-result',choice:'go',late:false});
+  const get=()=>settlementOf(state);
+  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},scene(){},show(){},paint(){},walk(){}});
+  const act=(action,value)=>flow.action('rebuttal-'+action,value);
+  const reload=()=>{state=readSave(writeSave(state));flow.resume();};
+  const deck=statement=>{act('statement',statement);act('open-deck');};
+  flow.action('next');
+  return {get,act,reload,deck,flow};
+}
+
+test('rebuttal clues, two legal conditions, and the registry pressure round connect to the clause',()=>{
+  const {get,act,reload,deck,flow}=rebuttalFixture();
+  assert.equal(get().phase,'rebut-landlord');
+  act('statement','s2');act('press');act('press-next');act('press-next');
+  assert.deepEqual(get().rebuttal.evidence,['registry_mortgage_line','clue_landlord_loan']);
+  assert.equal(get().rebuttal.trust,3);
+  reload();
+  assert.equal(get().rebuttal.mode,'press');
+  act('press-next');
+  deck('s3');act('card','move_in_report');act('submit');act('next');
+  assert.equal(get().phase,'rebut-agent');
+  deck('s3');act('card','fixed_date');act('submit');
+  assert.equal(get().rebuttal.verdict,'partial');
+  assert.equal(get().rebuttal.trust,3);
+  act('next');act('pair');act('card','move_in_report');act('submit');act('next');
+  assert.equal(get().phase,'rebut-pressure');
+  deck('s2');act('card','registry_mortgage_line');act('pair');act('card','clue_landlord_loan');act('submit');
+  reload();
+  assert.equal(get().rebuttal.verdict,'correct');
+  act('next');
+  assert.equal(get().phase,'clause');
+  assert.equal(rebuttalGrade(get().rebuttal),'S');
+  flow.action('clause','yes');
+  assert.equal(get().rebuttal.finisher,true);
+  assert.equal(get().clause,true);
+});
+
+test('the missing-loan route reaches the optional clause without the pressure combo',()=>{
+  const {get,act,deck}=rebuttalFixture();
+  deck('s3');act('card','move_in_report');act('submit');act('next');
+  deck('s3');act('card','move_in_report');act('pair');act('card','fixed_date');act('submit');act('next');
+  deck('s2');
+  assert.equal(get().rebuttal.mode,'testimony');
+  act('next');
+  assert.equal(get().phase,'clause');
+  assert.equal(get().rebuttal.finisher,false);
+  assert.equal(rebuttalGrade(get().rebuttal),'A');
+});
+
+test('wrong statement and wrong evidence cost one heart each, then existing partial recovery is reachable',()=>{
+  const {get,act,deck,flow,reload}=rebuttalFixture();
+  flow.tick(900);
+  assert.equal(get().rebuttal.trust,3);
+  deck('s1');act('card','move_in_report');act('submit');
+  assert.equal(get().rebuttal.verdict,'statement');
+  assert.equal(get().rebuttal.trust,2);
+  act('submit');act('next');
+  deck('s3');act('card','fixed_date');act('submit');
+  assert.equal(get().rebuttal.trust,1);
+  act('next');act('open-deck');act('card','fixed_date');act('submit');
+  assert.equal(get().rebuttal.trust,0);
+  reload();act('next');flow.action('next');
+  assert.equal(get().phase,'walk-office');
+  assert.match(settlementEndingText(get()),/먼저 서명했다/);
 });

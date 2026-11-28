@@ -85,7 +85,7 @@ export function portraitStage() {
       const speaker=mount.dataset.speaker;
       const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
       try {
-        const art=await portrait(key,mount.closest('.settlement-face')?.dataset.face,speaker==='me');
+        const art=await portrait(key,mount.closest('[data-face]')?.dataset.face,speaker==='me');
         if(current!==generation)return;
         mount.firstElementChild.getContext('2d').drawImage(art.canvas,0,0);
         mount.dataset.source='character-sheet';

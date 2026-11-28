@@ -1,11 +1,12 @@
 import { freeQuestIds,opening,ending } from './settlement-data.mjs';
+import { rebuttalRounds,validRebuttal } from './settlement-rebuttal.mjs';
 
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
   'rebut1-wrong','rebut1-response','rebut1-key','rebut2-trap','rebut2-pick','rebut2-wrong','rebut2-response','rebut2-key',
   'clause','clause-response','clause-key','late','sign','office','receipt','ending','done'];
-export const settlementPhases=new Set([...starts,...walks,...panels]);
+export const settlementPhases=new Set([...starts,...walks,...panels,...Object.keys(rebuttalRounds)]);
 export const settlementOf=state=>state?.depth?.settlement;
 export const settlementActive=state=>!!settlementOf(state)&&settlementOf(state).phase!=='done';
 export const settlementWalking=state=>walks.includes(settlementOf(state)?.phase);
@@ -50,5 +51,6 @@ export function settlementSaveShape(item) {
   return item&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
     Number.isInteger(item.shot)&&item.shot>=0&&item.shot<ending.length&&Number.isFinite(item.remaining)&&
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&
-    [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean';
+    [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&
+    (!item.rebuttal&&!Object.hasOwn(rebuttalRounds,item.phase)||validRebuttal(item.rebuttal,item.phase));
 }
