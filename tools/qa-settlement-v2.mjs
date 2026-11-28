@@ -164,6 +164,8 @@ async function play(route) {
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
   const heading=text=>page.getByRole('heading',{name:text,exact:true});
   const now=()=>page.evaluate(()=>performance.now());
+  const collected=id=>page.waitForFunction(({key,id})=>
+    JSON.parse(localStorage.getItem(key))?.depth.settlement.roadSpots.includes(id),{key:saveKey,id},{timeout:3500});
   const press=(id,value)=>page.locator(`#overlays [data-action="settlement-${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
   const arrive=page.locator('#actions [data-chapter="settlement-arrive"]');
   let mark='identity';
@@ -185,7 +187,7 @@ async function play(route) {
       if(phase==='walk-office') {
         const notice=page.locator('[data-road-offer="spot_center_flyer"]');
         await notice.waitFor({timeout:75000});await notice.tap();
-        assert((await state()).depth.settlement.roadSpots.includes('spot_center_flyer'));
+        await collected('spot_center_flyer');
       }
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
@@ -230,7 +232,7 @@ async function play(route) {
     const storeFlyer=page.locator('[data-road-offer="spot_store_flyer"]');
     assert(!await storeFlyer.isVisible());
     await dialogue('walk-yuri');await storeFlyer.waitFor();
-    if(capture){await storeFlyer.tap();assert((await state()).depth.settlement.roadSpots.includes('spot_store_flyer'));}
+    if(capture){await storeFlyer.tap();await collected('spot_store_flyer');}
     await walk('walk-yuri','yuri');await dialogue('walk-contract');
     if(late) {
       await page.evaluate(key=>{
@@ -282,7 +284,7 @@ async function play(route) {
         await flyer.waitFor();
         const flyerStarted=await now();
         assert.equal(await page.locator('[data-travel-line]:not([hidden])').count(),0);
-        assert((await state()).depth.settlement.roadSpots.includes('spot_center_flyer'));
+        await collected('spot_center_flyer');
         if(capture) {
           await page.screenshot({path:fileURLToPath(new URL('03-center-flyer.png',routeOut)),scale:'css'});
         }
@@ -340,7 +342,7 @@ async function play(route) {
     return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});
-    await snap('diagnostic-'+route,true);
+    await page.screenshot({path:fileURLToPath(new URL('diagnostic-'+route+'.png',routeOut)),scale:'css'}).catch(()=>{});
     throw error;
   } finally {await page.close();}
 }

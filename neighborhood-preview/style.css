@@ -1066,7 +1066,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .settlement-travel-lines p,.settlement-road-flyer p { margin:4px 0 0; line-height:1.4; }
 .settlement-road-flyer { position:absolute; top:calc(max(16px,env(safe-area-inset-top)) + 48px); inset-inline:14px; font-size:.875rem; background:#fff1d8; }
 .settlement-road-flyer small { display:block; margin-top:4px; color:#495850; }
-.settlement-store-flyer { position:absolute; z-index:7; left:50%; top:118px; transform:translateX(-50%); min-height:44px; padding:6px 12px; border:1px solid #b3996e; border-radius:10px; background:#ffefcf; color:#243d35; font-size:.875rem; white-space:nowrap; }
+.settlement-store-flyer { position:absolute; z-index:7; left:50%; top:118px; transform:translateX(-50%); min-height:44px; padding:6px 12px; border:1px solid #b3996e; border-radius:10px; background:#ffefcf; color:#243d35; font-size:.875rem; white-space:nowrap; touch-action:manipulation; }
 .settlement-flyer-catalog { padding:12px; background:#fff5df; color:#29483c; border-radius:12px; }
 .settlement-flyer-catalog :is(h3,p) { margin:0 0 6px; }
 .settlement-flyer-catalog summary { align-content:center; min-height:44px; cursor:pointer; }
