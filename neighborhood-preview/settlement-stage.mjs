@@ -34,7 +34,7 @@ export function createNeighborhoodCast(parent,role,options) {
   if(role==='mentor')return createSettlementMentor(parent);
   const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan'}[role]??role;
   const tint=outfitTints[role];
-  const model=createProjectedCast(parent,key,tint?{...options,outfitTint:tint}:options);
+  const model=createProjectedCast(parent,key,tint&&!options?.originalFabric?{...options,outfitTint:tint}:options);
   if(tint||role==='broker')model.root.name='StoryCast:'+role;
   const {root}=model;
   if(role==='clerk')clerkAccessories(model);

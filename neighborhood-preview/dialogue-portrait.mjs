@@ -55,7 +55,7 @@ export function portraitStage() {
         renderer.toneMapping=T.NeutralToneMapping;
       }
       // Never put a world actor or world geometry in this scene.
-      const options={shadow:false,expression};
+      const options={shadow:false,expression,originalFabric:transparent};
       const model=player?createProjectedCast(stage,key,options):createNeighborhoodCast(stage,key,options);
       stage.remove(model.root);
       await model.ready;
