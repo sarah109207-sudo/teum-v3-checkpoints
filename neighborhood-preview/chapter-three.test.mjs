@@ -116,8 +116,10 @@ test('세 진로 문장과 미래 4칸, 통합 등급 평균, 공유 주소와 �
     assert.equal(state.chapterThree.benefitsOffered,true);
     assert.equal(step(state,'benefits-offered'),state);
   }
-  assert.equal(cleanHandoffUrl('https://t.example/?test=1&chapter=3&no_flyer=1&_vercel_share=abc&name=X#details'),
-    'https://t.example/?_vercel_share=abc');
+  const access='abcdefghijklmnopqrstuv';
+  const shared='https://t.example/?_vercel_share='+access+'#share='+access;
+  assert.equal(cleanHandoffUrl('https://t.example/?test=1&chapter=3&no_flyer=1&_vercel_share='+access+'&name=X#details'),shared);
+  assert.equal(cleanHandoffUrl('https://t.example/play?test=1#share='+access+'&name=X'),shared);
   assert.equal(cleanHandoffUrl('https://t.example/?test=1'),'https://t.example/');
 });
 test('두 서울 지도의 역에서 주요 장소로 가는 보행 경로는 벽을 가로지르지 않는다',()=>{

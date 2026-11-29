@@ -22,9 +22,11 @@ try {
       },mode);
       const chapter=mode==='ending'?'ending':'3';
       const key='teum.chapter3.test.v2.'+chapter+(mode==='none'?'.no-flyer':'');
-      await page.goto(new URL('?test=1&chapter='+chapter+(mode==='none'?'&no_flyer=1':''),app.url).href);
+      const access='abcdefhi0987654321';
+      await page.goto(new URL('?test=1&chapter='+chapter+(mode==='none'?'&no_flyer=1':'')+
+        (mode==='ending'?'#share='+access:''),app.url).href);
       await page.locator('#app-loading').waitFor({state:'hidden'});
-      const result=mode==='ending'?await playFinal(page,{key,copy:true}):
+      const result=mode==='ending'?await playFinal(page,{key,copy:true,expectedUrl:new URL('/?_vercel_share='+access+'#share='+access,app.url).href}):
         await playThirdV2(page,{key,withFlyer:mode==='flyer',career:mode==='none'?'grad':'job',capture:mode==='flyer',reload:mode==='none'});
       await page.reload();
       await storyControls(page).heading('다음 사람에게');

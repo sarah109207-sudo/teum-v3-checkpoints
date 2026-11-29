@@ -524,11 +524,12 @@ async function play(route) {
     }
     if(roadReview&&route==='rent')await roadSnap('04-ending-share');
     await share.getByRole('button',{name:'닫기'}).tap();
-    await page.getByText('현실의 너도 지금 챙길 수 있는 게 있어. 10초만 체크해 볼래?',{exact:true}).waitFor();
+    await heading('동네가 열렸어요').waitFor();
+    assert.equal(await page.getByRole('button',{name:'볼래',exact:true}).count(),0);
     const listedIds=()=>results.locator('[data-benefit]').evaluateAll(rows=>rows.map(row=>row.dataset.benefit));
     if(roadReview&&route==='rent') {
-      await roadSnap('05-real-open-intro');
-      await page.getByRole('button',{name:'볼래',exact:true}).tap();
+      await page.locator('[data-action=share-ending]').tap();
+      await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
       await results.waitFor();
       assert.deepEqual(await listedIds(),['national_scholarship','youth_rent','kus_dream']);
       assert(await results.getByText(settlementSpots.spot_alley_tip.text,{exact:true}).isVisible());
@@ -539,12 +540,13 @@ async function play(route) {
       const personal=(await state()).personal;
       assert.deepEqual([personal.householdBand,personal.monthlyIncome,personal.assets],['넉넉하지 않은 편',null,null]);
       await results.getByRole('button',{name:'닫기'}).tap();
+      await share.getByRole('button',{name:'닫기'}).tap();
       await page.locator('[data-action=share-ending]').tap();
       await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
       await results.getByRole('button',{name:'닫기'}).tap();
       await share.getByRole('button',{name:'닫기'}).tap();
       await heading('동네가 열렸어요').waitFor();
-    } else await page.getByRole('button',{name:'나중에',exact:true}).tap();
+    }
     await press('next');await stage('done');
     const finished=await state();
     const duration=((await now())-started)/1000;
@@ -565,7 +567,7 @@ async function play(route) {
     }
     if(roadReview&&route==='dorm') {
       await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
-      assert.equal((await state()).depth.settlement.realOpen.seen,true);
+      assert.equal(!!(await state()).depth.settlement.realOpen?.seen,false);
       await page.locator('#phone').tap();
       await page.getByRole('button',{name:'설정',exact:true}).tap();
       await page.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();

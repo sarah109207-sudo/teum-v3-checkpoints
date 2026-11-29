@@ -28,9 +28,13 @@ export function finalGrade(state) {
 export function cleanHandoffUrl(href) {
   const url=new URL(href);
   if(!['http:','https:'].includes(url.protocol))return '';
-  const share=url.searchParams.get('_vercel_share');
-  url.search='';url.hash='';
-  if(share)url.searchParams.set('_vercel_share',share);
+  // Vercel consumes its query parameter before the app loads. The fragment survives that redirect.
+  const share=url.searchParams.get('_vercel_share')??new URLSearchParams(url.hash.slice(1)).get('share');
+  url.pathname='/';url.search='';url.hash='';
+  if(share&&/^[A-Za-z0-9_-]{16,128}$/.test(share)) {
+    url.searchParams.set('_vercel_share',share);
+    url.hash=new URLSearchParams({share}).toString();
+  }
   return url.href;
 }
 export const finalShareText=state=>finalGrade(state)+' · '+finalPath(state).text;

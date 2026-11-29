@@ -132,7 +132,7 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
   return {seconds:elapsed(clock),...(await playFinal(page,{key,career,capture,share:withFlyer}))};
 }
 
-export async function playFinal(page,{key,career='job',capture=false,share=false,copy=false,alreadySeen=false}) {
+export async function playFinal(page,{key,career='job',capture=false,share=false,copy=false,alreadySeen=false,expectedUrl=new URL('/',page.url()).href}) {
   const {sheet,heading,tap,next,snap}=storyControls(page);
   const clock=performance.now();
   await heading('마지막 일기가 다시 쓰여요');await next();await next();
@@ -154,8 +154,8 @@ export async function playFinal(page,{key,career='job',capture=false,share=false
   if(share||copy) {
     await tap(share?'third-share':'third-copy');
     const payload=await page.evaluate(()=>window.sharedPhone);
-    if(copy)assert.equal(payload,`${grade} · ${routes[career]}\n${new URL('/',page.url()).href}`);
-    else assert.deepEqual(payload,{title:'틈',text:`${grade} · ${routes[career]}`,url:new URL('/',page.url()).href});
+    if(copy)assert.equal(payload,`${grade} · ${routes[career]}\n${expectedUrl}`);
+    else assert.deepEqual(payload,{title:'틈',text:`${grade} · ${routes[career]}`,url:expectedUrl});
   } else await tap('third-close-share');
   if(alreadySeen) {
     await heading('다음 사람에게');
