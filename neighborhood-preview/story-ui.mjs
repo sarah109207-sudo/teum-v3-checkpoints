@@ -4,11 +4,14 @@ import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { diaryDate, diaryOf } from './diary-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { settlementFutureCard } from './settlement-ui.mjs';
+import { futurePhoneIdentity } from './future-phone-profile.mjs';
+
+const esc=text=>String(text).replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]));
 
 export const lockFace=state=>{
   const date=threeYearsLater(state?diaryDate(state):undefined).replaceAll('-','.');
   const battery=state?diaryOf(state).charge:3;
-  return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div><div class="screen-fracture" aria-hidden="true"></div>`;
+  return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div>${state?futurePhoneIdentity(state,esc):''}<div class="screen-fracture" aria-hidden="true"></div>`;
 };
 const notices=items=>items.map(item=>`<article class="future-notice">${portraitSlot(item.app)}<div><b>${item.app}</b><p>${item.text}</p></div></article>`).join('');
 

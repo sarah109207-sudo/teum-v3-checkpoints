@@ -17,6 +17,9 @@ import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementAppLock,settlementFree } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
 import { diarySearchCost } from './diary-state.mjs';
+import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
+import { hanmadiName } from './hanmadi.mjs';
+import { hanmadiScreen } from './hanmadi-ui.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
@@ -28,6 +31,7 @@ const apps={
   bank:['은행','M3 9l9-6 9 6zm2 2v7m5-7v7m4-7v7m5-7v7M3 20h18'],
   gallery:['사진첩','M3 5h18v14H3zm1 12 5-5 4 3 3-4 4 5M8 9h1'],
   lens:['미래 렌즈','M3 8h5l2-3h4l2 3h5v11H3zm9 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6'],
+  hanmadi:[hanmadiName,'M3 5h18v11H10l-5 4v-4H3zm5 4h8m-8 3h5'],
 };
 const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${apps[id][1]}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
@@ -53,6 +57,7 @@ export function depletedBattery(state,except,button) {
 
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
+  if(screen==='hanmadi')return hanmadiScreen(panel,{esc,button});
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
   const appButton=([id,[name]])=>{
     const lockedAt=settlementAppLock(state,id);
@@ -61,6 +66,8 @@ export function diaryPhone(state,panel,{esc,button}) {
   };
   if(screen==='home')return `<section class="spine-app-home">
     <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
+    <div class="spine-profile" aria-label="내 프로필">${futurePhoneIdentity(state,esc)}
+      <p>${esc(futurePhoneProfile(state).status)}</p></div>
     ${depleted}
     <div class="spine-app-grid">${Object.entries(apps).map(appButton).join('')}</div>
     <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}</div></section>`;

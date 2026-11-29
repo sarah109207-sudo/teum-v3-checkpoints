@@ -12,6 +12,7 @@ import { finalGrade,finalHousingLine,finalNickname,finalPath,finalShareText,thir
 import { finalShot,thirdNames,thirdSafetyNote,thirdStory } from './chapter-three-script.mjs';
 import { story } from './story-state.mjs';
 import { incomingMessage } from './settlement-effects.mjs';
+import { futurePhoneIdentity } from './future-phone-profile.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -176,7 +177,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     const currentScene=panel.storyScene??scene;
     switch(currentScene.type) {
       case 'lockscreen':return `<div class="settlement-lock"><div class="settlement-lock-bar"><b>3년 뒤 내 폰</b></div>
-        <header><p>${heading}</p><h2 id="panel-title">태오의 첫 월급</h2></header><div class="settlement-notices">
+        <header><p>${heading}</p><h2 id="panel-title">태오의 첫 월급</h2>${futurePhoneIdentity(state,esc)}</header><div class="settlement-notices">
         ${scene.notifications.filter(row=>!row.needs_source).map(row=>article(row.app,p(row.text))).join('')}</div>${forward()}</div>`;
       case 'message':case 'unknown_sender':
         return title(scene.id.startsWith('ending/')?heading:'지금 받은 메시지',scene.from??'발신자 불명')+
@@ -232,12 +233,12 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     ${settlementFlyerCatalog(state,esc,false)||p('아직 수집한 알림이 없어요.')}${footer(close())}`;
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','유리의 계약')}${settlementRoadInbox(state,button)}
     ${article(diary.date,diary.lines.map(p).join('')+label(address))}${label(opening.countdown.text)}${time}
-    ${footer(...futureLinks)}${footer(button('설정','player-settings'),close())}`;
+    ${footer(button('미래 폰 홈','future-tab','home',true),...futureLinks)}${footer(button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
     case 'lock':return `<div class="settlement-lock"><div class="settlement-lock-bar"><b>3년 뒤 내 폰</b><span>3%</span></div>
-      <header><p>2029년 2월 18일 일요일</p><h2 id="panel-title">3:12</h2><span>오후</span></header>
+      <header><p>2029년 2월 18일 일요일</p><h2 id="panel-title">3:12</h2><span>오후</span>${futurePhoneIdentity(state,esc)}</header>
       <div class="settlement-notices">${opening.lockscreen.notifications.map((notice,index)=>
         `<article><i aria-hidden="true">${['₩','⌂','…'][index]}</i><div><b>${esc(notice.app)}</b>${p(notice.text)}</div></article>`).join('')}</div>
       ${more('일기 열기')}</div>`;

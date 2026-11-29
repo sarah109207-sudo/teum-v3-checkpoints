@@ -1,4 +1,5 @@
 import { housingKind } from './housing-story.mjs';
+import { hanmadiAfterEnding,hanmadiName } from './hanmadi.mjs';
 import { householdUnknown,realOpenAsOf,realOpenData,realOpenInputs } from './settlement-data.mjs';
 import { answeredTipCorrectly,collectedRoadSpots,settlementOf } from './settlement-state.mjs';
 
@@ -60,5 +61,6 @@ export function realOpenScreen(state,panel,{esc,head,button,footer}) {
       `<article><p>${esc(tip.text)}</p>${tip.src.map(([name,href])=>
         `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(name)} ↗</a>`).join('')}</article>`).join(''):
       '<p>길에서 맞힌 진짜 꿀팁이 여기에 모여요.</p>'}</section>
-    <footer class="real-open-foot">${esc(realOpenData.footer)}</footer>`;
+    <footer class="real-open-foot">${esc(realOpenData.footer)}</footer>
+    ${hanmadiAfterEnding(state)?footer(button(hanmadiName,'hanmadi-open')):''}`;
 }

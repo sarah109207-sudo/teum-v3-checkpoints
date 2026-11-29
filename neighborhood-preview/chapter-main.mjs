@@ -84,6 +84,7 @@ import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settle
 import { settlementOverlay } from './settlement-ui.mjs';
 import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits } from './real-open.mjs';
+import { findHanmadiIssue,findHanmadiSide,hanmadiAfterEnding,hanmadiCard,hanmadiName,hanmadiShare } from './hanmadi.mjs';
 import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
 import { iconLabels } from './icon-labels.mjs';
@@ -493,7 +494,7 @@ const screenLabels={
   'save-recovery':'저장 복구','save-import':'백업 불러오기','save-reset':'처음부터 다시','player-settings':'설정',
 };
 const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
-  bank:'은행',gallery:'사진첩',lens:'미래 렌즈',memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
+  bank:'은행',gallery:'사진첩',lens:'미래 렌즈',hanmadi:hanmadiName,memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
 function currentScreen() {
   if(panel?.chapter===3)return '3장 · 서울행';
   if(panel?.chapter===2)return '2장 · 종강';
@@ -3959,6 +3960,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='road-inbox-collect')openRoadTip(value);
   else if(name==='road-choose'&&panel.kind==='settlement-tip')answerRoadTip(value);
   else if(name==='road-dismiss'&&panel.kind==='settlement-tip-answer')closeRoadAnswer();
+  else if(name.startsWith('hanmadi-'))hanmadiAction(name,value);
   else if(name==='real-open'&&canOpenRealBenefits(game))openRealBenefits(true,panel);
   else if(name==='real-open-answer'&&panel.kind==='real-open-intro')openRealBenefits(value==='yes');
   else if (name==='reveal'&&panel.kind==='key') {
@@ -4071,6 +4073,45 @@ sheet.addEventListener('input',event=>{
     $('#place').textContent=locationTitle();
   }
 });
+function hanmadiAction(action,value) {
+  if(action==='hanmadi-open'&&panel.kind==='real-open-results'&&hanmadiAfterEnding(game)) {
+    const back=panel.back?.section==='hanmadi'?panel.back.back:panel;
+    setPanel({kind:'phone',tab:'future',section:'hanmadi',back,hanmadiFromBenefits:back?.kind==='real-open-results'});
+    return;
+  }
+  if(panel.kind!=='phone'||panel.section!=='hanmadi')return;
+  const choice=panel.hanmadi;
+  if(action==='hanmadi-list')setPanel({...panel,hanmadi:null});
+  else if(action==='hanmadi-issue'&&findHanmadiIssue(value))setPanel({...panel,hanmadi:{issueId:value}});
+  else if(action==='hanmadi-side'&&findHanmadiSide(findHanmadiIssue(choice?.issueId),value)) {
+    setPanel({...panel,hanmadi:{issueId:choice.issueId,sideId:value}});
+    sheet.querySelector('[data-action="hanmadi-side"][aria-pressed="true"]')?.focus({preventScroll:true});
+  } else if(action==='hanmadi-preset'&&/^[0-2]$/.test(value)) {
+    const result={...choice,presetIndex:Number(value)};
+    if(hanmadiCard(result))setPanel({...panel,hanmadi:result});
+  } else if(action==='hanmadi-share')shareHanmadi();
+  else if(action==='hanmadi-benefits'&&hanmadiCard(choice)) {
+    if(panel.hanmadiFromBenefits)setPanel(panel.back);
+    else openRealBenefits(true,panel);
+  }
+}
+
+async function shareHanmadi() {
+  const active=panel,data=hanmadiShare(active.hanmadi,location.href);
+  if(!data)return;
+  if(navigator.share) {
+    try {await navigator.share(data);return;}
+    catch(error) {if(error.name==='AbortError')return;}
+  }
+  if(panel!==active)return;
+  const status=sheet.querySelector('.friend-copy-status'),field=sheet.querySelector('.friend-copy-text');
+  if(await copyIntoPanel(`${data.text}\n${data.url}`,'한마디와 링크를 복사했어요.')&&panel===active) {
+    field.hidden=true;
+    sheet.querySelector('[data-action="hanmadi-share"]')?.focus({preventScroll:true});
+    setTimeout(()=>{if(status.isConnected&&status.textContent==='한마디와 링크를 복사했어요.')status.hidden=true;},3200);
+  }
+}
+
 function openRealBenefits(yes,back=panel.back) {
   const settings=settlementOf(game)?.realOpen;
   if(settlementOf(game)&&panel.kind==='real-open-intro'&&!settings?.seen) {

@@ -279,6 +279,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 
 function phone(state, panel) {
   const tab = panel.tab;
+  if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
@@ -507,7 +508,8 @@ export function overlayContent(state, panel, map) {
 
 export function readProfile(form,profile) {
   const data = Object.fromEntries(new FormData(form));
-  return { ...profile,...data,school:profile?.school??schoolChoice.kus,name:data.name.trim()||'모름',
+  const name=data.name.trim();
+  return { ...profile,...data,school:profile?.school??schoolChoice.kus,name:name||'모름',nameProvided:!!name&&name!=='모름',
     age:data.age?Number(data.age):null,ageProvided:!!data.age,...readFinances(form,profile) };
 }
 
