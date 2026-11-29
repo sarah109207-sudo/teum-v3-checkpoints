@@ -278,7 +278,7 @@ playerRim.visible=!modestDevice;
 let routeCache, fpsAverage=17, qualityRadius=modestDevice?33:51, reducedDetail=modestDevice, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
 let cafeYuri;
-let mentor,contractRoom,mentorLeavingAt=0;
+let mentor,contractRoom,taeoWalking,mentorLeavingAt=0;
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
 const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer:true});
 
@@ -3325,6 +3325,7 @@ function tick(t) {
   let moving=false;
   if (rideType()!=='bus') for (let step=0;step<steps;step++) moving=stride(walkingDelta/steps)||moving;
   if(roomOpen)moving=walkRoom(delta,elapsed);
+  if(taeoWalking)taeoWalking.root.visible=false;
   const journey=panel?.kind==='settlement-travel'&&(settlementPhase==='office-journey'||panel.chapter===2)?
     drawSettlementWalk(delta,elapsed,panel.chapter===2):null;
   if(journey)moving=!reduced.matches;
@@ -4470,10 +4471,11 @@ function drawSettlementWalk(delta,elapsed,second=false) {
   const {x,z,dx,dz,yx,yz,eye}=centerJourneyPose(progress,reduced.matches);
   position.set(x,groundHeight(x,z),z);
   player.root.rotation.y=Math.atan2(dx,dz);
-  const yuri=avatars.get(second?'taeo':'yuri');
-  yuri.root.position.set(yx,groundHeight(yx,yz),yz);
-  yuri.root.rotation.y=player.root.rotation.y;
-  yuri.animate(delta,elapsed,!reduced.matches);
+  const companion=second?(taeoWalking??=createNeighborhoodCast(street,'taeo')):avatars.get('yuri');
+  companion.root.visible=true;
+  companion.root.position.set(yx,groundHeight(yx,yz),yz);
+  companion.root.rotation.y=player.root.rotation.y;
+  companion.animate(delta,elapsed,!reduced.matches);
   focus.set((x+yx)/2,position.y+.86,(z+yz)/2);
   setSettlementCamera(x+eye[0],position.y+eye[1],z+eye[2],48);
   const lines=sheet.querySelectorAll('[data-travel-line]');

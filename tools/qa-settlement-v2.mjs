@@ -224,7 +224,7 @@ async function play(route) {
   let fail;
   const runtimeError=new Promise((_,reject)=>{fail=reject;});
   runtimeError.catch(()=>{});
-  page.on('pageerror',error=>{issues.push(error.message);fail(error);});
+  page.on('pageerror',error=>{issues.push(error.stack??error.message);fail(error);});
   page.on('console',message=>{
     if(message.type()==='error'&&message.text().includes('Missing character-sheet figure'))issues.push(message.text());
   });
