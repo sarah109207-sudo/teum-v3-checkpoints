@@ -105,8 +105,16 @@ export function advanceSecondV2(state,action,value) {
   if(scene.id==='payday/receipt'&&!(data.found.includes('holiday')&&(data.wageFixed||data.found.includes('hourly'))))return state;
   if(scene.type==='dialogue'&&scene.lines?.length>data.line+1)return patch(state,{line:data.line+1});
   if(scene.id==='payday/result')state=saveEnding(state);
-  if(scene.id==='ending/chapter_card')state=diaryPatch(state,{fragments:[...new Set([...diaryOf(state).fragments,2])]});
+  if(scene.id==='ending/bank')return move(state,'ending/message');
+  if(scene.id==='ending/chapter_card')return completeSecondV2(state);
   return move(state);
+}
+
+export function completeSecondV2(state) {
+  if(!isSecondV2(state)||!['ending/grade_card','ending/message','ending/chapter_card'].includes(chapter(state).scene))return state;
+  if(chapter(state).phase==='complete')return state;
+  const diary=diaryOf(state);
+  return patch(diaryPatch(state,{fragments:[...new Set([...diary.fragments,2])]}),{phase:'complete',scene:'ending/chapter_card',line:0});
 }
 
 export function validSecondV2(data) {

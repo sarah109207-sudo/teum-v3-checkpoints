@@ -1189,6 +1189,34 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .hanmadi-fact time,.hanmadi-result .hanmadi-note { display:block; color:#486659; font-size:.76rem; }
 .hanmadi-buttons { margin-top:8px; }
 .hanmadi-buttons .friend-copy-status { padding:8px 10px; border-radius:8px; background:#dceee2; color:#264b3f; font-size:.85rem; }
+.chapter-end-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:9px; }
+.chapter-end-actions button { min-height:44px; white-space:normal; word-break:keep-all; padding:6px; line-height:1.25; }
+.chapter-end-actions button:first-child { grid-column:1/-1; }
+.chapter-end-actions button:nth-child(2):last-child { grid-column:1/-1; }
+#next-chapter-ready { display:block; margin-top:4px; width:max-content; padding:3px 7px; border-radius:7px;
+  background:#e8eee2; color:#2d5446; font-size:.74rem; font-weight:800; }
+#next-chapter-ready[hidden],#preview[data-panel-open] #next-chapter-ready { display:none; }
+.spine-next-chapter { margin:-3px 0 12px; }
+.spine-next-chapter button,.spine-wage-link button { width:100%; min-height:44px; }
+.spine-achievement { font-size:.75rem; color:#f4e1b2; }
+.spine-phone-links { flex-wrap:wrap; gap:6px; }
+.spine-wage-link { margin:8px 0; }
+.wage-calculator { text-align:left; word-break:keep-all; }
+.wage-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.wage-fields label { display:grid; gap:4px; font-size:.88rem; font-weight:760; }
+.wage-fields input { min-width:0; width:100%; min-height:44px; padding:7px; border:1px solid #a8b6a7;
+  border-radius:9px; background:#fff9eb; color:#263e34; font:inherit; }
+.wage-calculator>button { width:100%; min-height:44px; margin-top:9px; }
+.wage-amounts { display:grid; gap:3px; margin:9px 0; }
+.wage-amounts>div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; padding:6px 8px; border-radius:7px; background:#e9efe3; }
+.wage-amounts dd { margin:0; font-weight:830; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.wage-note,.wage-foot { margin:7px 0; padding:7px 9px; font-size:.85rem; line-height:1.4; }
+.wage-note { background:#f8e2cd; border-radius:8px; color:#694229; }
+.wage-note a { color:#5b3822; font-weight:780; }
+.wage-foot { color:#486659; border-top:1px solid #cfd9ca; }
+.wage-calculator summary,.wage-calculator .official-sources a { min-height:44px; }
+.settlement-history button { min-height:44px; min-width:44px; padding:0 8px; color:#2c5849; }
+.settlement-paper.hidden-ending-note { border-color:#93a691; background:#e5eddf; }
 .settlement-dialogue-page { align-items:center; }
 .settlement-bubble+.settlement-bubble { margin-top:7px; padding-top:7px; border-top:1px solid #d8c9ac; }
 .settlement-bubble p { margin:0; }

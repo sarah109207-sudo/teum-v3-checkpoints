@@ -3,6 +3,7 @@ import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal }
 
 import { thirdAwards } from './chapter-three-script.mjs';
 import { secondAwards } from './chapter-two-script.mjs';
+import { applyTemptationMeters,temptationMeterDelta,validFreeTime } from './free-time.mjs';
 
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
@@ -81,7 +82,9 @@ export function settlementFutureMeters(state) {
     (state.chapterThree?.awards??[]).reduce((sum,id)=>sum+(thirdAwards[id]?.add??0),0);
   const average=amounts.reduce((sum,value)=>sum+value,0)/amounts.length;
   const adjusted=state.chapterTwo?.version===2||state.chapterThree?.version===2?Math.min(100-average,delta):0;
-  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,state.chapterTwo?.version===2||state.chapterThree?.version===2?Math.min(100,Math.max(0,amounts[index]+adjusted)):amounts[index]]));
+  const values=amounts.map(value=>state.chapterTwo?.version===2||state.chapterThree?.version===2?Math.min(100,Math.max(0,value+adjusted)):value);
+  const updated=applyTemptationMeters(values,temptationMeterDelta(state));
+  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,updated[index]]));
 }
 
 export function settlementStability(state) {
@@ -102,7 +105,8 @@ export function settlementStabilityFeedback(previous,state) {
 export function settlementAppLock(state,app) {
   const at=thresholds[app];
   if(!at||!settlementOf(state)||state.chapterThree&&state.chapterThree.version!==2)return null;
-  if(!state.chapterTwo)return settlementStability(state)<at?at:null;
+  if(settlementStability(state)>=at)return null;
+  if(!state.chapterTwo)return at;
   if(state.chapterTwo.version!==2)return null;
   let stability=settlementStability({...state,chapterTwo:undefined,chapterThree:undefined});
   if(stability>=at)return null;
@@ -174,7 +178,7 @@ export function acceptFreeQuest(state,id) {
 }
 
 export function settlementSaveShape(item) {
-  return item&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
+  return item&&validFreeTime(item)&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
     Number.isInteger(item.shot)&&item.shot>=0&&item.shot<ending.length&&Number.isFinite(item.remaining)&&
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&
     [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&

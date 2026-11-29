@@ -67,7 +67,7 @@ test('culture card age and alternate route use declared input',()=>{
   }
 });
 
-test('local finances preserve zero, handle unknown values, and do not alter the simulated budget',()=>{
+test('local finances preserve zero and unknown values, and only starting assets change the initial budget',()=>{
   const date='2026-11-25';
   const blank=startChapter({profile:{monthlyIncome:NaN,assets:-1},seed:42,date});
   const entered=startChapter({profile:{monthlyIncome:0,assets:250000},seed:42,date});
@@ -76,7 +76,7 @@ test('local finances preserve zero, handle unknown values, and do not alter the 
   assert.deepEqual(readSave(writeSave(entered)).personal,entered.personal);
   assert.equal(entered.personal.monthlyIncome,0);
   assert.equal(entered.personal.assets,250000);
-  assert.deepEqual(blank.brain,entered.brain);
+  assert.deepEqual(entered.brain,{...blank.brain,money:{...blank.brain.money,balance:250000}});
   assert.deepEqual(cardVerdict(blank,'scholar'),{outcome:'확인 필요',incomeMissing:true});
   assert.deepEqual(cardVerdict(entered,'scholar'),{outcome:'확인 필요',incomeMissing:false});
   assert.equal(cardVerdict(entered,'youth-rent').outcome,'확인 필요');

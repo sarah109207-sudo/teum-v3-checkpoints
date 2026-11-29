@@ -78,7 +78,7 @@ async function reviewRealOpenFrames() {
       await results.locator('[name=income]').selectOption('넉넉하지 않은 편');
       await back(results);await back(share);
       await page.getByRole('heading',{name:'동네가 열렸어요'}).waitFor();
-      await page.getByRole('button',{name:'동네로 돌아가기'}).tap();
+      await page.getByRole('button',{name:'조치원 돌아다니기'}).tap();
       await page.locator('#phone').tap();
       await page.getByRole('button',{name:'설정',exact:true}).tap();
       await page.getByRole('button',{name:'내 정보 수정',exact:true}).tap();

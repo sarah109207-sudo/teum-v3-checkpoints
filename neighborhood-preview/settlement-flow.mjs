@@ -170,7 +170,7 @@ export function createSettlementFlow(api) {
       fragments:[...new Set([...diary.fragments,1])]});
     const next=settlementPatch(addCard(markDiaryChapter(resolved,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
     api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,deposit:!record.late}});
-    api.finish();
+    api.finish(startTwo);
     if(startTwo)api.startTwo();
   }
 

@@ -39,8 +39,11 @@ export function diaryCardIds(state,row) {
   if(state.housingStory?.origin==='commute')return ['kpass','ieung_pass'];
   return row.cards;
 }
+const removedSeoulPages=new Set(['d11_seoul_money','d12_first_savings']);
+export const hiddenEndingPages=diaryEntries.filter(row=>!removedSeoulPages.has(row.id));
+export const allHiddenPagesRestored=state=>hiddenEndingPages.every(row=>diaryPage(state,row.id).open===true);
 export function diaryAvailable(state,id) {
-  if(state.chapterThree?.version===2&&['d11_seoul_money','d12_first_savings'].includes(id))return false;
+  if(state.chapterThree?.version===2&&removedSeoulPages.has(id))return false;
   const item=settlementOf(state);
   return !item||!freeQuestIds.includes(id)||settlementFree(state)&&(item.free===id||!!diaryPage(state,id).result);
 }

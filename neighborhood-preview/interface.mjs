@@ -33,6 +33,7 @@ import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { settlementFlyerCatalog,settlementFutureCard,settlementRoadInbox } from './settlement-ui.mjs';
 import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
+import { wageCalculator } from './wage-calculator.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -166,6 +167,10 @@ function questPanel(q) {
 function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
   if(!card)return '';
+  if(card.report)return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
+    <p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
+      `<div><dt>${esc(name)}</dt><dd><a href="tel:${esc(number)}">${esc(number)}</a></dd></div>`).join('')}</dl>
+    <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}</article>`;
   const personal = ageVerdict(state,panel.id);
   const at=policyDate(state),verdict=cardVerdict(state,panel.id,at);
   const rent=panel.id==='youth-rent';
@@ -279,6 +284,7 @@ const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['fut
 
 function phone(state, panel) {
   const tab = panel.tab;
+  if(panel.wageOpen)return wageCalculator(panel,{esc,head,button,footer});
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${button('개발자 메뉴','depth-developer')}</div>`;

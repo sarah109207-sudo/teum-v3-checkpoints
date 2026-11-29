@@ -1,5 +1,5 @@
 import { addCard } from './depth-state.mjs';
-import { diaryOf,diaryPatch,rewriteDiary } from './diary-state.mjs';
+import { allHiddenPagesRestored,diaryOf,diaryPatch,rewriteDiary } from './diary-state.mjs';
 import { seoulDay } from './policy-clock.mjs';
 import { collectedRoadSpots,settlementOf,settlementRank } from './settlement-state.mjs';
 import { isSecondV2,secondGrade } from './chapter-two-v2.mjs';
@@ -89,6 +89,8 @@ function finalDiary(state,date) {
 
 export function advanceThirdV2(state,action,value,date=new Date()) {
   const data=story(state),scene=thirdView(state);
+  if(action==='read-hidden'&&scene.type==='breadcrumb'&&!data.hiddenRead&&allHiddenPagesRestored(state))
+    return seoulPatch(state,{hiddenRead:true});
   if(action.startsWith('rebuttal-')) {
     const round=thirdViewRound(state),progress=data.rebuttal;
     if(!round)return state;
@@ -131,7 +133,7 @@ export function advanceThirdV2(state,action,value,date=new Date()) {
 
 export function validThirdV2(data) {
   const scene=thirdScene(data.scene);
-  return !!scene&&typeof data.hasFlyer==='boolean'&&
+  return !!scene&&(data.hiddenRead===undefined||data.hiddenRead===true)&&typeof data.hasFlyer==='boolean'&&
     [null,...thirdStory.s4_path.options.map(option=>option.id)].includes(data.path)&&
     (!data.scene.startsWith('ending/')||data.path!==null)&&[null,'help','later'].includes(data.help)&&
     [null,'walk_away','think'].includes(data.decision)&&[null,'wait','go'].includes(data.reply)&&

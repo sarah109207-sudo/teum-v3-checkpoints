@@ -1,0 +1,176 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { chapterTwoPreview,readSave,writeSave } from '../neighborhood-preview/chapter.mjs';
+import { completeSecondV2,secondPreview } from '../neighborhood-preview/chapter-two-v2.mjs';
+import { thirdStory } from '../neighborhood-preview/chapter-three-script.mjs';
+import { enterFreeTime,immunityTitle } from '../neighborhood-preview/free-time.mjs';
+import { ending } from '../neighborhood-preview/settlement-data.mjs';
+import { settlementPatch,settlementStability } from '../neighborhood-preview/settlement-state.mjs';
+import { serveBuild } from './local-build-server.mjs';
+
+const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
+const host=await serveBuild(process.argv[2]??'dist');
+const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl','--disable-renderer-backgrounding']});
+const output=new URL('../reviews/settlement-v2/free-time/',import.meta.url);
+await mkdir(output,{recursive:true});
+const key='teum.chapter1.test.v1',errors=[];
+const shot=(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',output)),scale:'css'});
+const action=(page,name,value)=>page.locator('#overlays [data-action="'+name+'"]'+(value===undefined?'':'[data-value="'+value+'"]'));
+const tap=(page,name,value)=>action(page,name,value).tap();
+const heading=(page,name)=>page.getByRole('heading',{name,exact:true}).waitFor();
+const saved=page=>page.evaluate(key=>localStorage.getItem(key),key).then(readSave);
+const shiftClock=page=>page.evaluate(()=>{const now=Date.now.bind(Date);Date.now=()=>now()+40_100;});
+const openPhone=async page=>{await page.locator('#phone').tap();await tap(page,'phone-tab','future');};
+const appVisible=page=>page.locator('.spine-app-home').waitFor();
+
+const demo=secondPreview(chapterTwoPreview('2026-11-29'),true);
+const endingTwo={...demo,place:'street',chapterTwo:{...demo.chapterTwo,scene:'ending/message',
+  choice:'refuse',paid:true,wageFixed:true,contractSigned:true,commute:'bus'}};
+const {chapterTwo:sampleSecond,...seed}=demo;
+const freeOne={...seed,place:'street',story:{...seed.story,chapter2:false}};
+const endingOne=settlementPatch(freeOne,{phase:'ending',shot:ending.length-1});
+async function open(state=null,path='?test=1') {
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
+    reducedMotion:'reduce',serviceWorkers:'block'});
+  page.setDefaultTimeout(25_000);
+  page.on('pageerror',error=>errors.push(error.message));
+  if(state)await page.addInitScript(({key,raw})=>{if(!localStorage.getItem(key))localStorage.setItem(key,raw);},{key,raw:writeSave(state)});
+  await page.goto(new URL(path,host.url).href);
+  await page.locator('#app-loading').waitFor({state:'hidden'});
+  return page;
+}
+
+try {
+  const chapterOne=await open(endingOne);
+  await heading(chapterOne,'동네가 열렸어요');
+  assert.equal(await action(chapterOne,'settlement-start-two').textContent(),'바로 다음 장');
+  await chapterOne.getByRole('button',{name:'조치원 돌아다니기',exact:true}).tap();
+  await chapterOne.locator('#next-chapter-ready').waitFor();
+  assert.equal((await saved(chapterOne)).depth.settlement.freeTime.chapter,1);
+  await chapterOne.locator('#phone').tap();
+  await tap(chapterOne,'depth-day');
+  await tap(chapterOne,'depth-rest');
+  assert.equal((await saved(chapterOne)).depth.settlement.freeTime.acted,true);
+  assert.equal(await action(chapterOne,'temptation-choice').count(),0);
+  await tap(chapterOne,'close');
+  assert.equal(await action(chapterOne,'temptation-choice').count(),0);
+  await tap(chapterOne,'close');
+  await heading(chapterOne,'꿀팁 선배');
+  await shot(chapterOne,'04-temptation');
+  const meterOne=settlementStability(await saved(chapterOne));
+  await tap(chapterOne,'temptation-choice','refuse');
+  await chapterOne.getByText('미래 안정도 +3',{exact:true}).waitFor();
+  const refused=await saved(chapterOne);
+  assert(Math.abs(settlementStability(refused)-meterOne-3)<1e-9);
+  await tap(chapterOne,'close');
+  await openPhone(chapterOne);
+  await tap(chapterOne,'next-chapter');
+  await heading(chapterOne,'태오의 첫 월급');
+  assert.equal((await saved(chapterOne)).depth.settlement.temptationChoices[1],'refuse');
+  await chapterOne.close();
+
+  const twoSeed={...endingTwo,depth:{...endingTwo.depth,settlement:refused.depth.settlement}};
+  const chapterTwo=await open(twoSeed);
+  await heading(chapterTwo,'내가 바꾼 미래');
+  const buttons=chapterTwo.locator('.chapter-end-actions button');
+  assert.deepEqual(await buttons.allTextContents(),['바로 다음 장','조치원 돌아다니기','내 알바비 계산해 보기']);
+  assert(await buttons.evaluateAll(nodes=>nodes.every(node=>{
+    const panel=node.closest('.panel'),frame=panel.getBoundingClientRect(),box=node.getBoundingClientRect();
+    return box.left>=frame.left&&box.right<=frame.right&&box.bottom<=frame.bottom&&box.height>=44;
+  })));
+  await shot(chapterTwo,'01-second-ending');
+  await tap(chapterTwo,'wage-open');
+  await heading(chapterTwo,'내 알바비 계산해 보기');
+  assert.equal(await chapterTwo.locator('#overlays .panel').count(),1);
+  const wage=chapterTwo.locator('#wage-calculator input[name=wage]'),hours=chapterTwo.locator('#wage-calculator input[name=hours]');
+  const calc=()=>chapterTwo.getByRole('button',{name:'계산하기',exact:true}).tap();
+  await wage.fill('10000');await hours.fill('0');await calc();
+  await chapterTwo.getByRole('alert').filter({hasText:'168시간 이하'}).waitFor();
+  assert.equal(await chapterTwo.locator('[data-wage-amount]').count(),0);
+  await hours.fill('14');await calc();
+  assert.equal(await chapterTwo.locator('[data-wage-amount=holiday]').textContent(),'0원');
+  await chapterTwo.getByText(/최저임금보다 낮아요/).waitFor();
+  await shot(chapterTwo,'05-wages-under-15');
+  await hours.fill('15');await wage.fill('10320');await calc();
+  assert.equal(await chapterTwo.locator('[data-wage-amount=holiday]').textContent(),'30,960원');
+  assert.equal(await chapterTwo.locator('[data-wage-amount=month]').textContent(),'807,127원');
+  assert.equal(await chapterTwo.getByText(/최저임금보다 낮아요/).count(),0);
+  await shot(chapterTwo,'06-wages-15-hours');
+  await tap(chapterTwo,'wage-close');
+  await heading(chapterTwo,'내가 바꾼 미래');
+  assert.equal(await buttons.count(),3);
+  await tap(chapterTwo,'second-explore');
+  await chapterTwo.locator('#next-chapter-ready').waitFor();
+  assert.equal((await saved(chapterTwo)).chapterTwo.phase,'complete');
+  await shot(chapterTwo,'02-next-chapter-ready');
+  await openPhone(chapterTwo);
+  await appVisible(chapterTwo);
+  assert.equal(await chapterTwo.locator('.spine-app-grid button').count(),8);
+  assert(await chapterTwo.locator('.spine-app-grid').evaluate(node=>node.scrollWidth<=node.clientWidth));
+  await shot(chapterTwo,'03-next-chapter-phone');
+  await tap(chapterTwo,'future-tab','bank');
+  await tap(chapterTwo,'ticket-next');
+  await tap(chapterTwo,'wage-open');
+  assert.equal(await wage.inputValue(),'10320');assert.equal(await hours.inputValue(),'15');
+  await tap(chapterTwo,'wage-close');
+  assert(await action(chapterTwo,'wage-open').isVisible());
+  await shiftClock(chapterTwo);
+  await chapterTwo.waitForTimeout(250);
+  assert.equal(await action(chapterTwo,'temptation-choice').count(),0);
+  await tap(chapterTwo,'close');
+  await heading(chapterTwo,'꿀팁 선배');
+  await chapterTwo.getByText(/무직자 당일 대출/).waitFor();
+  await tap(chapterTwo,'temptation-choice','refuse');
+  await chapterTwo.getByText(`숨은 업적 · ${immunityTitle}`,{exact:true}).waitFor();
+  assert((await saved(chapterTwo)).titles.includes(immunityTitle));
+  await tap(chapterTwo,'close');
+  await openPhone(chapterTwo);
+  await tap(chapterTwo,'next-chapter');
+  await heading(chapterTwo,'민지');
+  assert.equal((await saved(chapterTwo)).chapterThree.scene,'opening/message');
+  await chapterTwo.close();
+
+  const follow=await open(enterFreeTime(completeSecondV2(twoSeed),Date.now()-41_000));
+  const before=settlementStability(await saved(follow));
+  await tap(follow,'temptation-choice','follow');
+  const after=settlementStability(await saved(follow));
+  assert(Math.abs(after-before+5)<1e-9);
+  await follow.getByText(/독촉 문자가 친구들에게/).waitFor();
+  await tap(follow,'diary-view-card','tempt_no_doc_loan');
+  await heading(follow,'불법사금융 신고·상담 안내');
+  assert.equal(await follow.locator('[href="tel:1332"]').count(),1);
+  await tap(follow,'close');
+  await follow.getByText('미래 안정도 −5',{exact:true}).waitFor();
+  await tap(follow,'close');
+  await follow.reload();
+  await follow.locator('#next-chapter-ready').waitFor();
+  assert.equal(await action(follow,'temptation-choice').count(),0);
+  await follow.close();
+
+  const hidden=await open(null,'?test=1&chapter=ending&hidden=1');
+  await heading(hidden,'넘겨받은 날');
+  await tap(hidden,'settlement-read-hidden');
+  await hidden.getByText(thirdStory.s5_final.hidden_ending_c.line,{exact:true}).waitFor();
+  await shot(hidden,'07-hidden-ending');
+  await tap(hidden,'settlement-next');await tap(hidden,'settlement-next');
+  await heading(hidden,'이 폰을 친구에게 넘기기');
+  await tap(hidden,'third-close-share');
+  await tap(hidden,'real-open-answer','yes');
+  await heading(hidden,'현실의 너에게 지금 열린 것');
+  await hidden.close();
+
+  const fresh=await open();
+  await fresh.locator('#identity .identity-more summary').tap();
+  await fresh.locator('#identity [name=assets]').fill('85');
+  await fresh.locator('#identity button[type=submit]').tap();
+  assert.equal((await saved(fresh)).brain.money.balance,850000);
+  await fresh.close();
+  assert.deepEqual(errors,[]);
+  console.log('390px: chapter-end controls, return paths, early and timed temptations, advice and immunity, calculator, hidden ending and starter assets passed.');
+} finally {
+  await browser.close();
+  host.close();
+}

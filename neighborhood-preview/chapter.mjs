@@ -8,6 +8,7 @@ import { byPlace, departments, gamePoint, housingPlace, points, startsAtStation,
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
 import { thirdCards } from './chapter-three-script.mjs';
+import { temptationCards } from './free-time.mjs';
 import { secondCards } from './chapter-two-script.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
 import { restoreDepth, newDepth } from './depth-state.mjs';
@@ -30,6 +31,7 @@ export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
   ...(state.chapterTwo?.version===2?secondCards:{}),
   ...(state.chapterThree?seoulCards:{}),
   ...(state.chapterThree?.version===2?thirdCards:{}),
+  ...Object.fromEntries(Object.entries(temptationCards).filter(([id])=>state.cards.includes(id))),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
@@ -81,6 +83,7 @@ export function startChapter({ profile, seed, date }) {
   const sample = { ...base, name:personal.name, age:personal.age,school:personal.school,region:personal.region,
     housing:personal.housing,status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
+  if(personal.assets!==null)brain.money.balance=Math.max(50_000,Math.min(3_000_000,Number(personal.assets)));
   const commuting=startsAtStation(personal),place=commuting?'street':housingPlace(personal);
   const depth=newDepth();
   if(personal.housing==='기숙사')Object.assign(depth.room,{wall:'mist',floor:'ash',lamp:'day'});
@@ -265,6 +268,7 @@ function awardChapterQuest(state,q) {
 }
 
 export function cardVerdict(state,id,at=policyDate(state)) {
+  if(Object.hasOwn(temptationCards,id))return {outcome:'확인 필요'};
   if(state.chapterThree?.version===2&&Object.hasOwn(thirdCards,id))return {outcome:'확인 필요',line:thirdCards[id].next};
   if(state.chapterThree&&Object.hasOwn(seoulCards,id))return seoulVerdict(state,id);
   if(Object.hasOwn(transportCards,id))return transitVerdict(state,id,at);

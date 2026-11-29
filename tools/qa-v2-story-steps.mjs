@@ -54,8 +54,10 @@ export async function playSecondV2(page,{key,withFlyer,capture=false,reload=fals
   await press('s2',2);await deck('s1','min_wage','clue_attendance');await act('submit');await act('next');
   await heading('급여 명세서 다시 보기');
   assert.equal((await readState(page,key)).chapterTwo.paid,true);
-  for(let i=0;i<7;i++)await next();
-  await heading('민지');
+  for(let i=0;i<6;i++)await next();
+  await heading('내가 바꾼 미래');
+  assert(await sheet.getByText('민지',{exact:true}).isVisible());
+  assert.equal(await sheet.locator('.chapter-end-actions button').count(),3);
   const pre=await readState(page,key);
   await tap('third-start');
   await heading('민지');

@@ -22,7 +22,7 @@ import { patrolModels } from './patrol-scene.mjs';
 import { byPlace, campusBuildings, districtOf, gamePoint, groundHeight, housingPlace, insidePlaces, places, points, professorPlace, studentHall, walkSpeed } from './town.mjs';
 import { futurePhoneName, futureStory, questStoryId, recordScholarship, story, storyUpdate, today } from './story-state.mjs';
 import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
-import { advanceSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,startSecondV2 } from './chapter-two-v2.mjs';
+import { advanceSecondV2,completeSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,startSecondV2 } from './chapter-two-v2.mjs';
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
@@ -59,7 +59,7 @@ import { acknowledgeMini, available, currentLesson, lessons, miniLessons, tutori
 import { allTransitLayers, bicycleSpeedMultiplier, bicycleStations, busItinerary, gameBusLines, runSpeedMultiplier,
   transitLayers, transitSite, transitSites, transportCards } from './transit-map.mjs';
 import { beginBike, guidanceDistance, longGuidanceDistance, markSubscription, ridePlan, setLongTripPrompt, spendQuickRide, transitOf, voteOnIeung } from './transit-state.mjs';
-import { activateDiary, daysUntil, diaryByDeadline, diaryCardIds, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
+import { activateDiary, hiddenEndingPages, daysUntil, diaryByDeadline, diaryCardIds, diaryChapter, diaryChapterSettled, diaryEnabled, diaryEntries, diaryEntry, diaryFragment, focusDiaryLens,
   diaryOf, diaryPage, diaryPatch, diarySearch, diarySearchCost, diaryStage, findDiaryClue, hearDiaryRumor,
   readDiarySearch, recommendedDiary, recoverDiaryFragment, restoreDiaryPage, rewriteDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
@@ -84,6 +84,8 @@ import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settle
 import { settlementOverlay } from './settlement-ui.mjs';
 import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits } from './real-open.mjs';
+import { dueTemptation,enterFreeTime,freeChapter,immunityTitle,noteFreeActivity,resolveTemptation } from './free-time.mjs';
+import { calculateWages,savedWageInputs,wageCalculatorKey } from './wage-calculator.mjs';
 import { findHanmadiIssue,findHanmadiSide,hanmadiAfterEnding,hanmadiCard,hanmadiName,hanmadiShare } from './hanmadi.mjs';
 import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
@@ -118,8 +120,9 @@ const testMode=params.get('test')==='1';
 const previewChapterTwo=!testMode&&params.get('preview')==='chapter2';
 const testSecond=testMode&&params.get('chapter')==='2';
 const testThird=testMode&&['3','ending'].includes(params.get('chapter'));
+const testHidden=testThird&&params.get('chapter')==='ending'&&params.get('hidden')==='1';
 const testSecondFlyer=params.get('no_flyer')!=='1';
-const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer'):testSecond?'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer'):testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
+const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):testSecond?'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer'):testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
 const friendTest=testMode?createFriendTest(safeStorage()):null;
 function safeStorage(){try {return localStorage;} catch {return null;}}
 const fpsKey='teum.dev.fps';
@@ -379,6 +382,10 @@ else if((previewChapterTwo||testSecond||testThird)&&!needsSaveRecovery) {
     if(params.get('chapter')==='ending')game={...game,chapterThree:{...game.chapterThree,phase:'world',scene:'ending/diary_rewrite',
       ticket:'itx',area:'yeouido',path:'job',deposit:true,priority:true,internFixed:true,awards:['deposit','priority','intern'],
       rebuttal:{...game.chapterThree.rebuttal,evidence:['clue_proxy_photo','clue_intern_term']}}};
+    if(testHidden) {
+      game={...game,chapterThree:{...game.chapterThree,scene:'ending/breadcrumb',phase:'ending',received:today()}};
+      game=diaryPatch(game,{fragments:[1,2,3],rows:Object.fromEntries(hiddenEndingPages.map(({id})=>[id,{open:true}]))});
+    }
   }
   place=game.place;
   position.set(game.position[0],0,game.position[1]);
@@ -447,6 +454,7 @@ function toggleFPS() {
 
 function save({quietFeedback=false}={}) {
   if (!game) return;
+  game=noteFreeActivity(game);
   feedback.update(game,{quiet:quietFeedback});
   const future=diaryOf(game).messages;
   const message=game.messages.at(-1);
@@ -995,6 +1003,7 @@ function hud() {
   if(!game)feedback.update(null);
   else if($('#status-rail').hidden)feedback.update(game,{quiet:true});
   const indoor=view==='inside', locked=chapterOneLocked(game), quest=game&&worldObjective(undefined,true), door=nearbyDoor(), near=closeTarget();
+  $('#next-chapter-ready').hidden=!freeChapter(game);
   renderedGoal=quest;
   const lesson=game&&currentLesson(game);
   const housingFirst=firstHousingQuest(game), housingReady=game?.story.charged&&!lesson?housingFirst:null;
@@ -1824,7 +1833,7 @@ function hasLocalRumor() {
 }
 
 function openDiaryQuest(id,message) {
-  if(isSecondV2(game)&&diaryEntry(id)?.chapter===2){showSecondScene();return;}
+  if(isSecondV2(game)&&game.chapterTwo.phase!=='complete'&&diaryEntry(id)?.chapter===2){showSecondScene();return;}
   if(id===firstHousingDiary&&firstHousingQuest(game)){openHousingQuest();return;}
   if(diaryPage(game,id).open)setPanel({kind:'diary-quest',id,message});
 }
@@ -3325,6 +3334,7 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
+  checkFreeTemptation();
   const settlementPhase=settlementOf(game)?.phase;
   const commuteScene=panel?.kind==='settlement-travel'&&(panel.busCut?'bus':settlementPhase?.startsWith('commute-')&&settlementPhase.slice(8));
   if((panel?.kind==='housing-cut'||commuteScene)&&housingCutDraw) {
@@ -3570,7 +3580,7 @@ $('#phone').addEventListener('click',()=>{
   setPanel({kind:'phone',tab:currentLesson(game)?.id==='phone'?'future':'messages'});
 });
 $('#quest-log').addEventListener('click',()=>{
-  if(settlementFree(game)&&!game.chapterTwo)settlementFlow.action('board');
+  if(freeChapter(game))settlementFlow.action('board');
   else depthAction('log','');
 });
 settlementPin.addEventListener('click',()=>{
@@ -3587,7 +3597,7 @@ thoughtToggle.addEventListener('click',()=>{
   const now=performance.now();thoughtTimer.open(now,isMoving);syncThought(now);
 });
 function openTrackedGoal(){
-  if(settlementFree(game)&&!game.chapterTwo){settlementFlow.action('board');return;}
+  if(freeChapter(game)){settlementFlow.action('board');return;}
   if(!game)return;
   if(checkoutDue(game)){showDormCheckout();return;}
   if(game.housingStory.leasePending) {
@@ -3703,6 +3713,8 @@ root.addEventListener('click',event=>{
 });
 
 function closePanel() {
+  if(panel.wageOpen){closeWageCalculator();return;}
+  if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
   if(panel.kind==='settlement-tip')return;
   if(panel.kind==='settlement-tip-answer'){closeRoadAnswer();return;}
   if(panel.kind==='real-open-intro'){openRealBenefits(false);return;}
@@ -3747,6 +3759,11 @@ sheet.addEventListener('click',event=>{
   }
   else if(name.startsWith('housing-'))housingAction(name.slice(8),value);
   else if(name==='third-start')startThirdChapter();
+  else if(name==='second-explore'&&panel.chapter===2)exploreAfterSecond();
+  else if(name==='next-chapter'&&panel.kind==='phone')nextChapterFromPhone();
+  else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
+  else if(name==='wage-open')openWageCalculator();
+  else if(name==='wage-close'&&panel.wageOpen)closeWageCalculator();
   else if(name==='third-share'||name==='third-copy')shareThirdPhone(name==='third-copy');
   else if(name==='third-close-share')thirdAction('handoff-done');
   else if(name.startsWith('c3-'))seoulFlow.action(name.slice(3),value,panel);
@@ -4135,6 +4152,18 @@ sheet.addEventListener('change',event=>{
 });
 
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='wage-calculator'&&panel?.wageOpen) {
+    event.preventDefault();
+    const wageInputs=Object.fromEntries(new FormData(event.target));
+    const wageResult=calculateWages(wageInputs.wage,wageInputs.hours);
+    if(!wageResult.error) {
+      try {safeStorage()?.setItem(wageCalculatorKey,JSON.stringify(wageInputs));}
+      catch {}
+    }
+    setPanel({...panel,wageInputs,wageResult});
+    sheet.querySelector('#wage-calculator :is([role="alert"],dl)')?.scrollIntoView({block:'nearest'});
+    return;
+  }
   if(event.target.id==='save-import-form') {
     event.preventDefault();loadBackup(event.target);return;
   }
@@ -4213,7 +4242,7 @@ function loadBackup(form) {
 }
 
 function resetSave() {
-  try {localStorage.removeItem(key);}
+  try {localStorage.removeItem(key);localStorage.removeItem(wageCalculatorKey);}
   catch {setPanel({...panel,message:'이 기기의 저장 공간을 열 수 없어요.'});return;}
   if(previewChapterTwo) {
     const next=new URL(location.href);next.searchParams.delete('preview');location.replace(next.href);
@@ -4734,10 +4763,7 @@ function thirdAction(name,value) {
 }
 
 function startThirdChapter() {
-  if(game.chapterTwo?.phase!=='complete'&&isSecondV2(game)) {
-    if(game.chapterTwo.scene!=='ending/message')return;
-    game=advanceSecondV2(advanceSecondV2(game,'next'),'next');
-  }
+  if(game.chapterTwo?.phase!=='complete'&&isSecondV2(game))game=completeSecondV2(game);
   if(game.chapterTwo?.phase!=='complete')return;
   if(!isThirdV2(game)) {
     game=startThirdV2(game,futureStory(game).meters);
@@ -4832,6 +4858,56 @@ function secondAction(name,value) {
   showSecondScene({effect,cutIn});
 }
 
+function openWageCalculator() {
+  const fromBank=panel.kind==='phone'&&panel.tab==='future'&&panel.section==='bank';
+  const fromEnding=panel.chapter===2&&['ending/grade_card','ending/message','ending/chapter_card'].includes(game.chapterTwo?.scene);
+  if(!fromBank&&!fromEnding)return;
+  setPanel({...panel,wageOpen:true,wageInputs:savedWageInputs(safeStorage()),wageResult:null});
+}
+
+function closeWageCalculator() {
+  const {wageOpen,wageInputs,wageResult,...back}=panel;
+  setPanel(back);
+  sheet.querySelector('[data-action="wage-open"]')?.focus({preventScroll:true});
+}
+
+function exploreAfterSecond() {
+  const next=completeSecondV2(game);
+  if(next===game&&freeChapter(game)!==2)return;
+  game=next;
+  if(view==='inside')leave(true);
+  stopSafeTrip();walkPath=[];guide='';priorNear='';
+  game=enterFreeTime(game);
+  setPanel(null);save({quietFeedback:true});hud();updateGuide();
+}
+
+function nextChapterFromPhone() {
+  const chapter=freeChapter(game);
+  if(!chapter)return;
+  if(rideType()){
+    feedback.announce('탈것에서 내린 뒤 다음 장을 열어요.','story');
+    return;
+  }
+  if(chapter===1)settlementFlow.action('start-two');
+  else startThirdChapter();
+}
+
+function checkFreeTemptation() {
+  if(!game||panel||impact||safeTrip||rideType()||exitTransition.active||document.hidden||view==='inside'&&!roomOpen)return;
+  const chapter=dueTemptation(game);
+  if(chapter)setPanel({kind:'settlement-temptation',freeChapter:chapter,mandatory:true});
+}
+
+function answerFreeTemptation(choice) {
+  if(panel.temptationChoice)return;
+  const {freeChapter:chapter}=panel;
+  const before=game,next=resolveTemptation(game,chapter,choice);
+  if(next===before)return;
+  const immunity=!before.titles.includes(immunityTitle)&&next.titles.includes(immunityTitle);
+  game=next;save({quietFeedback:true});hud();
+  setPanel({kind:'settlement-temptation',freeChapter:chapter,temptationChoice:choice,immunity});
+}
+
 function startSecondChapter() {
   if(settlementActive(game)||!game.story.chapter2)return false;
   if(!isSecondV2(game)&&game.chapterTwo?.phase==='complete')return false;
@@ -4866,9 +4942,11 @@ const settlementFlow=createSettlementFlow({
     settlementClock.lastElementChild.textContent=text;
     for(const node of sheet.querySelectorAll('[data-settlement-clock]'))if(node.textContent!==text)node.textContent=text;
   },
-  finish(){
+  finish(startTwo){
     if(view==='inside')leave(true);
-    placeLandlord();guide='';setPanel(null);stampMorning();save();hud();updateGuide();
+    placeLandlord();guide='';setPanel(null);stampMorning();
+    if(!startTwo)game=enterFreeTime(game);
+    save();hud();updateGuide();
     friendTest?.finishChapterOne();friendTest?.finish();
     feedback.announce(townUnlockedMessage,'story',{hold:5200,importance:3});
   },

@@ -20,6 +20,8 @@ import { diarySearchCost } from './diary-state.mjs';
 import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
 import { hanmadiName } from './hanmadi.mjs';
 import { hanmadiScreen } from './hanmadi-ui.mjs';
+import { freeChapter,immunityTitle } from './free-time.mjs';
+import { wageCalculatorTitle } from './wage-calculator.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
@@ -68,9 +70,12 @@ export function diaryPhone(state,panel,{esc,button}) {
     <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
     <div class="spine-profile" aria-label="내 프로필">${futurePhoneIdentity(state,esc)}
       <p>${esc(futurePhoneProfile(state).status)}</p></div>
+    ${freeChapter(state)?`<div class="spine-next-chapter">${button('다음 장 시작','next-chapter','',true)}</div>`:''}
+    ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
     ${depleted}
     <div class="spine-app-grid">${Object.entries(apps).map(appButton).join('')}</div>
-    <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}</div></section>`;
+    <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}
+      ${freeChapter(state)?button('자유 퀘스트 게시판','settlement-board'):''}</div></section>`;
   const title=apps[screen]?.[0]??(screen==='memo'?'메모':'잠금화면');
   const lockedAt=settlementAppLock(state,screen);
   const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
@@ -129,6 +134,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       const forecast=predict(state.brain),last=forecast.months.at(-1);
       const loan=diaryPage(state,'d2_loan');
       content=`<div class="spine-bank"><small>3년 뒤 예상 잔액</small><b>${won(last.balance)}</b><p>게임 속 예측 · ${esc(last.month)}</p></div>
+      <div class="spine-wage-link">${button(wageCalculatorTitle,'wage-open')}</div>
       <div class="spine-app-list">${loan.open?`<article><b>학자금 기록</b><p>${loan.result==='after'?'연체 알림이 사라졌다.':'3회차 연체 알림이 남아 있다.'}</p></article>`:''}
       ${forecast.ledger.slice(-3).reverse().map(row=>`<article><b>${esc(row.month)}</b><p>${won(row.balance)}</p></article>`).join('')}</div>`;
       break;
