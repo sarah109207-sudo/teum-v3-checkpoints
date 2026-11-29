@@ -8,7 +8,7 @@ import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { settlementDialoguePage,settlementEndingText,settlementLines } from '../neighborhood-preview/settlement-flow.mjs';
-import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlement-rebuttal.mjs';
+import { rebuttalRounds,rebuttalScript,startRebuttal } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
 import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
@@ -24,13 +24,70 @@ const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
+const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
 const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled?['rent']:roadReviewEnabled?['rent','dorm']:Object.keys(homeOptions);
 const saveKey='teum.chapter1.test.v1';
 await mkdir(out,{recursive:true});
 await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
-if(roadReviewEnabled)await mkdir(roadOut,{recursive:true});
+if(roadReviewEnabled||realFramesEnabled)await mkdir(roadOut,{recursive:true});
+
+async function reviewRealOpenFrames() {
+  for(const route of ['rent','dorm']) {
+    const profile={housing:homeOptions[route],monthlyIncome:500000,assets:12000000};
+    const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile})));
+    const {x,z}=doorApproach(byPlace.office);
+    const saved=settlementPatch({...base,place:'office',position:[x,z],story:{...base.story,openingSeen:true,charged:true}},{
+      phase:'ending',shot:8,choice:'go',late:false,rebuttal:startRebuttal(),
+      roadSpots:route==='rent'?['spot_store_flyer','spot_alley_tip','spot_center_flyer']:[],
+      tipChoices:route==='rent'?{spot_store_flyer:'real',spot_alley_tip:'real',spot_center_flyer:'suspicious'}:{},
+      stabilityAwards:['landlord','broker','clause','defense','diary'],
+    });
+    const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    try {
+      await page.addInitScript(({key,raw})=>{if(!localStorage.getItem(key))localStorage.setItem(key,raw);},{key:saveKey,raw:writeSave(saved)});
+      await page.goto(new URL('?test=1',app.url).href);
+      await page.locator('#app-loading').waitFor({state:'hidden'});
+      const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
+      const share=page.locator('.panel.ending-share'),results=page.locator('.panel.real-open-results');
+      const showShare=()=>page.locator('[data-action=share-ending]').tap();
+      const back=panel=>panel.getByRole('button',{name:'닫기',exact:true}).tap();
+      await showShare();
+      if(route==='rent') {
+        await snap('04-ending-share');
+        await back(share);
+        await page.getByRole('button',{name:'볼래',exact:true}).waitFor();
+        await snap('05-real-open-intro');
+        await page.getByRole('button',{name:'볼래',exact:true}).tap();
+      } else await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
+      await results.waitFor();
+      assert.equal(await results.locator('[data-benefit]').count(),3);
+      assert.equal(await results.locator('a[target=_blank]').count(),route==='rent'?4:3);
+      assert.equal(await results.locator('time[datetime="2026-11-29"]').count(),3);
+      assert(!await page.locator('#settlement-clock').isVisible());
+      await snap(route==='rent'?'06-results-rent':'07-results-dorm');
+      if(route==='rent')continue;
+      await results.locator('[name=income]').selectOption('넉넉하지 않은 편');
+      await back(results);await back(share);
+      await page.getByRole('heading',{name:'동네가 열렸어요'}).waitFor();
+      await page.getByRole('button',{name:'동네로 돌아가기'}).tap();
+      await page.locator('#phone').tap();
+      await page.getByRole('button',{name:'설정',exact:true}).tap();
+      await page.getByRole('button',{name:'내 정보 수정',exact:true}).tap();
+      const edit=page.locator('#edit-profile');
+      assert.equal(await edit.locator('[name=householdBand]').inputValue(),'넉넉하지 않은 편');
+      assert.deepEqual(await edit.locator('[data-finance]').evaluateAll(inputs=>inputs.map(input=>input.value)),['50','1,200']);
+      await edit.locator('[name=householdBand]').selectOption('잘 모르겠어');
+      await edit.getByRole('button',{name:'저장'}).tap();
+      await page.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
+      assert.equal(await results.locator('[name=income]').inputValue(),'잘 모르겠어');
+    } finally {await page.close();assert.deepEqual(errors,[]);}
+  }
+  console.log('390px real-open captures, direct entry without repeat intro, and two-way local household-band sync verified.');
+}
 
 async function reviewRevisedFrames() {
   const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-27',profile:{housing:'월세'}})));
@@ -463,6 +520,7 @@ async function play(route) {
     } else await page.getByRole('button',{name:'나중에',exact:true}).tap();
     await press('next');await stage('done');
     const finished=await state();
+    const duration=((await now())-started)/1000;
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
     assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
@@ -492,7 +550,6 @@ async function play(route) {
       for(let i=0;i<3;i++)await page.locator('#overlays [data-action=close]').tap();
     }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
-    const duration=((await now())-started)/1000;
     await page.locator('#quest-log').tap();
     await heading('자유 퀘스트 게시판').waitFor();
     assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),4);
@@ -648,7 +705,8 @@ async function reviewOnboarding() {
 }
 
 try {
-  if(process.env.TEUM_SETTLEMENT_INTRO==='1')await reviewOnboarding();
+  if(realFramesEnabled)await reviewRealOpenFrames();
+  else if(process.env.TEUM_SETTLEMENT_INTRO==='1')await reviewOnboarding();
   else if(process.env.TEUM_SETTLEMENT_CAST==='1')await reviewSettlementCast();
   else if(process.env.TEUM_SETTLEMENT_FINISH==='1')await reviewSettlementFinish();
   else if(process.env.TEUM_SETTLEMENT_REVIEW==='1')await reviewRevisedFrames();
