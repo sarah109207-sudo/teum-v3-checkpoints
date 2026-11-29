@@ -109,7 +109,7 @@ try {
       await tap(page,'hanmadi-share');
       await result.getByRole('status').filter({hasText:'한마디와 링크를 복사했어요.'}).waitFor();
       const copied=await page.evaluate(()=>navigator.clipboard.readText());
-      assert.equal(copied,`${share.text}\n${share.url}`);
+      assert.equal(copied.replaceAll('\r\n','\n'),`${share.text}\n${share.url}`);
       assert(!/서윤|기숙사|543210|987650|confidential|test=/.test(copied));
       await capture(page,'05-share-toast');
     }
