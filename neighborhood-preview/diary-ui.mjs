@@ -225,7 +225,7 @@ export function diaryEndView(state,panel,{head,button,footer,esc,friendSurvey}) 
   const older=diaryFragment(state,1);
   return `${head(chapter===1?'1장 · 정착':'2장 · 종강',text?endingHeading:'일기 마지막 페이지')}
     ${text?`<p class="ending-name">${esc(storyEnding(state))}</p>`:''}
-    <div class="clear-future">${lockFace(state)}${metersPanel(future.meters,chapter===2?state.chapterTwo.baseline:story.meters.start)}</div>
+    <div class="clear-future">${lockFace(state)}${metersPanel(future.meters,chapter===2?state.chapterTwo?.baseline??story.meters.start:story.meters.start)}</div>
     <section class="spine-last-page">
       ${chapter===2&&older?`<p>${esc(older)}</p>`:''}
       <p data-fragment="${chapter}" class="${panel.recovered?'spine-rewrite-new':''}">${text?esc(text):'■■■■. ■■■ ■■…'}</p>

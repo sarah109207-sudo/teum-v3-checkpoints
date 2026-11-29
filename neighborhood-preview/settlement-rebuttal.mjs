@@ -19,15 +19,16 @@ const missingLoan='대출 계획을 확인하지 못했어요. 계약 전에 특
 
 export const hasLoanClue=progress=>includes(progress.evidence,loan);
 export const canPresent=(phase,progress)=>phase!=='rebut-pressure'||hasLoanClue(progress);
-export const availableEvidence=progress=>['move_in_report','fixed_date',...progress.evidence];
+export const availableEvidence=(progress,round)=>round?.deck?round.deck.filter(id=>!id.startsWith('clue_')||progress.evidence.includes(id)):
+  ['move_in_report','fixed_date',...progress.evidence];
 export const rebuttalGrade=progress=>progress.mistakes===0&&hasLoanClue(progress)?'S':progress.mistakes<=1?'A':'B';
 export const zeroTrustLine=rules.trust.on_zero.match(/"([^"]+)"/)[1];
 export const trustCutIn=remaining=>remaining===0?zeroTrustLine:rules.trust.on_loss[rules.trust.start-remaining-1];
 
-export function startRebuttal(progress) {
+export function startRebuttal(progress,initialEvidence=[registry]) {
   return {
     trust:progress?.trust??rules.trust.start, mistakes:progress?.mistakes??0,
-    evidence:progress?.evidence??[registry], selected:null, hand:[], mode:'testimony', verdict:null,
+    evidence:progress?.evidence??initialEvidence, selected:null, hand:[], mode:'testimony', verdict:null,
     pressStep:0, cracked:false, partial:false, finisher:progress?.finisher??false,
   };
 }
@@ -41,10 +42,9 @@ function revealPress(round,progress,index) {
     evidence:row.clue?[...new Set([...progress.evidence,row.clue])]:progress.evidence};
 }
 
-export const pressLine=(phase,progress)=>rebuttalRounds[phase]?.press[progress.selected]?.[progress.pressStep];
+export const pressLine=(phase,progress,round=rebuttalRounds[phase])=>round?.press[progress.selected]?.[progress.pressStep];
 
-export function rebuttalReaction(phase,verdict) {
-  const round=rebuttalRounds[phase];
+export function rebuttalReaction(phase,verdict,round=rebuttalRounds[phase]) {
   if(verdict==='correct')return round.npc_react??round.finisher.line;
   if(verdict==='partial')return round.partial.react;
   const reaction=round.wrong??landlord.phases[0].wrong;
@@ -52,8 +52,7 @@ export function rebuttalReaction(phase,verdict) {
   return row.who===landlord.npc?{...row,who:round.npc}:row;
 }
 
-export function updateRebuttal(phase,progress,action,value) {
-  const round=rebuttalRounds[phase];
+export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[phase]) {
   if(!round)return progress;
   const {mode,selected,hand}=progress;
   if(action==='statement'&&mode==='testimony'&&round.statements.some(row=>row.id===value))
@@ -65,7 +64,7 @@ export function updateRebuttal(phase,progress,action,value) {
   }
   if(action==='open-deck'&&mode==='testimony'&&selected&&canPresent(phase,progress))return {...progress,mode:'deck',hand:[]};
   if(action==='close-deck'&&mode==='deck')return {...progress,mode:'testimony',selected:null,hand:[]};
-  if(action==='card'&&mode==='deck'&&availableEvidence(progress).includes(value)) {
+  if(action==='card'&&mode==='deck'&&availableEvidence(progress,round).includes(value)) {
     if(hand.includes(value))return {...progress,hand:hand.filter(id=>id!==value)};
     if(hand.length<2)return {...progress,hand:[...hand,value]};
   }
@@ -83,13 +82,12 @@ export function updateRebuttal(phase,progress,action,value) {
   return progress;
 }
 
-export function validRebuttal(progress,phase) {
+export function validRebuttal(progress,phase,round=rebuttalRounds[phase],cards=rebuttalCards) {
   const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher}=progress??{};
-  const round=rebuttalRounds[phase];
   return Number.isInteger(trust)&&trust>=0&&trust<=rules.trust.start&&Number.isInteger(mistakes)&&mistakes>=0&&
-    Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>id===loan||id===registry)&&
+    Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>Object.hasOwn(cards,id))&&
     [null,'s1','s2','s3'].includes(selected)&&Array.isArray(hand)&&hand.length<=2&&
-    new Set(hand).size===hand.length&&hand.every(id=>Object.hasOwn(rebuttalCards,id))&&
+    new Set(hand).size===hand.length&&hand.every(id=>Object.hasOwn(cards,id))&&
     ['testimony','press','deck','result'].includes(mode)&&[null,'correct','partial','statement','card'].includes(verdict)&&
     Number.isInteger(pressStep)&&pressStep>=0&&pressStep<3&&[cracked,partial,finisher].every(value=>typeof value==='boolean')&&
     (!round||((selected===null?mode==='testimony':round.statements.some(row=>row.id===selected))&&

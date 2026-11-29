@@ -163,7 +163,7 @@ export function createSettlementFlow(api) {
     else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
   }
 
-  function finish() {
+  function finish(startTwo=false) {
     const state=api.get(),record=item();
     const diary=diaryOf(state);
     const resolved=diaryPatch(state,{rows:{...diary.rows,d1_yuri_deposit:{open:true,result:record.late?'partial':'after'}},
@@ -171,6 +171,7 @@ export function createSettlementFlow(api) {
     const next=settlementPatch(addCard(markDiaryChapter(resolved,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
     api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,deposit:!record.late}});
     api.finish();
+    if(startTwo)api.startTwo();
   }
 
   function rebuttalAction(record,name,value) {
@@ -209,7 +210,11 @@ export function createSettlementFlow(api) {
     if(name==='arrive'){arrive();return;}
     if(name==='board'&&phase==='done'){api.show({kind:'settlement-board'});return;}
     if(name==='info'&&record){api.show({kind:'settlement-info'});return;}
-    if(name==='start-two'&&phase==='done'){api.startTwo();return;}
+    if(name==='start-two'){
+      if(phase==='done')api.startTwo();
+      else if(phase==='ending'&&settlementEndingPage(record.shot).next===undefined)finish(true);
+      return;
+    }
     if(name==='accept-free'&&phase==='done') {
       const state=api.get(),next=acceptFreeQuest(state,value);
       if(next!==state){api.set(restoreDiaryPage(next,value));api.free(value);}

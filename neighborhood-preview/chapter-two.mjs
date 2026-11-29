@@ -7,6 +7,7 @@ import { points } from './town.mjs';
 import { diaryByDeadline, diaryEnabled, diaryOf, diaryPatch, markDiaryChapter, rewriteDiary } from './diary-state.mjs';
 import { busFare, busWaitMinutes } from './transit-map.mjs';
 import { policyDate,seoulTimestamp } from './policy-clock.mjs';
+import { secondStory } from './chapter-two-script.mjs';
 import { hasSejongRegistration } from './housing-story.mjs';
 
 export const chapterTwo=narrative;
@@ -236,6 +237,21 @@ export function chapterTwoObjective(state) {
 export function applyChapterTwoFuture(state,base) {
   const data=state.chapterTwo;
   if(!data)return base;
+  if(data.version===2) {
+    const notices=[...base.notifications];
+    const {shots}=secondStory.s5_ending;
+    if(data.scene.startsWith('ending/')) {
+      const bank=shots.find(shot=>shot.type==='bank');
+      notices.push({id:'c2-pay',app:'은행',meter:'money',text:data.paid?bank.text:bank.partial_text});
+      const unknown=shots.find(shot=>shot.type==='unknown_sender');
+      notices.push({id:'c2-unknown',app:'발신자 불명',meter:'people',text:unknown.text});
+      if(data.phase==='complete'){
+        const minji=shots.find(shot=>shot.from==='민지');
+        notices.push({id:'c2-minji',app:minji.from,meter:'home',text:minji.text});
+      }
+    } else notices.push({id:'c2-pay',app:'은행',meter:'money',text:secondStory.s0_open.shots[0].notifications[0].text});
+    return {...base,notifications:notices};
+  }
   const meters={...base.meters};
   if(data.paid!==null)meters.money=Math.min(2,Math.max(data.baseline.money,meters.money)+1);
   if(data.photo==='trip')meters.school=Math.min(2,Math.max(data.baseline.school,meters.school)+1);
@@ -284,6 +300,7 @@ export function chapterTwoVerdict(state,id) {
   const match=line=>row('맞음',line), miss=line=>row('지금은 아님',line), unknown=line=>row('확인 필요',line);
   if(id==='pm_law_vote')return {outcome:'논의 중'};
   if(id==='min_wage')return match(`이번 명세서는 주 ${payslip.numbers.weekly_hours}시간 근무 기록으로 계산했어요.`);
+  if(id==='labor_contract'&&data?.version===2)return data.contractSigned?match('태오가 근로조건을 적은 서류를 받았어요.'):unknown('태오의 경우 아직 서면 확인이 필요해요.');
   if(id==='labor_contract')return data?.contract==='signed'?match('계약서를 받고 사진첩에 남겼어요.'):data?.contract==='none'?
     miss('계약서를 받지 않았어요. 서면으로 요청해요.'):unknown('계약서 선택을 마치면 판정이 보여요.');
   if(id==='work_experience')return ['사회초년생','재직자','직장인'].includes(state.personal.status)?miss('미취업 청년을 대상으로 해요.'):
@@ -299,7 +316,7 @@ export function chapterTwoVerdict(state,id) {
 
 export function advanceChapterStreet(state,seconds,nearPatrol=false) {
   const data=state.chapterTwo;
-  if(!data||['opening','accident','mystery','vote-result','ending','complete'].includes(data.phase)||!Number.isFinite(seconds)||seconds<=0)return state;
+  if(!data||data.version===2||['opening','accident','mystery','vote-result','ending','complete'].includes(data.phase)||!Number.isFinite(seconds)||seconds<=0)return state;
   const {street,day}=data;
   if(street.seen.length===streetEvents.length&&!street.pending)return state;
   const secondsWalked=street.seconds+seconds;

@@ -1,4 +1,5 @@
 import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs';
+import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
 
 export const saveVersion=3;
@@ -49,6 +50,7 @@ function validShape(state) {
     (['transfer','window','arrival','subway','world','ending'].includes(third.phase)&&!['itx','ktx','bus','deluxe'].includes(third.ticket))||
     (third.phase==='subway'&&!['sillim','yeouido'].includes(third.nextArea))))return false;
   const second=state.chapterTwo;
+  if(second?.version===2)return validSecondV2(second);
   return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
     smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),
     accident:accident=>accident===null||record(accident)&&strings(accident.required)&&strings(accident.picked)})&&

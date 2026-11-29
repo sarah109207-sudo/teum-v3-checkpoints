@@ -932,7 +932,11 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #preview[data-panel-open] [data-icon-label]::after{display:none}
 #preview .heading { left:14px; right:14px; width:auto; grid-template-columns:max-content max-content 1fr; }
 .heading .location { grid-column:1/-1; max-width:100%; gap:5px; padding:6px 10px; border-radius:13px; }
-.heading #place { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.875rem; letter-spacing:-.035em; }
+.heading #place { min-width:0; white-space:normal; word-break:keep-all; overflow-wrap:anywhere; font-size:.875rem; letter-spacing:-.035em; }
+#preview .heading .location:has([data-stat="stability"]:not([hidden])) { flex-direction:column; align-items:flex-start; }
+#preview .heading .location:has([data-stat="stability"]:not([hidden])) .status-rail { flex-wrap:wrap; max-width:100%; }
+#preview .heading .location:has([data-stat="stability"]:not([hidden])) .status-rail>span:first-child::before { content:none; }
+.graduation-shoulder { position:absolute; right:-12px; bottom:0; width:26px; height:50px; border-radius:18px 0 0; background:#363047; }
 .heading .status-rail { flex:none; max-width:none; width:auto; border:0; gap:2px; border-radius:0; background:none; box-shadow:none; }
 .heading .status-rail>span { background:none; align-items:baseline; padding:1px 2px; gap:4px; }
 .heading .status-rail>span::before { content:"·"; color:#51695e; padding-inline:3px; }

@@ -60,7 +60,7 @@ export function futurePanel(state,section='lock') {
     ${chapter?.photo?mysteryPhoto():''}
     ${state.status.q3==='completed'?'<p>새 사진 · 공연장 앞에서 나만 눈을 감았다.</p>':''}</article>`;
   if(section==='calendar')return `<article class="future-paper"><b>반복 일정</b><p>${story.mystery.calendar_hint}</p><p>${['3','4'].includes(state.personal.schoolYear)?'사회초년생':'졸업반'} · 날짜가 어긋난 기록</p></article>`;
-  const meters=projection.stabilityMeters&&!state.chapterTwo?settlementFutureCard(state):metersPanel(projection.meters);
+  const meters=projection.stabilityMeters&&(!state.chapterTwo||state.chapterTwo.version===2)&&!state.chapterThree?settlementFutureCard(state):metersPanel(projection.meters);
   return `<div class="future-lock">${lockFace(state)}${meters}<div class="future-list">${notices(projection.notifications)}</div></div>`;
 }
 

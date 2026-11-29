@@ -587,7 +587,7 @@ async function play(route) {
       await page.locator('#quest-log').tap();await heading('자유 퀘스트 게시판').waitFor();
       assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
       assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
-      await press('start-two');await page.locator('#overlays[data-kind=c2-opening]').waitFor();
+      await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
     }
     assert.deepEqual(issues,[]);
     timing.startToHaedeun=Number(walks.filter(([key])=>['walk-mentor','walk-yuri','walk-contract'].includes(key))

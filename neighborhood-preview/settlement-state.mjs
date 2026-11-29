@@ -1,6 +1,8 @@
 import { canonicalRoadId,freeQuestIds,opening,ending,realOpenInputs,roadSpotChoices,settlementSpots } from './settlement-data.mjs';
 import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal } from './settlement-rebuttal.mjs';
 
+import { secondAwards } from './chapter-two-script.mjs';
+
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
@@ -74,7 +76,10 @@ export function settlementFutureMeters(state) {
     const total=weights.reduce((sum,weight)=>sum+weight,0);
     weights.forEach((weight,index)=>{amounts[index]+=add*4*weight/total;});
   }
-  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,amounts[index]]));
+  const delta=(state.chapterTwo?.awards??[]).reduce((sum,id)=>sum+(secondAwards[id]?.add??0),0);
+  const average=amounts.reduce((sum,value)=>sum+value,0)/amounts.length;
+  const adjusted=state.chapterTwo?.version===2?Math.min(100-average,delta):0;
+  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,state.chapterTwo?.version===2?Math.min(100,Math.max(0,amounts[index]+adjusted)):amounts[index]]));
 }
 
 export function settlementStability(state) {
@@ -87,12 +92,22 @@ export function settlementStabilityFeedback(previous,state) {
   const change=earnedStability(state).filter(id=>!before.has(id)).at(-1);
   const from=settlementStability(previous),to=settlementStability(state);
   const unlocks=Object.entries(thresholds).filter(([,at])=>from<at&&to>=at);
-  return {line:rewards[change]?.line??'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
+  const second=state.chapterTwo?.awards?.findLast(id=>!previous.chapterTwo?.awards?.includes(id));
+  return {line:secondAwards[second]?.line??rewards[change]?.line??'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
 }
 
 export function settlementAppLock(state,app) {
   const at=thresholds[app];
-  return at&&settlementOf(state)&&!state.chapterTwo&&settlementStability(state)<at?at:null;
+  if(!at||!settlementOf(state)||state.chapterThree)return null;
+  if(!state.chapterTwo)return settlementStability(state)<at?at:null;
+  if(state.chapterTwo.version!==2)return null;
+  let stability=settlementStability({...state,chapterTwo:undefined});
+  if(stability>=at)return null;
+  for(const id of state.chapterTwo.awards) {
+    stability+=secondAwards[id].add;
+    if(stability>=at)return null;
+  }
+  return at;
 }
 
 export function settlementRank(state) {

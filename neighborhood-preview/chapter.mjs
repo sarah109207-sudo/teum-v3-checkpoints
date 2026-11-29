@@ -7,6 +7,7 @@ import { playerPreset } from './player-presets.mjs';
 import { byPlace, departments, gamePoint, housingPlace, points, startsAtStation, stationArrival } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
+import { secondCards } from './chapter-two-script.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
 import { restoreDepth, newDepth } from './depth-state.mjs';
 import { schoolCardIds, schoolCards, schoolVerdict } from './school-cards.mjs';
@@ -25,6 +26,7 @@ export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
 const allCards={...cards,...chapterTwoCards};
 export const lockedSeoulCards=seoulCards;
 export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+  ...(state.chapterTwo?.version===2?secondCards:{}),
   ...(state.chapterThree?seoulCards:{}),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));

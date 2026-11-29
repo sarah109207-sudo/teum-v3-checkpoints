@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { chapterTwoPreview,lockedSeoulCards,writeSave } from '../neighborhood-preview/chapter.mjs';
-import { advanceChapterTwo,startChapterTwo,chapterTwo } from '../neighborhood-preview/chapter-two.mjs';
-import { futureStory } from '../neighborhood-preview/story-state.mjs';
+import { secondPreview } from '../neighborhood-preview/chapter-two-v2.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
@@ -11,8 +10,8 @@ const url=process.env.TEUM_PREVIEW_URL??new URL('../neighborhood-preview/dist/in
 const key='teum.chapter1.v1';
 const errors=[];
 const baseline=date=>{
-  const state=chapterTwoPreview(date);
-  return chapterTwo.opening.beats.reduce(next=>advanceChapterTwo(next,'opening'),startChapterTwo(state,futureStory(state).meters));
+  const state=secondPreview(chapterTwoPreview(date),true);
+  return {...state,chapterTwo:{...state.chapterTwo,phase:'complete',scene:'ending/chapter_card'}};
 };
 
 async function open(at,state=baseline(at.slice(0,10))) {
@@ -47,8 +46,8 @@ try {
     await page.close();
     console.log(`${at} · ${id} · ${badge}`);
   }
-  const wage=[['job','accept'],['rumor'],['contract','ask'],['contract','tell'],['slip','hourly'],['slip','holiday'],['review-slip']]
-    .reduce((state,[action,value])=>advanceChapterTwo(state,action,value),baseline('2027-01-01'));
+  const initial=baseline('2027-01-01');
+  const wage={...initial,chapterTwo:{...initial.chapterTwo,phase:'settlement-v2',scene:'payday/result',paid:true,wageMinimum:10700}};
   const page=await open('2027-01-01T12:00',wage);
   await page.locator('.c2-receipt').getByText('10,700원',{exact:true}).waitFor();
   assert.equal(await page.locator('.c2-receipt').getByText('213,760원',{exact:true}).count(),2);

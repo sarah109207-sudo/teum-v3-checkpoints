@@ -1,0 +1,566 @@
+{
+  "_about": "2장 반박. 기존 증언·캐묻기·두 슬롯·표정·하트·유리창·결과 카드 재사용.",
+  "asof": "2026-11-29",
+  "rules_ref": "teum-rebuttal-ch1.json rules",
+  "rules": {
+    "flow": "증언을 탭 → 캐묻기 → 문장에 카드 내밀기 → NPC 반응 → big_line·공식 출처·기준일",
+    "trust": {
+      "start": 3,
+      "lose_on": [
+        "틀린 문장에 제시",
+        "틀린 카드 제시"
+      ],
+      "press_never_costs": true,
+      "on_loss": [
+        "시간표만 맞으면 되는 거 아닐까…",
+        "동생한테 이번 달엔 낸다 했는데…"
+      ],
+      "on_zero": "태오: \"오늘은 그냥 가자. 근무 기록은 남겨 둘게.\" → 해당 장면 부분 성공 후 다음 장면 진행."
+    },
+    "combo": "기존 두 슬롯. 순서 무관, partial은 하트 차감 없이 덱으로 복귀.",
+    "no_time_limit": true,
+    "max_seconds_per_boss": 90,
+    "grade": {
+      "S": "실수 0, 두 달 계약 기간과 근무표 단서를 확인하고 월급 정정. 전단지 수집 여부는 무관.",
+      "A": "실수 1 이하, 월급 정정.",
+      "B": "그 외 또는 월급 미정정.",
+      "show": "2장 엔딩 공유 카드에 '2장 등급 X'"
+    },
+    "controls": "teum-rebuttal-ch1.json rules.controls",
+    "layout_390": "teum-rebuttal-ch1.json rules.layout_390",
+    "reduce_motion": "teum-rebuttal-ch1.json rules.reduce_motion",
+    "framing": "기존 틈 유리창·하트·표정·결과 카드를 사용한다. 반격 대상은 사람이 아니라 사실이 빠진 주장이다.",
+    "deck": "한 장면의 덱은 2~4장. 전단지가 있으면 answer, 없으면 fallback_answer를 해당 장면의 answer로 읽는다. 기존 판정에 한 정답 조합만 전달한다. 메인 카드와 캐묻기 단서는 장면 안에서 얻는다."
+  },
+  "boss_owner": {
+    "npc": "사장님",
+    "npc_role": "기존 가상 편의점 사장님(boss). 관행대로 하려다 근거를 보고 고친다. 바코드 찍듯 계산대를 톡 친다.",
+    "phases": [
+      {
+        "id": "p1",
+        "statements": [
+          {
+            "id": "s1",
+            "text": "시급 9,500원이에요. 처음엔 수습이니까요.",
+            "weak": true
+          },
+          {
+            "id": "s2",
+            "text": "두 달만 하는 거죠?"
+          },
+          {
+            "id": "s3",
+            "text": "근무하는 요일은 같이 정해요."
+          }
+        ],
+        "press": {
+          "s1": [
+            {
+              "who": "나",
+              "text": "수습 시급이라고 따로 정한 거예요?"
+            },
+            {
+              "who": "사장님",
+              "text": "네. 여기선 처음에 그렇게 해요."
+            }
+          ],
+          "s2": [
+            {
+              "who": "사장님",
+              "text": "네, 계약 기간은 두 달로 적어요."
+            },
+            {
+              "system": "단서 획득 · 계약 기간 두 달",
+              "clue": "clue_short_contract"
+            }
+          ],
+          "s3": [
+            {
+              "who": "태오",
+              "text": "요일은 바꿔도 돼. 시급부터 물어보자."
+            }
+          ]
+        },
+        "answer": {
+          "statement": "s1",
+          "cards": [
+            "min_wage",
+            "clue_short_contract"
+          ],
+          "combo_required": true
+        },
+        "partial": {
+          "cards": [
+            "min_wage"
+          ],
+          "react": {
+            "who": "사장님",
+            "text": "수습 기간 얘기도 같이 해 줘요."
+          },
+          "effect": "하트 차감 없이 재선택. 두 달 계약 문장을 캐물으면 단서."
+        },
+        "break_line": {
+          "who": "나",
+          "text": "두 달 계약이에요. 최저임금은 다 줘야 해요."
+        },
+        "npc_react": {
+          "who": "사장님",
+          "text": "계약 기간도 봐야겠네요. 다시 적을게요.",
+          "face": "당황"
+        },
+        "big_line": "두 달짜리 근로계약은 수습이어도 최저임금 전액이 기준이에요.",
+        "caution_line": "수습 최저임금 감액은 1년 이상 기간을 정한 계약의 수습 첫 3개월에만 적용될 수 있어요. 고시된 단순노무 직종은 제외돼요. 감액 폭은 최저임금의 10%예요.",
+        "source": "최저임금법 제5조 제2항·제6조 제1항, 같은 법 시행령 제3조",
+        "src": [
+          [
+            "국가법령정보센터 · 최저임금법 제5조·제6조",
+            "https://www.law.go.kr/lsInfoP.do?lsiSeq=197528"
+          ],
+          [
+            "국가법령정보센터 · 최저임금법 시행령 제3조",
+            "https://www.law.go.kr/법령/최저임금법시행령/제3조"
+          ],
+          [
+            "최저임금위원회 · 연도별 최저임금",
+            "https://www.minimumwage.go.kr/minWage/policy/decisionMain.do"
+          ]
+        ],
+        "asof": "2026-11-29",
+        "needs_source": false,
+        "wrong": {
+          "wrong_statement": {
+            "who": "사장님",
+            "text": "시급 얘기는 어느 문장이었죠?"
+          },
+          "wrong_card": {
+            "who": "사장님",
+            "text": "수습 시급과 계약 기간부터 같이 봐요."
+          }
+        },
+        "evidence_cards": {
+          "clue_short_contract": {
+            "title": "계약 기간 두 달",
+            "from": "boss_owner p1 · s2 캐묻기",
+            "type": "단서"
+          }
+        },
+        "deck": [
+          "min_wage",
+          "labor_contract",
+          "clue_short_contract"
+        ]
+      },
+      {
+        "id": "p2",
+        "intro": "사장님이 계산대를 톡 친다. 다음엔 계약서 얘기다.",
+        "statements": [
+          {
+            "id": "s1",
+            "text": "근로계약서는 다음에 시간 날 때 써요.",
+            "weak": true
+          },
+          {
+            "id": "s2",
+            "text": "시급이랑 시간은 말로 정했잖아요."
+          }
+        ],
+        "press": {
+          "s1": [
+            {
+              "who": "나",
+              "text": "지금 한 부 받을 수 있을까요?"
+            },
+            {
+              "who": "사장님",
+              "text": "출력은 할 수 있어요. 잠깐만요."
+            }
+          ],
+          "s2": [
+            {
+              "who": "태오",
+              "text": "나중에 서로 다르게 기억하면 어떡해?"
+            }
+          ]
+        },
+        "answer": {
+          "statement": "s1",
+          "cards": [
+            "labor_contract"
+          ]
+        },
+        "break_line": {
+          "who": "나",
+          "text": "정한 조건을 적은 서류를 지금 받고 싶어요."
+        },
+        "npc_react": {
+          "who": "사장님",
+          "text": "그래요. 태오 몫도 뽑을게요.",
+          "face": "당황"
+        },
+        "big_line": "근로계약을 맺을 때 임금·약정 근로시간·휴일 등 주요 조건을 적은 서면을 받아요. 전자문서도 가능해요.",
+        "source": "근로기준법 제17조 제1항·제2항",
+        "src": [
+          [
+            "국가법령정보센터 · 근로조건 명시와 서면 교부",
+            "https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1034322337"
+          ],
+          [
+            "고용노동부 · 근로계약서 안내",
+            "https://www.moel.go.kr/mainpop2.do"
+          ]
+        ],
+        "asof": "2026-11-29",
+        "needs_source": false,
+        "wrong": {
+          "wrong_statement": {
+            "who": "사장님",
+            "text": "서류를 언제 준다고 했죠?"
+          },
+          "wrong_card": {
+            "who": "사장님",
+            "text": "일하기로 정한 조건을 적는 카드예요."
+          }
+        },
+        "deck": [
+          "labor_contract",
+          "min_wage",
+          "clue_short_contract"
+        ]
+      }
+    ]
+  },
+  "boss_kkultip": {
+    "npc": "꿀팁 선배",
+    "npc_role": "예전 편의점 앞. 조건을 읽어보지 않은 채 쉬운 일이라고 믿었다.",
+    "phases": [
+      {
+        "id": "p1",
+        "statements": [
+          {
+            "id": "s1",
+            "text": "계약서는 안 쓴대. 그래도 믿어도 돼.",
+            "weak": true
+          },
+          {
+            "id": "s2",
+            "text": "나도 받은 공고야. 담당자는 못 봤어."
+          }
+        ],
+        "press": {
+          "s1": [
+            {
+              "who": "나",
+              "text": "일하는 시간이랑 받을 돈은 어디 적혀요?"
+            },
+            {
+              "who": "꿀팁 선배",
+              "text": "그건… 나도 못 봤어."
+            }
+          ],
+          "s2": [
+            {
+              "who": "꿀팁 선배",
+              "text": "저번에 여기서 봤던 공고야."
+            }
+          ]
+        },
+        "answer": {
+          "statement": "s1",
+          "cards": [
+            "spot_store_flyer"
+          ],
+          "requires": "spot_store_flyer 수상한 전단지 도감 수집"
+        },
+        "fallback_answer": {
+          "statement": "s1",
+          "cards": [
+            "labor_contract"
+          ],
+          "when": "spot_store_flyer 미수집. 근로계약서를 기본 정답으로 읽는다.",
+          "reaction": {
+            "who": "꿀팁 선배",
+            "face": "당황",
+            "text": "그러네. 조건도 모르는데 믿으라 했네."
+          },
+          "break_line": {
+            "who": "나",
+            "text": "계약 조건 적은 서류부터 받는 게 맞아요."
+          },
+          "deck": [
+            "labor_contract",
+            "min_wage"
+          ]
+        },
+        "no_clue_path": "전단지 #1 미보유면 근로계약서가 기본 정답. 카드가 도감에 없어도 이번 제시 덱에서 읽고 낼 수 있다.",
+        "break_line": {
+          "who": "나",
+          "text": "그 전단지에도 적힌 근로조건이 없어요."
+        },
+        "npc_react": {
+          "who": "꿀팁 선배",
+          "text": "어, 교수님 전화다. 나도 공고 다시 볼게.",
+          "face": "당황"
+        },
+        "big_line": "현금으로 받는 알바도 근로계약이면 임금·근로시간 등 주요 조건을 서면으로 받아요.",
+        "source": "근로기준법 제17조 제1항·제2항",
+        "src": [
+          [
+            "국가법령정보센터 · 근로조건 명시와 서면 교부",
+            "https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1034322337"
+          ],
+          [
+            "고용노동부 · 근로계약서 안내",
+            "https://www.moel.go.kr/mainpop2.do"
+          ]
+        ],
+        "asof": "2026-11-29",
+        "needs_source": false,
+        "wrong": {
+          "wrong_statement": {
+            "who": "꿀팁 선배",
+            "text": "내가 뭘 믿으라고 했더라?"
+          },
+          "wrong_card": {
+            "who": "꿀팁 선배",
+            "text": "일하는 조건이 적힌 걸 찾아봐."
+          }
+        },
+        "deck": [
+          "labor_contract",
+          "min_wage",
+          "spot_store_flyer"
+        ]
+      }
+    ]
+  },
+  "boss_payday": {
+    "npc": "사장님",
+    "npc_role": "첫 월급날의 같은 사장님. 근무표를 다시 세어 본다.",
+    "phases": [
+      {
+        "id": "p1",
+        "statements": [
+          {
+            "id": "s1",
+            "text": "알바 주휴수당은 없어요. 명세서가 맞아요.",
+            "weak": true
+          },
+          {
+            "id": "s2",
+            "text": "근무표에 빠진 날은 없었어요."
+          },
+          {
+            "id": "s3",
+            "text": "기본급 시급은 여기 적혀 있어요."
+          }
+        ],
+        "press": {
+          "s1": [
+            {
+              "who": "사장님",
+              "text": "아, 그 줄은 원래 비워 뒀어요."
+            }
+          ],
+          "s2": [
+            {
+              "who": "태오",
+              "text": "주 16시간, 네 주 다 약속한 날에 나왔어."
+            },
+            {
+              "system": "단서 획득 · 근무표 · 주 16시간, 개근",
+              "clue": "clue_attendance"
+            }
+          ],
+          "s3": [
+            {
+              "who": "나",
+              "text": "시급은 계약서나 근무 기록이랑 맞춰 볼게요."
+            }
+          ]
+        },
+        "answer": {
+          "statement": "s1",
+          "cards": [
+            "min_wage",
+            "clue_attendance"
+          ],
+          "combo_required": true
+        },
+        "partial": {
+          "cards": [
+            "min_wage"
+          ],
+          "react": {
+            "who": "사장님",
+            "text": "근무표도 같이 보여 줘요."
+          },
+          "effect": "하트 차감 없이 같은 덱에서 다시 선택."
+        },
+        "break_line": {
+          "who": "나",
+          "text": "약속한 시간도 채웠고 빠진 날도 없어요."
+        },
+        "npc_react": {
+          "who": "사장님",
+          "text": "이 줄이 빠졌네요. 명세서 다시 줄게요.",
+          "face": "당황"
+        },
+        "big_line": "4주 평균 주 15시간 이상이고 그 주의 약정 근로일을 개근했다면 주휴수당을 확인해요.",
+        "caution_line": "4주 미만으로 근로했다면 그 근로기간을 평균해요. 주휴일이 포함된 한 주에 근로관계가 유지된 사례예요.",
+        "source": "근로기준법 제18조 제3항·제55조 제1항, 같은 법 시행령 제30조 제1항",
+        "src": [
+          [
+            "국가법령정보센터 · 근로기준법 제18조·제55조",
+            "https://www.law.go.kr/lsInfoP.do?joNo=001500&lsId=001872"
+          ],
+          [
+            "국가법령정보센터 · 근로기준법 시행령 제30조",
+            "https://www.law.go.kr/lsInfoP.do?efYd=20250223&lsiSeq=269073"
+          ],
+          [
+            "고용노동부 · 아르바이트 주휴수당과 계산",
+            "https://moel.go.kr/news/cardinfo/view.do?bbs_seq=20250200286"
+          ],
+          [
+            "고용노동부 1350 · 4주 평균과 개근",
+            "https://1350.moel.go.kr/rtmview.do?id=1000059852"
+          ]
+        ],
+        "asof": "2026-11-29",
+        "needs_source": false,
+        "wrong": {
+          "wrong_statement": {
+            "who": "사장님",
+            "text": "명세서에서 비어 있는 줄이 어디예요?"
+          },
+          "wrong_card": {
+            "who": "사장님",
+            "text": "최저임금·주휴수당 카드와 근무표를 봐요."
+          }
+        },
+        "evidence_cards": {
+          "clue_attendance": {
+            "title": "근무표 · 주 16시간, 개근",
+            "from": "boss_payday p1 · s2 캐묻기",
+            "type": "단서"
+          }
+        },
+        "deck": [
+          "min_wage",
+          "labor_contract",
+          "clue_attendance"
+        ]
+      }
+    ]
+  },
+  "policy_cards": {
+    "min_wage": {
+      "lb": "생활 필수",
+      "t": "최저임금과 주휴수당",
+      "status": "always",
+      "p": "2026년 시급 10,320원, 2027년 시급 10,700원. 약정한 주 근로시간이 4주 평균 15시간 이상이고 그 주의 소정근로일에 모두 출근했다면 주휴수당을 확인해요.",
+      "next": "근로계약서의 약정 시간, 출근 기록, 임금명세서의 시급과 주휴수당을 대조해요.",
+      "source": "최저임금법 제5조 제2항·제6조 제1항, 같은 법 시행령 제3조 · 근로기준법 제18조 제3항·제55조 제1항, 같은 법 시행령 제30조 제1항",
+      "src": [
+        [
+          "국가법령정보센터 · 최저임금법 제5조·제6조",
+          "https://www.law.go.kr/lsInfoP.do?lsiSeq=197528"
+        ],
+        [
+          "국가법령정보센터 · 최저임금법 시행령 제3조",
+          "https://www.law.go.kr/법령/최저임금법시행령/제3조"
+        ],
+        [
+          "최저임금위원회 · 연도별 최저임금",
+          "https://www.minimumwage.go.kr/minWage/policy/decisionMain.do"
+        ],
+        [
+          "국가법령정보센터 · 근로기준법 제18조·제55조",
+          "https://www.law.go.kr/lsInfoP.do?joNo=001500&lsId=001872"
+        ],
+        [
+          "국가법령정보센터 · 근로기준법 시행령 제30조",
+          "https://www.law.go.kr/lsInfoP.do?efYd=20250223&lsiSeq=269073"
+        ],
+        [
+          "고용노동부 · 아르바이트 주휴수당과 계산",
+          "https://moel.go.kr/news/cardinfo/view.do?bbs_seq=20250200286"
+        ],
+        [
+          "고용노동부 1350 · 4주 평균과 개근",
+          "https://1350.moel.go.kr/rtmview.do?id=1000059852"
+        ]
+      ],
+      "asof": "2026-11-29",
+      "needs_source": false
+    },
+    "labor_contract": {
+      "lb": "생활 필수",
+      "t": "알바도 근로계약서",
+      "status": "always",
+      "p": "근로계약을 맺을 때 임금·약정 근로시간·휴일 등 주요 조건이 적힌 서면을 받아요. 전자문서도 가능해요.",
+      "next": "일하기 전에 근로조건을 서면으로 받고 사본을 보관해요.",
+      "source": "근로기준법 제17조 제1항·제2항",
+      "src": [
+        [
+          "국가법령정보센터 · 근로조건 명시와 서면 교부",
+          "https://law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1034322337"
+        ],
+        [
+          "고용노동부 · 근로계약서 안내",
+          "https://www.moel.go.kr/mainpop2.do"
+        ]
+      ],
+      "asof": "2026-11-29",
+      "needs_source": false
+    }
+  },
+  "future_meter": {
+    "name": "미래 안정도",
+    "start": "1장 마지막 값 이어받기",
+    "cap": 100,
+    "gains": [
+      {
+        "on": "boss_owner.p1 정답",
+        "add": 5,
+        "line": "수습 시급을 바로잡았어요"
+      },
+      {
+        "on": "boss_owner.p2 정답",
+        "add": 4,
+        "line": "태오가 계약서를 받았어요"
+      },
+      {
+        "on": "s2_kkultip 거절 또는 정답",
+        "add": 3,
+        "line": "조건을 확인하고 결정했어요"
+      },
+      {
+        "on": "s3_commute 사고 회피",
+        "add": 3,
+        "line": "그날 출근길이 바뀌었어요"
+      },
+      {
+        "on": "boss_payday.p1 정답",
+        "add": 7,
+        "line": "첫 월급의 빈 줄을 채웠어요"
+      }
+    ],
+    "losses": [
+      {
+        "on": "s2_kkultip.follow",
+        "add": -3,
+        "line": "확인할 금융거래가 생겼어요"
+      },
+      {
+        "on": "s3_commute.keep",
+        "add": -2,
+        "line": "손목을 다쳐 쉬었어요"
+      }
+    ],
+    "unlocks": "1장과 같은 사진첩 25%·미래 렌즈 50%, 중복 해금 없음.",
+    "display": "teum-rebuttal-ch1.json future_meter.display",
+    "link": "money·home·school·people 평균. 같은 선택 보상을 중복 반영하지 않는다."
+  },
+  "needs_source": []
+}

@@ -8,6 +8,8 @@ import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-st
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { soundChannels, soundDefaults } from './game-audio.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { isSecondV2 } from './chapter-two-v2.mjs';
+import { secondStory } from './chapter-two-script.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
 import { presetGroups } from './player-presets.mjs';
@@ -347,8 +349,9 @@ export function overlayContent(state, panel, map) {
   if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
   if(panel.kind.startsWith('real-open'))return realOpenScreen(state,panel,{esc,head,button,footer});
   if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
-  if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(storyEnding(state))}</p>
-    ${!state.chapterTwo&&settlementOf(state)?settlementFutureCard(state,true):''}
+  if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(isSecondV2(state)?secondStory.s5_ending.shots.find(shot=>shot.type==='grade_card').share_text:storyEnding(state))}</p>
+    ${(!state.chapterTwo||isSecondV2(state))&&settlementOf(state)?settlementFutureCard(state,true):''}
+    ${!state.chapterTwo&&settlementOf(state)?footer(button('2장 시작하기','settlement-start-two','',true)):''}
     ${footer(panel.nativeShare?button('친구에게 공유','share-native','',true):'',button('링크 복사','share-link-copy','',!panel.nativeShare))}
     ${canOpenRealBenefits(state)&&!state.chapterTwo?`<div class="real-open-share">${button(realOpenLink,'real-open')}</div>`:''}
     <p class="friend-copy-status" role="status" hidden></p>

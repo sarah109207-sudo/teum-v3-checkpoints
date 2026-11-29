@@ -204,7 +204,8 @@ export function diaryText(state,row) {
     const item=settlementOf(state),shot=ending.find(entry=>entry.type==='diary_rewrite');
     return [item.late?partialEnding:shot.new,shot.extra_by_choice[item.choice],item.clause?shot.extra_if_clause:''].filter(Boolean).join(' ');
   }
-  const {result,route,method}=diaryPage(state,row.id);
+  const {result,route,method,authored}=diaryPage(state,row.id);
+  if(typeof authored==='string')return authored;
   if(result==='avoided') {
     const source=row.after_avoided??row.before;
     return method==='bike'?source.replace('버스를 탔다','어울링을 탔다'):

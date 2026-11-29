@@ -89,7 +89,7 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
       return;
     }
     rail.hidden=false;
-    const showStability=!!settlementOf(state)&&!state.chapterTwo;
+    const showStability=!!settlementOf(state)&&(!state.chapterTwo||state.chapterTwo.version===2);
     const stability=showStability?settlementStability(state):null;
     numbers.stability.node.parentElement.hidden=!showStability;
     modal.hidden=!showStability;
