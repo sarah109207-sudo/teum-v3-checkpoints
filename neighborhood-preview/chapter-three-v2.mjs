@@ -3,6 +3,8 @@ import { diaryOf,diaryPatch,rewriteDiary } from './diary-state.mjs';
 import { seoulDay } from './policy-clock.mjs';
 import { collectedRoadSpots,settlementOf,settlementRank } from './settlement-state.mjs';
 import { isSecondV2,secondGrade } from './chapter-two-v2.mjs';
+import { secondStory } from './chapter-two-script.mjs';
+import { selectEndingTitle,endingShareLine } from './ending-titles.mjs';
 import { finalId,internId,leaseId,seoulPatch,startSeoul } from './chapter-three.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 import { finalGradeRules,finalShot,thirdAwards,thirdDeck,thirdFlyer,thirdRound,thirdRules,thirdScene,thirdSceneAfter,thirdScenes,thirdStory } from './chapter-three-script.mjs';
@@ -17,10 +19,11 @@ export const thirdViewRound=state=>{
 export const finalPath=state=>thirdStory.s4_path.options.find(option=>option.id===story(state)?.path);
 export const thirdGrade=data=>!data.priority||data.rebuttal.mistakes>1?'B':
   data.rebuttal.mistakes===0&&data.deposit&&data.internFixed&&data.rebuttal.evidence.includes('clue_proxy_photo')?'S':'A';
+const chapterGrades=state=>[settlementRank(state),isSecondV2(state)?secondGrade(state.chapterTwo):'B',thirdGrade(story(state))];
+
 export function finalGrade(state) {
   const {scores,thresholds}=finalGradeRules;
-  const results=[settlementOf(state)?.rebuttal?settlementRank(state):'B',
-    isSecondV2(state)?secondGrade(state.chapterTwo):'B',thirdGrade(story(state))];
+  const results=chapterGrades(state);
   const average=results.reduce((sum,grade)=>sum+scores[grade],0)/results.length;
   return Object.keys(thresholds).find(grade=>average>=thresholds[grade]);
 }
@@ -37,7 +40,21 @@ export function cleanHandoffUrl(href) {
   }
   return url.href;
 }
-export const finalShareText=state=>finalGrade(state)+' · '+finalPath(state).text;
+export function finalNickname(state) {
+  const settlement=settlementOf(state),second=state.chapterTwo,third=story(state);
+  const [firstGrade,workGrade,seoulGrade]=chapterGrades(state);
+  const spots=collectedRoadSpots(state).filter(Boolean);
+  const flyer=id=>spots.some(spot=>spot.id===id&&spot.answer==='suspicious');
+  return selectEndingTitle({
+    grade_total:finalGrade(state),'grades.1장':firstGrade,'grades.2장':workGrade,'grades.3장':seoulGrade,
+    flyer1:flyer('spot_store_flyer'),flyer2:flyer(thirdFlyer),tips_real:spots.filter(spot=>spot.answer==='real').length,
+    clause:settlement?.clause??false,kkultip_ch2:second?.choice,kkultip_ch3:third.help,
+    commute:second?.commute??(second?.method==='safe-scooter'?'helmet':second?.method),
+    hours:isSecondV2(state)?(secondStory.s4_payday.values.weekly_hours>=15?'over15':'under15'):null,
+    path:third.path,hearts_lost:[settlement,second,third].reduce((sum,chapter)=>sum+(chapter?.rebuttal?.mistakes??0),0),
+  });
+}
+export const finalShareText=state=>endingShareLine(finalNickname(state).title,finalGrade(state),finalPath(state).id);
 export const finalHousingLine=state=>story(state).priority?finalShot('diary_rewrite').new:finalShot('diary_rewrite').new_partial;
 
 export function startThirdV2(state,meters) {

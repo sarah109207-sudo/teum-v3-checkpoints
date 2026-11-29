@@ -18,6 +18,7 @@ await mkdir(finalReview,{recursive:true});
 const viewport={width:390,height:844};
 const keys={first:'teum.chapter1.test.v1',flyer:'teum.chapter2.test.v2',none:'teum.chapter2.test.v2.no-flyer'};
 const timings=[];
+const capturePrevious=process.env.TEUM_FINISH_FEEL!=='1';
 try {
   for(const mode of ['flyer','none','first']) {
     const page=await browser.newPage({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -27,8 +28,9 @@ try {
       const sheet=page.locator('#overlays');
       const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),keys[mode]);
       const heading=name=>sheet.getByRole('heading',{name,exact:true}).waitFor();
-      const snap=file=>page.screenshot({path:fileURLToPath(new URL(file+'.png',dir)),scale:'css'});
-      const tap=(action,value)=>{
+      const snap=file=>capturePrevious&&page.screenshot({path:fileURLToPath(new URL(file+'.png',dir)),scale:'css'});
+      const tap=async(action,value)=>{
+        await sheet.locator('[data-message-arrival][aria-busy="true"]').first().waitFor({state:'hidden'});
         const base=sheet.locator('[data-action="'+action+'"]'+(value===undefined?'':'[data-value="'+value+'"]'));
         return base.first().tap();
       };
@@ -76,13 +78,13 @@ try {
         const place=sheet.getByText('틈새마트',{exact:true});
         assert(await place.evaluate(node=>node.scrollWidth<=node.clientWidth));
         await sheet.locator('[data-speaker=taeo][data-source]').waitFor();
-        await storyControls(page).snap('01-store-name');
+        if(capturePrevious)await storyControls(page).snap('01-store-name');
       }
       await next();await next();
       await sheet.locator('.rebuttal[data-round="store/wage"]').waitFor();
       if(mode==='flyer') {
         await sheet.locator('[data-speaker=boss][data-source=world-avatar]').waitFor();
-        await storyControls(page).snap('02-boss-portrait');
+        if(capturePrevious)await storyControls(page).snap('02-boss-portrait');
         await snap('03-owner-testimony');
       }
       await press('s2',2);await pick('s1');await act('open-deck');
@@ -133,7 +135,7 @@ try {
   const place=page.locator('#place');
   assert.equal(await place.innerText(),'행정복지센터');
   assert(await place.evaluate(node=>node.scrollWidth<=node.clientWidth));
-  await page.screenshot({path:fileURLToPath(new URL('01-full-location.png',dir)),scale:'css'});
+  if(capturePrevious)await page.screenshot({path:fileURLToPath(new URL('01-full-location.png',dir)),scale:'css'});
   await page.close();
   console.log(JSON.stringify(timings));
 } finally {await browser.close();await app.close();}

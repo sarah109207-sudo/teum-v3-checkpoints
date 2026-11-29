@@ -250,7 +250,10 @@ async function play(route) {
   const quiz=page.locator('#overlays[data-kind="settlement-tip"]');
   const answer=page.locator('#overlays[data-kind="settlement-tip-answer"]');
   const results=page.locator('#overlays[data-kind="real-open-results"]');
-  const press=(id,value)=>page.locator(`#overlays [data-action="settlement-${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
+  const press=async(id,value)=>{
+    await page.locator('#overlays [data-message-arrival][aria-busy="true"]').first().waitFor({state:'hidden'});
+    await page.locator(`#overlays [data-action="settlement-${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
+  };
   const arrive=page.locator('#actions [data-chapter="settlement-arrive"]');
   let mark='identity';
   async function classify(id,choice=settlementSpots[id].answer) {

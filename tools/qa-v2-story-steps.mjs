@@ -2,10 +2,15 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 
 export const finalReview=new URL('../reviews/settlement-v2/chapter-three/',import.meta.url);
+export const feelReview=new URL('../reviews/settlement-v2/finish-feel/',import.meta.url);
+const feelFrame=(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',feelReview)),scale:'css'});
 export function storyControls(page) {
   const sheet=page.locator('#overlays');
   const heading=name=>sheet.getByRole('heading',{name,exact:true}).waitFor();
-  const tap=(name,value)=>sheet.locator(`[data-action="${name}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
+  const tap=async(name,value)=>{
+    await sheet.locator('[data-message-arrival][aria-busy="true"]').first().waitFor({state:'hidden'});
+    await sheet.locator(`[data-action="${name}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
+  };
   const next=()=>tap('settlement-next');
   const choose=id=>tap('settlement-choose',id);
   const act=verb=>tap('settlement-rebuttal-'+verb);
@@ -73,7 +78,7 @@ export async function playSecondV2(page,{key,withFlyer,capture=false,reload=fals
   }
 }
 
-export async function playThirdV2(page,{key,withFlyer,career='job',capture=false,reload=false}) {
+export async function playThirdV2(page,{key,withFlyer,career='job',capture=false,reload=false,feel=false,reduceMotion=false}) {
   const {sheet,heading,tap,next,act,press,deck,choose,snap}=storyControls(page);
   await heading('민지');
   const clock=performance.now(),before=await readState(page,key);
@@ -86,7 +91,20 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
   await heading('서울역');await tap('c3-travel-next');
   await heading('신림역에서 내리기');await tap('c3-ride-skip');
   await heading('민지');
-  await next();await next();await next();
+  assert.equal(await sheet.locator('[data-message-arrival]').count(),0,'3D dialogue has no incoming-message effect');
+  await next();await next();
+  const typing=sheet.locator('[data-message-arrival="3/house/first_note"]');
+  if(feel||reduceMotion) {
+    await typing.locator('button').waitFor();
+    assert.equal(await typing.locator('[data-message-body]').isVisible(),false);
+    if(feel)await feelFrame(page,'02-typing');
+    else {
+      await typing.locator('button').tap();
+      assert.equal(await typing.locator('[data-message-body]').isVisible(),true);
+      assert.equal((await readState(page,key)).chapterThree.scene,'house/first_note');
+    }
+  }
+  await next();
   await sheet.locator('.rebuttal[data-round="house/deposit_rebuttal"]').waitFor();
   await press('s1',2);
   await deck('s2',withFlyer?'spot_center_flyer':'registry_owner_check','clue_proxy_photo');
@@ -96,7 +114,29 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
     await page.reload();await heading('카드 덱');
     assert.deepEqual((await readState(page,key)).chapterThree.rebuttal.hand,hand);
   }
-  await act('submit');await sheet.getByText('반박 성공',{exact:true}).waitFor();
+  await act('submit');
+  if(feel) {
+    const delays=await sheet.locator('.rebuttal').evaluate(element=>{
+      const timing=Object.fromEntries(element.getAnimations({subtree:true}).map(animation=>{
+        const {delay,duration}=animation.effect.getTiming();
+        animation.pause();animation.currentTime=350;
+        return [animation.animationName,[delay,duration]];
+      }));
+      return timing;
+    });
+    assert.deepEqual(delays['rebut-flash'],[0,120]);
+    assert.deepEqual(delays['rebut-banner'],[120,800]);
+    assert(delays['rebut-shatter'][0]>=920&&delays['rebut-flinch'][0]>=920);
+    await sheet.locator('.rebut-hit-banner').waitFor();
+    await feelFrame(page,'01-rebuttal');
+    await sheet.locator('.rebuttal').evaluate(element=>element.getAnimations({subtree:true}).forEach(animation=>animation.play()));
+  }
+  if(reduceMotion) {
+    await sheet.locator('.rebut-hit-banner').waitFor();
+    assert.equal(await sheet.locator('.rebut-flash').isVisible(),false);
+    assert.equal(await sheet.locator('.rebut-reaction .dialogue-portrait').evaluate(node=>getComputedStyle(node).animationName),'none');
+  }
+  await sheet.getByText('반박 성공',{exact:true}).waitFor();
   assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
   assert((await sheet.locator('.rebut-source a[href*="khug.or.kr"]').count())>0);
   if(capture) {
@@ -129,16 +169,23 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
   await choose(career);
   await heading('마지막 일기가 다시 쓰여요');
   if(capture)await snap('06-final-diary');
-  return {seconds:elapsed(clock),...(await playFinal(page,{key,career,capture,share:withFlyer}))};
+  return {seconds:elapsed(clock),...(await playFinal(page,{key,career,capture,share:withFlyer,feel,reduceMotion}))};
 }
 
-export async function playFinal(page,{key,career='job',capture=false,share=false,copy=false,alreadySeen=false,expectedUrl=new URL('/',page.url()).href}) {
+export async function playFinal(page,{key,career='job',capture=false,share=false,copy=false,alreadySeen=false,feel=false,reduceMotion=false,expectedUrl=new URL('/',page.url()).href}) {
   const {sheet,heading,tap,next,snap}=storyControls(page);
   const clock=performance.now();
   await heading('마지막 일기가 다시 쓰여요');await next();await next();
   await heading('마지막 일기');
   const routes={job:'취업',grad:'대학원',unsure:'아직 모름'};
   assert.equal(await sheet.locator('.settlement-paper small').textContent(),routes[career]);
+  const rewritten=sheet.locator('.settlement-final-rewrite');
+  assert((await rewritten.locator('.settlement-strike').textContent()).trim());
+  if(reduceMotion)assert.equal(await rewritten.locator('.settlement-new').evaluate(node=>getComputedStyle(node).animationName),'none');
+  if(feel) {
+    await rewritten.evaluate(node=>Promise.all(node.getAnimations({subtree:true}).map(animation=>animation.finished)));
+    await feelFrame(page,'03-diary');
+  }
   await next();await heading('졸업사진');assert.equal(await sheet.locator('[data-graduate=me]').count(),1);
   assert.equal(await sheet.locator('.graduation-phone').count(),1);
   await page.waitForFunction(()=>document.querySelectorAll('.final-graduation [data-source]').length===5);
@@ -146,16 +193,32 @@ export async function playFinal(page,{key,career='job',capture=false,share=false
   await next();await next();await heading('넘겨받은 날');
   const seoul=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',dateStyle:'short'}).format(new Date());
   assert.equal(await sheet.locator('time[datetime]').getAttribute('datetime'),seoul);
-  await next();await heading('내가 바꾼 미래');
+  await next();
+  const nickname=sheet.locator('.settlement-final h2');
+  await nickname.waitFor();
+  const title=await nickname.textContent();
+  assert(title.trim());
+  assert((await sheet.locator('.settlement-final-sub').textContent()).trim());
   const grade=await sheet.locator('[data-final-grade]').getAttribute('data-final-grade');
   assert.match(grade,/^[SAB]$/);assert.equal(await sheet.locator('.settlement-score-grid>div').count(),4);
+  assert(await sheet.locator('.settlement-final').evaluate(node=>{
+    const panel=node.closest('.panel'),button=node.querySelector('button');
+    const parent=panel.getBoundingClientRect(),action=button.getBoundingClientRect();
+    if(panel.scrollWidth>panel.clientWidth||action.top<parent.top||action.bottom>parent.bottom)return false;
+    return Array.from(node.querySelectorAll('h2,.settlement-final-sub,[data-final-grade],.settlement-score-grid div'))
+      .every(field=>field.scrollWidth<=field.clientWidth);
+  }));
+  if(feel)await feelFrame(page,'04-ending-title');
   await next();await heading('이 폰을 친구에게 넘기기');
+  const text=`3년 뒤 내 폰이 도착했어. 내 별명은 '${title}'(${grade} · ${routes[career]}). 이제 네 차례야.`;
+  assert.equal(await sheet.locator('.settlement-paper p').textContent(),text);
   if(capture)await snap('08-handoff');
+  if(feel)await feelFrame(page,'05-share-copy');
   if(share||copy) {
     await tap(share?'third-share':'third-copy');
     const payload=await page.evaluate(()=>window.sharedPhone);
-    if(copy)assert.equal(payload,`${grade} · ${routes[career]}\n${expectedUrl}`);
-    else assert.deepEqual(payload,{title:'틈',text:`${grade} · ${routes[career]}`,url:expectedUrl});
+    if(copy)assert.equal(payload,`${text}\n${expectedUrl}`);
+    else assert.deepEqual(payload,{title:'틈',text,url:expectedUrl});
   } else await tap('third-close-share');
   if(alreadySeen) {
     await heading('다음 사람에게');

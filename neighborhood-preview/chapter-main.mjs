@@ -26,6 +26,7 @@ import { advanceSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,sta
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
+import { flashMs,cutinMs,glassMs,incomingMessage,messageArrivals } from './settlement-effects.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -89,6 +90,7 @@ import { iconLabels } from './icon-labels.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
+const arrivals=messageArrivals(sheet);
 const settlementClock=$('#settlement-clock'),settlementPin=$('#settlement-pin');
 const mentorCaption=$('#settlement-mentor-label');
 mentorCaption.textContent=settlementMentorName;
@@ -249,7 +251,7 @@ const thoughtEvents=new Set(['glitch','reward','party','key','c2-street','c2-str
 let thoughtOpen=false,thoughtShift=0,thoughtTop=Infinity,streetPeople=[],facingNpc=null;
 const projectedLabel=new T.Vector3();
 const roomLabelWidths=new WeakMap();
-let roomActionArrival=null, phoneNotice, phoneNoticeTimer, lastMessageSignature;
+let roomActionArrival=null, phoneNotice, phoneNoticeTimer, lastMessageSignature, phoneNoticeNumber=0;
 let roomIntroUntil=0,roomSelection=null;
 let renderedGoal=null;
 for(const [id,{label}] of Object.entries(roomActions)) {
@@ -451,8 +453,8 @@ function save({quietFeedback=false}={}) {
   if(lastMessageSignature) {
     if(future.length>lastMessageSignature.future) {
       const latest=future.at(-1);
-      if(latest?.text)phoneNotice=[latest.from??futurePhoneName,latest.text];
-    } else if(signature!==lastMessageSignature.signature&&message)phoneNotice=message;
+      if(latest?.text)phoneNotice=[latest.from??futurePhoneName,latest.text,++phoneNoticeNumber];
+    } else if(signature!==lastMessageSignature.signature&&message)phoneNotice=[message[0],message[1],++phoneNoticeNumber];
   }
   lastMessageSignature={signature,future:future.length};
   game={...game,place:place || 'street',position:[position.x,position.z],meters,
@@ -1565,7 +1567,7 @@ function setPanel(next) {
   const content=panel?panel.kind.startsWith('settlement-')?
     settlementOverlay(game,panel,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides},mapState()):'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status"><b>${esc(incoming[0])}</b><span>${esc(incoming[1])}</span></aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status"><b>${esc(incoming[0])}</b>${incomingMessage('phone/'+incoming[2],incoming[0],`<span>${esc(incoming[1])}</span>`,esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
   if(newNotice) {
     clearTimeout(phoneNoticeTimer);
@@ -1581,6 +1583,7 @@ function setPanel(next) {
     heading?.insertAdjacentHTML('afterend',`<aside class="mini-coach"><i aria-hidden="true">☞</i><p>${esc(mini)}</p><button type="button" data-action="depth-mini" data-value="${panel.kind}" aria-label="안내 닫기">×</button></aside>`);
     heading?.parentElement.querySelector('button:not(.close):not([data-action="depth-mini"]):not(:disabled)')?.classList.add('coach-target');
   }
+  arrivals.render();
   portraits.show(sheet,game?.personal);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
@@ -4144,7 +4147,7 @@ function resetSave() {
     return;
   }
   setPanel(null);
-  hideRoadOffer();clearTimeout(roadAnswerTimer);
+  hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
   game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;
@@ -4278,6 +4281,7 @@ joystick.addEventListener('pointermove',event=>{if(event.pointerId===stickId)set
 for(const type of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(type,event=>{if(event.pointerId===stickId){stickId=undefined;stick.set(0,0);joystick.firstElementChild.style.transform='';}});
 
 root.addEventListener('pointerdown',audio.unlock,{capture:true,passive:true});
+root.addEventListener('pointerup',audio.unlock,{capture:true,passive:true});
 root.addEventListener('pointerup',audio.unlock,{capture:true,passive:true});
 window.addEventListener('keydown',audio.unlock,{capture:true});
 
@@ -4598,18 +4602,17 @@ function settlementCutInDismiss(){
     if(restoreFocus)(sheet.querySelector('.rebut-lower .primary:not(:disabled), .rebut-statement[aria-expanded="true"]')??
       sheet.querySelector('.panel'))?.focus({preventScroll:true});
 }
-function settlementImpact(){
-    const active=panel;
-    const sound=()=>{
-      if(panel!==active)return;
-      audio.cut('rebuttal');
-      try {navigator.vibrate?.(35);}catch { /* Haptics are optional. */ }
-    };
-    if(reduced.matches)sound();
-    else {
-      freezeUntil=performance.now()+150;
-      setTimeout(sound,450);
-    }
+function settlementImpact() {
+  const active=panel,still=reduced.matches;
+  root.style.setProperty('--rebut-flash-time',flashMs+'ms');
+  root.style.setProperty('--rebut-banner-time',cutinMs+'ms');
+  if(!still)freezeUntil=performance.now()+flashMs;
+  audio.rebuttalImpact();
+  setTimeout(()=>{
+    if(panel!==active)return;
+    audio.rebuttalGlass();
+    try {navigator.vibrate?.(35);}catch { /* Haptics are optional. */ }
+  },still?cutinMs:glassMs+440);
 }
 
 let thirdTimer,thirdCutInTimer;

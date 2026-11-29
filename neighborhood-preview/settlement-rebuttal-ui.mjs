@@ -91,6 +91,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const title=round?.title??'특약으로 막는 하루';
   const person=round?.npc??'중개인';
   return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}">
+    ${motion==='correct'?'<div class="rebut-flash" aria-hidden="true"></div><div class="rebut-hit-banner">잠깐! 여기 틈이 있어요!</div>':''}
     <div class="rebut-top">
       <div class="rebut-gauge"><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
         `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>

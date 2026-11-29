@@ -1,0 +1,107 @@
+{
+  "_about": "최종 엔딩 카드의 별명 한 줄. 위에서부터 조건을 검사해 처음 맞는 것 1개를 쓴다(우선순위 순). 어느 것도 안 맞으면 path_fallback(고른 진로)을 쓴다. 놀리거나 깎아내리는 별명 금지, 개인정보·지역명·실제 상호 넣지 않음.",
+  "asof": "2026-11-29",
+  "inputs": {
+    "grade_total": "1~3장 통합 등급 S/A/B",
+    "grades": "1장·2장·3장 각 등급",
+    "flyer1": "수상한 전단지 #1 수집(suspicious로 저장)",
+    "flyer2": "수상한 전단지 #2 수집(suspicious로 저장)",
+    "tips_real": "진짜 꿀팁 저장 수",
+    "clause": "1장 특약 선택",
+    "kkultip_ch2": "2장 꿀팁 선배: evidence / refuse / follow",
+    "kkultip_ch3": "3장 꿀팁 선배 마지막 메시지: help / later",
+    "commute": "2장 출근길: bus / helmet / no_helmet",
+    "hours": "2장 근무 시간: over15 / under15",
+    "path": "진로: job / grad / unsure",
+    "hearts_lost": "1~3장에서 깨진 하트 합계"
+  },
+  "titles": [
+    {
+      "id": "perfect",
+      "when": "grade_total=S 그리고 flyer1 그리고 flyer2 그리고 clause",
+      "title": "틈새 감별 만렙",
+      "sub": "숨은 틈을 하나도 놓치지 않았다"
+    },
+    {
+      "id": "deposit_guard",
+      "when": "grades.1장=S 그리고 clause",
+      "title": "보증금 철벽 수비수",
+      "sub": "이사 당일 하루 틈까지 막았다"
+    },
+    {
+      "id": "kkultip_nemesis",
+      "when": "kkultip_ch2=evidence 그리고 flyer2",
+      "title": "꿀팁 선배 천적",
+      "sub": "전단지 두 장이면 선배도 도망간다"
+    },
+    {
+      "id": "senior_rescue",
+      "when": "kkultip_ch3=help 그리고 kkultip_ch2!=follow",
+      "title": "선배 구조대",
+      "sub": "유혹은 거절하고, 도움은 건넸다"
+    },
+    {
+      "id": "contract_lens",
+      "when": "grades.2장=S 그리고 grades.3장=S",
+      "title": "계약서 돋보기",
+      "sub": "수습 급여 한 줄도 그냥 안 넘긴다"
+    },
+    {
+      "id": "no_hearts_lost",
+      "when": "hearts_lost=0",
+      "title": "한 번도 안 흔들린 사람",
+      "sub": "친구들의 믿음을 끝까지 지켰다"
+    },
+    {
+      "id": "tip_collector",
+      "when": "tips_real>=1 그리고 flyer1 그리고 flyer2",
+      "title": "길바닥 정보 수집가",
+      "sub": "진짜 꿀팁과 가짜 꿀팁을 가려 모았다"
+    },
+    {
+      "id": "weekly_pay",
+      "when": "hours=over15",
+      "title": "주휴수당 챙기는 사람",
+      "sub": "15시간의 의미를 아는 알바생"
+    },
+    {
+      "id": "safe_commute",
+      "when": "commute=bus 또는 commute=helmet",
+      "title": "안전 제일 출근러",
+      "sub": "지각보다 헬멧이 먼저"
+    },
+    {
+      "id": "second_chance",
+      "when": "kkultip_ch2=follow",
+      "title": "쉬운 길 끝까지 가 본 사람",
+      "sub": "한 번 흔들렸지만 결국 돌아왔다"
+    },
+    {
+      "id": "kind_retry",
+      "when": "grade_total=B",
+      "title": "다시 하면 더 잘할 사람",
+      "sub": "이번에 본 틈은 다음엔 안 놓친다"
+    }
+  ],
+  "path_fallback": {
+    "job": {
+      "title": "계약서 두 번 읽는 신입",
+      "sub": "첫 출근 전날, 수습 조건까지 확인했다"
+    },
+    "grad": {
+      "title": "장학금 캘린더 장인",
+      "sub": "신청 기간부터 먼저 적어 두는 사람"
+    },
+    "unsure": {
+      "title": "아직 모르지만 확인할 건 아는 사람",
+      "sub": "정하지 않아도 괜찮아, 뭘 봐야 할지는 아니까"
+    }
+  },
+  "share_text": "3년 뒤 내 폰이 도착했어. 내 별명은 '{title}'({grade_total} · {path_label}). 이제 네 차례야.",
+  "path_label": {
+    "job": "취업",
+    "grad": "대학원",
+    "unsure": "아직 모름"
+  },
+  "card_layout": "엔딩 카드 맨 위에 별명(큰 글씨) + sub(작은 글씨), 그 아래 기존 통합 등급·미래 4칸."
+}
