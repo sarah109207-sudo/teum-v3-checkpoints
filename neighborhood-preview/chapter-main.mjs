@@ -352,6 +352,7 @@ try {
     }
   }
 } catch { /* Storage can be disabled. */ }
+if(game?.chapterThree&&!isThirdV2(game))game=startThirdV2(game,futureStory(game).meters);
 if (game) {
   placeLandlord();
   initializePatrols();
@@ -371,7 +372,7 @@ else if((previewChapterTwo||testSecond||testThird)&&!needsSaveRecovery) {
     game={...game,cards:[...new Set([...game.cards,'jeonip','fixed_date','min_wage','labor_contract'])],chapterTwo:{...game.chapterTwo,
       phase:'complete',scene:'ending/chapter_card',paid:true,wageFixed:true,contractSigned:true,awards:['wage','contract','refuse','safe','holiday'],
       rebuttal:{...game.chapterTwo.rebuttal,evidence:['clue_short_contract','clue_attendance']}}};
-    game=startThirdV2(game,futureStory(game).meters);
+    game=startThirdV2(diaryPatch(game,{fragments:[1,2]}),futureStory(game).meters);
     if(params.get('chapter')==='ending')game={...game,chapterThree:{...game.chapterThree,phase:'world',scene:'ending/diary_rewrite',
       ticket:'itx',area:'yeouido',path:'job',deposit:true,priority:true,internFixed:true,awards:['deposit','priority','intern'],
       rebuttal:{...game.chapterThree.rebuttal,evidence:['clue_proxy_photo','clue_intern_term']}}};
