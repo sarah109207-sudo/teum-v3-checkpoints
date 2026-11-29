@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { serveBuild } from './local-build-server.mjs';
 import { chapterTwoPreview,lockedSeoulCards,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { secondPreview } from '../neighborhood-preview/chapter-two-v2.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const url=process.env.TEUM_PREVIEW_URL??new URL('../neighborhood-preview/dist/index.html',import.meta.url).href;
+const local=process.env.TEUM_PREVIEW_URL?null:await serveBuild(process.argv[2]??'dist');
+const url=process.env.TEUM_PREVIEW_URL??local.url;
 const key='teum.chapter1.v1';
 const errors=[];
 const baseline=date=>{
@@ -28,7 +30,7 @@ async function open(at,state=baseline(at.slice(0,10))) {
 try {
   for(const [at,id,badge] of [
     ['2026-12-04T16:01','kus_teaching','올해 끝남'],['2027-01-01T00:00','ieung_pass','폐지됨(시의회 결과 확인 필요)'],
-    ['2027-01-07T18:01','national_scholarship','올해 끝남'],['2027-05-26T00:00','labor_contract','최신 상황 확인 필요'],
+    ['2027-01-07T18:01','national_scholarship','올해 끝남'],['2027-05-30T00:00','labor_contract','최신 상황 확인 필요'],
     ['2027-01-01T12:00','min_wage','게임 날짜 기준 시급 10,700원'],
   ]) {
     const state=baseline(at.slice(0,10));
@@ -54,4 +56,4 @@ try {
   await page.close();
   assert.deepEqual(errors,[]);
   console.log('390px Chrome: 2027 wage receipt and nine locked catalog entries verified.');
-} finally {await browser.close();}
+} finally {await browser.close();await local?.close();}
