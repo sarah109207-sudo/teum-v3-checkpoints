@@ -54,7 +54,7 @@ export function settlementFutureCard(state,showRank=false) {
 export function finalGraduation(esc) {
   return `<figure class="settlement-photo final-graduation"><div class="settlement-photo-scene">
     <div class="graduation-back" aria-label="뒷줄의 누군가가 같은 폰을 들고 있어요">
-      ${portraitSlot('sheet-m2')}<i class="graduation-phone" aria-hidden="true"></i>
+      ${portraitSlot('sheet-m6')}<i class="graduation-phone" aria-hidden="true"></i>
     </div><div class="graduation-front">${[['yuri','유리'],['me','나'],['taeo','태오'],['minji','민지']].map(([id,name])=>
       `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id)}
         <i class="graduation-gown" aria-hidden="true"></i><i class="graduation-cap" aria-hidden="true"></i><small>${esc(name)}</small></div>`
