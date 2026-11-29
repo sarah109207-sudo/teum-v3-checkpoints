@@ -73,9 +73,9 @@ export function settlementFlyerPole(parent,x,z) {
   return pole;
 }
 
-export function settlementAfterimageVilla(parent,x,z) {
+export function settlementTipBoard(parent,x,z) {
   const villa=group(parent,x,0,z);
-  villa.name='fictional-afterimage-villa';
+  villa.name='fictional-alley-notice-wall';
   const plaster=clay('#9fb7ad'),stone=clay('#e6d7b6'),window=clay('#385f61'),paper=clay('#fff2d1');
   block(villa,plaster,[1.65,2.05,1.45],[0,1.025,0],.11);
   block(villa,stone,[1.78,.16,1.57],[0,2.11,0],.065);
@@ -84,8 +84,8 @@ export function settlementAfterimageVilla(parent,x,z) {
     block(villa,window,[.33,.27,.035],[left,1.6,.77],.027);
   }
   block(villa,window,[.45,.76,.07],[.34,.44,.74],.055);
-  block(villa,paper,[1.42,.27,.035],[0,1.16,.76],.025);
-  villa.visible=false;
+  block(villa,window,[.65,.49,.07],[-.34,1.05,.76],.04);
+  block(villa,paper,[.42,.34,.035],[-.34,1.05,.81],.025);
   return villa;
 }
 

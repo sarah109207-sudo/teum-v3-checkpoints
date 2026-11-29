@@ -30,6 +30,7 @@ import { housingOverlay } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { settlementFlyerCatalog,settlementFutureCard,settlementRoadInbox } from './settlement-ui.mjs';
+import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -86,7 +87,9 @@ function financeField(key, amount) {
 
 function finances(profile) {
   const fields=Object.keys(financeFields).map(key=>financeField(key,profile[key]));
-  return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${fields.join('')}</div><p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
+  return `<fieldset class="finance-fields"><legend>소득과 자산</legend><div class="fields">${fields.join('')}</div>
+    ${realOpenField('income','householdBand',profile.householdBand??'잘 모르겠어',esc)}
+    <p id="finances-help">비워 두면 ‘모름’. 이 기기에만 저장돼요.</p></fieldset>`;
 }
 
 function licenseField(license,disabled=false) {
@@ -342,10 +345,13 @@ export function overlayContent(state, panel, map) {
   if(panel.kind.startsWith('housing-'))return housingOverlay(state,panel,{esc,head,button,footer});
   if(panel.kind.startsWith('c3-'))return chapterThreeOverlay(state,panel,{esc,head,button,footer});
   if(panel.kind==='friend-settings')return head('친구 테스트','테스트 설정')+footer(button('테스트 끝내기','friend-end','',true));
+  if(panel.kind.startsWith('real-open'))return realOpenScreen(state,panel,{esc,head,button,footer});
   if(panel.kind==='friend-survey')return head('친구 테스트','테스트 끝내기')+friendSurvey(panel.test,esc);
   if(panel.kind==='ending-share')return `${head('친구에게 넘기기',endingHeading)}<p>${esc(storyEnding(state))}</p>
     ${!state.chapterTwo&&settlementOf(state)?settlementFutureCard(state,true):''}
-    ${footer(panel.nativeShare?button('친구에게 공유','share-native','',true):'',button('링크 복사','share-link-copy','',!panel.nativeShare))}<p class="friend-copy-status" role="status" hidden></p>
+    ${footer(panel.nativeShare?button('친구에게 공유','share-native','',true):'',button('링크 복사','share-link-copy','',!panel.nativeShare))}
+    ${canOpenRealBenefits(state)&&!state.chapterTwo?`<div class="real-open-share">${button(realOpenLink,'real-open')}</div>`:''}
+    <p class="friend-copy-status" role="status" hidden></p>
     <textarea aria-label="공유할 링크" class="friend-copy-text" readonly hidden></textarea>`;
   if(panel.kind==='diary-end')return diaryEndView(state,panel,{esc,head,button,footer,friendSurvey});
   if(panel.kind==='diary-lens') {
@@ -437,6 +443,7 @@ export function overlayContent(state, panel, map) {
       </div>`;
   }
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
+    ${canOpenRealBenefits(state)?button(realOpenLink,'real-open'):''}
     ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>

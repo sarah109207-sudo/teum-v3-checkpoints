@@ -1,17 +1,29 @@
 import source from './teum-story-ch1-v2.json' with {type:'json'};
 import roadSpots from './teum-road-spots-ch1.json' with {type:'json'};
+import realOpenSource from './teum-real-open-ch1.json' with {type:'json'};
 
 export const settlementScript=source;
 export const opening=Object.fromEntries(source.s0_opening.shots.map(shot=>[shot.type,shot]));
 export const contract=Object.fromEntries(source.s3_contract.steps.map(step=>[step.id,step]));
 export const ending=source.s5_ending.shots;
-export const settlementSpots=Object.fromEntries(roadSpots.spots.map(spot=>[spot.id,spot]));
+export const realOpenData=realOpenSource.open_now;
+export const realOpenAsOf=realOpenSource.asof;
+const priorSpots=Object.fromEntries(roadSpots.spots.map(spot=>[spot.id,spot]));
+const tipTitles={spot_alley_tip:'길에서 본 이사 안내',spot_store_flyer:'수상한 전단지 #1',spot_center_flyer:'수상한 전단지 #2'};
+const tipLocations={spot_alley_tip:'골목 게시판',spot_store_flyer:'편의점 앞',spot_center_flyer:'센터 가는 길'};
+export const settlementSpots=Object.fromEntries(realOpenSource.tip_spots.spots.map(spot=>[
+  spot.id,{...priorSpots[spot.replaces??spot.id],...spot,location:tipLocations[spot.id],card:{title:tipTitles[spot.id],text:spot.text}},
+]));
+export const realOpenInputs=Object.fromEntries(realOpenData.inputs.map(input=>[input.id,input]));
+export const householdUnknown=realOpenInputs.income.options.at(-1);
+export const canonicalRoadId=id=>id==='spot_alley_afterimage'?'spot_alley_tip':id;
+export const roadSpotChoices=[['real','진짜 꿀팁 저장'],['suspicious','수상함·증거 챙기기']];
 export const roadSpotsForLeg={
-  'walk-yuri':['spot_store_flyer','spot_alley_afterimage'],
+  'walk-yuri':['spot_store_flyer','spot_alley_tip'],
   'walk-office':['spot_center_flyer'],
 };
 export const roadOfferMs=4500;
-export const roadToastMs=2500;
+export const roadAnswerMs=1500;
 export const address=opening.message.lines[1].split('📍')[1];
 export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));

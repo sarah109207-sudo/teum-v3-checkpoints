@@ -1,4 +1,4 @@
-import { freeQuestIds,opening,ending,settlementSpots } from './settlement-data.mjs';
+import { canonicalRoadId,freeQuestIds,opening,ending,realOpenInputs,roadSpotChoices,settlementSpots } from './settlement-data.mjs';
 import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal } from './settlement-rebuttal.mjs';
 
 const starts=['black','lock','diary','present','message'];
@@ -13,8 +13,10 @@ export const settlementActive=state=>!!settlementOf(state)&&settlementOf(state).
 export const settlementWalking=state=>walks.includes(settlementOf(state)?.phase);
 export const settlementFree=state=>settlementOf(state)?.phase==='done';
 export const settlementPatch=(state,patch)=>({...state,depth:{...state.depth,settlement:{...settlementOf(state),...patch}}});
-export const collectedRoadSpots=state=>(settlementOf(state)?.roadSpots??[]).map(id=>settlementSpots[id]);
-export const unreadRoadSpots=state=>(settlementOf(state)?.roadInbox??[]).map(id=>settlementSpots[id]);
+const spotList=(state,key)=>(settlementOf(state)?.[key]??[]).map(id=>settlementSpots[canonicalRoadId(id)]);
+export const collectedRoadSpots=state=>spotList(state,'roadSpots');
+export const unreadRoadSpots=state=>spotList(state,'roadInbox');
+export const answeredTipCorrectly=(state,id)=>settlementOf(state)?.tipChoices?.[id]===settlementSpots[id]?.answer;
 const authoredMeter=rebuttalScript.future_meter;
 export const settlementMeterName=authoredMeter.name;
 export const settlementMeterKeys=['money','home','school','people'];
@@ -60,7 +62,8 @@ export function awardSettlementStability(state,id) {
 
 function earnedStability(state) {
   const item=settlementOf(state);
-  return [...pastAwards(item),...(item?.roadSpots??[])];
+  return [...pastAwards(item),...collectedRoadSpots(state).filter(({id})=>
+    !item.tipChoices?.[id]||answeredTipCorrectly(state,id)).map(spot=>spot.id)];
 }
 
 export function settlementFutureMeters(state) {
@@ -96,18 +99,19 @@ export function settlementRank(state) {
   const item=settlementOf(state);
   return item?.rebuttal?rebuttalGrade(item.rebuttal):'B';
 }
-export function collectRoadSpot(state,id) {
+export function collectRoadSpot(state,id,choice) {
   const item=settlementOf(state);
-  if(!item||!Object.hasOwn(settlementSpots,id))return state;
-  const {roadSpots=[],roadInbox=[]}=item;
+  if(!item||!Object.hasOwn(settlementSpots,id)||!roadSpotChoices.some(([value])=>value===choice))return state;
+  const roadSpots=collectedRoadSpots(state).map(spot=>spot.id),roadInbox=unreadRoadSpots(state).map(spot=>spot.id);
   if(roadSpots.includes(id)||!settlementActive(state)&&!roadInbox.includes(id))return state;
-  return settlementPatch(state,{roadSpots:[...roadSpots,id],roadInbox:roadInbox.filter(entry=>entry!==id)});
+  return settlementPatch(state,{roadSpots:[...roadSpots,id],roadInbox:roadInbox.filter(entry=>entry!==id),
+    tipChoices:{...item.tipChoices,[id]:choice}});
 }
 
 export function queueRoadSpots(state,ids) {
   const item=settlementOf(state);
   if(!settlementActive(state)||!item)return state;
-  const {roadSpots=[],roadInbox=[]}=item;
+  const roadSpots=collectedRoadSpots(state).map(spot=>spot.id),roadInbox=unreadRoadSpots(state).map(spot=>spot.id);
   const next=[...new Set([...roadInbox,...ids.filter(id=>Object.hasOwn(settlementSpots,id)&&!roadSpots.includes(id))])];
   return next.length===roadInbox.length?state:settlementPatch(state,{roadInbox:next});
 }
@@ -153,8 +157,13 @@ export function settlementSaveShape(item) {
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&
     [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&
     [item.roadSpots,item.roadInbox].every(ids=>ids===undefined||Array.isArray(ids)&&
-      new Set(ids).size===ids.length&&ids.every(id=>Object.hasOwn(settlementSpots,id)))&&
-    !(item.roadInbox??[]).some(id=>item.roadSpots?.includes(id))&&
+      new Set(ids.map(canonicalRoadId)).size===ids.length&&ids.every(id=>Object.hasOwn(settlementSpots,canonicalRoadId(id))))&&
+    !(item.roadInbox??[]).some(id=>item.roadSpots?.map(canonicalRoadId).includes(canonicalRoadId(id)))&&
+    (item.tipChoices===undefined||item.tipChoices&&typeof item.tipChoices==='object'&&!Array.isArray(item.tipChoices)&&
+      Object.entries(item.tipChoices).every(([id,choice])=>item.roadSpots?.includes(id)&&
+        roadSpotChoices.some(([value])=>value===choice)))&&
+    (item.realOpen===undefined||item.realOpen?.seen===true&&['home','age'].every(key=>
+      item.realOpen[key]===undefined||realOpenInputs[key].options.includes(item.realOpen[key])))&&
     (item.stabilityAwards===undefined||Array.isArray(item.stabilityAwards)&&new Set(item.stabilityAwards).size===item.stabilityAwards.length&&
       item.stabilityAwards.every(id=>Object.hasOwn(rewards,id)))&&
     (!item.rebuttal&&!Object.hasOwn(rebuttalRounds,item.phase)||validRebuttal(item.rebuttal,item.phase));

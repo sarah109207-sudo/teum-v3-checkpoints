@@ -2,7 +2,7 @@ import { osm,walkSpeed } from './osm-navigation.mjs';
 import { byPlace } from './town.mjs';
 import { doorApproach } from './guidance-controls.mjs';
 import { nearestOpen } from './terrain.mjs';
-import { roadToastMs,settlementSpots } from './settlement-data.mjs';
+import { settlementSpots } from './settlement-data.mjs';
 
 export const mentorPoint=nearestOpen(settlementSpots.spot_store_flyer.anchor);
 export const mentorMeet=nearestOpen({x:-39.5,z:-55.25});
@@ -13,7 +13,7 @@ export const yuriMeet=nearestOpen({x:-31.75,z:1.2});
 export const contractEntry=nearestOpen({x:-24.55,z:6.05});
 export const officeEntry=doorApproach(byPlace.office);
 export const roadSpotRadius=15*osm.scale;
-export const alleyAfterimage={x:-35.7,z:3.35};
+export const alleyTipAnchor={x:-35.7,z:3.35};
 
 const busStop=osm.busStops.find(([name])=>name==='서창리');
 export const settlementStarts={
@@ -22,11 +22,10 @@ export const settlementStarts={
   commute:nearestOpen({x:busStop[1][0],z:busStop[1][1]}),
 };
 
-const flyerStart=4700;
 export const centerJourney={
-  duration:flyerStart+roadToastMs,
+  duration:7200,
   secondLineAt:2350,
-  flyerStart,
+  flyerStart:4700,
   dialogue:[
     ['유리','서류 다 챙겼지? 나 아직 좀 떨려.'],
     ['유리','창구에서 나랑 같이 물어봐 줄래?'],

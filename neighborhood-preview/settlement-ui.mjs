@@ -1,6 +1,6 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { address,approval,cardIds,contract,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
-  partialEnding,registryRows,settlementScript } from './settlement-data.mjs';
+  partialEnding,registryRows,roadSpotChoices,settlementScript,settlementSpots } from './settlement-data.mjs';
 import { collectedRoadSpots,countdownText,settlementAppLock,settlementFutureMeters,settlementOf,settlementRank,
   settlementStability,unreadRoadSpots } from './settlement-state.mjs';
 import { settlementDialoguePage,settlementEndingPage,settlementEndingText } from './settlement-flow.mjs';
@@ -11,27 +11,23 @@ import { story } from './story-state.mjs';
 const actors={'유리':'yuri','나':'me','꿀팁 형':'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
 const stages={yuri:'해든빌 앞 골목',mentor:'모퉁이 마트 앞',taeo:'모퉁이 마트 앞',office:'민원 창구'};
-export function roadSpotCopy(spot,esc) {
-  const {card}=spot;
-  return `<b>${esc(card.title)}</b>
-    ${spot.type==='afterimage'?'<small class="road-fiction">게임 속 가상 빌라</small>':''}
-    <span class="road-card-copy">${esc(card.text)}</span>
-    ${card.after?`<small>${esc(card.after)}</small>`:''}
-    ${card.lesson&&!card.needs_source?`<small>${esc(card.lesson)}</small>`:''}`;
-}
-
 export function settlementFlyerCatalog(state,esc,showHeading=true) {
   const spots=collectedRoadSpots(state);
   if(!spots.length)return '';
-  return `<section class="settlement-flyer-catalog">${showHeading?'<h3>수상한 전단지 도감</h3>':''}
-    <p>미래 데이터 수집 · 미래 안정도 +${spots.length*2}</p>${spots.map(spot=>
-      `<details data-road-record="${spot.id}"><summary>${esc(spot.card.title)}</summary><div class="road-catalog-entry">${roadSpotCopy(spot,esc)}</div></details>`).join('')}</section>`;
+  const group=(kind,heading,show)=>`<section class="settlement-flyer-catalog">${show?`<h3>${heading}</h3>`:''}
+    ${spots.filter(spot=>spot.answer===kind).map(spot=>
+      `<details data-road-record="${spot.id}"><summary>${esc(spot.card.title)}</summary><div class="road-catalog-entry">
+        <p>${esc(spot.text)}</p><small>${esc(spot.after)}</small>
+        ${spot.src?.map(([label,href])=>`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`).join('')??''}
+        ${spot.lesson_src?`<a href="${esc(spot.lesson_src)}" target="_blank" rel="noopener noreferrer">주택도시보증공사 안내 ↗</a>`:''}</div></details>`).join('')||
+      '<p>아직 수집한 항목이 없어요.</p>'}</section>`;
+  return group('suspicious','수상한 전단지 도감',showHeading)+group('real','진짜 꿀팁',true);
 }
 
 export function settlementRoadInbox(state,button) {
   const notices=unreadRoadSpots(state);
   return `<section class="settlement-flyer-catalog road-inbox"><h3>알림함</h3>
-    ${notices.length?notices.map(({id,card})=>button(card.title,'road-inbox-collect',id)).join(''):
+    ${notices.length?notices.map(({id,location})=>button(location+' · 꿀팁 감별','road-inbox-collect',id)).join(''):
       '<p>놓친 길 위 알림이 여기에 와요.</p>'}
     ${button('수상한 전단지 도감','road-catalog')}</section>`;
 }
@@ -70,6 +66,17 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const rule=(step,url=legalURL)=>`<footer class="settlement-source"><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(step.source)}</a><time>${settlementScript.asof}</time></footer>`;
   const photo=()=>`<figure class="settlement-photo"><div class="settlement-photo-scene"><div class="graduation-yuri">${portrait('유리','웃음')}<i aria-hidden="true" class="graduation-cap"></i><i aria-hidden="true" class="graduation-gown"></i></div><div class="graduation-space"><span aria-hidden="true">· · ·</span><small>내 자리</small></div></div><figcaption>2029 졸업식 · 유리</figcaption></figure>`;
   const unknown=()=>article('발신자 불명',p(ending.find(shot=>shot.type==='unknown_sender').text),'settlement-message');
+  if(panel.kind==='settlement-tip') {
+    const spot=settlementSpots[panel.id];
+    return title(spot.location,'꿀팁 감별')+`<blockquote>${esc(spot.text)}</blockquote>`+
+      footer(...roadSpotChoices.map(([id,label])=>button(label,'road-choose',id)));
+  }
+  if(panel.kind==='settlement-tip-answer') {
+    const spot=settlementSpots[panel.id];
+    return `<h2 id="panel-title" class="sr-only">꿀팁 감별 결과</h2><button type="button" class="road-answer-card"
+      data-action="road-dismiss"><span role="status">${esc(spot.after)}</span>
+      ${panel.correct?'<small>미래 안정도 +2</small>':''}<i aria-hidden="true">×</i></button>`;
+  }
   const datePaper=()=>`<div class="settlement-history"><i aria-hidden="true">20·· . 02 . ··</i><i aria-hidden="true">20·· . ·· . 1·</i><b>넘겨받은 날 __________</b></div>`;
 
   if(panel.kind==='settlement-board')return `${title('학생회관 · 동네 게시판','자유 퀘스트 게시판')}

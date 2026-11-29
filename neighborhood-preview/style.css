@@ -1078,14 +1078,18 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .settlement-travel-lines { position:absolute; inset:auto 14px max(30px,env(safe-area-inset-bottom)); }
 .settlement-travel-lines article { padding:11px 14px; border:1px solid #c6c9af; border-radius:13px; background:#fcf8eb; color:#243d35; box-shadow:0 4px 15px #13292033; word-break:keep-all; }
 .settlement-travel-lines p { margin:4px 0 0; line-height:1.4; }
-.settlement-road-flyer { position:absolute; z-index:13; inset:calc(144px + env(safe-area-inset-top)) 16px auto; margin-inline:auto; max-width:368px; }
-#preview:has(#overlays[data-kind="settlement-travel"]) .settlement-road-flyer { top:calc(max(16px,env(safe-area-inset-top)) + 48px); }
-.settlement-road-flyer button { position:relative; display:grid; justify-items:start; width:100%; min-height:44px; gap:4px;
-  padding:11px 32px 12px 13px; border:1px solid #c2a977; border-radius:13px; background:#fff1d8; color:#243d35;
-  box-shadow:0 4px 15px #13292033; text-align:left; word-break:keep-all; font-size:.875rem; line-height:1.38; }
-.settlement-road-flyer small,.road-catalog-entry small { color:#40594d; display:block; }
-.road-card-copy { display:block; }
-.road-toast-close { position:absolute; top:8px; right:11px; font-size:1.1rem; }
+#overlays[data-kind="settlement-tip"] { align-items:end; padding:12px 13px max(20px,env(safe-area-inset-bottom)); background:linear-gradient(transparent,#20332990); }
+#overlays .settlement-tip { width:min(100%,435px); background:#fff5e0; }
+.settlement-tip blockquote { margin:10px 0; padding:14px; border-left:3px solid #a58051; border-radius:8px; background:#f5ead0; line-height:1.48; word-break:keep-all; }
+.settlement-tip .panel-buttons { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.settlement-tip .panel-buttons button { min-height:50px; padding-inline:6px; border-color:#a38258; color:#25473a; font-weight:770; }
+#overlays[data-kind="settlement-tip-answer"] { align-items:start; padding:calc(150px + env(safe-area-inset-top)) 14px 12px; background:transparent; }
+#overlays .settlement-tip-answer { width:min(100%,435px); border:0; background:none; padding:0; box-shadow:none; }
+.road-answer-card { position:relative; display:grid; gap:4px; min-height:44px; width:100%; padding:12px 32px 12px 14px;
+  border:1px solid #aa9062; border-radius:12px; background:#fff1d8; color:#254438; box-shadow:0 4px 15px #162f3040;
+  text-align:left; word-break:keep-all; line-height:1.35; }
+.road-answer-card small,.road-catalog-entry small { color:#40594d; }
+.road-answer-card i { position:absolute; top:8px; right:11px; font-style:normal; font-size:1.1rem; }
 .settlement-store-flyer { position:absolute; z-index:7; left:50%; bottom:calc(129px + env(safe-area-inset-bottom)); translate:-50%;
   display:flex; align-items:center; gap:8px; min-height:46px; padding:7px 14px; border:1px solid #ab9062; border-radius:12px;
   background:#ffefcf; color:#243d35; font-size:.875rem; font-weight:800; white-space:nowrap; box-shadow:0 4px 13px #30352f42; }
@@ -1100,7 +1104,24 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #preview:has(#overlays[data-kind="settlement-road-catalog"]) .street-notice { visibility:hidden; }
 .road-inbox { display:grid; justify-items:start; gap:6px; margin-bottom:10px; }
 .road-catalog-entry { display:grid; gap:4px; padding:0 0 10px 16px; line-height:1.45; }
-.road-catalog-entry>b { display:none; }
+.real-open-share button { width:100%; margin-top:8px; }
+.real-open-question { line-height:1.6; margin-block:10px 16px; word-break:keep-all; }
+#overlays .real-open-results { width:min(100%,480px); text-align:left; }
+#overlays .real-open-results .panel-head h2 { font-size:1.26rem; word-break:keep-all; }
+.real-open-options { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.real-open-options label:last-of-type,.real-open-options>small { grid-column:1 / -1; }
+.real-open-options select { width:100%; min-height:44px; }
+.real-open-options>small { color:#486155; }
+.real-open-results section { margin-block:11px; }
+.real-open-results article,.real-open-kept { padding:11px; border:1px solid #d1d6bd; border-radius:12px; background:#faf5e5; }
+.real-open-results article+article { margin-top:8px; }
+.real-open-results h3,.real-open-results p { margin:0 0 5px; line-height:1.42; word-break:keep-all; }
+.real-open-results h3 { font-size:1rem; }
+.real-open-results :is(time,p,summary,a),.real-open-foot { font-size:.83rem; }
+.real-open-results summary { min-height:44px; align-content:center; color:#436052; cursor:pointer; }
+.real-open-results article>div { display:flex; align-items:center; gap:6px; justify-content:space-between; line-height:1.3; }
+.real-open-results a { display:inline-flex; align-items:center; min-height:44px; color:#24574a; }
+.real-open-foot { padding-top:8px; color:#40594d; border-top:1px solid #d1d6bd; line-height:1.4; word-break:keep-all; }
 .settlement-dialogue-page { align-items:center; }
 .settlement-bubble+.settlement-bubble { margin-top:7px; padding-top:7px; border-top:1px solid #d8c9ac; }
 .settlement-bubble p { margin:0; }

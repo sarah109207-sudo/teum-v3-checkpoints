@@ -2,7 +2,7 @@ import { addCard } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
-import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
+import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
   settlementWalking } from './settlement-state.mjs';
 import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
@@ -267,15 +267,17 @@ export function createSettlementFlow(api) {
   return {resume,action,arrive,journeyMs:()=>journeyMs,tick(seconds){
     if(!settlementActive(api.get()))return;
     if(item().phase==='office-journey') {
-      const last=journeyMs;
       journeyMs+=seconds*1000;
-      if(last<centerJourney.flyerStart&&journeyMs>=centerJourney.flyerStart) {
-        const state=api.get(),next=collectRoadSpot(state,'spot_center_flyer');
-        if(next!==state){api.set(next);api.roadCollected?.('spot_center_flyer');}
+      if(journeyMs>=centerJourney.duration) {
+        const id='spot_center_flyer';
+        const state=api.get(),next=queueRoadSpots(state,[id]);
+        if(next!==state)api.set(next);
+        action('next');
+        api.roadAtArrival?.(id);
       }
-      if(journeyMs>=centerJourney.duration)action('next');
       return;
     }
+    if(api.tipOpen?.())return;
     clockDebt+=seconds;
     if(clockDebt<.10)return;
     const state=api.get(),next=elapseSettlement(state,clockDebt);

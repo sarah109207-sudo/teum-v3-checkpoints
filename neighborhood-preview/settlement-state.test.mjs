@@ -3,13 +3,14 @@ import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
-import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
+import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementScript,settlementSpots } from './settlement-data.mjs';
 import { createSettlementFlow,settlementDialoguePage,settlementEndingPage,settlementEndingText,settlementLines } from './settlement-flow.mjs';
-import { acceptFreeQuest,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,
+import { acceptFreeQuest,answeredTipCorrectly,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,
   settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { rebuttalGrade } from './settlement-rebuttal.mjs';
 import { futureStory } from './story-state.mjs';
 import { centerJourney } from './settlement-route.mjs';
+import { realOpenItems,realOpenValues } from './real-open.mjs';
 
 const fresh=()=>startSettlement(activateDiary(startChapter({seed:37,date:'2026-11-27'})));
 
@@ -65,31 +66,32 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
   assert.equal(item().phase,'walk-contract');
 });
 
-test('center travel collects the same flyer once on either route, including after reload',()=>{
+test('center travel opens the same unscored tip at arrival, on either route',()=>{
   const start=settlementPatch(fresh(),{phase:'office-travel-choice',choice:'go',late:false});
   let state=start;
-  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},near:()=>true,scene(){},show(){},walk(){}});
+  const prompts=[];
+  const flow=createSettlementFlow({get:()=>state,set:next=>{state=next;},near:()=>true,scene(){},show(){},walk(){},
+    roadAtArrival:id=>prompts.push([settlementOf(state).phase,id])});
   flow.action('office-travel','short');
   assert.equal(settlementOf(state).phase,'office-journey');
-  flow.tick((centerJourney.flyerStart-1)/1000);
+  flow.tick((centerJourney.duration-1)/1000);
   assert.equal(settlementStability(state),8);
   flow.tick(.002);
-  assert.deepEqual(settlementOf(state).roadSpots,['spot_center_flyer']);
-  assert.equal(futureStory(state).stability,10);
+  assert.deepEqual(settlementOf(state).roadSpots,[]);
+  assert.deepEqual(prompts,[['office','spot_center_flyer']]);
+  assert.equal(futureStory(state).stability,8);
   state=readSave(writeSave(state));
-  flow.resume();
-  flow.tick(centerJourney.duration/1000+.001);
   assert.equal(settlementOf(state).phase,'office');
-  assert.equal(futureStory(state).stability,10);
+  assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),roadSpotsForLeg['walk-office']);
   state=start;
   flow.action('office-travel','walk');
   assert.equal(settlementOf(state).phase,'walk-office');
   assert.equal(settlementStability(state),8);
   flow.arrive();
   assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),roadSpotsForLeg['walk-office']);
-  state=collectRoadSpot(collectRoadSpot(state,'spot_center_flyer'),'spot_store_flyer');
+  state=collectRoadSpot(collectRoadSpot(state,'spot_center_flyer','suspicious'),'spot_store_flyer','suspicious');
   assert.equal(futureStory(state).stability,12);
-  assert.equal(collectRoadSpot(state,'spot_center_flyer'),state);
+  assert.equal(collectRoadSpot(state,'spot_center_flyer','suspicious'),state);
 });
 
 test('skipped road spots are recoverable from the phone after a save or an ending, once each',()=>{
@@ -99,11 +101,31 @@ test('skipped road spots are recoverable from the phone after a save or an endin
   assert.equal(settlementStability(state),8);
   state=readSave(writeSave(settlementPatch(state,{phase:'done'})));
   assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),ids);
-  for(const id of ids)state=collectRoadSpot(state,id);
+  for(const id of ids)state=collectRoadSpot(state,id,settlementSpots[id].answer);
   assert.deepEqual(settlementOf(state).roadSpots,ids);
   assert.deepEqual(unreadRoadSpots(state),[]);
   assert.equal(settlementStability(state),14);
-  assert.equal(collectRoadSpot(state,ids[0]),state);
+  assert.equal(collectRoadSpot(state,ids[0],settlementSpots[ids[0]].answer),state);
+});
+
+test('a wrong classification is saved with no score change or second chance',()=>{
+  const id='spot_alley_tip';
+  const state=collectRoadSpot(queueRoadSpots(fresh(),[id]),id,'suspicious');
+  assert.equal(settlementStability(state),8);
+  assert.equal(answeredTipCorrectly(state,id),false);
+  assert.equal(settlementSpots[id].answer,'real');
+  assert.equal(collectRoadSpot(state,id,'real'),state);
+  assert.equal(settlementOf(readSave(writeSave(state))).tipChoices[id],'suspicious');
+  const prior=settlementPatch(fresh(),{roadSpots:['spot_alley_afterimage']});
+  assert.equal(settlementStability(readSave(writeSave(prior))),10);
+});
+
+test('real-open housing defaults, band filters, and general choices do not calculate eligibility',()=>{
+  const ids=personal=>realOpenItems(realOpenValues({...fresh(),personal})).map(item=>item.id);
+  assert.deepEqual(ids({housing:'월세'}),['national_scholarship','youth_rent','kus_dream']);
+  assert.deepEqual(ids({housing:'월세',householdBand:'넉넉하지 않은 편'}),['national_scholarship','youth_rent','national_work_study']);
+  assert.deepEqual(ids({housing:'기숙사'}),['national_scholarship','national_work_study','kus_dream']);
+  assert.deepEqual(ids({housing:'월세',ageProvided:true,age:35,monthlyIncome:1,assets:1}),['national_scholarship','kus_dream']);
 });
 
 test('the scripted gains persist once and the four ending scores average to the unlocked meter',()=>{

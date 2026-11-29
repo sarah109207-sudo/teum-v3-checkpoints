@@ -73,12 +73,13 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
-import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementRank,settlementStability,
-  settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
-import { createNeighborhoodCast,createSettlementMentor,settlementAfterimageVilla,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
-import { roadSpotCopy,settlementOverlay } from './settlement-ui.mjs';
-import { roadOfferMs,roadSpotsForLeg,roadToastMs,settlementSpots } from './settlement-data.mjs';
-import { alleyAfterimage,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
+import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementPatch,
+  settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
+import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
+import { settlementOverlay } from './settlement-ui.mjs';
+import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementSpots } from './settlement-data.mjs';
+import { canOpenRealBenefits } from './real-open.mjs';
+import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
 import { iconLabels } from './icon-labels.mjs';
 
@@ -526,38 +527,43 @@ function setWalkPosition(x,z) {
 const where = (point,x,z) => Math.hypot((point.x ?? point.doorX)-x,(point.z ?? point.doorZ)-z);
 const approaches=Object.fromEntries(Object.values(byPlace).map(item=>[item.id,doorApproach(item)]));
 const storyYuriRest=nearestOpen({x:points.yuri.at[0]+4.3,z:points.yuri.at[2]+3.2});
-let storeFlyerPole,centerFlyerPole,afterimageVilla,roadOffer,roadToastTimer;
-const roadFlyerButton=$('#road-offer'),roadToast=$('.settlement-road-flyer'),roadToastButton=roadToast.firstElementChild;
+let storeFlyerPole,centerFlyerPole,alleyTipBoard,roadOffer,roadAnswerTimer;
+const roadFlyerButton=$('#road-offer');
 function hideRoadOffer() {
   roadOffer=null;
   roadFlyerButton.hidden=true;
 }
-function hideRoadToast() {
-  clearTimeout(roadToastTimer);
-  roadToast.hidden=true;
+function openRoadTip(id) {
+  if(!unreadRoadSpots(game).some(spot=>spot.id===id))return;
+  const resumeWalk=panel?null:{trip:safeTrip,path:walkPath};
+  hideRoadOffer();
+  setPanel({kind:'settlement-tip',id,back:panel,resumeWalk});
+  save({quietFeedback:true});
 }
-function showRoadToast(id) {
-  hideRoadToast();
-  roadToast.dataset.roadToast=id;
-  roadToastButton.innerHTML=roadSpotCopy(settlementSpots[id],esc)+'<span class="road-toast-close" aria-hidden="true">×</span>'+
-    '<small>도감 저장 · 미래 안정도 +2</small>';
-  roadToastButton.setAttribute('aria-label',settlementSpots[id].card.title+' · 알림 닫기');
-  roadToast.hidden=false;
-  roadToastTimer=setTimeout(hideRoadToast,roadToastMs);
+function closeRoadAnswer() {
+  clearTimeout(roadAnswerTimer);
+  const {back,resumeWalk}=panel;
+  setPanel(back??null);
+  if(resumeWalk) {
+    safeTrip=resumeWalk.trip;
+    walkPath=resumeWalk.path;
+    routeButton(!!safeTrip);
+    hud();updateGuide();
+  }
 }
-function takeRoadSpot(id) {
-  const next=collectRoadSpot(game,id);
+function answerRoadTip(choice) {
+  const next=collectRoadSpot(game,panel.id,choice);
   if(next===game)return;
-  if(roadOffer?.id===id)hideRoadOffer();
   game=next;
   save({quietFeedback:true});
-  showRoadToast(id);
+  const result={...panel,kind:'settlement-tip-answer',correct:settlementSpots[panel.id].answer===choice};
+  setPanel(result);
+  roadAnswerTimer=setTimeout(()=>{if(panel===result)closeRoadAnswer();},roadAnswerMs);
 }
-roadToastButton.addEventListener('click',hideRoadToast);
 roadFlyerButton.addEventListener('click',()=>{
   if(!roadOffer||panel||roadFlyerButton.hidden)return;
   if(performance.now()>=roadOffer.until){hideRoadOffer();return;}
-  takeRoadSpot(roadOffer.id);
+  openRoadTip(roadOffer.id);
 });
 const nearbyDoor = () => view==='inside' ? null : insidePlaces.find(item=>where(item,position.x,position.z)<1.1||
   where(approaches[item.id],position.x,position.z)<.91);
@@ -3634,6 +3640,12 @@ root.addEventListener('click',event=>{
 });
 
 function closePanel() {
+  if(panel.kind==='settlement-tip')return;
+  if(panel.kind==='settlement-tip-answer'){closeRoadAnswer();return;}
+  if(panel.kind==='real-open-intro'){openRealBenefits(false);return;}
+  if(panel.kind==='ending-share'&&canOpenRealBenefits(game)&&!game.chapterTwo&&!settlementOf(game).realOpen?.seen) {
+    setPanel({kind:'real-open-intro',back:panel.back});return;
+  }
   if(panel.kind==='settlement-info'){settlementFlow.resume();return;}
   if(panel.kind==='settlement-board'){setPanel(null);return;}
   if(panel.kind==='housing-checkout')return;
@@ -3874,10 +3886,11 @@ sheet.addEventListener('click',event=>{
   else if (name==='guide-return-center')returnToTown();
   else if (name==='guidance-alternative'&&panel.kind==='guidance-alternative') guideAlternative(value);
   else if(name==='road-catalog')setPanel({kind:'settlement-road-catalog',back:panel});
-  else if(name==='road-inbox-collect'&&unreadRoadSpots(game).some(spot=>spot.id===value)) {
-    takeRoadSpot(value);
-    setPanel(panel);
-  }
+  else if(name==='road-inbox-collect')openRoadTip(value);
+  else if(name==='road-choose'&&panel.kind==='settlement-tip')answerRoadTip(value);
+  else if(name==='road-dismiss'&&panel.kind==='settlement-tip-answer')closeRoadAnswer();
+  else if(name==='real-open'&&canOpenRealBenefits(game))openRealBenefits(true,panel);
+  else if(name==='real-open-answer'&&panel.kind==='real-open-intro')openRealBenefits(value==='yes');
   else if (name==='reveal'&&panel.kind==='key') {
     const finish=panel.finish;
     setPanel({kind:'card',id:value,found:true,stamped:true,finish});
@@ -3988,6 +4001,28 @@ sheet.addEventListener('input',event=>{
     $('#place').textContent=locationTitle();
   }
 });
+function openRealBenefits(yes,back=panel.back) {
+  const settings=settlementOf(game).realOpen;
+  if(!settings?.seen) {
+    game=settlementPatch(game,{realOpen:{...settings,seen:true}});
+    save({quietFeedback:true});
+  }
+  setPanel(yes?{kind:'real-open-results',back}:back??null);
+}
+
+sheet.addEventListener('change',event=>{
+  if(event.target.form?.id!=='real-open-options'||panel?.kind!=='real-open-results')return;
+  const {name,value}=event.target;
+  if(!realOpenInputs[name]?.options.includes(value))return;
+  if(name==='income')game={...game,personal:normalizeProfile({...game.personal,householdBand:value})};
+  else game=settlementPatch(game,{realOpen:{...settlementOf(game).realOpen,[name]:value}});
+  save({quietFeedback:true});
+  const top=sheet.firstElementChild.scrollTop;
+  setPanel(panel);
+  sheet.firstElementChild.scrollTop=top;
+  sheet.querySelector(`#real-open-options [name="${name}"]`)?.focus({preventScroll:true});
+});
+
 sheet.addEventListener('submit',event=>{
   if(event.target.id==='save-import-form') {
     event.preventDefault();loadBackup(event.target);return;
@@ -4009,7 +4044,8 @@ sheet.addEventListener('submit',event=>{
   if(event.target.id==='edit-finances') {
     event.preventDefault();
     const license=rideType() ? game.personal.license : event.target.elements.license.value;
-    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal),license})};
+    game={...game,personal:normalizeProfile({...game.personal,...readFinances(event.target,game.personal),license,
+      householdBand:event.target.elements.householdBand?.value??game.personal.householdBand})};
     save();setPanel({kind:'phone',tab:'messages'});return;
   }
   if(event.target.id==='edit-outfit') {
@@ -4073,7 +4109,7 @@ function resetSave() {
     return;
   }
   setPanel(null);
-  hideRoadOffer();hideRoadToast();
+  hideRoadOffer();clearTimeout(roadAnswerTimer);
   game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;
@@ -4331,7 +4367,7 @@ function setSettlementStart() {
   game=housingPatch({...game,story:{...game.story,openingSeen:true,charged:true}},{intro:'done'});
   place=housing==='dorm'?housingPlace(game.personal):'';
   view=place?'inside':'overhead';
-  angleSnap=true;mentorLeavingAt=0;hideRoadOffer();hideRoadToast();
+  angleSnap=true;mentorLeavingAt=0;hideRoadOffer();clearTimeout(roadAnswerTimer);
   const start=settlementStarts[housing];
   if(housing==='commute')loadHousingCut();
   if(place)position.set(start.x,0,start.z);
@@ -4376,7 +4412,6 @@ function manageSettlementScene(phase) {
   if(phase==='office-journey') {
     roomOpen=false;roomThird=false;place='';view='overhead';angleSnap=true;
   }
-  if(phase==='office')hideRoadToast();
   const destination=settlementInContract()?'home':
     phase==='office'||phase==='receipt'||phase==='ending'||settlementOf(game).late&&phase.startsWith('rebut2')?'office':'';
   if(destination&&place!==destination) {
@@ -4394,7 +4429,7 @@ function manageSettlementScene(phase) {
 
 function drawSettlementWalk(delta,elapsed) {
   const progress=settlementFlow.journeyMs();
-  const {x,z,dx,dz,yx,yz,eye,second}=centerJourneyPose(progress,reduced.matches);
+  const {x,z,dx,dz,yx,yz,eye}=centerJourneyPose(progress,reduced.matches);
   position.set(x,groundHeight(x,z),z);
   player.root.rotation.y=Math.atan2(dx,dz);
   const yuri=avatars.get('yuri');
@@ -4405,7 +4440,7 @@ function drawSettlementWalk(delta,elapsed) {
   setSettlementCamera(x+eye[0],position.y+eye[1],z+eye[2],48);
   const lines=sheet.querySelectorAll('[data-travel-line]');
   lines[0].hidden=progress>=centerJourney.secondLineAt;
-  lines[1].hidden=progress<centerJourney.secondLineAt||second;
+  lines[1].hidden=progress<centerJourney.secondLineAt;
   return true;
 }
 
@@ -4429,10 +4464,11 @@ function updateSettlementRoadSpots(phase,now) {
   const ids=roadSpotsForLeg[phase];
   if(roadOffer&&(phase!==roadOffer.phase||now>=roadOffer.until||panel))hideRoadOffer();
   if(!ids||roadOffer||panel||document.hidden||view==='inside')return;
-  const {roadSpots=[],roadInbox=[],mentorSeen}=settlementOf(game);
+  const {mentorSeen,roadSpots,roadInbox}=settlementOf(game);
   const id=ids.find(id=>{
-    if(roadSpots.includes(id)||roadInbox.includes(id)||id==='spot_store_flyer'&&!mentorSeen)return false;
-    const anchor=settlementSpots[id].anchor??alleyAfterimage;
+    const matches=key=>canonicalRoadId(key)===id;
+    if(roadSpots?.some(matches)||roadInbox?.some(matches)||id==='spot_store_flyer'&&!mentorSeen)return false;
+    const anchor=settlementSpots[id].anchor??alleyTipAnchor;
     return where(anchor,position.x,position.z)<=roadSpotRadius;
   });
   if(!id)return;
@@ -4470,9 +4506,8 @@ function updateSettlementWorld(delta,elapsed,now) {
   centerFlyerPole??=active?settlementFlyerPole(street,centerAnchor.x,centerAnchor.z+.68):null;
   if(storeFlyerPole)storeFlyerPole.visible=!!settlementOf(game);
   if(centerFlyerPole)centerFlyerPole.visible=!!settlementOf(game);
-  const showingVilla=!panel&&!roadToast.hidden&&roadToast.dataset.roadToast==='spot_alley_afterimage'&&phase==='walk-yuri';
-  if(showingVilla&&!afterimageVilla)afterimageVilla=settlementAfterimageVilla(street,alleyAfterimage.x,alleyAfterimage.z+2);
-  if(afterimageVilla)afterimageVilla.visible=showingVilla;
+  alleyTipBoard??=active?settlementTipBoard(street,alleyTipAnchor.x,alleyTipAnchor.z+2):null;
+  if(alleyTipBoard)alleyTipBoard.visible=!!settlementOf(game);
   const leaving=mentorLeavingAt&&now-mentorLeavingAt<1350;
   if(phase==='walk-mentor'||phase==='mentor'||leaving) {
     mentor??=createSettlementMentor(street);
@@ -4506,7 +4541,8 @@ const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,
-  roadCollected:showRoadToast,
+  roadAtArrival:openRoadTip,
+  tipOpen:()=>['settlement-tip','settlement-tip-answer'].includes(panel?.kind),
   hideCutIn(){
     const card=sheet.querySelector('.rebut-cutin');
     if(!card)return;

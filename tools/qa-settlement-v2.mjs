@@ -21,11 +21,11 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
 const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
-const roadOut=new URL('road-spots/',out);
+const roadOut=new URL('real-open/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
-const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled||roadReviewEnabled?['rent']:Object.keys(homeOptions);
+const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled?['rent']:roadReviewEnabled?['rent','dorm']:Object.keys(homeOptions);
 const saveKey='teum.chapter1.test.v1';
 await mkdir(out,{recursive:true});
 await mkdir(routeOut,{recursive:true});
@@ -155,7 +155,7 @@ async function play(route) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
   const meterReview=meterReviewEnabled&&capture;
-  const roadReview=roadReviewEnabled&&capture;
+  const roadReview=roadReviewEnabled&&!late;
   const timing={};
   page.setDefaultTimeout(22000);
   let fail;
@@ -183,10 +183,33 @@ async function play(route) {
   const collected=id=>page.waitForFunction(({key,id})=>
     JSON.parse(localStorage.getItem(key))?.depth.settlement.roadSpots.includes(id),{key:saveKey,id},{timeout:3500});
   const roadOffer=id=>page.locator(`[data-road-offer="${id}"]`);
-  const roadToast=id=>page.locator(`[data-road-toast="${id}"]`);
+  const quiz=page.locator('#overlays[data-kind="settlement-tip"]');
+  const answer=page.locator('#overlays[data-kind="settlement-tip-answer"]');
+  const results=page.locator('#overlays[data-kind="real-open-results"]');
   const press=(id,value)=>page.locator(`#overlays [data-action="settlement-${id}"]${value===undefined?'':`[data-value="${value}"]`}`).first().tap();
   const arrive=page.locator('#actions [data-chapter="settlement-arrive"]');
   let mark='identity';
+  async function classify(id,choice=settlementSpots[id].answer) {
+    await heading('꿀팁 감별').waitFor();
+    const before=await state(),start=await now();
+    assert.equal(await quiz.locator('blockquote').textContent(),settlementSpots[id].text);
+    if(roadReview&&route==='rent'&&id==='spot_alley_tip'){
+      await roadSnap('01-tip-choice');
+      const at=before.position;
+      await page.waitForTimeout(2700);
+      assert(await quiz.isVisible());
+      assert.deepEqual((await state()).position,at);
+    }
+    await quiz.locator(`[data-action=road-choose][data-value="${choice}"]`).tap();
+    await answer.getByText(settlementSpots[id].after,{exact:true}).waitFor();
+    if(roadReview&&route==='rent'&&id==='spot_alley_tip')await roadSnap('02-tip-answer');
+    const awarded=choice===settlementSpots[id].answer;
+    await collected(id);
+    assert.equal(settlementStability(await state()),settlementStability(before)+(awarded?2:0));
+    if(id==='spot_alley_tip')await answer.waitFor({state:'hidden',timeout:2400});
+    else await answer.getByRole('button').tap();
+    return (await now())-start;
+  }
   async function dialogue(next) {
     let inScene='',count=0;
     for(let i=0;i<26&&await current()!==next;i++) {
@@ -201,6 +224,7 @@ async function play(route) {
     mark=phase;
     await stage(phase);
     const time=await now();
+    let paused=0;
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
     if(await leave.isVisible())await leave.tap();
     if(phase==='walk-mentor') {
@@ -211,24 +235,18 @@ async function play(route) {
       if(phase==='walk-office') {
         const notice=roadOffer('spot_center_flyer');
         await notice.waitFor({timeout:75000});await notice.tap();
-        await collected('spot_center_flyer');
-        if(roadReview) {
-          const toast=roadToast('spot_center_flyer');
-          await toast.waitFor();
-          assert.equal(await toast.getByText(settlementSpots.spot_center_flyer.card.lesson,{exact:true}).count(),0);
-          await roadSnap('03-center-flyer');
-        }
+        paused+=await classify('spot_center_flyer');
       }
-      if(phase==='walk-yuri'&&roadReview) {
-        const notice=roadOffer('spot_alley_afterimage'),toast=roadToast('spot_alley_afterimage');
+      if(phase==='walk-yuri'&&roadReview&&route==='rent') {
+        const notice=roadOffer('spot_alley_tip');
         await notice.waitFor();await notice.tap();
-        await collected('spot_alley_afterimage');
-        await toast.getByText('게임 속 가상 빌라').waitFor();
-        await roadSnap('02-alley-afterimage');
+        paused+=await classify('spot_alley_tip');
+        assert(await page.locator('#follow-route').getAttribute('aria-pressed')==='true'||await arrive.isVisible(),
+          'guidance should resume or finish at Yuri after the answer');
       }
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
-    walks.push([phase,Number((((await now())-time)/1000).toFixed(2))]);
+    walks.push([phase,Number((((await now())-time-paused)/1000).toFixed(2))]);
     if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
     if(phase==='walk-mentor') {
       if(capture&&!meterReview&&!roadReview) {
@@ -275,7 +293,7 @@ async function play(route) {
     const storeFlyer=roadOffer('spot_store_flyer');
     assert(!await storeFlyer.isVisible());
     await dialogue('walk-yuri');await storeFlyer.waitFor();
-    if(roadReview) {
+    if(roadReview&&route==='rent') {
       assert.equal(await storeFlyer.locator('circle').last().evaluate(el=>getComputedStyle(el).animationDuration),'4.5s');
       await roadSnap('01-store-offer');
       await storeFlyer.waitFor({state:'hidden',timeout:5400});
@@ -283,15 +301,10 @@ async function play(route) {
       assert.equal(settlementStability(await state()),8);
       await page.locator('#phone').tap();
       const inbox=page.locator('.road-inbox');
-      await inbox.getByRole('button',{name:'수상한 전단지 #1'}).waitFor();
-      await roadSnap('05-inbox-recovery');
-      await inbox.getByRole('button',{name:'수상한 전단지 #1'}).tap();
-      await collected('spot_store_flyer');
-      const toast=roadToast('spot_store_flyer');
-      await toast.waitFor();
-      await toast.getByRole('button').tap();assert(!await toast.isVisible());
+      await inbox.getByRole('button',{name:'편의점 앞 · 꿀팁 감별'}).tap();
+      await classify('spot_store_flyer','real');
       await page.locator('#overlays [data-action=close]').tap();
-    } else if(capture){await storeFlyer.tap();await collected('spot_store_flyer');}
+    } else if(capture){await storeFlyer.tap();await classify('spot_store_flyer');}
     await walk('walk-yuri','yuri');
     if(meterReview) {
       await page.getByText(settlementScript.s1_yuri.lines[1].text,{exact:true}).waitFor();
@@ -357,29 +370,25 @@ async function play(route) {
       await press('rebuttal-next');
       await stage('clause');await press('clause',capture?'yes':'no');
       await dialogue('office-travel-choice');
-      if(roadReview||process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
+      if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
         await press('office-travel','walk');await walk('walk-office','office');
       } else {
         await press('office-travel','short');
         await stage('office-journey');
         const travelStarted=await page.evaluate(()=>performance.now());
-        const flyer=page.locator('.settlement-road-flyer'),secondLine=page.locator('[data-travel-line="1"]');
+        const secondLine=page.locator('[data-travel-line="1"]');
         await secondLine.waitFor();
-        assert(!await flyer.isVisible());
-        if(capture&&!meterReview) {
+        assert(!await quiz.isVisible());
+        if(capture&&!meterReview&&!roadReview) {
           await page.screenshot({path:fileURLToPath(new URL('02-center-dialogue.png',routeOut)),scale:'css'});
         }
-        await flyer.waitFor();
-        const flyerStarted=await now();
+        await quiz.waitFor();
         assert.equal(await page.locator('[data-travel-line]:not([hidden])').count(),0);
-        await collected('spot_center_flyer');
-        if(capture&&!meterReview) {
-          await page.screenshot({path:fileURLToPath(new URL('03-center-flyer.png',routeOut)),scale:'css'});
-        }
         await stage('office');
         timing.centerJourney=Number((((await now())-travelStarted)/1000).toFixed(2));
-        timing.flyerSeconds=Number((((await now())-flyerStarted)/1000).toFixed(2));
         assert(timing.centerJourney>=6&&timing.centerJourney<=8,JSON.stringify(timing));
+        if(roadReview&&route==='rent')await roadSnap('03-center-arrival');
+        await classify('spot_center_flyer');
       }
       await dialogue('receipt');
     }
@@ -394,8 +403,8 @@ async function play(route) {
       await page.getByRole('button',{name:'‹ 돌아가기'}).tap();
       await stage('receipt');
     }
-    if(roadReview) {
-      assert.equal(settlementStability(await state()),59);
+    if(roadReview&&route==='rent') {
+      assert.equal(settlementStability(await state()),57);
     }
     await snap('07-defence');
     await press('next');await stage('ending');
@@ -429,22 +438,58 @@ async function play(route) {
       await share.getByText('공유 링크를 복사했어요.').waitFor();
       assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/1장 등급 S · 미래 안정도 69%/);
     }
+    if(roadReview&&route==='rent')await roadSnap('04-ending-share');
     await share.getByRole('button',{name:'닫기'}).tap();
+    await page.getByText('현실의 너도 지금 챙길 수 있는 게 있어. 10초만 체크해 볼래?',{exact:true}).waitFor();
+    const listedIds=()=>results.locator('[data-benefit]').evaluateAll(rows=>rows.map(row=>row.dataset.benefit));
+    if(roadReview&&route==='rent') {
+      await roadSnap('05-real-open-intro');
+      await page.getByRole('button',{name:'볼래',exact:true}).tap();
+      await results.waitFor();
+      assert.deepEqual(await listedIds(),['national_scholarship','youth_rent','kus_dream']);
+      assert(await results.getByText(settlementSpots.spot_alley_tip.text,{exact:true}).isVisible());
+      assert.equal(await results.locator('article[data-benefit] a[target=_blank]').count(),3);
+      await roadSnap('06-results-rent');
+      await results.locator('[name=income]').selectOption('넉넉하지 않은 편');
+      assert.deepEqual(await listedIds(),['national_scholarship','youth_rent','national_work_study']);
+      const personal=(await state()).personal;
+      assert.deepEqual([personal.householdBand,personal.monthlyIncome,personal.assets],['넉넉하지 않은 편',null,null]);
+      await results.getByRole('button',{name:'닫기'}).tap();
+      await page.locator('[data-action=share-ending]').tap();
+      await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
+      await results.getByRole('button',{name:'닫기'}).tap();
+      await share.getByRole('button',{name:'닫기'}).tap();
+      await heading('동네가 열렸어요').waitFor();
+    } else await page.getByRole('button',{name:'나중에',exact:true}).tap();
     await press('next');await stage('done');
     const finished=await state();
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
     assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
     assert.equal(finished.depth.settlement.roadSpots.filter(id=>id==='spot_center_flyer').length,1);
-    if(roadReview) {
-      assert.deepEqual(finished.depth.settlement.roadSpots,['spot_store_flyer','spot_alley_afterimage','spot_center_flyer']);
+    if(roadReview&&route==='rent') {
+      assert.deepEqual(finished.depth.settlement.roadSpots,['spot_store_flyer','spot_alley_tip','spot_center_flyer']);
+      assert.equal(finished.depth.settlement.tipChoices.spot_store_flyer,'real');
       assert.deepEqual(finished.depth.settlement.roadInbox,[]);
       await page.locator('#phone').tap();
       await page.getByRole('button',{name:'수상한 전단지 도감'}).tap();
       assert.equal(await page.locator('[data-road-record]').count(),3);
-      await roadSnap('04-catalog');
+      await roadSnap('08-tip-catalog');
       await page.locator('#overlays [data-action=close]').tap();
       await page.locator('#overlays [data-action=close]').tap();
+    }
+    if(roadReview&&route==='dorm') {
+      await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
+      assert.equal((await state()).depth.settlement.realOpen.seen,true);
+      await page.locator('#phone').tap();
+      await page.getByRole('button',{name:'설정',exact:true}).tap();
+      await page.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
+      await results.waitFor();
+      assert.equal(await results.locator('[name=home]').inputValue(),'기숙사');
+      assert.equal(await results.locator('[name=income]').inputValue(),'잘 모르겠어');
+      assert.deepEqual(await listedIds(),['national_scholarship','national_work_study','kus_dream']);
+      await roadSnap('07-results-dorm');
+      for(let i=0;i<3;i++)await page.locator('#overlays [data-action=close]').tap();
     }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
     const duration=((await now())-started)/1000;

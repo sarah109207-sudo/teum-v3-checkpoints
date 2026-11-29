@@ -16,7 +16,7 @@ import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
-import { approval,fixedDateCard,leaseReportCard,leaseReportCardId } from './settlement-data.mjs';
+import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs } from './settlement-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
@@ -61,7 +61,8 @@ export function normalizeProfile(input) {
     face: values.face==='모름'||Object.hasOwn(faces,values.face)?values.face:'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     playerOutfit:values.playerOutfit==='모름'||Object.hasOwn(playerOutfits,values.playerOutfit)?values.playerOutfit:base.playerOutfit,
     preset:playerPreset(values.preset)?.id??'',
-    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
+    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license),
+    householdBand:realOpenInputs.income.options.includes(values.householdBand)?values.householdBand:householdUnknown };
 }
 
 const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
