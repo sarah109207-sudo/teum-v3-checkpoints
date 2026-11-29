@@ -18,7 +18,10 @@ await mkdir(finalReview,{recursive:true});
 const viewport={width:390,height:844};
 const keys={first:'teum.chapter1.test.v1',flyer:'teum.chapter2.test.v2',none:'teum.chapter2.test.v2.no-flyer'};
 const timings=[];
-const capturePrevious=process.env.TEUM_FINISH_FEEL!=='1';
+const portraitReview=process.env.TEUM_OWNER_PORTRAIT_REVIEW==='1';
+const portraitDir=new URL('../reviews/settlement-v2/owner-portrait/',import.meta.url);
+const capturePrevious=process.env.TEUM_FINISH_FEEL!=='1'&&!portraitReview;
+if(portraitReview)await mkdir(portraitDir,{recursive:true});
 try {
   for(const mode of ['flyer','none','first']) {
     const page=await browser.newPage({viewport,deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -83,7 +86,18 @@ try {
       await next();await next();
       await sheet.locator('.rebuttal[data-round="store/wage"]').waitFor();
       if(mode==='flyer') {
-        await sheet.locator('[data-speaker=boss][data-source=world-avatar]').waitFor();
+        const portrait=sheet.locator('[data-speaker=boss][data-source="rebuttal-image"][data-resolved-slot="default"]');
+        await portrait.waitFor();
+        const alpha=await portrait.locator('canvas').evaluate(canvas=>{
+          const ctx=canvas.getContext('2d');
+          const minAlpha=(x,y,width,height)=>ctx.getImageData(x,y,width,height).data.reduce(
+            (lowest,value,index)=>index%4===3?Math.min(lowest,value):lowest,255);
+          return {exterior:minAlpha(0,0,5,5),skin:minAlpha(83,88,58,47),
+            shirt:minAlpha(68,169,22,24),apron:minAlpha(73,224,20,35),badge:minAlpha(105,254,13,10)};
+        });
+        assert.equal(alpha.exterior,0);
+        for(const [part,value] of Object.entries(alpha))if(part!=='exterior')assert(value>=250,`${part} has an alpha hole (${value})`);
+        if(portraitReview)await page.screenshot({path:fileURLToPath(new URL('01-owner-rebuttal.png',portraitDir)),scale:'css'});
         if(capturePrevious)await storyControls(page).snap('02-boss-portrait');
         await snap('03-owner-testimony');
       }
@@ -92,6 +106,7 @@ try {
       if(mode==='flyer')await snap('04-owner-combo');
       await act('submit');
       await sheet.getByText('반박 성공',{exact:true}).waitFor();
+      await sheet.locator('[data-speaker=boss][data-portrait-slot=sweat][data-source="rebuttal-image"][data-resolved-slot="default"]').waitFor();
       assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
       assert.match(await sheet.locator('.rebut-source a').getAttribute('href'),/law\.go\.kr/);
       await act('next');

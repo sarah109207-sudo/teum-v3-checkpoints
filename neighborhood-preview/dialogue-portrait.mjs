@@ -7,7 +7,7 @@ import { settlementMentorName } from './settlement-data.mjs';
 
 const castAliases={career:'sheet-f5',patrol:'sheet-m6'};
 const speakerNames=Object.freeze({
-  '집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
+  '집주인':'landlord','집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','틈새마트':'boss',
   '경력개발센터 직원':'career','순찰 경찰':'patrol','미래의 나':'me','3년 뒤의 나':'me',
   '할머니':'grandma','동기':'classmate',[settlementMentorName]:'mentor','중개인':'broker','임대인 대리인':'proxy','인사 담당자':'hr',
@@ -93,12 +93,12 @@ export function portraitStage() {
     return images.get(url);
   }
 
-  async function rebuttalPortrait(speaker,slot,key) {
+  async function portraitImage(speaker,slot) {
     const variants=assets.rebuttalPortraits?.[speaker];
-    const requested=await image(variants?.[slot]);
-    const art=requested??(slot==='default'?null:await image(variants?.default));
-    if(art)return {canvas:art,id:speaker,source:'rebuttal-image',slot:requested?slot:'default'};
-    return {...await portrait(key,undefined,false,true),source:speaker==='boss'?'world-avatar':'character-sheet',slot:'default'};
+    if(!variants)return null;
+    const requested=await image(variants[slot]);
+    const art=requested??(slot==='default'?null:await image(variants.default));
+    return art?{canvas:art,id:speaker,source:'rebuttal-image',slot:requested?slot:'default'}:null;
   }
 
   async function show(container,profile) {
@@ -107,12 +107,13 @@ export function portraitStage() {
       const speaker=mount.dataset.speaker;
       const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
       try {
-        const slot=mount.dataset.portraitSlot;
-        const art=slot?await rebuttalPortrait(speaker,slot,key):
-          await portrait(key,mount.closest('[data-face]')?.dataset.face,speaker==='me',Boolean(mount.closest('.final-graduation')));
+        const slot=mount.dataset.portraitSlot,expression=mount.closest('[data-face]')?.dataset.face;
+        const prepared=await portraitImage(speaker,slot??(expression==='surprised'?'flustered':'default'));
+        const art=prepared??await portrait(key,slot?undefined:expression,speaker==='me',Boolean(slot||mount.closest('.final-graduation')));
         if(current!==generation)return;
         const canvas=mount.firstElementChild,ctx=canvas.getContext('2d');
-        const scale=Math.min(canvas.width/art.canvas.width,canvas.height/art.canvas.height);
+        const scaleX=canvas.width/art.canvas.width,scaleY=canvas.height/art.canvas.height;
+        const scale=prepared?Math.max(scaleX,scaleY):Math.min(scaleX,scaleY);
         const width=art.canvas.width*scale,height=art.canvas.height*scale;
         ctx.clearRect(0,0,canvas.width,canvas.height);
         ctx.drawImage(art.canvas,(canvas.width-width)/2,0,width,height);
@@ -130,7 +131,7 @@ export function portraitStage() {
         }
         mount.dataset.source=art.source??(speaker==='boss'?'world-avatar':'character-sheet');
         mount.dataset.model=art.id;
-        if(slot)mount.dataset.resolvedSlot=art.slot;
+        if(slot||prepared)mount.dataset.resolvedSlot=art.slot??'default';
         if(__TEUM_PORTRAIT_AUDIT__&&art.staffBadge)mount.dataset.staffBadge='true';
       } catch(error) {
         if(current!==generation)return;
