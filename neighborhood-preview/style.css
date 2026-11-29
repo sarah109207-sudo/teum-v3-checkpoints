@@ -1105,6 +1105,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .road-inbox { display:grid; justify-items:start; gap:6px; margin-bottom:10px; }
 .road-catalog-entry { display:grid; gap:4px; padding:0 0 10px 16px; line-height:1.45; }
 .real-open-share button { width:100%; margin-top:8px; }
+#preview:has(#overlays:is([data-kind^="real-open"],[data-kind="ending-share"])) #settlement-clock { visibility:hidden; }
 .real-open-question { line-height:1.6; margin-block:10px 16px; word-break:keep-all; }
 #overlays .real-open-results { width:min(100%,480px); text-align:left; }
 #overlays .real-open-results .panel-head h2 { font-size:1.26rem; word-break:keep-all; }
@@ -1113,12 +1114,13 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .real-open-options select { width:100%; min-height:44px; }
 .real-open-options>small { color:#486155; }
 .real-open-results section { margin-block:11px; }
-.real-open-results article,.real-open-kept { padding:11px; border:1px solid #d1d6bd; border-radius:12px; background:#faf5e5; }
+.real-open-results article,.real-open-kept { padding:5px 11px; border:1px solid #d1d6bd; border-radius:12px; background:#faf5e5; }
 .real-open-results article+article { margin-top:8px; }
 .real-open-results h3,.real-open-results p { margin:0 0 5px; line-height:1.42; word-break:keep-all; }
 .real-open-results h3 { font-size:1rem; }
 .real-open-results :is(time,p,summary,a),.real-open-foot { font-size:.83rem; }
-.real-open-results summary { min-height:44px; align-content:center; color:#436052; cursor:pointer; }
+.real-open-results summary { min-height:44px; align-content:center; color:#28493a; cursor:pointer; }
+.real-open-results summary h3 { display:inline; margin:0; }
 .real-open-results article>div { display:flex; align-items:center; gap:6px; justify-content:space-between; line-height:1.3; }
 .real-open-results a { display:inline-flex; align-items:center; min-height:44px; color:#24574a; }
 .real-open-foot { padding-top:8px; color:#40594d; border-top:1px solid #d1d6bd; line-height:1.4; word-break:keep-all; }

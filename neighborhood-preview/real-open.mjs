@@ -51,8 +51,8 @@ export function realOpenScreen(state,panel,{esc,head,button,footer}) {
     `<form id="real-open-options" class="identity real-open-options" autocomplete="off">${['home','age','income'].map(id=>
       realOpenField(id,id,values[id],esc)).join('')}<small>선택한 답은 이 기기에만 저장돼요.</small></form>
     <section class="real-open-results" aria-label="공식 안내 목록">${items.map(item=>`<article data-benefit="${item.id}">
-      <h3>${esc(item.title)}</h3><p class="real-open-timing">${esc(item.timing)}</p>
-      <details><summary>어떤 지원이에요?</summary><p>${esc(item.why)}</p><p>${esc(item.action)}</p></details>
+      <details><summary><h3>${esc(item.title)}</h3></summary><p>${esc(item.why)}</p><p>${esc(item.action)}</p></details>
+      <p class="real-open-timing">${esc(item.timing)}</p>
       <div><a href="${esc(item.link)}" target="_blank" rel="noopener noreferrer">공식 안내 ↗</a><time datetime="${realOpenAsOf}">기준일 ${asOf}</time></div>
       </article>`).join('')}</section>
     <section class="real-open-kept"><h3>길에서 챙긴 진짜 꿀팁</h3>${tips.length?tips.map(tip=>
