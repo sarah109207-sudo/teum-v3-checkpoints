@@ -5,7 +5,7 @@ import { guidanceShoulders, streetLayout } from './street-layout.mjs';
 import { obstructionBetween, terrainObstacle } from './terrain.mjs';
 import { walkingGridPlan, walkingOrigin } from './walking-grid.mjs';
 import { guidanceLeg } from './guidance-controls.mjs';
-export { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, scooterPullOver } from './guidance-controls.mjs';
+export { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing } from './guidance-controls.mjs';
 
 const cellSize=2;
 const sidewalkGap=15*osm.scale;

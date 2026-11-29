@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readSave, startChapter, writeSave } from './chapter.mjs';
 import { advanceRoom, depthOf, spendTime } from './depth-state.mjs';
-import { alightBus, boardBus, hireScooter, nearestRentalSite, parkRental, resumeRental, returnRental, scooterRacks } from './mobility.mjs';
+import { alightBus, boardBus, hireScooter, nearestRentalSite, parkRental, resumeRental, returnRental, scooterRacks, scooterTravelPace } from './mobility.mjs';
 import { futureStory } from './story-state.mjs';
 import { bicycleStations, busFare, busItinerary, busStops, transitSite } from './transit-map.mjs';
 import { beginBike, bikeAccess, guidanceDistance, ieungEnded, longGuidanceDistance, markSubscription, returnBike, ridePlan, setLongTripPrompt, spendQuickRide,
@@ -123,19 +123,40 @@ test('a parked bike keeps its rental and position across a save and returns only
   assert(transitOf(returned).bikeUsed);
 });
 
-test('parking a scooter retains its helmet and trip history without giving the return reward twice',()=>{
+test('a scooter returns immediately at an undocked position, without fees or duplicate safe ride rewards',()=>{
   const rack=scooterRacks[0], away={x:rack.x+14,z:rack.z+14};
+  assert(!nearestRentalSite('scooter',away).near);
   const initial=startChapter({seed:19,date:'2026-11-26',profile:{license:'2종 보통'}});
   const equipped={...initial,mobility:{...initial.mobility,helmet:true}};
   const rented=hireScooter(equipped,true);
   rented.mobility.ride.distance=15;
-  const stopped=parkRental(rented,away,1);
-  assert.equal(stopped.exp,equipped.exp);
-  assert.equal(hireScooter(stopped,true),stopped);
-  const resumed=resumeRental(stopped,'scooter',away);
-  assert(resumed.mobility.ride.helmet);
-  assert.equal(returnRental(resumed,rack.id,away),resumed);
-  const returned=returnRental(resumed,rack.id,rack);
+  assert.equal(parkRental(rented,away,1),rented);
+  const returned=returnRental(rented,undefined,away);
+  assert.equal(returned.brain.money.balance,rented.brain.money.balance);
+  assert.equal(returned.mobility.ride,null);
+  assert.deepEqual(returned.mobility.parked,{});
   assert(returned.exp>equipped.exp);
-  assert.equal(returnRental(returned,rack.id,rack),returned);
+  const restored=reload(returned);
+  assert.equal(returnRental(restored),restored);
+  assert(hireScooter(restored,true).mobility.ride);
+});
+
+test('a scooter parked under an older save can still be resumed and returned',()=>{
+  const initial=startChapter({seed:19,date:'2026-11-26',profile:{license:'2종 보통'}});
+  const rented=hireScooter(initial,false);
+  const point={x:10,z:30};
+  const oldSave={...rented,mobility:{...rented.mobility,ride:null,parked:{scooter:{...point,yaw:1,ride:rented.mobility.ride}}}};
+  const restored=reload(oldSave);
+  assert.equal(hireScooter(restored,false),restored);
+  const resumed=resumeRental(restored,'scooter',point);
+  assert.equal(resumed.mobility.ride.helmet,false);
+  assert.deepEqual(returnRental(resumed).mobility.parked,{});
+});
+
+test('scooter pace caps at 20 km/h even with route acceleration and slows on soft ground',()=>{
+  assert.equal(scooterTravelPace(1,false),20);
+  assert.equal(scooterTravelPace(1.5,false),20);
+  assert.equal(scooterTravelPace(2,false),20);
+  assert.equal(scooterTravelPace(1,true),10);
+  assert.equal(scooterTravelPace(2,true),10);
 });

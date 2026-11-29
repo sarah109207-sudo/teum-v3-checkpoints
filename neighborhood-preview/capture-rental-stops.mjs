@@ -103,18 +103,23 @@ try {
 
   const scoot=await open(hireScooter(fixture({x:rack.x+5,z:rack.z}),true));
   await world(scoot,'scooter');
-  await dismount(scoot).tap();await tap(scoot,'rental-park');
+  assert(await dismount(scoot).isVisible());
+  assert(await scoot.locator('#rental-guide').isHidden());
+  const before=await get(scoot);
+  await dismount(scoot).tap();
   await world(scoot,'walk');
-  await scoot.getByRole('button',{name:'킥보드 다시 타기'}).tap();
-  await world(scoot,'scooter');
-  assert.equal((await get(scoot)).mobility.ride.helmet,true);
+  await scoot.locator('#street-notice').getByText('킥보드 반납 완료',{exact:true}).waitFor();
+  const walk=await get(scoot);
+  assert.equal(walk.brain.money.balance,before.brain.money.balance);
+  assert.equal(walk.mobility.ride,null);
+  assert.deepEqual(walk.mobility.parked,{});
+  await shot(scoot,'04-scooter-return-anywhere');
   await scoot.close();
   const returning=await open(hireScooter(fixture({x:rack.mapX,z:rack.mapZ}),true));
   await world(returning,'scooter');
-  await largeReturn(returning).tap();await tap(returning,'rental-return');
+  await dismount(returning).tap();
   await world(returning,'walk');
   assert.equal((await get(returning)).mobility.ride,null);
-  assert.deepEqual((await get(returning)).mobility.parked,{});
   assert.deepEqual(errors,[]);
-  console.log('Scooter dismount, temporary parking, resume, and confirmed rack return passed.');
+  console.log('Scooter returns from the same button near or far from a rental point.');
 } finally {await browser.close();}

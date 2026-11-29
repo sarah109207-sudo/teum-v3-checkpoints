@@ -301,10 +301,10 @@ function mobilityPanel(state,panel) {
   const {kind,id}=panel;
   const m=state.mobility;
   if(kind==='rental-stop') {
-    const name=rentalLabels[panel.type];
+    const name=rentalLabels.bike;
     const place=panel.site;
-    const label=panel.type==='bike'?place?.label.replace(/^공공자전거 어울링 대여소_(?:\d+_조치원_)?/,'').replaceAll('_',' '):place?.label;
-    const siteName=panel.type==='bike'&&label&&!label.endsWith('대여소')?label+' 대여소':label;
+    const label=place?.label.replace(/^공공자전거 어울링 대여소_(?:\d+_조치원_)?/,'').replaceAll('_',' ');
+    const siteName=label&&!label.endsWith('대여소')?label+' 대여소':label;
     return place?
       `${head(name+' · 반납', '여기서 반납할까요?')}<p>${esc(siteName)}</p>
         ${footer(button('반납하기','rental-return','',true),button('취소','close'))}`:
@@ -338,8 +338,6 @@ function mobilityPanel(state,panel) {
     <div class="patrol-total"><span>게임 잔액</span><b>${won(state.brain.money.balance)}</b></div></div>
     ${m.notice.zone==='crossing'?'<p>내려서 끌고 건너요.</p>':''}
     ${footer(button('개인형 이동장치 카드 보기','patrol-read','',true))}`;
-  if (kind==='safe-ride') return `${head('안전하게 도착',panel.streak?`안전 주행 ${panel.streak}회 연속`:'헬멧까지 챙겼어요')}
-    <p>생활 경험치 +${panel.gained}</p>${footer(button('확인','close','',true))}`;
   return '';
 }
 

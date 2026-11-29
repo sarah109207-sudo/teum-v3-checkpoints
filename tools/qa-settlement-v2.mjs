@@ -341,7 +341,7 @@ async function play(route) {
     await press('next');await stage('diary');await snap('02-diary-timer');
     assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
     await press('next');await stage('message');
-    for(const line of firstMessage(route))assert(await page.getByText(line,{exact:true}).isVisible());
+    for(const line of firstMessage(route))await page.getByText(line,{exact:true}).waitFor();
     await snap('03-yuri-reply');
     await press('reply',route==='dorm'?'stop':'go');
     const choiceTime=((await now())-started)/1000;
