@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
-import { firstMessage,leaseReportCardId,legalURL,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
+import { ending,firstMessage,leaseReportCardId,legalURL,settlementMentorName,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
@@ -22,9 +22,11 @@ const out=new URL('../reviews/settlement-v2/',import.meta.url);
 const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
+const voiceOut=new URL('story-voice/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
+const voiceReviewEnabled=process.env.TEUM_SETTLEMENT_VOICE_REVIEW==='1';
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
 const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled?['rent']:roadReviewEnabled?['rent','dorm']:Object.keys(homeOptions);
 const saveKey='teum.chapter1.test.v1';
@@ -32,6 +34,7 @@ await mkdir(out,{recursive:true});
 await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
 if(roadReviewEnabled||realFramesEnabled)await mkdir(roadOut,{recursive:true});
+if(voiceReviewEnabled)await mkdir(voiceOut,{recursive:true});
 
 async function reviewRealOpenFrames() {
   for(const route of ['rent','dorm']) {
@@ -92,7 +95,7 @@ async function reviewRealOpenFrames() {
 async function reviewRevisedFrames() {
   const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-27',profile:{housing:'월세'}})));
   const frames=[
-    {phase:'mentor',site:'cornerShop',place:'street',file:'04-mentor',heading:'꿀팁 형'},
+    {phase:'mentor',site:'cornerShop',place:'street',file:'04-mentor',heading:settlementMentorName},
     {phase:'registry-result',site:'home',place:'home',file:'05-registry-loan',heading:'등기사항전부증명서'},
     {phase:'rebut1-key',site:'home',place:'home',file:'06-rebuttal',heading:'반박 성공'},
     {phase:'done',site:'office',place:'street',file:'10-free-board',heading:'자유 퀘스트 게시판'},
@@ -213,6 +216,7 @@ async function play(route) {
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
   const meterReview=meterReviewEnabled&&capture;
   const roadReview=roadReviewEnabled&&!late;
+  const voiceReview=voiceReviewEnabled&&capture;
   const timing={};
   page.setDefaultTimeout(22000);
   let fail;
@@ -227,11 +231,12 @@ async function play(route) {
     if(raw){localStorage.setItem(key,raw);sessionStorage.removeItem(key+'-late');}
   },saveKey);
   const snap=async(name,force=false)=>{
-    if(!meterReview&&!roadReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
+    if(!meterReview&&!roadReview&&!voiceReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
       await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   const meterSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',meterOut)),scale:'css'});
   const roadSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
+  const voiceSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',voiceOut)),scale:'css'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
@@ -306,7 +311,14 @@ async function play(route) {
     walks.push([phase,Number((((await now())-time-paused)/1000).toFixed(2))]);
     if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
     if(phase==='walk-mentor') {
-      if(capture&&!meterReview&&!roadReview) {
+      if(voiceReview) {
+        await heading(settlementMentorName).waitFor();
+        assert.equal(await page.locator('#settlement-mentor-label').textContent(),settlementMentorName);
+        await page.locator('#overlays .dialogue-portrait[data-speaker="mentor"][data-source="character-sheet"]').waitFor();
+        const first=settlementDialoguePage({phase:'mentor',line:0});
+        assert.deepEqual(await page.locator('.settlement-bubble p').allTextContents(),first.rows.map(row=>row.text));
+        await voiceSnap('01-mentor-dialogue');
+      } else if(capture&&!meterReview&&!roadReview) {
         await page.locator('#overlays .dialogue-portrait[data-source="character-sheet"]').waitFor();
         await page.screenshot({path:fileURLToPath(new URL('01-mentor-encounter.png',routeOut)),scale:'css'});
       }
@@ -409,6 +421,12 @@ async function play(route) {
       }
       await present('s3','move_in_report');
       await verifyRule('rebut-landlord');
+      if(voiceReview) {
+        await page.getByText(rebuttalRounds['rebut-landlord'].npc_react.text,{exact:true}).waitFor();
+        await page.locator('.rebut-reaction [data-speaker="landlord"]').waitFor();
+        await page.waitForTimeout(700);
+        await voiceSnap('02-landlord-rebuttal');
+      }
       if(meterReview){
         await page.getByText('사진첩이 열렸어요',{exact:true}).waitFor();
         await page.locator('[data-modal-stability]').filter({hasText:/^27%$/}).waitFor();
@@ -436,7 +454,7 @@ async function play(route) {
         const secondLine=page.locator('[data-travel-line="1"]');
         await secondLine.waitFor();
         assert(!await quiz.isVisible());
-        if(capture&&!meterReview&&!roadReview) {
+        if(capture&&!meterReview&&!roadReview&&!voiceReview) {
           await page.screenshot({path:fileURLToPath(new URL('02-center-dialogue.png',routeOut)),scale:'css'});
         }
         await quiz.waitFor();
@@ -475,6 +493,13 @@ async function play(route) {
       if(name==='새 메시지'){
         await page.getByText('미래가 바뀌었네. 근데 넌 왜 졸업사진에 없어?',{exact:true}).waitFor();
         await snap('09-graduation-unknown');
+      }
+      if(name==='남겨진 기록'&&voiceReview) {
+        const message=ending.find(shot=>shot.type==='kakao');
+        const card=page.locator('.settlement-ending-page article').filter({hasText:message.text});
+        assert.equal(await card.locator('small').textContent(),settlementMentorName);
+        await card.getByText(message.text,{exact:true}).waitFor();
+        await voiceSnap('03-mentor-message');
       }
     }
     await page.locator('[data-action=share-ending]').tap();
@@ -574,7 +599,7 @@ async function play(route) {
     return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});
-    await page.screenshot({path:fileURLToPath(new URL('diagnostic-'+route+'.png',roadReview?roadOut:meterReview?meterOut:routeOut)),scale:'css'}).catch(()=>{});
+    await page.screenshot({path:fileURLToPath(new URL('diagnostic-'+route+'.png',voiceReview?voiceOut:roadReview?roadOut:meterReview?meterOut:routeOut)),scale:'css'}).catch(()=>{});
     throw error;
   } finally {await page.close();}
 }
@@ -587,7 +612,7 @@ async function reviewSettlementCast() {
   const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-28',profile:{housing:'월세'}})));
   const cast=[
     ['유리','yuri','yuri','street','home'],
-    ['꿀팁 형','mentor','mentor','street','cornerShop'],
+    [settlementMentorName,'mentor','mentor','street','cornerShop'],
     ['태오','taeo','taeo','street','cornerShop'],
     ['중개인','broker','rebut2-trap','home','home'],
     ['집주인','landlord','clause-response','home','home'],

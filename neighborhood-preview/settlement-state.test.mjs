@@ -3,7 +3,7 @@ import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
-import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementScript,settlementSpots } from './settlement-data.mjs';
+import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementMentorName,settlementScript,settlementSpots } from './settlement-data.mjs';
 import { createSettlementFlow,settlementDialoguePage,settlementEndingPage,settlementEndingText,settlementLines } from './settlement-flow.mjs';
 import { acceptFreeQuest,answeredTipCorrectly,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,
   settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
@@ -56,6 +56,7 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
   flow.arrive();
   const item=()=>settlementOf(state);
   assert.equal(item().phase,'mentor');
+  assert.equal(settlementLines(item())[0].who,settlementMentorName);
   assert.equal(settlementLines(item()).find(line=>line.text.includes('아직 3학년')).who,'나');
   while(item().phase==='mentor'||item().phase==='taeo')flow.action('next');
   assert.equal(item().phase,'walk-yuri');
@@ -64,6 +65,18 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
   assert.deepEqual(unreadRoadSpots(state).map(spot=>spot.id),roadSpotsForLeg['walk-yuri']);
   while(item().phase==='yuri')flow.action('next');
   assert.equal(item().phase,'walk-contract');
+});
+
+test('legacy message display names load under the new title without changing IDs or the player name',()=>{
+  const state=fresh(),legacy='꿀팁 형';
+  const saved=settlementPatch({...state,personal:{...state.personal,name:legacy},
+    messages:[[legacy,'후배님~ 방학 꿀알바 자리 났어. 계약서 없이 당일 현금 15만 원! 할래?'],['유리','꿀팁 형도 왔대.']],
+    depth:{...state.depth,diary:{...state.depth.diary,messages:[{id:'mentor-message',from:legacy,text:'야, 이거 봤어?'}]}}},{phase:'mentor'});
+  const loaded=readSave(writeSave(saved));
+  assert.equal(settlementOf(loaded).phase,'mentor');
+  assert.equal(loaded.personal.name,legacy);
+  assert.deepEqual(loaded.messages,[[settlementMentorName,ending.find(shot=>shot.type==='kakao').text],['유리','꿀팁 선배도 왔대.']]);
+  assert.deepEqual(loaded.depth.diary.messages,[{id:'mentor-message',from:settlementMentorName,text:'이거 봤어?'}]);
 });
 
 test('center travel opens the same unscored tip at arrival, on either route',()=>{

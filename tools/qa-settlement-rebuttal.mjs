@@ -36,13 +36,15 @@ async function open(reducedMotion='no-preference') {
   const tap=(action,value)=>page.locator(`#overlays [data-action="settlement-${action}"]${value===undefined?'':`[data-value="${value}"]`}`).tap();
   const act=(action,value)=>tap('rebuttal-'+action,value);
   const phase=expected=>page.locator(`#preview[data-settlement-phase="${expected}"]`).waitFor();
-  const snap=name=>process.env.TEUM_REBUTTAL_ONLY_NEW==='1'?undefined:
+  const testOnly=process.env.TEUM_REBUTTAL_TEST_ONLY==='1';
+  const snap=name=>testOnly||process.env.TEUM_REBUTTAL_ONLY_NEW==='1'?undefined:
     page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
-  const review=name=>deckReview&&name!=='06-deck-direct-select'?undefined:
+  const review=name=>testOnly||deckReview&&name!=='06-deck-direct-select'?undefined:
     page.screenshot({path:fileURLToPath(new URL(name+'.png',polish)),scale:'css'});
   const portrait=async(speaker,selector='.rebut-base')=>{
     const art=page.locator(`${selector} [data-speaker="${speaker}"][data-resolved-slot="default"]`);
     await art.waitFor();
+    if(testOnly)return;
     const url=await art.locator('canvas').evaluate(canvas=>canvas.toDataURL());
     await writeFile(new URL(speaker+'.png',portraits),Buffer.from(url.split(',')[1],'base64'));
   };
@@ -139,11 +141,11 @@ async function solve() {
     assert.equal(await deck.locator('button').count(),4);
     assert.deepEqual(await deck.locator('[data-clue-card] .rebut-card-clue').allTextContents(),['단서','단서']);
     assert.match(await deck.locator('[data-value=clue_landlord_loan]').textContent(),/집주인 대출 계획/);
-    assert.match(await deck.locator('[data-value=registry_mortgage_line]').textContent(),/등기부 근저당 줄/);
+    assert.match(await deck.locator('[data-value=registry_mortgage_line]').textContent(),/등기부 을구 · 근저당/);
     await review('04-broker-evidence-deck');
     await chooseCard('registry_mortgage_line');await chooseCard('clue_landlord_loan');
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
-    await page.getByRole('button',{name:'등기부 근저당 줄 내려놓기'}).tap();
+    await page.getByRole('button',{name:'등기부 을구 · 근저당 내려놓기'}).tap();
     assert.equal(await page.locator('.rebut-slot.filled').count(),1);
     await chooseCard('registry_mortgage_line');
     await review('06-deck-direct-select');

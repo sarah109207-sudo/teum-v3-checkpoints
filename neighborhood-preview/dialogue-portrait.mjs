@@ -3,13 +3,14 @@ import assets from 'teum-character-assets';
 import { createProjectedCast } from './projected-cast.mjs';
 import { playerPreset } from './player-presets.mjs';
 import { createNeighborhoodCast } from './settlement-stage.mjs';
+import { settlementMentorName } from './settlement-data.mjs';
 
 const castAliases={boss:'sheet-m5',career:'sheet-f5',patrol:'sheet-m6'};
 const speakerNames=Object.freeze({
   '집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','모퉁이 편의점':'boss',
   '경력개발센터 직원':'career','순찰 경찰':'patrol','미래의 나':'me','3년 뒤의 나':'me',
-  '할머니':'grandma','동기':'classmate','꿀팁 형':'mentor','중개인':'broker',
+  '할머니':'grandma','동기':'classmate',[settlementMentorName]:'mentor','중개인':'broker',
 });
 
 export function portraitSlot(sender,slot) {

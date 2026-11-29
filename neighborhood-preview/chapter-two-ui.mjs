@@ -81,7 +81,7 @@ export function chapterTwoOverlay(state,panel,ui) {
         ${data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
     }
     case 'c2-evidence':
-      return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없는데?”')}
+      return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없어요.”')}
         <div class="c2-options">${[['transit','교통카드 내역'],['chat','단톡방 근무표']].map(([id,label])=>
           action(label+(data.evidence.includes(id)?' · 찾음':''),'evidence',id,data.evidence.includes(id))).join('')}</div>
         ${data.evidence.length===2?next('사장님에게 기록 보여 주기','submit-records'):''}`;

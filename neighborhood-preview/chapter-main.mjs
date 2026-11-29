@@ -77,7 +77,7 @@ import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settl
   settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { settlementOverlay } from './settlement-ui.mjs';
-import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementSpots } from './settlement-data.mjs';
+import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits } from './real-open.mjs';
 import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
@@ -86,6 +86,8 @@ import { iconLabels } from './icon-labels.mjs';
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
 const settlementClock=$('#settlement-clock'),settlementPin=$('#settlement-pin');
+const mentorCaption=$('#settlement-mentor-label');
+mentorCaption.textContent=settlementMentorName;
 const settlementHint=$('#settlement-hint');
 const loadingScreen=$('#app-loading');
 performance.mark('game-module');
@@ -2420,8 +2422,8 @@ function depthQuestAction(action,value) {
       if(value!=='skip'&&value!==correct) {
         const hand={...panel};
         const speaker=npc==='landlord'?'landlord':npc==='wage'?'taeo':'boss';
-        const line={landlord:'하하, 그건 다른 얘기지. 주소 옮기는 건 어떤 카드야?',
-          wage:'하하, 그 카드 말고 월급을 계산할 단서가 있어.',boss:'하하, 지금은 일 시작 전에 쓸 서류 얘기야.'}[npc];
+        const line={landlord:'그건 다른 서류예요. 주소 옮길 땐 어떤 카드였죠?',
+          wage:'하하, 그 카드 말고 월급을 계산할 단서가 있어.',boss:'지금은 일을 시작하기 전에 쓸 서류 얘기예요.'}[npc];
         say('present-wrong',[[speaker,line]],()=>setPanel(hand),undefined,{back:hand});
         break;
       }
@@ -2430,13 +2432,13 @@ function depthQuestAction(action,value) {
       if(npc==='landlord') {
         if(spineId) {
           if(value==='skip')finishDiaryScene(spineId,'missed');
-          else say('present-diary',[['landlord','아이고, 학생 똑똑하네. 그 서류부터 챙기자.']],()=>finishDiaryScene(spineId));
+          else say('present-diary',[['landlord','알겠어요. 그 서류부터 챙겨요.']],()=>finishDiaryScene(spineId));
           break;
         }
         if(value==='skip')game=depthPatch(game,{presented:{...d.presented,landlord:{id:null,positive:false}}});
         if(value!=='skip')tutorialMark('card');
         save();
-        say('present-landlord',[['landlord',value===correct?'아, 보증금 지키려고 그러는구나. 서류 챙겨 가.':'그래, 창구에서 조건을 확인해 보고 와.']],()=>{
+        say('present-landlord',[['landlord',value===correct?'아, 보증금을 지키려는 거군요. 서류 챙겨 가요.':'창구에서 조건을 확인해 보고 와요.']],()=>{
           if(game.status.q1==='completed'||tutorialOf(game)?.practice||diaryEnabled(game)&&lesson)setPanel(null);
           else setPanel({kind:'quest',q});
         });
@@ -4402,6 +4404,7 @@ function settlementInContract() {
 
 function manageSettlementScene(phase) {
   const housing=housingKind(game.personal);
+  if(phase==='registry-result')feedback.dismiss();
   if(['black','lock','diary','present','message','reply'].includes(phase)&&housing==='dorm'&&!roomOpen)
     enterPersonalRoom();
   if(phase==='commute-train'||phase==='commute-bus') {
@@ -4518,6 +4521,17 @@ function updateSettlementWorld(delta,elapsed,now) {
     mentor.root.visible=true;
     mentor.animate(delta,elapsed,!!leaving,phase==='mentor');
   } else if(mentor)mentor.root.visible=false;
+  mentorCaption.hidden=true;
+  if(phase==='walk-mentor'&&!panel&&view!=='inside'&&where(spot,position.x,position.z)<6.5) {
+    const projected=settlementPoint.copy(mentor.root.position);
+    projected.y+=2.1;
+    projected.project(camera);
+    if(projected.z<1&&Math.abs(projected.x)<.84&&Math.abs(projected.y)<.83) {
+      mentorCaption.style.left=`${(projected.x+1)*50}%`;
+      mentorCaption.style.top=`${(1-projected.y)*50}%`;
+      mentorCaption.hidden=false;
+    }
+  }
   if(active&&phase==='walk-mentor'&&!panel&&settlementNear()) {
     setWalkPosition(mentorTalkPosition.x,mentorTalkPosition.z);
     settlementFlow.arrive();

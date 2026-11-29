@@ -3,17 +3,34 @@ import roadSpots from './teum-road-spots-ch1.json' with {type:'json'};
 import realOpenSource from './teum-real-open-ch1.json' with {type:'json'};
 
 export const settlementScript=source;
+export const settlementMentorName=source.s2_kkultip.lines[0].who;
 export const opening=Object.fromEntries(source.s0_opening.shots.map(shot=>[shot.type,shot]));
 export const contract=Object.fromEntries(source.s3_contract.steps.map(step=>[step.id,step]));
 export const ending=source.s5_ending.shots;
+const mentorKakao=ending.find(shot=>shot.type==='kakao').text;
+const priorMentorName='꿀팁 형';
+const priorMentorKakao='후배님~ 방학 꿀알바 자리 났어. 계약서 없이 당일 현금 15만 원! 할래?';
+function savedStoryDisplay(value) {
+  return typeof value==='string'?value.replaceAll(priorMentorName,settlementMentorName):value;
+}
+export function savedStoryMessage(from,text) {
+  const name=savedStoryDisplay(from);
+  if(typeof text!=='string')return [name,text];
+  const line=text===priorMentorKakao&&name===settlementMentorName?mentorKakao:
+    savedStoryDisplay(text).replaceAll('형이 등기부 떼 보랬지.','선배가 등기부 떼 보랬지.');
+  return [name,name===settlementMentorName?line.replace(/^야(?:[,!~…]+\s*|\s+)/,''):line];
+}
 export const realOpenData=realOpenSource.open_now;
 export const realOpenAsOf=realOpenSource.asof;
 const priorSpots=Object.fromEntries(roadSpots.spots.map(spot=>[spot.id,spot]));
 const tipTitles={spot_alley_tip:'길에서 본 이사 안내',spot_store_flyer:'수상한 전단지 #1',spot_center_flyer:'수상한 전단지 #2'};
 const tipLocations={spot_alley_tip:'골목 게시판',spot_store_flyer:'편의점 앞',spot_center_flyer:'센터 가는 길'};
-export const settlementSpots=Object.fromEntries(realOpenSource.tip_spots.spots.map(spot=>[
-  spot.id,{...priorSpots[spot.replaces??spot.id],...spot,location:tipLocations[spot.id],card:{title:tipTitles[spot.id],text:spot.text}},
-]));
+export const settlementSpots=Object.fromEntries(realOpenSource.tip_spots.spots.map(spot=>{
+  const prior=priorSpots[spot.replaces??spot.id];
+  const {lesson,needs_source,src,asof}=prior.card;
+  const guidance=spot.lesson_src&&!needs_source&&src?.length?{text:lesson,sources:src,asof}:null;
+  return [spot.id,{...prior,...spot,location:tipLocations[spot.id],card:{title:tipTitles[spot.id],text:spot.text},guidance}];
+}));
 export const realOpenInputs=Object.fromEntries(realOpenData.inputs.map(input=>[input.id,input]));
 export const householdUnknown=realOpenInputs.income.options.at(-1);
 export const canonicalRoadId=id=>id==='spot_alley_afterimage'?'spot_alley_tip':id;

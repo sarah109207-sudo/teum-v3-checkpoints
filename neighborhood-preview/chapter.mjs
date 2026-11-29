@@ -16,7 +16,7 @@ import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
-import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs } from './settlement-data.mjs';
+import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs,savedStoryMessage } from './settlement-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
@@ -97,12 +97,17 @@ export function readSave(text) {
     const personal=normalizeProfile({...state.personal,ageProvided,...(legacy&&{housing:'월세'})});
     const rentCheck=newRentCheck();
     const brain=deserialize(state.brain);
+    const depth=restoreDepth(state.depth);
+    if(depth.diary?.messages)depth.diary={...depth.diary,messages:depth.diary.messages.map(row=>{
+      const [from,text]=savedStoryMessage(row.from,row.text);
+      return {...row,from,text};
+    })};
     if(legacy)brain.profile={...brain.profile,housing:personal.housing};
     return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,place,position,personal,
-      residenceName:residenceName(personal),
+      residenceName:residenceName(personal),messages:(state.messages??[]).map(([from,text])=>savedStoryMessage(from,text)),
       housingStory:state.housingStory??newHousingStory('rent'),status:{...initial,...state.status},acceptedQuests,
       rentCheck:{...rentCheck,...state.rentCheck},story:restoreStory(state),mobility:restoreMobility(state.mobility),
-      depth:restoreDepth(state.depth),brain};
+      depth,brain};
   } catch {return null;}
 }
 export const writeSave=state=>JSON.stringify({...state,version:saveVersion,residenceName:residenceName(state.personal),brain:serialize(state.brain)});

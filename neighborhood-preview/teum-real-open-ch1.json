@@ -94,7 +94,7 @@
         "text": "원룸 급매! 집 안 봐도 OK. 가계약금 먼저 입금하시면 바로 잡아 드려요. 집주인 직접 연락.",
         "answer": "suspicious",
         "after": "집은 직접 보고, 계약하는 사람이 등기부 소유자랑 같은지 확인해야지.",
-        "lesson_src": "https://www.khug.or.kr/jeonse/web/s03/s030202.jsp",
+        "lesson_src": "teum-road-spots-ch1.json spot_center_flyer.card.src",
         "evidence_for": "3장 민지 전세"
       }
     ]

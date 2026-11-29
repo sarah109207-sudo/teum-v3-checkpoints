@@ -32,7 +32,7 @@ const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message','co
 function splitDialogue(rows) {
   return rows.flatMap(row=>{
     const chunks=[];let chunk='';
-    for(const word of row.text.split(' ')) {
+    for(const word of row.text.match(/\d+시 \d+분\S*|\S+/g)??[]) {
       if(chunk.length+word.length>39&&chunk){chunks.push(chunk);chunk='';}
       chunk+=(chunk?' ':'')+word;
     }
@@ -73,7 +73,7 @@ export function settlementLines(item) {
   }
 }
 
-const dialogueGroups={reply:[2],yuri:[2,2,3],mentor:[2,2,2],office:[1,2,1],
+const dialogueGroups={reply:[2],yuri:[2,2,3],mentor:[2,2,3],office:[1,2,1],
   'registry-intro':[2],'clause-response':[2],sign:[2]};
 export function settlementDialoguePage(item) {
   const lines=settlementLines(item);

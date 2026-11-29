@@ -1023,6 +1023,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .settlement-timer { position:absolute; z-index:12; top:max(64px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; gap:8px; align-items:center; padding:5px 10px; border:1px solid #9ab3ab; border-radius:9px; background:#182e2cee; color:#f9f1db; font-size:.75rem; white-space:nowrap; pointer-events:none; }
 .settlement-timer b,.settlement-deadline strong { font-variant-numeric:tabular-nums; }
 .settlement-pin { position:absolute; z-index:7; transform:translate(-50%,-100%); }
+.settlement-mentor-label { position:absolute; z-index:6; translate:-50% -100%; padding:4px 8px; border-radius:8px;
+  color:#fff9eb; background:#223d37ee; font-size:.82rem; font-weight:750; white-space:nowrap; pointer-events:none; }
 .settlement-hint { position:absolute; z-index:5; left:50%; bottom:max(96px,calc(env(safe-area-inset-bottom) + 72px)); transform:translateX(-50%); margin:0; width:max-content; max-width:calc(100% - 84px); padding:8px 12px; background:#f8f4e8; border-radius:10px; color:#234338; box-shadow:0 5px 20px #162f302f; font-size:.875rem; word-break:keep-all; text-align:center; pointer-events:none; }
 #status-rail [data-stat="stability"] { color:#215745; }
 #status-rail [data-stat="stability"] small { font-size:.68rem; font-weight:750; }
