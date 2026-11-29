@@ -3,6 +3,7 @@ import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 import {serveBuild} from './local-build-server.mjs';
+import {finalReview,storyControls} from './qa-v2-story-steps.mjs';
 import {startChapter,writeSave} from '../neighborhood-preview/chapter.mjs';
 import {activateDiary} from '../neighborhood-preview/diary-state.mjs';
 import {settlementPatch,startSettlement} from '../neighborhood-preview/settlement-state.mjs';
@@ -13,6 +14,7 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const dir=new URL('../reviews/settlement-v2/chapter-two/',import.meta.url);
 await mkdir(dir,{recursive:true});
+await mkdir(finalReview,{recursive:true});
 const viewport={width:390,height:844};
 const keys={first:'teum.chapter1.test.v1',flyer:'teum.chapter2.test.v2',none:'teum.chapter2.test.v2.no-flyer'};
 const timings=[];
@@ -69,11 +71,20 @@ try {
       const initial=await state(),started=performance.now();
       assert.equal(initial.chapterTwo.hasFlyer,mode==='flyer');
       await next();await next();await next();await choose('go_together');
-      await heading('모퉁이 마트');
       await heading('태오');
+      if(mode==='flyer') {
+        const place=sheet.getByText('틈새마트',{exact:true});
+        assert(await place.evaluate(node=>node.scrollWidth<=node.clientWidth));
+        await sheet.locator('[data-speaker=taeo][data-source]').waitFor();
+        await storyControls(page).snap('01-store-name');
+      }
       await next();await next();
       await sheet.locator('.rebuttal[data-round="store/wage"]').waitFor();
-      if(mode==='flyer')await snap('03-owner-testimony');
+      if(mode==='flyer') {
+        await sheet.locator('[data-speaker=boss][data-source=world-avatar]').waitFor();
+        await storyControls(page).snap('02-boss-portrait');
+        await snap('03-owner-testimony');
+      }
       await press('s2',2);await pick('s1');await act('open-deck');
       await card('min_wage');await card('clue_short_contract');
       if(mode==='flyer')await snap('04-owner-combo');
@@ -105,10 +116,11 @@ try {
       for(let i=0;i<7;i++)await next();
       await heading('민지');
       if(mode==='flyer')await snap('07-ending-message');
-      await next();await next();
+      await tap('third-start');
+      await heading('민지');
       assert.equal((await state()).chapterTwo.phase,'complete');
       assert.equal((await state()).depth.diary.fragments.includes(2),true);
-      assert.equal(await sheet.getByRole('button',{name:'서울행 열기',exact:true}).count(),1);
+      assert.equal((await state()).chapterThree.scene,'opening/message');
       timings.push({mode,seconds:Math.round((performance.now()-started)/100)/10});
     } finally {await page.close();assert.deepEqual(errors,[]);}
   }

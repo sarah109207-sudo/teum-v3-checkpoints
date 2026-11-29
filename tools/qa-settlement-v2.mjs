@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -62,9 +63,10 @@ async function reviewRealOpenFrames() {
       if(route==='rent') {
         await snap('04-ending-share');
         await back(share);
-        await page.getByRole('button',{name:'볼래',exact:true}).waitFor();
-        await snap('05-real-open-intro');
-        await page.getByRole('button',{name:'볼래',exact:true}).tap();
+        await page.getByRole('heading',{name:'동네가 열렸어요'}).waitFor();
+        assert.equal(await page.getByRole('button',{name:'볼래',exact:true}).count(),0);
+        await showShare();
+        await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
       } else await share.getByRole('button',{name:'현실의 나도 받을 혜택 보기'}).tap();
       await results.waitFor();
       assert.equal(await results.locator('[data-benefit]').count(),3);
@@ -588,6 +590,13 @@ async function play(route) {
       assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
       assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
       await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
+      if(process.env.TEUM_FINAL_E2E==='1') {
+        const started=await state(),withFlyer=started.chapterTwo.hasFlyer;
+        const second=await playSecondV2(page,{key:saveKey,withFlyer});
+        await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedPhone=data;}}));
+        const third=await playThirdV2(page,{key:saveKey,withFlyer:started.depth.settlement.roadSpots.includes('spot_center_flyer')});
+        console.log(JSON.stringify({completeChapters:[1,2,3],firstSeconds:duration,second,third}));
+      }
     }
     assert.deepEqual(issues,[]);
     timing.startToHaedeun=Number(walks.filter(([key])=>['walk-mentor','walk-yuri','walk-contract'].includes(key))

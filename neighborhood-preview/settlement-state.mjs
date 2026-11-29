@@ -1,6 +1,7 @@
 import { canonicalRoadId,freeQuestIds,opening,ending,realOpenInputs,roadSpotChoices,settlementSpots } from './settlement-data.mjs';
 import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal } from './settlement-rebuttal.mjs';
 
+import { thirdAwards } from './chapter-three-script.mjs';
 import { secondAwards } from './chapter-two-script.mjs';
 
 const starts=['black','lock','diary','present','message'];
@@ -76,10 +77,11 @@ export function settlementFutureMeters(state) {
     const total=weights.reduce((sum,weight)=>sum+weight,0);
     weights.forEach((weight,index)=>{amounts[index]+=add*4*weight/total;});
   }
-  const delta=(state.chapterTwo?.awards??[]).reduce((sum,id)=>sum+(secondAwards[id]?.add??0),0);
+  const delta=(state.chapterTwo?.awards??[]).reduce((sum,id)=>sum+(secondAwards[id]?.add??0),0)+
+    (state.chapterThree?.awards??[]).reduce((sum,id)=>sum+(thirdAwards[id]?.add??0),0);
   const average=amounts.reduce((sum,value)=>sum+value,0)/amounts.length;
-  const adjusted=state.chapterTwo?.version===2?Math.min(100-average,delta):0;
-  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,state.chapterTwo?.version===2?Math.min(100,Math.max(0,amounts[index]+adjusted)):amounts[index]]));
+  const adjusted=state.chapterTwo?.version===2||state.chapterThree?.version===2?Math.min(100-average,delta):0;
+  return Object.fromEntries(settlementMeterKeys.map((key,index)=>[key,state.chapterTwo?.version===2||state.chapterThree?.version===2?Math.min(100,Math.max(0,amounts[index]+adjusted)):amounts[index]]));
 }
 
 export function settlementStability(state) {
@@ -93,18 +95,23 @@ export function settlementStabilityFeedback(previous,state) {
   const from=settlementStability(previous),to=settlementStability(state);
   const unlocks=Object.entries(thresholds).filter(([,at])=>from<at&&to>=at);
   const second=state.chapterTwo?.awards?.findLast(id=>!previous.chapterTwo?.awards?.includes(id));
-  return {line:secondAwards[second]?.line??rewards[change]?.line??'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
+  const third=state.chapterThree?.awards?.findLast(id=>!previous.chapterThree?.awards?.includes(id));
+  return {line:thirdAwards[third]?.line??secondAwards[second]?.line??rewards[change]?.line??'',unlocks:unlocks.map(([app])=>unlockMessages[app])};
 }
 
 export function settlementAppLock(state,app) {
   const at=thresholds[app];
-  if(!at||!settlementOf(state)||state.chapterThree)return null;
+  if(!at||!settlementOf(state)||state.chapterThree&&state.chapterThree.version!==2)return null;
   if(!state.chapterTwo)return settlementStability(state)<at?at:null;
   if(state.chapterTwo.version!==2)return null;
-  let stability=settlementStability({...state,chapterTwo:undefined});
+  let stability=settlementStability({...state,chapterTwo:undefined,chapterThree:undefined});
   if(stability>=at)return null;
   for(const id of state.chapterTwo.awards) {
     stability+=secondAwards[id].add;
+    if(stability>=at)return null;
+  }
+  for(const id of state.chapterThree?.awards??[]) {
+    stability+=thirdAwards[id].add;
     if(stability>=at)return null;
   }
   return at;

@@ -9,7 +9,7 @@ export const secondAwards=Object.fromEntries([['wage','boss_owner.p1 정답'],['
   ['follow','s2_kkultip.follow'],['injury','s3_commute.keep']].map(([id,on])=>
   [id,[...rebuttal.future_meter.gains,...rebuttal.future_meter.losses].find(event=>event.on===on)]));
 export const secondCards=Object.fromEntries(Object.entries(rebuttal.policy_cards).filter(([,card])=>!card.needs_source));
-export const storeName=story.s1_store.place.match(/모퉁이 마트|틈새마트/)?.[0]??'모퉁이 마트';
+export const storeName='틈새마트';
 export const firstFlyer='spot_store_flyer';
 const rounds=Object.entries(rebuttal).filter(([,value])=>value.phases);
 const names={boss_owner:'사장님',boss_payday:'임금명세서',boss_kkultip:'현금 알바'};

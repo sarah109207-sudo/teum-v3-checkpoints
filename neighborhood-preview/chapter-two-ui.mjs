@@ -24,7 +24,7 @@ export const mysteryPhoto=(trip=false)=>`<figure class="c2-photo ${trip?'trip':'
   <div class="c2-photo-art" aria-hidden="true"><i></i><i></i><i></i><span></span><b></b></div>
   <figcaption>${trip?'종강 여행 · 다시 채워진 계절':'병실 창밖 · 2027.7'}</figcaption>
 </figure>`;
-export const contractPhoto=()=>`<figure class="c2-contract-photo"><div aria-hidden="true"><b>근로계약서</b><span></span><span></span><span></span><i></i></div><figcaption>모퉁이 편의점 · 근로계약서 사진</figcaption></figure>`;
+export const contractPhoto=()=>`<figure class="c2-contract-photo"><div aria-hidden="true"><b>근로계약서</b><span></span><span></span><span></span><i></i></div><figcaption>틈새마트 · 근로계약서 사진</figcaption></figure>`;
 
 export function voteStatus(asof,date) {
   return `<div class="c2-stamps"><span>논의 중</span><span>기준일 ${asof}</span>${olderThanSixMonths(asof,date)?'<strong>최신 상황 확인 필요</strong>':''}</div>`;
@@ -53,7 +53,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       return `${head(openingTitle,'미래에서 온 알림',false)}<div class="future-lock">${lockFace()}<article class="future-notice">${portraitSlot(item.app)}<div><b>${esc(item.app)}</b><p>${esc(item.text)}</p></div></article></div>${next('다음','opening')}`;
     }
     case 'c2-job':
-      return `${head(openingTitle,job.title)}${sub('모퉁이 편의점')}${note(job.boss_line)}
+      return `${head(openingTitle,job.title)}${sub('틈새마트')}${note(job.boss_line)}
         ${footer(action('생각해 볼게요','job','wait'),action('할게요','job','accept',true))}
         ${state.personal.school.includes('고려')?footer(button('학교 안 근로 비교','depth-college')):''}`;
     case 'c2-contract': {
@@ -75,7 +75,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       const lines=[['주 근무시간',`${amount.hours}시간`,'hours'],['근무 기간',`${amount.weeks}주`,'weeks'],
         [choices[0],won(amount.offered),'hourly'],[choices[1],won(0),'holiday']];
       return `${head('내 폰 · 입금 알림',payslip.title)}<div class="c2-receipt">
-        <header><span>${panel.chapter===2?storeName:'모퉁이 편의점'}</span><b>급여 명세서</b></header>
+        <header><span>${panel.chapter===2?storeName:'틈새마트'}</span><b>급여 명세서</b></header>
         <div class="c2-deposit"><span>첫 입금</span><strong>${won(amount.paid)}</strong></div>
         <div class="c2-slip-lines">${lines.map(([label,money,key])=>`<button type="button" data-action="c2-slip" data-value="${key}" aria-pressed="${data.found.includes(key)}"><span>${label}</span><b>${money}</b></button>`).join('')}</div>
         <small>게임 예시 · 정해진 날은 모두 출근했어요.</small>

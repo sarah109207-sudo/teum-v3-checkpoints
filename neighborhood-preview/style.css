@@ -936,6 +936,19 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #preview .heading .location:has([data-stat="stability"]:not([hidden])) { flex-direction:column; align-items:flex-start; }
 #preview .heading .location:has([data-stat="stability"]:not([hidden])) .status-rail { flex-wrap:wrap; max-width:100%; }
 #preview .heading .location:has([data-stat="stability"]:not([hidden])) .status-rail>span:first-child::before { content:none; }
+.final-graduation .settlement-photo-scene{height:225px;display:block;}
+ .final-graduation .graduation-front{position:absolute;inset:auto 0 6px;height:128px;}
+.final-graduation .graduation-front .graduation-yuri{position:absolute;bottom:0;height:122px;width:24%;margin:0;transform:translateX(-50%);}
+.final-graduation .graduation-front [data-graduate="me"]{left:50%;height:128px;z-index:2;}
+.final-graduation [data-graduate="yuri"]{left:11%;}
+.final-graduation [data-graduate="taeo"]{left:30%;}
+.final-graduation [data-graduate="minji"]{left:78%;}
+.final-graduation .graduation-front .graduation-gown{left:10%;width:84%;}
+.final-graduation .graduation-front .graduation-cap{left:20%;width:54%;}
+.final-graduation small{position:absolute;bottom:0;left:0;right:0;text-align:center;color:#fbf5e7;z-index:3;}
+.graduation-back{position:absolute;top:10px;left:53%;width:73px;height:101px;}
+.graduation-back .dialogue-portrait{width:100%;height:100%;}
+.graduation-phone{position:absolute;z-index:4;top:40px;right:-7px;width:16px;height:26px;border:2px solid #263331;border-radius:4px;background:#88caba;transform:rotate(12deg);box-shadow:0 0 8px #daf6d0;}
 .graduation-shoulder { position:absolute; right:-12px; bottom:0; width:26px; height:50px; border-radius:18px 0 0; background:#363047; }
 .heading .status-rail { flex:none; max-width:none; width:auto; border:0; gap:2px; border-radius:0; background:none; box-shadow:none; }
 .heading .status-rail>span { background:none; align-items:baseline; padding:1px 2px; gap:4px; }

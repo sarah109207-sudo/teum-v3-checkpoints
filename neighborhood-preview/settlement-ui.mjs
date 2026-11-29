@@ -8,11 +8,13 @@ import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { centerJourney } from './settlement-route.mjs';
 import { isSecondV2,secondGrade,secondView } from './chapter-two-v2.mjs';
 import { secondStory,storeName } from './chapter-two-script.mjs';
+import { finalGrade,finalHousingLine,finalPath,finalShareText,thirdView } from './chapter-three-v2.mjs';
+import { thirdNames,thirdSafetyNote,thirdStory } from './chapter-three-script.mjs';
 import { story } from './story-state.mjs';
 
-const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss'};
+const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
-const stages={yuri:'해든빌 앞 골목',mentor:'모퉁이 마트 앞',taeo:'모퉁이 마트 앞',office:'민원 창구'};
+const stages={yuri:'해든빌 앞 골목',mentor:'틈새마트 앞',taeo:'틈새마트 앞',office:'민원 창구'};
 export function settlementFlyerCatalog(state,esc,showHeading=true) {
   const spots=collectedRoadSpots(state);
   if(!spots.length)return '';
@@ -49,9 +51,20 @@ export function settlementFutureCard(state,showRank=false) {
   </section>`;
 }
 
+export function finalGraduation(esc) {
+  return `<figure class="settlement-photo final-graduation"><div class="settlement-photo-scene">
+    <div class="graduation-back" aria-label="뒷줄의 누군가가 같은 폰을 들고 있어요">
+      ${portraitSlot('sheet-m2')}<i class="graduation-phone" aria-hidden="true"></i>
+    </div><div class="graduation-front">${[['yuri','유리'],['me','나'],['taeo','태오'],['minji','민지']].map(([id,name])=>
+      `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id)}
+        <i class="graduation-gown" aria-hidden="true"></i><i class="graduation-cap" aria-hidden="true"></i><small>${esc(name)}</small></div>`
+    ).join('')}</div></div><figcaption>2029 졸업식 · 유리, 나, 태오, 민지</figcaption></figure>`;
+}
+
 export function settlementOverlay(state,panel,{esc,head,footer,button}) {
-  const item=settlementOf(state),phase=item.phase;
-  if(panel.kind==='settlement-rebuttal')return rebuttalOverlay(panel.chapter===2?{phase:state.chapterTwo.scene,rebuttal:state.chapterTwo.rebuttal}:item,panel,{esc,footer,button});
+  const item=settlementOf(state),phase=item?.phase;
+  if(panel.kind==='settlement-rebuttal')return rebuttalOverlay(panel.chapter===3?{phase:state.chapterThree.scene,rebuttal:state.chapterThree.rebuttal}:
+    panel.chapter===2?{phase:state.chapterTwo.scene,rebuttal:state.chapterTwo.rebuttal}:item,panel,{esc,footer,button});
   const action=(label,name='next',value='',primary=true)=>button(label,'settlement-'+name,value,primary);
   const close=()=>button('닫기','close');
   const more=(label='다음')=>footer(action(label));
@@ -60,7 +73,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const p=text=>`<p>${esc(text)}</p>`;
   const label=(text)=>`<p class="settlement-label">${esc(text)}</p>`;
   const diary=opening.diary;
-  const time=`<strong data-settlement-clock>${countdownText(item.remaining)}</strong>`;
+  const time=`<strong data-settlement-clock>${countdownText(item?.remaining??0)}</strong>`;
   const portrait=(who,face)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who])}</div>`;
   const speech=(row,showName=true)=>`<article class="settlement-speaking">${portrait(row.who,row.face)}<div>${showName?`<b>${esc(row.who)}</b>`:''}${p(row.text)}</div></article>`;
   const futureLinks=[['gallery','사진첩'],['lens','미래 렌즈']].map(([app,name])=>{
@@ -81,6 +94,73 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       data-action="road-dismiss"><span role="status">${esc(spot.after)}</span>
       ${panel.correct?'<small>미래 안정도 +2</small>':''}<i aria-hidden="true">×</i></button>`;
   }
+  if(panel.chapter===3) {
+    const scene=thirdView(state),data=state.chapterThree,route=finalPath(state);
+    const heading='3장 · 서울행';
+    const place=scene.id.startsWith('intern/')?thirdNames.yeouido:scene.id.startsWith('house/')?thirdNames.sillim:heading;
+    const forward=(text=scene.button??'계속')=>more(text);
+    const body=text=>Array.isArray(text)?text.map(p).join(''):p(text);
+    switch(scene.type) {
+      case 'message':case 'unknown_sender':
+        return title(heading,scene.from??'발신자 불명')+article('메시지',body(scene.lines??scene.text),'settlement-message')+forward();
+      case 'choice':
+        return title(place,scene.id==='path'?thirdStory.s4_path.q:scene.id==='mentor/choice'?'선배에게 답장':scene.id.startsWith('house/')?'민지의 결정':'민지에게 답장')+
+          (scene.lines?.map(row=>speech(row)).join('')??'')+
+          footer(...scene.options.map((option,index)=>action(option.text,'choose',option.id,index===0)));
+      case 'walk':
+        return `<h2 id="panel-title" class="settlement-travel-title">${esc(scene.to)}</h2>`;
+      case 'investigate':
+        return title(place,'인턴 근로계약서')+
+          article('게임 속 계약 초안',p(scene.ui.replace(/^기존 계약서 보기\. 게임 초안에는 /,'')))+forward();
+      case 'mentor-result':
+        return title(heading,'공식 상담 번호를 보냈어요')+
+          article('금융회사에 확인하기',p(thirdSafetyNote.text)+
+            `<footer class="settlement-source"><a href="${esc(thirdSafetyNote.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(thirdSafetyNote.src[0][0])}</a><time>${esc(thirdSafetyNote.asof)}</time></footer>`)+
+          article(thirdStory.s3_kkultip_end.message.from,body(thirdStory.s3_kkultip_end.choice[0].reply),'settlement-message')+forward('졸업 뒤에 나는');
+      case 'diary':
+        return title(heading,scene.stamp)+article('3년 뒤 내 폰',body(scene.lines))+forward();
+      case 'diary_rewrite':
+        return title(heading,'마지막 일기가 다시 쓰여요')+
+          article('민지의 기록',`<p class="settlement-strike">${esc(scene.strike)}</p><div class="settlement-new">${p(finalHousingLine(state))}</div>`)+forward();
+      case 'final_diary':
+        return title('3년 뒤 내 폰','마지막 일기')+
+          article(route.text,`<div class="settlement-new">${scene.lines.map(line=>p(line.replace('{s4_path.final_line}',route.final_line))).join('')}</div>`)+forward();
+      case 'photo':
+        return title(heading,'졸업사진')+finalGraduation(esc)+label(scene.text)+forward();
+      case 'breadcrumb':
+        return title('3년 뒤 내 폰','넘겨받은 날')+
+          `<div class="settlement-history"><i aria-hidden="true">20·· . 02 . ··</i><i aria-hidden="true">20·· . ·· . 1·</i>
+          <b>넘겨받은 날 <time datetime="${esc(data.received)}">${esc(data.received?.replaceAll('-','.'))}</time></b></div>`+forward();
+      case 'grade_card':{
+        const grade=finalGrade(state);
+        const notes=thirdStory.s5_final.extra_by_choice;
+        const followup={money:state.chapterTwo.paid?null:notes.wage_unresolved,
+          home:data.priority?null:thirdStory.s1_minji.decision.partial.text,school:data.internFixed?null:notes.intern_pending,
+          people:state.chapterTwo.choice==='follow'?notes.cash_follow:
+            thirdStory.s3_kkultip_end.choice.find(option=>option.id===data.help)?.reply[0]};
+        return title('틈 · 최종 엔딩','내가 바꾼 미래')+
+          article('1~3장 종합 등급',`<strong class="settlement-rank" data-final-grade="${grade}">${grade}</strong>${p(scene.grades[grade])}`)+
+          `<div class="settlement-score-grid">${Object.entries(route.future_four).map(([id,text])=>
+            `<div><small>${esc(story.meters.labels[id])}</small>${p(text)}${followup[id]?label(followup[id]):''}</div>`).join('')}</div>`+
+          label('미래 안정도 '+Math.round(settlementStability(state))+'%')+p(route.final_line)+forward();
+      }
+      case 'open_now':
+        return title('틈 · 최종 엔딩','다음 사람에게')+footer(button(scene.text,'real-open','',true),close());
+      case 'handoff':
+        return title('3년 뒤 내 폰','이 폰을 친구에게 넘기기')+
+          article('공유 문구',p(finalShareText(state)))+
+          footer(button('친구에게 폰 넘기기','third-share','',true),button('링크 복사','third-copy'),button('닫기','third-close-share'))+
+          `<p class="friend-copy-status" role="status" hidden></p><textarea aria-label="공유할 링크" class="friend-copy-text" readonly hidden></textarea>`;
+      default:{
+        const row=scene.id==='house/result'&&!data.priority?thirdStory.s1_minji.decision.partial:
+          scene.id==='intern/result'&&!data.internFixed?thirdStory.s2_intern.resolution.partial:scene.lines?.[data.lineIndex];
+        const reply=scene.id==='house/minji_intro'&&data.lineIndex===0?
+          thirdStory.s0_go_seoul.shots.find(shot=>shot.type==='choice').options.find(option=>option.id===data.reply)?.reply[0]:'';
+        return title(place,row?.who??heading)+(reply?label(reply):'')+
+          (row?speech(row):'')+forward((scene.lines?.length??0)>data.lineIndex+1?'계속 듣기':scene.button);
+      }
+    }
+  }
   if(panel.chapter===2) {
     const scene=secondView(state),data=state.chapterTwo;
     const forward=(text=scene.button??'계속')=>more(text);
@@ -95,7 +175,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         ${scene.notifications.filter(row=>!row.needs_source).map(row=>article(row.app,p(row.text))).join('')}</div>${forward()}</div>`;
       case 'message':case 'unknown_sender':
         return title(scene.id.startsWith('ending/')?heading:'지금 받은 메시지',scene.from??'발신자 불명')+
-          article('메시지',body(scene.lines??scene.text)+(scene.breadcrumb?label(scene.breadcrumb):''),'settlement-message')+forward();
+          article('메시지',body(scene.lines??scene.text)+(scene.breadcrumb?label(scene.breadcrumb):''),'settlement-message')+
+          (scene.id==='ending/message'?footer(button(scene.button,'third-start','',true)):forward());
       case 'diary':return title('3년 뒤 내 폰 · 일기',scene.stamp)+article(scene.stamp,body(scene.lines))+forward();
       case 'choice':return title(heading,scene.id==='commute/choice'?'어떻게 출근할까?':scene.id==='mentor/choice'?'현금 알바 제안':'태오에게 답장')+
         footer(...scene.options.map((option,index)=>action(option.text,'choose',option.id,index===0)),
@@ -108,7 +189,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         const response=mentor.choice.options.find(option=>option.id===data.choice);
         const visible=response?.react.filter(row=>!row.needs_source)??[];
         const remedy=response?.report_card;
-        return title('모퉁이 마트 앞','현금 알바 제안')+
+        return title('틈새마트 앞','현금 알바 제안')+
           (data.choice==='evidence'?'':visible.map(row=>row.system?article('다음 날',p(row.system)):speech(row)).join(''))+
           (data.choice==='follow'&&remedy&&!remedy.needs_source?article(remedy.title,body(remedy.lines)+
             `<footer class="settlement-source"><a href="${esc(remedy.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(remedy.src[0][0])}</a><time>${esc(remedy.asof)}</time></footer>`):'')+
@@ -252,6 +333,7 @@ export function settlementPhoneBonus(state,screen,esc) {
     return `<section class="spine-app-list"><article><div><b>${esc(from('contact_rename').to)}</b><p>${esc(ending[0].text)}</p></div></article>
       <article><div><b>발신자 불명</b><p>${esc(from('unknown_sender').text)}</p></div></article><article><div><b>${esc(message.from)}</b><p>${esc(message.text)}</p></div></article></section>`;
   }
+  if(screen==='gallery'&&state.chapterThree?.version===2&&state.chapterThree.received)return finalGraduation(esc);
   if(screen==='gallery')return `<figure class="settlement-photo"><div class="settlement-photo-scene"><div class="graduation-yuri">
     ${portraitSlot('yuri')}<i class="graduation-cap"></i><i class="graduation-gown"></i></div><div class="graduation-space"><small>내 자리</small></div></div><figcaption>2029 졸업식 · 유리</figcaption></figure>`;
   return '';

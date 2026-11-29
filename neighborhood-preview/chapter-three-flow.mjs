@@ -53,6 +53,10 @@ export function createSeoulFlow(api) {
   function resume(skip=false) {
     const phase=current()?.phase;
     if(!phase)return false;
+    if(current().version===2) {
+      if(current().scene!=='opening/walk'){api.showThird();return true;}
+      if(phase==='world'){api.arriveThird();return true;}
+    }
     ride=null;clipFallback=false;
     if(phase==='world') {
       requestGraphics();walk();
@@ -68,7 +72,7 @@ export function createSeoulFlow(api) {
     if(!change(seoulTravel(api.get(),'next')))return;
     worldFrame={near:[],moving:false};shownFrame='';
     resume(skip);
-    if(current().phase==='world'&&arrivalIntent)guide(scenes[arrivalIntent.id].site,arrivalIntent);
+    if(current().version!==2&&current().phase==='world'&&arrivalIntent)guide(scenes[arrivalIntent.id].site,arrivalIntent);
   }
 
   function open() {
@@ -113,8 +117,8 @@ export function createSeoulFlow(api) {
   }
 
   function action(name,value,panel) {
-    if(name==='start'){open();return;}
-    if(!current())return;
+    if(name==='start'){api.startThird?api.startThird():open();return;}
+    if(!current()||current().version===2&&!['ticket','travel-next','ride-skip'].includes(name))return;
     const c=current(),state=api.get(),id=panel.id;
     const enter=id=>seoulRow(id)&&entry(id);
     switch(name) {
@@ -275,7 +279,7 @@ export function createSeoulFlow(api) {
   }
 
   return {
-    resume,action,pauseRide:()=>ride?.pause(),
+    resume,action,requestGraphics,pauseRide:()=>ride?.pause(),
     draw(renderer,aspect,t,motion) {
       const c=current(),panel=api.panel();
       if(!c)return false;
@@ -291,6 +295,11 @@ export function createSeoulFlow(api) {
         return true;
       }
       if(!graphics)return false;
+      if(c.version===2){
+        if(!panel?.seoulArea)return false;
+        graphics.backdrop(renderer,aspect,panel.seoulArea,t);
+        return true;
+      }
       if(c.phase!=='world'||!panel?.kind?.startsWith('c3-'))return false;
       if(panel.kind!=='c3-world') {
         graphics.stop();

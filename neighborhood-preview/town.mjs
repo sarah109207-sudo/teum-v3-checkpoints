@@ -91,7 +91,7 @@ const campusApproaches=[...thoroughfares,...osm.roads.filter(([kind,,grade])=>gr
 const campusRecords=new Map(osm.buildings.map(record=>[record[0],record]));
 const libraryId='campus-434752711';
 const shopFootprint=campusRecords.get('777731496');
-definitions.cornerShop={id:shopFootprint[0],title:'모퉁이 편의점',outline:shopFootprint[3]};
+definitions.cornerShop={id:shopFootprint[0],title:'틈새마트',outline:shopFootprint[3]};
 const facultyBuildings={'석원경상관':'business','공공정책관':'policy','과학기술1관':'science','과학기술2관':'pharmacy','체육관':'sports'};
 export const campusLocations=(osm.campusNames??[]).map(([name,osmId])=>{
   if (!osmId) return {name,location_check:true};

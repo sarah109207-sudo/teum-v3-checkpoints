@@ -1,3 +1,5 @@
+import { createAvatar } from './avatar.mjs';
+import { points } from './town.mjs';
 import { createProjectedCast } from './projected-cast.mjs';
 import { chapterInterior } from './scenes.mjs';
 import { block,clay,group,oval,tube } from './model.mjs';
@@ -31,8 +33,13 @@ function clerkAccessories(model) {
 }
 
 export function createNeighborhoodCast(parent,role,options) {
+  if(role==='boss'){
+    const model=createAvatar(parent,points.boss);
+    model.root.name='StoryCast:boss';
+    return model;
+  }
   if(role==='mentor')return createSettlementMentor(parent);
-  const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan'}[role]??role;
+  const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan',proxy:'sheet-m4',hr:'sheet-f5'}[role]??role;
   const tint=outfitTints[role];
   const model=createProjectedCast(parent,key,tint&&!options?.originalFabric?{...options,outfitTint:tint}:options);
   if(tint||role==='broker')model.root.name='StoryCast:'+role;

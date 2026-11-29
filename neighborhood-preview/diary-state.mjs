@@ -40,6 +40,7 @@ export function diaryCardIds(state,row) {
   return row.cards;
 }
 export function diaryAvailable(state,id) {
+  if(state.chapterThree?.version===2&&['d11_seoul_money','d12_first_savings'].includes(id))return false;
   const item=settlementOf(state);
   return !item||!freeQuestIds.includes(id)||settlementFree(state)&&(item.free===id||!!diaryPage(state,id).result);
 }

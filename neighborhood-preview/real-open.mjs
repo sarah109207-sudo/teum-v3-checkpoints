@@ -9,7 +9,7 @@ const [low]=realOpenInputs.income.options;
 export const realOpenLink='현실의 나도 받을 혜택 보기';
 export const canOpenRealBenefits=state=>{
   const item=settlementOf(state);
-  return item?.phase==='done'||item?.phase==='ending'&&item.shot>=8;
+  return state?.chapterThree?.version===2&&!!state.chapterThree.received||item?.phase==='done'||item?.phase==='ending'&&item.shot>=8;
 };
 
 export function realOpenValues(state) {
@@ -39,7 +39,8 @@ export function realOpenField(id,name,value,esc) {
 }
 
 export function realOpenScreen(state,panel,{esc,head,button,footer}) {
-  if(panel.kind==='real-open-intro')return head('1장 · 정착','현실의 너에게',false)+
+  const label=state.chapterThree?.version===2&&state.chapterThree.received?'틈 · 최종 엔딩':'현실 열쇠';
+  if(panel.kind==='real-open-intro')return head(label,'현실의 너에게',false)+
     `<p class="real-open-question">${esc(realOpenData.intro)}</p>`+
     footer(button('나중에','real-open-answer','later'),button(realOpenData.buttons[0],'real-open-answer','yes',true));
 
@@ -47,7 +48,7 @@ export function realOpenScreen(state,panel,{esc,head,button,footer}) {
   const tips=collectedRoadSpots(state).filter(spot=>spot.answer==='real'&&answeredTipCorrectly(state,spot.id));
   const items=realOpenItems(values);
   const asOf=realOpenAsOf.replaceAll('-','.');
-  return head('1장 · 정착','현실의 너에게 지금 열린 것')+
+  return head(label,'현실의 너에게 지금 열린 것')+
     `<form id="real-open-options" class="identity real-open-options" autocomplete="off">${['home','age','income'].map(id=>
       realOpenField(id,id,values[id],esc)).join('')}<small>선택한 답은 이 기기에만 저장돼요.</small></form>
     <section class="real-open-results" aria-label="공식 안내 목록">${items.map(item=>`<article data-benefit="${item.id}">
