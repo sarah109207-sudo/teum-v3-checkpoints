@@ -14,7 +14,7 @@ const story=state=>state.chapterThree;
 export const thirdView=state=>thirdScene(story(state).scene);
 export const thirdViewRound=state=>{
   const scene=thirdView(state);
-  return scene?.boss?thirdRound(scene.boss+'.'+scene.phase,story(state).hasFlyer):null;
+  return scene?.boss?{...thirdRound(scene.boss+'.'+scene.phase,story(state).hasFlyer),hint_if_stuck:scene.hint_if_stuck}:null;
 };
 export const finalPath=state=>thirdStory.s4_path.options.find(option=>option.id===story(state)?.path);
 export const thirdGrade=data=>!data.priority||data.rebuttal.mistakes>1?'B':
@@ -102,7 +102,7 @@ export function advanceThirdV2(state,action,value,date=new Date()) {
     if(progress.mode!=='result')return state;
     if(progress.verdict!=='correct'&&progress.trust>0) {
       const retry=updateRebuttal(scene.id,progress,'retry',undefined,round);
-      return seoulPatch(state,{rebuttal:retry.mode==='testimony'?{...retry,selected:null}:retry});
+      return seoulPatch(state,{rebuttal:retry});
     }
     const correct=progress.verdict==='correct';
     if(scene.id==='house/deposit_rebuttal')return move(

@@ -47,11 +47,12 @@ test('2장 시작은 1장 완료 뒤에만 열리고 기존 인계와 준비 쿼
   assert.equal(fresh(false).chapterTwo.hasFlyer,false);
 });
 
-test('수습 반박은 두 장을 요구하고 부분 정답은 하트를 차감하지 않는다',()=>{
+test('수습 반박은 슬롯 두 개가 차야 제시할 수 있고 덜 고른 동안 하트를 차감하지 않는다',()=>{
   const state=present(ask(openStore(fresh()),'s2'),'s1','min_wage');
-  assert.equal(state.chapterTwo.rebuttal.verdict,'partial');
+  assert.equal(state.chapterTwo.rebuttal.mode,'deck');
+  assert.equal(state.chapterTwo.rebuttal.verdict,null);
   assert.equal(state.chapterTwo.rebuttal.trust,3);
-  const combined=play(result(state),['rebuttal-card','clue_short_contract'],['rebuttal-submit']);
+  const combined=play(state,['rebuttal-card','clue_short_contract'],['rebuttal-submit']);
   assert.equal(combined.chapterTwo.rebuttal.verdict,'correct');
   assert.match(secondViewRound(combined).src[0][1],/law\.go\.kr/);
   assert.equal(result(combined).chapterTwo.wageFixed,true);
@@ -88,7 +89,7 @@ test('법정 시급 날짜가 맞고 이미 고친 시급은 첫 명세서에 �
 
 test('하트 소진과 위험 경로도 끝까지 이어지고 카드에 오류가 있는 실제 출처가 노출되지 않는다',()=>{
   let state=openStore(fresh(false));
-  for(let i=0;i<3;i++)state=result(present(state,'s3','labor_contract'));
+  for(let i=0;i<3;i++)state=result(present(state,'s3','labor_contract','min_wage'));
   scene(state,'store/walk_out');
   assert.equal(state.chapterTwo.contractSigned,false);
   state=play(state,['next'],['next'],['next'],['choose','follow']);
@@ -96,7 +97,7 @@ test('하트 소진과 위험 경로도 끝까지 이어지고 카드에 오류�
   assert.equal(state.chapterTwo.awards.includes('injury'),true);
   assert.equal(state.chapterTwo.awards.includes('follow'),true);
   state=next(play(state,['slip','holiday'],['slip','hourly']));
-  for(let i=0;i<3;i++)state=result(present(state,'s3','labor_contract'));
+  for(let i=0;i<3;i++)state=result(present(state,'s3','labor_contract','min_wage'));
   scene(state,'payday/result');
   assert.equal(state.chapterTwo.paid,false);
   assert.equal(secondGrade(state.chapterTwo),'B');

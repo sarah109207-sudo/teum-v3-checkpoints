@@ -15,7 +15,8 @@ const rounds=Object.entries(rebuttal).filter(([,value])=>value.phases);
 const names={boss_owner:'사장님',boss_payday:'임금명세서',boss_kkultip:'현금 알바'};
 const secondRounds=Object.fromEntries(rounds.flatMap(([id,boss])=>boss.phases.map(phase=>[
   id+'.'+phase.id,{...phase,npc:boss.npc,actor:id==='boss_kkultip'?'mentor':'boss',
-    title:names[id],trustLabel:'태오의 신뢰',trustActor:'taeo',trustName:'태오',asof:phase.asof??rebuttal.asof}
+    title:names[id],trustLabel:'태오의 신뢰',trustActor:'taeo',trustName:'태오',asof:phase.asof??rebuttal.asof,
+    alsoAnswers:id==='boss_owner'&&phase.id==='p2'?['s2']:[]}
 ])));
 export const secondDeck={
   ...Object.fromEntries(Object.entries(secondCards).map(([id,card])=>[id,{title:card.t,type:card.lb}])),

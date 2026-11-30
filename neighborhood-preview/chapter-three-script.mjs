@@ -16,11 +16,12 @@ export const thirdCards=Object.fromEntries(Object.entries(script.policy_cards).f
 const rounds=Object.entries(script).filter(([,value])=>value.phases);
 const actors={boss_proxy:'proxy',boss_hr:'hr'};
 const title={boss_proxy:['가계약금부터?','계약서와 보증금'],boss_hr:['인턴 수습 급여']};
+const alsoAnswers={boss_proxy:[['s1'],['s2']],boss_hr:[['s3']]};
 const thirdRounds=Object.fromEntries(rounds.flatMap(([id,boss])=>boss.phases.map((phase,index)=>[
   id+'.'+phase.id,{...phase,npc:boss.npc,actor:actors[id],title:title[id][index],asof:phase.asof??script.asof,
     trustLabel:id==='boss_hr'?'내 확신':'민지의 용기',trustActor:id==='boss_hr'?'me':'minji',
     trustName:id==='boss_hr'?'나':'민지',trustCutIn:boss.trust_cutin??thirdRules.trust.on_loss,
-    trustOnZero:boss.trust_on_zero??thirdRules.trust.on_zero}
+    trustOnZero:boss.trust_on_zero??thirdRules.trust.on_zero,alsoAnswers:alsoAnswers[id][index]}
 ])));
 export const thirdDeck={
   ...Object.fromEntries(Object.entries({...thirdCards,...secondCards}).map(([id,card])=>[id,{title:card.t,type:card.lb}])),

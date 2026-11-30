@@ -1,12 +1,16 @@
 import script from './teum-rebuttal-ch1.json' with {type:'json'};
+import { contract } from './settlement-data.mjs';
 
 export const rebuttalScript=script;
 const {boss_landlord:landlord,boss_agent:agent,rules}=script;
 const loan='clue_landlord_loan', registry='registry_mortgage_line';
 export const rebuttalRounds={
-  'rebut-landlord':{...landlord.phases[0],npc:landlord.npc,actor:'landlord',title:'전입신고 이야기'},
-  'rebut-agent':{...agent.phases[0],npc:agent.npc,actor:'broker',title:'확정일자 이야기'},
-  'rebut-pressure':{...agent.phases[1],npc:agent.npc,actor:'broker',title:'서명을 재촉하는 말'},
+  'rebut-landlord':{...landlord.phases[0],npc:landlord.npc,actor:'landlord',title:'전입신고 이야기',
+    alsoAnswers:['s1'],hint_if_stuck:contract.rebut1.hint_if_stuck},
+  'rebut-agent':{...agent.phases[0],npc:agent.npc,actor:'broker',title:'확정일자 이야기',
+    alsoAnswers:['s2'],hint_if_stuck:contract.rebut2.hint_if_stuck},
+  'rebut-pressure':{...agent.phases[1],npc:agent.npc,actor:'broker',title:'서명을 재촉하는 말',
+    alsoAnswers:['s1'],hint_if_stuck:'서두르기 전에 집주인의 대출 계획과 등기부를 같이 봐요.'},
 };
 export const rebuttalCards={
   move_in_report:{title:'전입신고',type:'생활 필수'},
@@ -16,6 +20,23 @@ export const rebuttalCards={
 const includes=(set,value)=>set.includes(value);
 const sameCards=(a,b)=>a.length===b.length&&a.every(id=>includes(b,id));
 const missingLoan='대출 계획을 확인하지 못했어요. 계약 전에 특약은 물어볼 수 있어요.';
+export const matchesStatement=(round,id)=>round.answer.statement===id||round.alsoAnswers?.includes(id)===true;
+export const requiredEvidence=round=>round.answer.cards.length;
+
+export function rebuttalHint(phase,progress,round) {
+  if(!canPresent(phase,progress)||progress.trust===0||progress.verdict==='correct')return null;
+  const attempts=progress.roundMistakes??0;
+  const direct=attempts>=2||progress.trust===1;
+  if(!attempts&&!direct)return null;
+  const required=round.answer.cards;
+  const available=availableEvidence(progress,round);
+  const clueStatement=Object.entries(round.press).find(([,rows])=>
+    rows.some(({clue})=>required.includes(clue)&&!available.includes(clue)))?.[0];
+  return {
+    direction:round.hint_if_stuck??rebuttalReaction(phase,'card',round).text,
+    direct,clueStatement,
+  };
+}
 
 export const hasLoanClue=progress=>includes(progress.evidence,loan);
 export const canPresent=(phase,progress)=>phase!=='rebut-pressure'||hasLoanClue(progress);
@@ -30,6 +51,7 @@ export function startRebuttal(progress,initialEvidence=[registry]) {
     trust:progress?.trust??rules.trust.start, mistakes:progress?.mistakes??0,
     evidence:progress?.evidence??initialEvidence, selected:null, hand:[], mode:'testimony', verdict:null,
     pressStep:0, cracked:false, partial:false, finisher:progress?.finisher??false,
+    roundMistakes:0, matchedCard:null,
   };
 }
 
@@ -62,29 +84,41 @@ export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[
     const next=progress.pressStep+1;
     return next<round.press[selected].length?revealPress(round,progress,next):{...progress,mode:'testimony'};
   }
-  if(action==='open-deck'&&mode==='testimony'&&selected&&canPresent(phase,progress))return {...progress,mode:'deck',hand:[]};
+  if(action==='open-deck'&&mode==='testimony'&&selected&&canPresent(phase,progress))
+    return {...progress,mode:'deck',hand:progress.matchedCard?[progress.matchedCard]:[]};
   if(action==='close-deck'&&mode==='deck')return {...progress,mode:'testimony',selected:null,hand:[]};
   if(action==='card'&&mode==='deck'&&availableEvidence(progress,round).includes(value)) {
+    if(value===progress.matchedCard)return progress;
     if(hand.includes(value))return {...progress,hand:hand.filter(id=>id!==value)};
-    if(hand.length<2)return {...progress,hand:[...hand,value]};
+    const count=requiredEvidence(round);
+    // A saved one-card round may still contain two picks from the old UI.
+    if(count===1)return {...progress,hand:[value]};
+    if(hand.length<count)return {...progress,hand:[...hand,value]};
   }
-  if(action==='submit'&&mode==='deck'&&hand.length) {
-    const verdict=selected!==round.answer.statement?'statement':
-      sameCards(hand,round.answer.cards)?'correct':round.partial&&sameCards(hand,round.partial.cards)?'partial':'card';
+  if(action==='submit'&&mode==='deck'&&hand.length===requiredEvidence(round)) {
+    const verdict=!matchesStatement(round,selected)?'statement':sameCards(hand,round.answer.cards)?'correct':'card';
     const mistake=verdict==='statement'||verdict==='card';
+    const matches=mistake&&hand.length===2?hand.filter(id=>round.answer.cards.includes(id)):[];
     return {...progress,mode:'result',verdict,trust:progress.trust-Number(mistake),
-      mistakes:progress.mistakes+Number(mistake),partial:progress.partial||verdict==='partial',
+      mistakes:progress.mistakes+Number(mistake),roundMistakes:(progress.roundMistakes??0)+Number(mistake),
+      matchedCard:mistake?(matches.length===1?matches[0]:progress.matchedCard??null):null,
+      partial:progress.partial||matches.length===1,
       finisher:progress.finisher||phase==='rebut-pressure'&&verdict==='correct'};
   }
-  if(action==='retry'&&mode==='result'&&progress.trust>0&&progress.verdict!=='correct')
-    return {...progress,mode:progress.verdict==='partial'?'deck':'testimony',verdict:null,
-      hand:progress.verdict==='partial'?hand:[]};
+  if(action==='retry'&&mode==='result'&&progress.trust>0&&progress.verdict!=='correct') {
+    const matchedCard=progress.verdict==='partial'?hand[0]:progress.matchedCard??null;
+    const keepDeck=matchedCard&&matchesStatement(round,selected);
+    return {...progress,mode:keepDeck?'deck':'testimony',verdict:null,matchedCard,
+      selected:keepDeck?selected:null,hand:keepDeck?[matchedCard]:[]};
+  }
   return progress;
 }
 
 export function validRebuttal(progress,phase,round=rebuttalRounds[phase],cards=rebuttalCards) {
-  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher}=progress??{};
+  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher,roundMistakes,matchedCard}=progress??{};
   return Number.isInteger(trust)&&trust>=0&&trust<=rules.trust.start&&Number.isInteger(mistakes)&&mistakes>=0&&
+    (roundMistakes===undefined||Number.isInteger(roundMistakes)&&roundMistakes>=0&&roundMistakes<=mistakes)&&
+    (matchedCard==null||Object.hasOwn(cards,matchedCard)&&(!round||requiredEvidence(round)===2&&round.answer.cards.includes(matchedCard)))&&
     Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>Object.hasOwn(cards,id))&&
     [null,'s1','s2','s3'].includes(selected)&&Array.isArray(hand)&&hand.length<=2&&
     new Set(hand).size===hand.length&&hand.every(id=>Object.hasOwn(cards,id))&&

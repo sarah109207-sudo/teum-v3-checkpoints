@@ -35,7 +35,7 @@ export function secondPreview(state,withFlyer) {
 export const secondView=state=>secondScene(chapter(state).scene);
 export const secondViewRound=state=>{
   const scene=secondView(state);
-  return scene?.boss?secondRound(scene.boss+'.'+scene.phase,chapter(state).hasFlyer):null;
+  return scene?.boss?{...secondRound(scene.boss+'.'+scene.phase,chapter(state).hasFlyer),hint_if_stuck:scene.hint_if_stuck}:null;
 };
 export function secondWages(state) {
   const data=chapter(state),minimum=data.wageMinimum??minimumWageAt(policyDate(state));
@@ -79,7 +79,7 @@ export function advanceSecondV2(state,action,value) {
     if(progress.mode!=='result')return state;
     if(progress.verdict!=='correct'&&progress.trust>0) {
       const retry=updateRebuttal(scene.id,progress,'retry',undefined,round);
-      return patch(state,{rebuttal:retry.mode==='testimony'?{...retry,selected:null}:retry});
+      return patch(state,{rebuttal:retry});
     }
     const correct=progress.verdict==='correct';
     if(scene.id==='store/wage')return move(correct?award(addCard(state,'min_wage'),'wage'):state,

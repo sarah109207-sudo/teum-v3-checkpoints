@@ -235,9 +235,10 @@ test('rebuttal clues, two legal conditions, and the registry pressure round conn
   deck('s3');act('card','move_in_report');act('submit');act('next');
   assert.equal(get().phase,'rebut-agent');
   deck('s3');act('card','fixed_date');act('submit');
-  assert.equal(get().rebuttal.verdict,'partial');
+  assert.equal(get().rebuttal.mode,'deck');
+  assert.equal(get().rebuttal.verdict,null);
   assert.equal(get().rebuttal.trust,3);
-  act('next');act('card','move_in_report');act('submit');act('next');
+  act('card','move_in_report');act('submit');act('next');
   assert.equal(get().phase,'rebut-pressure');
   deck('s2');act('card','registry_mortgage_line');act('card','clue_landlord_loan');act('submit');
   reload();
@@ -266,13 +267,13 @@ test('wrong statement and wrong evidence cost one heart each, then existing part
   const {get,act,deck,flow,reload}=rebuttalFixture();
   flow.tick(900);
   assert.equal(get().rebuttal.trust,3);
-  deck('s1');act('card','move_in_report');act('submit');
+  deck('s2');act('card','move_in_report');act('submit');
   assert.equal(get().rebuttal.verdict,'statement');
   assert.equal(get().rebuttal.trust,2);
   act('submit');act('next');
   deck('s3');act('card','fixed_date');act('submit');
   assert.equal(get().rebuttal.trust,1);
-  act('next');act('open-deck');act('card','fixed_date');act('submit');
+  act('next');deck('s3');act('card','fixed_date');act('submit');
   assert.equal(get().rebuttal.trust,0);
   reload();act('next');flow.action('next');
   assert.equal(get().phase,'office-travel-choice');

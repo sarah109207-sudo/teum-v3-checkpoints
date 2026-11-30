@@ -16,6 +16,7 @@ const out=new URL('../reviews/settlement-v2/rebuttal/',import.meta.url);
 const deckReview=process.env.TEUM_REBUTTAL_DECK_REVIEW==='1';
 const polish=new URL(deckReview?'../reviews/settlement-v2/road-spots/':'../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
 const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
+const ux=new URL('../reviews/settlement-v2/rebuttal-ux/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...state,story:{...state.story,openingSeen:true,charged:true}},
@@ -24,6 +25,8 @@ const timings={};
 await mkdir(out,{recursive:true});
 await mkdir(polish,{recursive:true});
 await mkdir(portraits,{recursive:true});
+await mkdir(ux,{recursive:true});
+const uxShot=(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',ux)),scale:'css'});
 
 async function open(reducedMotion='no-preference') {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
@@ -72,7 +75,9 @@ async function solve() {
   try {
     const landlord=await now();
     assert.equal(await page.locator('.rebut-statement').count(),3);
-    assert.equal(await page.locator('.rebut-slot').count(),2);
+    assert.equal(await page.locator('.rebut-slot').count(),0);
+    assert.equal(await page.locator('button.rebut-statement[data-weak]').count(),2);
+    assert.equal(await page.locator('.rebut-statement[data-weak] span').first().evaluate(node=>getComputedStyle(node).textDecorationStyle),'dotted');
     assert(await page.locator('#settlement-clock').isHidden());
     await portrait('landlord');
     await snap('01-landlord-testimony');
@@ -91,8 +96,10 @@ async function solve() {
     await act('open-deck');
     assert.equal(await page.locator('.rebut-statement').count(),0);
     assert.equal(await page.locator('.rebut-lower blockquote').count(),1);
-    assert.equal(await page.locator('.rebut-slot').count(),2);
-    await snap('04-two-card-slots');
+    assert.equal(await page.locator('.rebut-slot').count(),1);
+    await page.getByText('증거 1장을 골라 내밀어 보세요 (0/1)',{exact:true}).waitFor();
+    assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
+    await uxShot(page,'01-single-slot');
     await chooseCard('move_in_report');
     await act('submit');
     await reveal();
@@ -104,13 +111,14 @@ async function solve() {
     await review('01-broker-portrait');
     const agent=await now();
     timings.landlordMs=Math.round(agent-landlord);
-    await statement('s3');
+    await statement('s2');
     await act('open-deck');
+    assert.equal(await page.locator('.rebut-slot').count(),2);
+    await page.getByText('증거 2장을 겹쳐 내밀어 보세요 (0/2)',{exact:true}).waitFor();
+    await uxShot(page,'02-combo-slots');
     await chooseCard('fixed_date');
-    await act('submit');
-    await page.getByText('두 조건을 함께 확인해요',{exact:true}).waitFor();
+    assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
     assert.equal((await saved()).depth.settlement.rebuttal.trust,3);
-    await act('next');
     await chooseCard('move_in_report');
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
     await snap('06-priority-combo');
@@ -181,7 +189,7 @@ async function solve() {
 async function recover() {
   const {page,errors,tap,act,phase,snap,review,portrait,saved,now,chooseCard,statement}=await open('reduce');
   try {
-    await statement('s1');
+    await statement('s2');
     await act('open-deck');
     await chooseCard('move_in_report');
     await act('submit');
@@ -193,15 +201,25 @@ async function recover() {
     await act('next');
     await statement('s3');
     await act('open-deck');
-    await portrait('yuri','.rebut-cutin');
-    const hearts=await page.locator('.rebut-hearts').boundingBox();
-    const bubble=await cutIn.boundingBox();
-    const deck=await page.locator('.rebut-deck').boundingBox();
-    assert(bubble.y>=hearts.y+hearts.height);
-    assert(bubble.y+bubble.height<deck.y);
     await review('03-yuri-cutin-and-deck');
-    await cutIn.getByRole('button').tap();
+    const placement=await cutIn.getByRole('button').evaluate(button=>{
+      const bubble=button.closest('.rebut-cutin');
+      const yuri=bubble.querySelector('[data-speaker="yuri"][data-resolved-slot="default"]');
+      const rect=bubble.getBoundingClientRect();
+      const hearts=document.querySelector('.rebut-hearts').getBoundingClientRect();
+      const deck=document.querySelector('.rebut-deck').getBoundingClientRect();
+      button.click();
+      return [!!yuri,rect.top>=hearts.bottom,rect.bottom<deck.top];
+    });
+    assert.deepEqual(placement,[true,true,true]);
     await cutIn.waitFor({state:'detached'});
+    await act('close-deck');
+    await page.getByText(/집주인이 그날 전입신고/).waitFor();
+    assert.equal(await page.locator('[data-has-hint] .rebut-statement[data-weak] span').count(),2);
+    assert.equal(await page.locator('.rebut-statement[data-weak] span').first().evaluate(node=>getComputedStyle(node).fontWeight),'850');
+    await uxShot(page,'03-testimony-hint');
+    await statement('s3');
+    await act('open-deck');
     await chooseCard('fixed_date');
     await act('submit');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
@@ -210,8 +228,8 @@ async function recover() {
     await cutIn.waitFor({state:'detached',timeout:3500});
     assert((await now())-shown>=2150);
     await act('next');
-    const selected=await page.locator('.rebut-statement[aria-expanded=true]').getAttribute('data-value');
-    assert.equal(selected,'s3');
+    assert.equal(await page.locator('.rebut-statement[aria-expanded=true]').count(),0);
+    await statement('s3');
     await act('open-deck');
     await chooseCard('fixed_date');
     await act('submit');
@@ -227,6 +245,38 @@ async function recover() {
     await phase('walk-office');
     assert.equal((await saved()).depth.settlement.late,true);
     assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+}
+
+async function guidedCombo() {
+  const {page,act,phase,saved,chooseCard,statement}=await open();
+  try {
+    await statement('s1');await act('open-deck');await chooseCard('move_in_report');await act('submit');await act('next');
+    await phase('rebut-agent');
+    await statement('s3');await act('open-deck');
+    await chooseCard('fixed_date');await chooseCard('registry_mortgage_line');await act('submit');
+    await page.getByText('1장은 맞았어요! 나머지 1장만 바꿔 보세요',{exact:true}).waitFor();
+    await act('next');
+    assert.equal(await page.locator('.rebut-slot[data-matched]').count(),1);
+    assert(await page.locator('.rebut-deck [data-value=fixed_date]').isDisabled());
+    assert.equal((await saved()).depth.settlement.rebuttal.trust,2);
+    await uxShot(page,'04-one-card-matches');
+    await chooseCard('registry_mortgage_line');await act('submit');await act('next');
+    await page.getByText('미래 폰 힌트',{exact:true}).waitFor();
+    assert.deepEqual(await page.locator('.rebut-deck [data-hint-card]').evaluateAll(nodes=>
+      nodes.map(node=>[node.dataset.value,getComputedStyle(node).animationName])),[
+      ['move_in_report','rebut-card-glint'],['fixed_date','rebut-card-glint']]);
+    assert.deepEqual(await page.locator('.rebut-lower').evaluate(section=>{
+      const rows=['.rebut-hint','.rebut-slots','.rebut-deck','.panel-buttons'].map(selector=>
+        section.querySelector(selector).getBoundingClientRect());
+      return rows.map((rect,index)=>rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight&&
+        (!index||rows[index-1].bottom<=rect.top));
+    }),[true,true,true,true]);
+    await uxShot(page,'05-exact-card-hint');
+    await chooseCard('move_in_report');
+    await page.getByRole('button',{name:'이걸로 반박하기',exact:true}).tap();
+    assert.equal((await saved()).depth.settlement.rebuttal.verdict,'correct');
+    assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
   } finally {await page.close();}
 }
 
@@ -258,6 +308,7 @@ async function proceedWithoutLoanClue() {
 
 try {
   await solve();
+  await guidedCombo();
   await recover();
   await proceedWithoutLoanClue();
   console.log(JSON.stringify(timings));

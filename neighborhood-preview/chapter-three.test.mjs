@@ -87,7 +87,7 @@ test('전단지 #2가 있거나 없는 경우 모두 주거 두 반박과 인턴
 });
 test('세 번 틀려도 송금 없이 부분 성공으로 진로와 최종 공유에 도달한다',()=>{
   let state=open(false);
-  for(let i=0;i<3;i++)state=rebut(present(state,'s1','registry_owner_check'),'next');
+  for(let i=0;i<3;i++)state=rebut(present(state,'s3','fixed_date','jeonse_check'),'next');
   assert.equal(state.chapterThree.scene,'house/result');
   assert.equal(thirdGrade(state.chapterThree),'B');
   assert(state.chapterThree.rebuttal.mistakes>=3);

@@ -1292,14 +1292,21 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .rebut-lower h2{font-size:1.2rem;line-height:1.16;margin:0;word-break:keep-all}
 .rebut-clue-tag{background:#e9dfba;color:#64462b;padding:4px 7px;border-radius:6px;font-size:.73rem;font-weight:800;white-space:nowrap}
 .rebut-slots,.rebut-deck{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:8px}
+.rebut-slots[data-slots="1"]{grid-template-columns:minmax(0,1fr)}
+.rebut-slot-instruction{margin:0 0 5px;line-height:1.35;font-size:.86rem;word-break:keep-all}
+.rebut-slot-instruction strong{color:#315c4d;white-space:nowrap}
 .rebut-slot{min-height:44px;display:grid;place-items:center;background:#ede6d3;border:1px dashed #9b9277;border-radius:9px;font-size:.78rem;font-weight:700;text-align:center}
 .rebut-slot.filled{background:#dcebdd;border-color:#638575;border-style:solid}
 .rebut-slot button{width:100%;min-height:44px;background:none;border:0;color:inherit}
+.rebut-slot[data-matched]{align-content:center;gap:1px;padding:3px 5px;word-break:keep-all}
+.rebut-slot[data-matched] small{color:#315c4d}
 .rebut-deck-heading { margin-bottom:7px; }
 .rebut-deck-heading button { min-height:44px; padding:7px 12px; border:1px solid #b9bca3; border-radius:9px;
   color:#234338; background:#f3eedb; font-size:.875rem; font-weight:750; }
 .rebut-testimony{display:grid;gap:6px}
 .rebut-statement{display:block;width:100%;min-height:44px;margin:0;padding:8px 10px;border:1px solid #b9bca3;border-radius:9px;background:#f3eedb;color:#263d35;text-align:left;font-weight:690;word-break:keep-all;font-size:.92rem}
+.rebut-statement[data-weak] span{text-decoration:underline dotted #829785;text-underline-offset:.22em}
+.rebuttal[data-has-hint] .rebut-statement[data-weak] span{font-weight:850;text-decoration:none;background:linear-gradient(transparent 35%,#f6dc88 35%,#f6dc88 93%,transparent 93%);box-decoration-break:clone}
 button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#528171}
 .rebuttal .panel-buttons{margin-top:7px}
 .rebuttal .primary:disabled{background:#e9e4d5;color:#645e51;box-shadow:none}
@@ -1308,6 +1315,14 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 .rebut-deck button{position:relative;min-height:50px;display:grid;justify-items:start;align-content:center;gap:2px;padding:6px 8px;border:1px solid #9ba58e;border-radius:8px;background:#fff6df;color:#214038;word-break:keep-all;text-align:left}
 .rebut-deck button[aria-pressed="true"]{background:#d7eadc;border-color:#487d68}
 .rebut-deck button:disabled{background:#f0ede2;color:#625f55;border-color:#b8ad99}
+.rebut-deck button[data-hint-card]{border-color:#916012;box-shadow:0 0 0 1px #ba7b24;animation:rebut-card-glint 1.1s ease-out 2}
+@keyframes rebut-card-glint{50%{box-shadow:0 0 0 2px #cf9a2d,0 0 9px #e8b555}}
+.rebut-hint{padding:7px 9px;margin:0 0 7px;border-inline-start:3px solid #6e947c;border-radius:7px;background:#e8efe3;color:#294e40}
+.rebut-result+.rebut-hint{margin:7px 0 0}
+.rebut-hint p{margin:0;font-size:.82rem;line-height:1.32;word-break:keep-all}
+.rebut-hint p+p{margin-top:4px}
+.rebut-hint .rebut-match{font-weight:800}
+.rebut-direct b{display:inline-block;margin-inline-end:3px;padding:2px 5px;border-radius:4px;background:#30564b;color:#fff}
 .rebut-deck small{font-size:.69rem;font-weight:780;color:#655242}
 .rebut-deck button[data-clue-card]{padding-top:18px}
 .rebut-deck .rebut-card-clue{position:absolute;top:4px;right:5px;padding:2px 5px;border-radius:5px;line-height:1;color:#563d2a;background:#ecdbac}
