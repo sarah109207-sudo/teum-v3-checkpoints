@@ -434,7 +434,8 @@ async function play(route) {
       }
       if(meterReview){
         await page.getByText('사진첩이 열렸어요',{exact:true}).waitFor();
-        await page.locator('[data-modal-stability]').filter({hasText:/^27%$/}).waitFor();
+        await page.locator('[data-modal-stability]').filter({hasText:/^27%$/}).waitFor({state:'attached'});
+        assert.equal(await page.locator('[data-modal-stability]').isVisible(),false);
         await meterSnap('01-stability-gallery-unlock');
       }
       await press('rebuttal-next');

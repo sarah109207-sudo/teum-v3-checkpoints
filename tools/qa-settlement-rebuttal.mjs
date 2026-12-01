@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
-import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
+import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { rebuttalRounds,zeroTrustLine } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
@@ -18,7 +18,8 @@ const polish=new URL(deckReview?'../reviews/settlement-v2/road-spots/':'../revie
 const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
 const gameplayReview=process.env.TEUM_GAMEPLAY_REBUTTAL==='1';
 const lockReview=process.env.TEUM_REBUTTAL_LOCK_REVIEW==='1';
-const ux=new URL('../reviews/settlement-v2/'+(lockReview?'rebuttal-lock':gameplayReview?'gameplay-ux':'rebuttal-ux')+'/',import.meta.url);
+const headerReview=process.env.TEUM_REBUTTAL_HEADER_REVIEW==='1';
+const ux=new URL('../reviews/settlement-v2/'+(headerReview?'rebuttal-onboarding':lockReview?'rebuttal-lock':gameplayReview?'gameplay-ux':'rebuttal-ux')+'/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...state,story:{...state.story,openingSeen:true,charged:true}},
@@ -103,12 +104,22 @@ async function solve() {
     assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
     await uxShot(page,'01-single-slot');
     await chooseCard('move_in_report');
+    const stabilityBefore=settlementStability(await saved());
     await act('submit');
+    const successToast=page.locator('#rebuttal-success-toast');
+    await successToast.waitFor();
+    assert.equal(await successToast.textContent(),`미래 안정도 +${Math.round(settlementStability(await saved())-stabilityBefore)}%`);
+    if(headerReview)await uxShot(page,'08-success-toast');
     await reveal();
     assert.equal(await page.locator('[data-pane=broken]').count(),3);
     await snap('05-cracked-windows');
     await act('next');
     await phase('rebut-agent');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'반박 1/2단계');
+    assert.equal(await page.locator('.rebut-hearts svg').count(),3);
+    assert.equal(await page.locator('.rebut-gauge').isVisible(),false);
+    assert.equal(await page.locator('#settlement-modal-stats').isVisible(),false);
+    assert.equal(await page.locator('.rebut-trust>b').isVisible(),false);
     await portrait('broker');
     await review('01-broker-portrait');
     const agent=await now();
@@ -143,6 +154,7 @@ async function solve() {
     await review('02-broker-reaction');
     await act('next');
     await phase('rebut-pressure');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'반박 2/2단계');
     const pressure=await now();
     timings.agentP1Ms=Math.round(pressure-agent);
     await statement('s2');
@@ -152,6 +164,7 @@ async function solve() {
     assert.deepEqual(await deck.locator('[data-clue-card] .rebut-card-clue').allTextContents(),['단서','단서']);
     assert.match(await deck.locator('[data-value=clue_landlord_loan]').textContent(),/집주인 대출 계획/);
     assert.match(await deck.locator('[data-value=registry_mortgage_line]').textContent(),/등기부 을구 · 근저당/);
+    if(headerReview)await uxShot(page,'06-two-stage-header');
     await review('04-broker-evidence-deck');
     await chooseCard('registry_mortgage_line');await chooseCard('clue_landlord_loan');
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
@@ -276,7 +289,7 @@ async function guidedCombo() {
       return rows.map((rect,index)=>rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight&&
         (!index||rows[index-1].bottom<=rect.top));
     }),[true,true,true,true]);
-    await uxShot(page,lockReview?'01-broker-fixed-card':gameplayReview?'02-direct-hint':'05-exact-card-hint');
+    await uxShot(page,headerReview?'07-combo-locked':lockReview?'01-broker-fixed-card':gameplayReview?'02-direct-hint':'05-exact-card-hint');
     await chooseCard('move_in_report');
     assert.equal(await page.locator('.rebut-deck [data-hint-card]').count(),0);
     await page.getByRole('button',{name:'이걸로 반박하기',exact:true}).tap();
@@ -291,7 +304,8 @@ async function proceedWithoutLoanClue() {
     await statement('s3');await act('open-deck');await chooseCard('move_in_report');await act('submit');
     const reaction=page.locator('.rebut-reaction [data-portrait-slot=sweat][data-portrait-shade=true]');
     await reaction.waitFor();
-    assert(await page.locator('.rebut-sweat').isVisible());
+    assert.equal(await page.locator('.rebut-sweat').isVisible(),false);
+    assert.equal(await page.locator('.rebut-flash').isVisible(),false);
     assert.deepEqual(await reaction.evaluate(node=>[getComputedStyle(node).transform,node.getAnimations().length]),['none',0]);
     await act('next');
     await phase('rebut-agent');

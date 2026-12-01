@@ -1,7 +1,16 @@
-export const flashMs=120;
-export const cutinMs=800;
-export const glassMs=flashMs+cutinMs;
+export const flashMs=100;
+export const glassMs=540;
+export const rebuttalToastMs=2000;
 const typingMs=500;
+
+const stages={
+  'rebut-agent':1,'rebut-pressure':2,
+  'store/wage':1,'store/contract':2,
+  'house/deposit_rebuttal':1,'house/priority_rebuttal':2,
+};
+export function rebuttalStageLabel(phase) {
+  return stages[phase]?`반박 ${stages[phase]}/2단계`:'반박';
+}
 
 export function incomingMessage(id,from,content,esc) {
   if(!['유리','태오','민지','꿀팁 선배'].includes(from))return content;

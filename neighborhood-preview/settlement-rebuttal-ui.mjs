@@ -1,6 +1,7 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
+import { rebuttalStageLabel } from './settlement-effects.mjs';
 import { canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
 
@@ -10,6 +11,8 @@ const windowPane=`<svg viewBox="0 0 36 36" aria-hidden="true"><rect class="pane"
   <path class="shard" d="m4 10 11-6 2 13-12 7Zm17 0 12 7-4 11-11-9Zm-5 13 8 5-6 6-8-6Z"/></svg>`;
 const heart=`<svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 22C4 16 2 12 2 8.6 2 3 9 2.5 13 7c4-4.5 11-4 11 1.6C24 12 22 16 13 22Z"/>
   <path class="heart-crack" d="m14 5-4 7 5 2-4 8"/></svg>`;
+const screenCrack=`<svg class="rebut-flash" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M48 96 40 81 26 61 23 39 3 19 M48 96 63 82 72 61 98 49 M48 96 58 110 65 144 96 180 M48 96 35 111 16 124 0 153 M48 96 44 122 48 162 41 199 M40 81 49 62 56 26 72 0 M63 82 80 89 100 95 M65 144 52 153 48 162 M35 111 26 99 7 95 M48 96 55 93 58 110 61 97 63 82 55 93 40 81 41 99 35 111 44 122 58 110"/></svg>`;
 
 export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const {phase,rebuttal:progress}=item;
@@ -114,11 +117,12 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const title=round?.title??'특약으로 막는 하루';
   const person=round?.npc??'중개인';
   return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${hint?' data-has-hint':''}>
-    ${motion==='correct'?'<div class="rebut-flash" aria-hidden="true"></div><div class="rebut-hit-banner">잠깐! 여기 틈이 있어요!</div>':''}
+    ${motion==='correct'?screenCrack+'<div class="rebut-hit-banner" hidden></div>':''}
     <div class="rebut-top">
-      <div class="rebut-gauge"><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
+      <span class="rebut-stage">${rebuttalStageLabel(phase)}</span>
+      <div class="rebut-gauge" hidden><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
         `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>
-      <div class="rebut-trust"><b>${esc(trustLabel)}</b><div class="rebut-hearts" aria-label="${esc(trustLabel)} ${progress.trust}점">${[0,1,2].map(index=>
+      <div class="rebut-trust"><b hidden>${esc(trustLabel)}</b><div class="rebut-hearts" aria-label="${esc(trustLabel)} ${progress.trust}점">${[0,1,2].map(index=>
         `<span data-heart="${index<progress.trust?'alive':index===progress.trust&&wrong?'lost':'empty'}">${heart}</span>`).join('')}</div></div>
       ${panel.cutIn?`<aside class="rebut-cutin" aria-live="polite">${portraitSlot(round?.trustActor??'yuri','default')}
         <button type="button" data-action="settlement-rebuttal-dismiss-cutin" title="말풍선 닫기">
