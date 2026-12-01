@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { block, clay, group, loft, object, oval, surface, tube } from './model.mjs';
+import { block, clay, group, isSharedGeometry, loft, object, oval, surface, tube } from './model.mjs';
 import { addGarment, addHeadwear } from './npc-wardrobe.mjs';
 
 const materials = {
@@ -261,7 +261,7 @@ export function createAvatar(parent, appearance = {}) {
     return { x:(left+right+2)/4, width:(Math.min(right,1)-Math.max(left,-1))/2, height:(Math.min(top,1)-Math.max(bottom,-1))/2 };
   }
 
-  function animate(delta, elapsed, moving, speaking = false, riding = null, {look=0,mood='neutral'} = {}) {
+  function animate(delta, elapsed, moving, speaking = false, riding = null, {look=0,lift=0,mood='neutral'} = {}) {
     if (helmet) helmet.visible=!!riding?.helmet;
     motion = T.MathUtils.damp(motion, moving&&!riding ? 1 : 0, 10, delta);
     gait += delta * 9.7 * motion;
@@ -270,7 +270,7 @@ export function createAvatar(parent, appearance = {}) {
     body.rotation.z = wave * .026 * motion;
     body.rotation.x = .063 * motion;
     head.rotation.y = Math.sin(gait * .5) * .060 * motion+look;
-    head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
+    head.rotation.x = -lift - .035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
     if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
@@ -293,5 +293,11 @@ export function createAvatar(parent, appearance = {}) {
     for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : mood==='surprise' ? 1.22 : mood==='smile' ? .54 : 1;
   }
 
-  return { root, animate, projectedBounds };
+  return { root, animate, projectedBounds, dispose() {
+    root.traverse(mesh=>{
+      if(mesh.isMesh&&!isSharedGeometry(mesh.geometry))mesh.geometry.dispose();
+    });
+    for(const [key,material] of Object.entries(m))if(material!==materials[key])material.dispose();
+    root.removeFromParent();
+  } };
 }

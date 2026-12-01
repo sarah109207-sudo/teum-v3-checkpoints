@@ -136,8 +136,8 @@ const fpsKey='teum.dev.fps';
 const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
 try {fpsEnabled=showDeveloperTools&&localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
-let playerLook='projection';
-try {if(localStorage.getItem(playerLookKey)==='existing')playerLook='existing';} catch { /* Storage can be disabled. */ }
+let playerLook='existing';
+try {if(localStorage.getItem(playerLookKey)==='projection')playerLook='projection';} catch { /* Storage can be disabled. */ }
 const fpsReadout=$('#fps-readout');
 fpsReadout.hidden=!fpsEnabled;
 let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
@@ -4275,7 +4275,7 @@ sheet.addEventListener('submit',event=>{
   if(event.target.id==='edit-preset') {
     event.preventDefault();
     game={...game,personal:normalizeProfile({...game.personal,preset:event.target.elements.preset.value})};
-    chooseProjectedLook();addPlayer(game.personal);save();setPanel(panel.back);return;
+    addPlayer(game.personal);save();setPanel(panel.back);return;
   }
   if(event.target.id!=='identity')return;
   event.preventDefault();
@@ -4285,17 +4285,12 @@ sheet.addEventListener('submit',event=>{
   if(game.personal.face!=='모름'||game.personal.playerOutfit!=='모름'){
     playerLook='existing';
     try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
-  } else if(game.personal.preset)chooseProjectedLook();
+  }
   setSettlementStart();
   initializePatrols();placeLandlord();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();
   settlementFlow.resume();
 });
-
-function chooseProjectedLook() {
-  playerLook='projection';
-  try {localStorage.setItem(playerLookKey,playerLook);} catch { /* Use the selected look until this tab closes. */ }
-}
 
 function loadBackup(form) {
   const imported=readSave(backupText(form.elements.backup.value));
