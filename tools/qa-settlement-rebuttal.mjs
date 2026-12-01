@@ -111,7 +111,7 @@ async function solve() {
     await review('01-broker-portrait');
     const agent=await now();
     timings.landlordMs=Math.round(agent-landlord);
-    await statement('s2');
+    await statement('s3');
     await act('open-deck');
     assert.equal(await page.locator('.rebut-slot').count(),2);
     await page.getByText('증거 2장을 겹쳐 내밀어 보세요 (0/2)',{exact:true}).waitFor();

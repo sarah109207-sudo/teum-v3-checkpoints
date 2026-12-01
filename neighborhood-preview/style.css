@@ -1320,7 +1320,7 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 .rebut-hint{padding:7px 9px;margin:0 0 7px;border-inline-start:3px solid #6e947c;border-radius:7px;background:#e8efe3;color:#294e40}
 .rebut-result+.rebut-hint{margin:7px 0 0}
 .rebut-hint p{margin:0;font-size:.82rem;line-height:1.32;word-break:keep-all}
-.rebut-hint p+p{margin-top:4px}
+.rebut-hint p+p,.rebut-hint p+.rebut-direct,.rebut-hint .rebut-direct+p{margin-top:4px}
 .rebut-hint .rebut-match{font-weight:800}
 .rebut-direct b{display:inline-block;margin-inline-end:3px;padding:2px 5px;border-radius:4px;background:#30564b;color:#fff}
 .rebut-deck small{font-size:.69rem;font-weight:780;color:#655242}

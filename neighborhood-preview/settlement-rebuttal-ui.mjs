@@ -32,9 +32,12 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const pickedCount=progress.hand.length;
   const hintedCards=hint?.direct?round.answer.cards:[];
   const clueRow=round?.statements.find(row=>row.id===hint?.clueStatement);
+  const hintedStatement=round?.statements.find(row=>row.id===hint?.statement);
   const hintMarkup=hint?'<aside class="rebut-hint" aria-label="반박 힌트">'+
+    (progress.rightCardsWrongStatement?'<p class="rebut-match" role="status">카드는 맞았어요! 형광펜 친 문장을 골라 보세요</p>':'')+
     (matched?'<p class="rebut-match" role="status">1장은 맞았어요! 나머지 1장만 바꿔 보세요</p>':'')+
-    (hint.direct?`<p class="rebut-direct" role="status"><b>미래 폰 힌트</b> <span>${esc(hintedCards.map(cardTitle).join(' + '))}</span></p>`:
+    (hintedStatement?`<div class="rebut-direct" role="status"><p><b>미래 폰 힌트</b> ${esc(hintedCards.map(cardTitle).join(' + '))}</p>
+      <p>「${esc(hintedStatement.text)}」</p></div>`:
       `<p class="rebut-direction">${esc(hint.direction)}</p>`)+
     (clueRow?`<p class="rebut-clue-guide">「${esc(clueRow.text)}」에서 [캐묻기]로 단서를 챙겨요.</p>`:'')+'</aside>':'';
   const rule=(source,judgment=false)=>round?.src?`<footer class="settlement-source rebut-source">

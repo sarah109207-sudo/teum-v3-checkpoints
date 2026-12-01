@@ -8,9 +8,9 @@ export const rebuttalRounds={
   'rebut-landlord':{...landlord.phases[0],npc:landlord.npc,actor:'landlord',title:'전입신고 이야기',
     alsoAnswers:['s1'],hint_if_stuck:contract.rebut1.hint_if_stuck},
   'rebut-agent':{...agent.phases[0],npc:agent.npc,actor:'broker',title:'확정일자 이야기',
-    alsoAnswers:['s2'],hint_if_stuck:contract.rebut2.hint_if_stuck},
+    hint_if_stuck:contract.rebut2.hint_if_stuck},
   'rebut-pressure':{...agent.phases[1],npc:agent.npc,actor:'broker',title:'서명을 재촉하는 말',
-    alsoAnswers:['s1'],hint_if_stuck:'서두르기 전에 집주인의 대출 계획과 등기부를 같이 봐요.'},
+    hint_if_stuck:'서두르기 전에 집주인의 대출 계획과 등기부를 같이 봐요.'},
 };
 export const rebuttalCards={
   move_in_report:{title:'전입신고',type:'생활 필수'},
@@ -34,7 +34,7 @@ export function rebuttalHint(phase,progress,round) {
     rows.some(({clue})=>required.includes(clue)&&!available.includes(clue)))?.[0];
   return {
     direction:round.hint_if_stuck??rebuttalReaction(phase,'card',round).text,
-    direct,clueStatement,
+    direct,clueStatement,statement:direct?round.answer.statement:null,
   };
 }
 
@@ -51,7 +51,7 @@ export function startRebuttal(progress,initialEvidence=[registry]) {
     trust:progress?.trust??rules.trust.start, mistakes:progress?.mistakes??0,
     evidence:progress?.evidence??initialEvidence, selected:null, hand:[], mode:'testimony', verdict:null,
     pressStep:0, cracked:false, partial:false, finisher:progress?.finisher??false,
-    roundMistakes:0, matchedCard:null,
+    roundMistakes:0, matchedCard:null, rightCardsWrongStatement:false,
   };
 }
 
@@ -96,12 +96,14 @@ export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[
     if(hand.length<count)return {...progress,hand:[...hand,value]};
   }
   if(action==='submit'&&mode==='deck'&&hand.length===requiredEvidence(round)) {
-    const verdict=!matchesStatement(round,selected)?'statement':sameCards(hand,round.answer.cards)?'correct':'card';
+    const cardMatch=sameCards(hand,round.answer.cards);
+    const verdict=!matchesStatement(round,selected)?'statement':cardMatch?'correct':'card';
     const mistake=verdict==='statement'||verdict==='card';
     const matches=mistake&&hand.length===2?hand.filter(id=>round.answer.cards.includes(id)):[];
     return {...progress,mode:'result',verdict,trust:progress.trust-Number(mistake),
       mistakes:progress.mistakes+Number(mistake),roundMistakes:(progress.roundMistakes??0)+Number(mistake),
       matchedCard:mistake?(matches.length===1?matches[0]:progress.matchedCard??null):null,
+      rightCardsWrongStatement:verdict==='statement'&&cardMatch,
       partial:progress.partial||matches.length===1,
       finisher:progress.finisher||phase==='rebut-pressure'&&verdict==='correct'};
   }
@@ -115,8 +117,10 @@ export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[
 }
 
 export function validRebuttal(progress,phase,round=rebuttalRounds[phase],cards=rebuttalCards) {
-  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher,roundMistakes,matchedCard}=progress??{};
+  const {trust,mistakes,evidence,selected,hand,mode,verdict,pressStep,cracked,partial,finisher,roundMistakes,matchedCard,
+    rightCardsWrongStatement}=progress??{};
   return Number.isInteger(trust)&&trust>=0&&trust<=rules.trust.start&&Number.isInteger(mistakes)&&mistakes>=0&&
+    (rightCardsWrongStatement===undefined||typeof rightCardsWrongStatement==='boolean')&&
     (roundMistakes===undefined||Number.isInteger(roundMistakes)&&roundMistakes>=0&&roundMistakes<=mistakes)&&
     (matchedCard==null||Object.hasOwn(cards,matchedCard)&&(!round||requiredEvidence(round)===2&&round.answer.cards.includes(matchedCard)))&&
     Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>Object.hasOwn(cards,id))&&

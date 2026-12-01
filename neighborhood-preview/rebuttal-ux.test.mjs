@@ -7,17 +7,17 @@ import { matchesStatement,rebuttalHint,rebuttalRounds,requiredEvidence,startRebu
 
 const cases=[
   ['rebut-landlord',rebuttalRounds['rebut-landlord'],['s1','s3']],
-  ['rebut-agent',rebuttalRounds['rebut-agent'],['s2','s3']],
-  ['rebut-pressure',rebuttalRounds['rebut-pressure'],['s1','s2']],
+  ['rebut-agent',rebuttalRounds['rebut-agent'],['s3']],
+  ['rebut-pressure',rebuttalRounds['rebut-pressure'],['s2']],
   ['store/wage',secondRound('boss_owner.p1'),['s1']],
   ['store/contract',secondRound('boss_owner.p2'),['s1','s2']],
   ['mentor/cash_offer',secondRound('boss_kkultip.p1',true),['s1']],
   ['mentor/cash_offer',secondRound('boss_kkultip.p1',false),['s1']],
   ['payday/holiday',secondRound('boss_payday.p1'),['s1']],
-  ['house/deposit_rebuttal',thirdRound('boss_proxy.p1',true),['s1','s2']],
-  ['house/deposit_rebuttal',thirdRound('boss_proxy.p1',false),['s1','s2']],
-  ['house/priority_rebuttal',thirdRound('boss_proxy.p2'),['s1','s2']],
-  ['intern/intern_rebuttal',thirdRound('boss_hr.p1'),['s2','s3']],
+  ['house/deposit_rebuttal',thirdRound('boss_proxy.p1',true),['s2']],
+  ['house/deposit_rebuttal',thirdRound('boss_proxy.p1',false),['s2']],
+  ['house/priority_rebuttal',thirdRound('boss_proxy.p2'),['s1']],
+  ['intern/intern_rebuttal',thirdRound('boss_hr.p1'),['s2']],
 ];
 const act=(phase,round,progress,...actions)=>actions.reduce((state,[action,value])=>
   updateRebuttal(phase,state,action,value,round),progress);
@@ -79,8 +79,25 @@ test('정답 단서가 없으면 얻을 증언을 안내하고 캐묻기에는 �
   assert.equal(pressed.mode,'testimony');
   assert(pressed.evidence.includes('clue_proxy_photo'));
   assert.equal(rebuttalHint(phase,pressed,round).clueStatement,undefined);
-  const result=act(phase,round,pressed,['open-deck'],...submit('clue_proxy_photo','registry_owner_check'));
+  const result=act(phase,round,pressed,...open('s2'),...submit('clue_proxy_photo','registry_owner_check'));
   assert.equal(result.verdict,'correct');
+});
+
+test('카드는 맞고 문장만 틀린 경우를 구별하고 두 번째 오답 뒤에는 맞는 문장도 안내한다',()=>{
+  const phase='rebut-landlord',round=rebuttalRounds[phase];
+  const miss=state=>act(phase,round,state,...open('s2'),...submit('move_in_report'));
+  const first=miss(startRebuttal());
+  assert.equal(first.verdict,'statement');
+  assert.equal(first.rightCardsWrongStatement,true);
+  assert.equal(first.trust,2);
+  const retry=act(phase,round,first,['retry']);
+  assert.equal(retry.rightCardsWrongStatement,true);
+  assert.equal(rebuttalHint(phase,retry,round).statement,null);
+  const second=miss(retry);
+  assert.equal(second.trust,1);
+  assert.equal(rebuttalHint(phase,second,round).statement,'s3');
+  const wrongCards=act(phase,round,startRebuttal(),...open('s2'),...submit('fixed_date'));
+  assert.equal(wrongCards.rightCardsWrongStatement,false);
 });
 
 test('앞 반박에서 하트를 하나만 남겼으면 다음 오답 전에 직접 힌트를 보여 준다',()=>{
