@@ -286,13 +286,14 @@ async function play(route) {
     await choices.tap();
     await answer.getByText(settlementSpots[id].after,{exact:true}).waitFor();
     if(roadReview&&route==='rent'&&id==='spot_alley_tip')await roadSnap('02-tip-answer');
-    if(id!=='spot_alley_tip')await answer.getByRole('button').tap({timeout:1100}).catch(async error=>{
-      if(await answer.isVisible())throw error;
-    });
+    if(id!=='spot_alley_tip') {
+      try {await answer.getByRole('button').tap({timeout:1000});}
+      catch(error) {if(error.name!=='TimeoutError')throw error;}
+    }
+    await answer.waitFor({state:'hidden',timeout:2400});
     const awarded=choice===settlementSpots[id].answer;
     await collected(id);
     assert.equal(settlementStability(await state()),settlementStability(before)+(awarded?2:0));
-    if(id==='spot_alley_tip')await answer.waitFor({state:'hidden',timeout:2400});
     return (await now())-start;
   }
   async function dialogue(next) {
