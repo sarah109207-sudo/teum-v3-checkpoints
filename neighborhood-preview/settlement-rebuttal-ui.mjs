@@ -2,6 +2,7 @@ import { portraitSlot } from './dialogue-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
 import { rebuttalStageLabel } from './settlement-effects.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 import { canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
 
@@ -106,9 +107,12 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=rows.map(speech).join('')+next(last?'특약 문구 보기':'다음');
   } else {
     const finish=rebuttalRounds['rebut-pressure'].finisher;
-    body=`<div class="rebut-result"><b class="rebut-result-title">${progress.finisher?'특약으로 막은 하루':'특약을 계약서에 남겼어요'}</b>
-      <p class="rebut-note">입주와 전입신고를 모두 마쳤을 때의 대항력 기준이에요.</p>
-      <strong class="rebut-big-line">${esc(finish.big_line)}</strong>${rule(finish.source,true)}</div>${next('계약 이어가기')}`;
+    return investigationPaper({label:'계약 자리 · 특약',
+      title:progress.finisher?'특약으로 막은 하루':'특약을 계약서에 남겼어요',
+      rows:[{id:'note',text:'입주와 전입신고를 모두 마쳤을 때의 대항력 기준이에요.'},
+        {id:'clause',text:finish.big_line,clue:true,heading:'rebut-big-line'}],
+      hint:'잔금일 뒤까지 이어지는 조건을 살펴봐요.',
+      details:rule(finish.source,true),controls:next('계약 이어가기')},esc);
   }
 
   const priorPane=index=>phase==='rebut-pressure'&&index<2?'broken':

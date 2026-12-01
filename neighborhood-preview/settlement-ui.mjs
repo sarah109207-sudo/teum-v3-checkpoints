@@ -13,6 +13,7 @@ import { finalShot,thirdNames,thirdSafetyNote,thirdStory } from './chapter-three
 import { story } from './story-state.mjs';
 import { incomingMessage } from './settlement-effects.mjs';
 import { phoneHistory,phoneLock,phoneThread } from './phone-presentation.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
 import { allHiddenPagesRestored } from './diary-state.mjs';
@@ -124,8 +125,10 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   }
   if(panel.kind==='settlement-tip') {
     const spot=settlementSpots[panel.id];
-    return title(spot.location,'꿀팁 감별')+`<blockquote>${esc(spot.text)}</blockquote>`+
-      footer(...roadSpotChoices.map(([id,label])=>button(label,'road-choose',id)));
+    return investigationPaper({label:spot.location,title:'꿀팁 감별',
+      rows:[{id:'location',part:'장소',text:spot.location},{id:'flyer',part:'전단지',text:spot.text,clue:true,quote:true}],
+      hint:'전단지에서 무엇을 요구하는지 살펴봐요.',
+      controls:`<div class="paper-flyer-choices">${footer(...roadSpotChoices.map(([id,label])=>button(label,'road-choose',id)))}</div>`},esc);
   }
   if(panel.kind==='settlement-tip-answer') {
     const spot=settlementSpots[panel.id];
@@ -302,11 +305,10 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     }
     case 'registry':case 'registry-result':{
       const marked=phase==='registry-result';
-      return `${title('해든빌 203호 · 게임용 서류','등기사항전부증명서')}
-        ${label('먼저 권리를 갖고 있는 사람이 있는지 확인해요.')}
-        <div class="settlement-registry">${registryRows.map(([id,part,text])=>`<div><small>${part}</small>${marked?
-          `<span class="${id==='loan'?'settlement-mark':''}">${esc(text)}</span>`:action(text,'registry',id,false)}</div>`).join('')}</div>
-        ${marked?speech(contract.registry.result_line)+more():''}`;
+      return investigationPaper({label:'해든빌 203호 · 게임용 서류',title:'등기사항전부증명서',marked,
+        rows:registryRows.map(([id,part,text])=>({id,part,text,clue:id==='loan',action:'settlement-registry'})),
+        hint:'소유권 아래의 을구를 더 살펴봐요.',
+        details:marked?speech(contract.registry.result_line):'',controls:marked?more():''},esc);
     }
     case 'rebut1-pick':case 'rebut2-pick':{
       const step=contract[phase.split('-')[0]];
@@ -323,8 +325,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       ${footer(...contract.special_clause.options.map((option,index)=>action(option.text,'clause',index?'no':'yes')))}`;
     case 'clause-key':{
       const clause=contract.special_clause;
-      return `${title('계약 자리','계약서에 특약 추가')}
-        ${article('잔금일과 다음 날',`<strong class="settlement-big-line">${esc(clause.big_line)}</strong>${rule(clause)}`)}${more()}`;
+      return investigationPaper({label:'계약 자리',title:'계약서에 특약 추가',
+        rows:[{id:'section',text:'잔금일과 다음 날'},{id:'clause',text:clause.big_line,clue:true,heading:'settlement-big-line'}],
+        hint:'잔금일 뒤까지 이어지는 조건을 살펴봐요.',details:rule(clause),controls:more()},esc);
     }
     case 'receipt':{
       const receipt=settlementScript.s4_center.receipt;

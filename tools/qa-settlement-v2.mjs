@@ -28,6 +28,8 @@ const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
 const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
+const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
+const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
@@ -40,6 +42,7 @@ await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
 if(roadReviewEnabled||realFramesEnabled)await mkdir(roadOut,{recursive:true});
 if(voiceReviewEnabled)await mkdir(voiceOut,{recursive:true});
+if(teamReview)await mkdir(teamOut,{recursive:true});
 
 async function reviewRealOpenFrames() {
   for(const route of ['rent','dorm']) {
@@ -205,7 +208,7 @@ async function reviewSettlementFinish() {
       await page.getByRole('heading',{name:receipt.title}).waitFor();
       assert.equal((await saved()).cards.filter(id=>id===leaseReportCardId).length,1);
       await press('next');
-      await page.getByText(settlementEndingText((await saved()).depth.settlement),{exact:true}).waitFor();
+      await page.locator('#overlays').getByText(settlementEndingText((await saved()).depth.settlement),{exact:true}).waitFor();
     } catch(error) {
       console.error(await page.locator('#overlays').textContent(),await page.locator('#preview').getAttribute('data-settlement-phase'),errors);
       throw error;
@@ -244,6 +247,7 @@ async function play(route) {
   const roadSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
   const voiceSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',voiceOut)),scale:'css'});
   const productionSnap=name=>productionReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',productionOut)),scale:'css'});
+  const teamSnap=name=>teamReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',teamOut)),scale:'css',animations:'disabled'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
@@ -272,7 +276,14 @@ async function play(route) {
       assert(await quiz.isVisible());
       assert.deepEqual((await state()).position,at);
     }
-    await quiz.locator(`[data-action=road-choose][data-value="${choice}"]`).tap();
+    const choices=quiz.locator(`[data-action=road-choose][data-value="${choice}"]`);
+    assert(await choices.isHidden());
+    await quiz.locator('[data-paper-line="location"]').tap();
+    assert(await choices.isHidden());
+    await quiz.locator('[data-paper-clue]').tap();
+    assert.match(await quiz.locator('.paper-inspect-note').textContent(),/단서 획득!/);
+    assert(!(await state()).depth.settlement.roadSpots.includes(id));
+    await choices.tap();
     await answer.getByText(settlementSpots[id].after,{exact:true}).waitFor();
     if(roadReview&&route==='rent'&&id==='spot_alley_tip')await roadSnap('02-tip-answer');
     const awarded=choice===settlementSpots[id].answer;
@@ -356,11 +367,20 @@ async function play(route) {
     const started=await now();
     await page.locator('#identity button[type=submit]').tap();
     await stage('lock');await snap('01-lock');
+    await teamSnap('01-lockscreen');
     assert.equal(await page.getByText('출금 완료 · 잔액 4,210원',{exact:true}).count(),1);
     await press('next');await stage('diary');await snap('02-diary-timer');
     assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
     await press('next');await stage('message');
+    if(teamReview) {
+      const thread=page.locator('.phone-message-view');
+      const messages=thread.locator('[data-message-line]');
+      assert.equal(await messages.count(),firstMessage(route).length);
+      await thread.locator('header').tap();
+      assert(await messages.first().isVisible());
+    }
     for(const line of firstMessage(route))await page.getByText(line,{exact:true}).waitFor();
+    await teamSnap('02-message');
     await snap('03-yuri-reply');
     await press('reply',route==='dorm'?'stop':'go');
     const choiceTime=((await now())-started)/1000;
@@ -436,9 +456,33 @@ async function play(route) {
         assert.equal(await source.locator('time').textContent(),rebuttalScript.asof);
       };
       await dialogue('registry');
-      if(capture){await press('registry','owner');await stage('registry');}
-      await press('registry','loan');await stage('registry-result');await snap('05-registry-loan');await press('next');
+      const registry=page.locator('.paper-investigation');
+      const registryNote=registry.locator('.paper-inspect-note');
+      await teamSnap('04-registry-before');
+      if(capture){
+        const prior=(await state()).depth.settlement;
+        await press('registry','owner');await stage('registry');
+        assert.equal(await registryNote.textContent(),'평범한 문장이야');
+        await press('registry','owner');
+        assert.equal(await registryNote.textContent(),'소유권 아래의 을구를 더 살펴봐요.');
+        assert.equal(await registry.locator('.settlement-mark').count(),0);
+        assert.deepEqual((await state()).depth.settlement.rebuttal,prior.rebuttal);
+        await registry.getByRole('button',{name:'내려놓기'}).tap();
+        await registry.waitFor({state:'hidden'});
+        await page.locator('#paper-reopen').tap();
+        await registry.waitFor();
+      }
+      await press('registry','loan');await stage('registry-result');
+      await teamSnap('05-registry-after');
+      await snap('05-registry-loan');
+      const savedClue=(await state()).depth.settlement;
+      for(let tap=0;tap<2;tap++)await registry.locator('[data-paper-clue]').tap();
+      assert.equal(await registryNote.textContent(),'단서 획득!');
+      assert.equal(await registry.locator('.settlement-mark').count(),1);
+      assert.deepEqual((await state()).depth.settlement,savedClue);
+      await press('next');
       await stage('rebut-landlord');
+      assert((await state()).depth.settlement.rebuttal.evidence.includes('registry_mortgage_line'));
       if(meterReview){
         await page.locator('[data-rebut-coach-skip]').tap();
         await press('rebuttal-statement','s2');await press('rebuttal-press');
@@ -480,6 +524,15 @@ async function play(route) {
       }
       await press('rebuttal-next');
       await stage('clause');await press('clause',capture?'yes':'no');
+      if(teamReview&&capture) {
+        await dialogue('clause-key');
+        const clausePaper=page.locator('.paper-investigation');
+        const beforeClause=settlementStability(await state());
+        await clausePaper.locator('[data-paper-clue]').tap();
+        assert.equal(await clausePaper.locator('.paper-inspect-note').textContent(),'단서 획득!');
+        assert.equal(await clausePaper.locator('.rebut-source a').count(),2);
+        assert.equal(settlementStability(await state()),beforeClause);
+      }
       await dialogue('office-travel-choice');
       if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
         await press('office-travel','walk');await walk('walk-office','office');
@@ -520,7 +573,20 @@ async function play(route) {
     await snap('07-defence');
     await press('next');await stage('ending');
     await heading('다시 쓰이는 일기').waitFor();
-    await page.getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
+    await page.locator('#overlays').getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
+    if(teamReview) {
+      const notice=page.locator('#future-phone-notice[data-rewrite]:not([hidden])');
+      await notice.waitFor();
+      assert(await notice.locator('del').isVisible());
+      assert.equal(await notice.locator('.phone-notice-text').textContent(),settlementEndingText((await state()).depth.settlement));
+      assert(await notice.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        const hud=[...document.querySelectorAll('.heading,.mini,#settlement-clock')];
+        return box.width<=390&&hud.every(part=>part.hidden||getComputedStyle(part).visibility==='hidden'||
+          part.getBoundingClientRect().bottom<=box.top);
+      }));
+      await teamSnap('03-strike-banner');
+    }
     if(capture)await page.waitForTimeout(1300);
     await snap('08-rewrite');
     for(const name of ['새 메시지','남겨진 기록','동네가 열렸어요']) {

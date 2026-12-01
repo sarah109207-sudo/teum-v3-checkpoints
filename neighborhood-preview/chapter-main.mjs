@@ -28,6 +28,7 @@ import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
+import { inspectPaperLine } from './paper-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -596,6 +597,7 @@ function closeRoadAnswer() {
   }
 }
 function answerRoadTip(choice) {
+  if(!sheet.querySelector('[data-paper-clue][aria-pressed=true]'))return;
   const next=collectRoadSpot(game,panel.id,choice);
   if(next===game)return;
   game=next;
@@ -1556,6 +1558,20 @@ function placeMarkers() {
   }
 }
 
+const paperReopen=$('#paper-reopen');
+let pausedInvestigation=null;
+paperReopen.addEventListener('click',()=>{
+  pausedInvestigation=null;
+  settlementFlow.resume();
+});
+
+function putDownPaper() {
+  if(panel.kind==='settlement-tip'){closeRoadAnswer();return;}
+  pausedInvestigation=settlementOf(game).phase;
+  setPanel(null);
+  paperReopen.focus({preventScroll:true});
+}
+
 function setPanel(next) {
   if(chapterOneLocked(game)&&['map','map-places','transport-map','transport-pick','scooter','pm-license','bus-stop','bus-wait','bike-rental'].includes(next?.kind)) {
     next=null;
@@ -1582,6 +1598,9 @@ function setPanel(next) {
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
   if(newNotice)phoneNotice=null;
   panel=isPhone?{...next,incoming}:next;
+  if(pausedInvestigation&&settlementOf(game)?.phase!==pausedInvestigation)pausedInvestigation=null;
+  paperReopen.hidden=!!panel||!pausedInvestigation;
+  if(!paperReopen.hidden)paperReopen.textContent=pausedInvestigation==='clause-key'?'특약 다시 보기':'등기부 다시 보기';
   audio.duck(quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
   const checkingOut=panel?.kind==='housing-checkout'||panel?.back?.kind==='housing-checkout';
   if(checkingOut!==root.hasAttribute('data-checkout-open')) {
@@ -3761,7 +3780,7 @@ function closePanel() {
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
-  if(panel.kind==='settlement-tip')return;
+  if(sheet.querySelector('.paper-investigation')){putDownPaper();return;}
   if(panel.kind==='settlement-tip-answer'){closeRoadAnswer();return;}
   if(panel.kind==='real-open-intro'){openRealBenefits(false);return;}
   if(panel.chapter===3&&isThirdV2(game)&&thirdView(game).type==='handoff'){thirdAction('handoff-done');return;}
@@ -3780,6 +3799,7 @@ function closePanel() {
 }
 
 sheet.addEventListener('click',event=>{
+  if(inspectPaperLine(event.target))return;
   const info=event.target.closest('.official-sources :is(summary,a)');
   if(friendTest&&info) {
     const card=panel?.kind==='card'?cardsFor(game)[panel.id]?.t:'';
@@ -3813,6 +3833,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='third-share'||name==='third-copy')shareThirdPhone(name==='third-copy');
   else if(name==='third-close-share')thirdAction('handoff-done');
   else if(name.startsWith('c3-'))seoulFlow.action(name.slice(3),value,panel);
+  else if (name==='paper-put-down')putDownPaper();
   else if (name==='close') closePanel();
   else if(name==='sound-settings')setPanel({kind:'sound-settings',back:panel});
   else if(name==='sound-toggle'&&panel.kind==='sound-settings') {audio.toggle();syncSoundControls();}
@@ -4297,6 +4318,7 @@ function resetSave() {
     const next=new URL(location.href);next.searchParams.delete('preview');location.replace(next.href);
     return;
   }
+  pausedInvestigation=null;
   setPanel(null);
   hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
   livePhoneBanners.reset();
