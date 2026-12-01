@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
+import {Group} from 'three';
+import {createAvatar} from '../neighborhood-preview/avatar.mjs';
 import {activateDiary} from '../neighborhood-preview/diary-state.mjs';
 import {startChapter,writeSave} from '../neighborhood-preview/chapter.mjs';
 import {clayWardrobe,presetGroups} from '../neighborhood-preview/player-presets.mjs';
@@ -15,7 +17,7 @@ const app=await serveBuild(process.argv[2]??'dist');
 const out=new URL('../reviews/clay-character/',import.meta.url);
 const key='teum.chapter1.test.v1',lookKey='teum.player.look.test';
 const base=startSettlement(activateDiary(startChapter({
-  seed:42,date:'2026-12-01',profile:{face:'모름',playerOutfit:'모름'},
+  seed:42,date:'2026-12-01',profile:{face:'모름',playerOutfit:'모름',preset:'f3'},
 })));
 const state=settlementPatch({...base,place:'street',position:[114,37],
   story:{...base.story,openingSeen:true,charged:true}},{phase:'done',choice:'go'});
@@ -23,6 +25,36 @@ const issues=[];
 try {
   const wardrobes=presetGroups.flatMap(({items})=>items.map(({id})=>JSON.stringify(clayWardrobe(id,'모름'))));
   assert.equal(new Set(wardrobes).size,12);
+  const rig=createAvatar(new Group(),{...clayWardrobe('f3'),playerPose:true});
+  const neck=rig.root.getObjectByName('ClayNeckPivot');
+  for(const moving of [false,true]) {
+    for(let tick=0;tick<60;tick++)rig.animate(1/60,tick/60,moving,false,null,{lift:.78,look:.52});
+    assert(Math.abs(neck.rotation.x)<=.091);
+    assert.equal(neck.rotation.z,0);
+    assert.equal(neck.rotation.order,'YXZ');
+  }
+  rig.dispose();
+  await mkdir(out,{recursive:true});
+  const fresh=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  fresh.on('pageerror',error=>issues.push(error.message));
+  await fresh.goto(app.url+'?test=1');
+  const picker=fresh.locator('#identity .preset-picker');
+  await picker.waitFor();
+  assert.equal(await picker.getAttribute('data-preset-style'),'clay');
+  assert.equal(await picker.locator('.preset-tile').count(),12);
+  await picker.evaluate(async element=>{
+    const background=getComputedStyle(element.querySelector('.preset-thumb')).backgroundImage;
+    if(!background.includes('/characters/clay-presets.webp'))throw new Error('Expected the rendered clay portraits');
+    const image=new Image();
+    image.src=background.slice(5,-2);
+    await image.decode();
+    if(image.width!==864||image.height!==288)throw new Error('Invalid clay preset atlas');
+  });
+  await fresh.screenshot({path:fileURLToPath(new URL('02-clay-picker-390px.png',out)),scale:'css'});
+  await fresh.locator('label').filter({has:fresh.locator('input[name=preset][value=f5]')}).tap();
+  await fresh.locator('#identity button[type=submit]').tap();
+  await fresh.locator('#preview[data-player-model=existing][data-player-preset=f5][data-settlement-phase=lock]').waitFor();
+  await fresh.close();
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   page.on('pageerror',error=>issues.push(error.message));
   await page.addInitScript(({key,raw})=>{
@@ -45,16 +77,20 @@ try {
   await visibleModel('existing');
   await page.locator('#map-intro').waitFor({state:'hidden'});
   const clay=await shot();
+  await page.screenshot({path:fileURLToPath(new URL('03-clay-street-390px.png',out)),scale:'css'});
   await settings();
   assert.equal(await action('player-look','existing').getAttribute('aria-pressed'),'true');
   await action('player-look','projection').tap();
-  await visibleModel('projection');
+  await visibleModel('sheet');
+  await action('edit-preset').tap();
+  assert.equal(await page.locator('#edit-preset .preset-picker').getAttribute('data-preset-style'),'projection');
   await closePhone();
   const projection=await shot();
-  await page.reload();await visibleModel('projection');
+  await page.reload();await visibleModel('sheet');
   await settings();await action('player-look','existing').tap();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),lookKey),'existing');
   await action('edit-preset').tap();
+  assert.equal(await page.locator('#edit-preset .preset-picker').getAttribute('data-preset-style'),'clay');
   await page.locator('label').filter({has:page.locator('input[name=preset][value=m2]')}).tap();
   await page.locator('#edit-preset button[type=submit]').tap();
   await page.locator('#preview[data-player-preset=m2][data-player-model=existing]').waitFor();
@@ -72,7 +108,6 @@ try {
     </style>${[['시트 투영',projection],['초기 클레이 3D',clay]].map(([label,png])=>
       `<figure><figcaption>${label}</figcaption><img alt="${label}" src="data:image/png;base64,${png.toString('base64')}"></figure>`).join('')}`);
   await comparison.locator('img').evaluateAll(img=>Promise.all(img.map(row=>row.decode())));
-  await mkdir(out,{recursive:true});
-  await comparison.screenshot({path:fileURLToPath(new URL('01-390px-comparison.png',out))});
-  console.log('390px comparison: default clay, projection, saved look and applying a preset passed.');
+  await comparison.screenshot({path:fileURLToPath(new URL('04-clay-vs-projection-390px.png',out))});
+  console.log('390px verification: 12 clay tiles, fresh selection, neck angles, projection fallback, switching and persisted look passed.');
 } finally {await browser.close();app.close();}

@@ -108,20 +108,29 @@ export function usePresetTexture(root) {
   if(assets.cast?.map)root.style.setProperty('--preset-atlas',`url("${assets.cast.map}")`);
 }
 
-function presetPicker(current='',onboarding=false) {
-  if(!assets.cast)return '';
-  const [width,height]=assets.cast.atlas;
-  const tile=({id,cast,label})=>{
-    const spec=assets.cast.figures[cast];
-    if(!spec)return '';
-    const size=spec.height*.36,x=spec.origin[0]+spec.axis-size/2,y=Math.max(0,spec.origin[1]-5);
-    const frame=`background-size:${100*width/size}% ${100*height/size}%;background-position:${100*x/(width-size)}% ${100*y/(height-size)}%`;
+const clayPresetLabels={
+  f1:'브라운 셔츠',f2:'회색 맨투맨',f5:'네이비 셔츠',f6:'남색 셔츠와 헤드폰',
+  m4:'회색 맨투맨',m5:'브라운 셔츠',m6:'검정 셔츠',
+};
+function presetPicker(current='',onboarding=false,look='existing') {
+  const clayLook=look!=='projection';
+  if(!clayLook&&!assets.cast)return '';
+  const tile=({id,cast,label},column,row)=>{
+    let frame;
+    if(clayLook) {
+      frame=`background-position:${100*column/(presetGroups[row].items.length-1)}% ${100*row/(presetGroups.length-1)}%`;
+    } else {
+      const [width,height]=assets.cast.atlas,spec=assets.cast.figures[cast];
+      if(!spec)return '';
+      const size=spec.height*.36,x=spec.origin[0]+spec.axis-size/2,y=Math.max(0,spec.origin[1]-5);
+      frame=`background-size:${100*width/size}% ${100*height/size}%;background-position:${100*x/(width-size)}% ${100*y/(height-size)}%`;
+    }
     return `<label class="preset-tile"><input type="radio" name="preset" value="${id}" ${id===current?'checked':''}>
-      <span class="preset-thumb" style="${frame}" aria-hidden="true"></span><b>${esc(label)}</b></label>`;
+      <span class="preset-thumb" style="${frame}" aria-hidden="true"></span><b>${esc(clayLook?clayPresetLabels[id]??label:label)}</b></label>`;
   };
-  return `<fieldset class="preset-picker"><legend>${onboarding?'캐릭터 고르기':'외모 꾸미기'}</legend>
+  return `<fieldset class="preset-picker" data-preset-style="${clayLook?'clay':'projection'}"><legend>${onboarding?'캐릭터 고르기':'외모 꾸미기'}</legend>
     ${onboarding?'':`<label class="preset-default"><input type="radio" name="preset" value="" ${current?'':'checked'}>기본 캐릭터</label>`}
-    ${presetGroups.map(group=>`<div role="group" aria-label="${group.label}"><p>${group.label}</p><div class="preset-row">${group.items.map(tile).join('')}</div></div>`).join('')}</fieldset>`;
+    ${presetGroups.map((group,row)=>`<div role="group" aria-label="${group.label}"><p>${group.label}</p><div class="preset-row">${group.items.map((item,column)=>tile(item,column,row)).join('')}</div></div>`).join('')}</fieldset>`;
 }
 
 const housingOptions=[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']];
@@ -143,13 +152,13 @@ function additionalProfileFields(profile,ride=false) {
     ${licenseField(profile.license,ride)}</div>${finances(profile)}`;
 }
 
-function identity(test=false) {
+function identity(test=false,look) {
   const sample={...defaultProfile(),region:'모름',status:'모름',name:'모름',face:'모름',playerOutfit:'모름'};
   return `${head(test?'틈 · 친구 테스트':'틈 · 1장','나 확인하기',false)}
     <form class="identity identity-start" id="identity" autocomplete="off">
     <p class="identity-school"><span>학교</span><strong>${esc(schoolChoice.kus)}</strong></p>
     ${profileSelect(sample,'housing','사는 곳',housingOptions)}
-    ${presetPicker('f3',true)}
+    ${presetPicker('f3',true,look)}
     <details class="identity-more"><summary>더 입력하기</summary>${additionalProfileFields(sample)}
     <p id="fallback" hidden>세종 체험 구역에서 시작해요.</p>
     ${test?button('테스트 설정','friend-settings'):''}</details>
@@ -430,7 +439,7 @@ export function overlayContent(state, panel, map) {
     ${departments.map(([id,label])=>button(id==='모름'?'모름 · 행정관에서 묻기':label,'department',id)).join('')}</div>`;
   if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
     <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
-  if (kind === 'identity') return identity(!!panel.test);
+  if (kind === 'identity') return identity(!!panel.test,panel.playerLook);
   if (kind === 'app-info') return panel.render({head});
   if (kind === 'save-upgrade') return `${head('기기 저장','게임이 새로 바뀌었어요',false)}<p>처음부터 시작할게요.</p>
     ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('처음부터 시작','save-reset-confirm','',true))}`;
@@ -469,7 +478,7 @@ export function overlayContent(state, panel, map) {
     ${panel.test?button('테스트 끝내기','friend-end'):''}</div>
     <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}<p class="friend-copy-status" role="status" hidden></p>
     <textarea class="friend-copy-text" aria-label="저장 백업 코드" readonly hidden></textarea>`;
-  if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
+  if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset,false,panel.playerLook)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if(kind==='map-places')return mapPlaces(map);

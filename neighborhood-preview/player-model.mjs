@@ -174,6 +174,14 @@ export async function loadPlayerModel(spec) {
   }};
 }
 
+export function createOriginalClayPlayer(parent,profile) {
+  const actor=createAvatar(parent,{...clayWardrobe(profile?.preset,profile?.playerOutfit),face:profile?.face,
+    rideReady:true,playerPose:true});
+  actor.root.name='OriginalClayPlayer';
+  actor.root.scale.setScalar(playerHeight/1.98);
+  return actor;
+}
+
 export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   const root=group(parent);
   const preset=mode!=='existing'?playerPreset(profile?.preset):null;
@@ -186,13 +194,7 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   root.userData.modelMode='existing';
   const projected=mode==='projection'&&assets.projection;
   const load=projected?createProjectedPlayer(new T.Group(),assets.projection,{volume:1.6}):assets.model?loadPlayerModel(assets.model):null;
-  if(!load) {
-    if(mode==='existing') {
-      actor=createAvatar(root,{...clayWardrobe(profile?.preset,profile?.playerOutfit),face:profile?.face,rideReady:true});
-      actor.root.name='OriginalClayPlayer';
-      actor.root.scale.setScalar(playerHeight/1.98);
-    } else actor=createClayPlayer(root,profile);
-  }
+  if(!load)actor=mode==='existing'?createOriginalClayPlayer(root,profile):createClayPlayer(root,profile);
   const ready=load ? load.then(imported=>{
       if(disposed){imported.dispose();return;}
       actor=imported;root.add(actor.root);
