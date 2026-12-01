@@ -56,21 +56,10 @@ const statusTips=[
   ['stability','#status-rail [data-stat="stability"], #settlement-modal-stats [data-modal-stability]','미래 안정도는 내 선택이 미래를 얼마나 바꿨는지 보여 줘요.'],
   ['money','#status-rail [data-stat="money"], #settlement-modal-stats [data-modal-money]','잔액은 게임 속에서 지금 쓸 수 있는 돈이에요.'],
 ];
-const worldTips=[
-  ...statusTips,
-  ['map','.mini','미니맵의 점은 내 위치, 느낌표는 목적지예요.'],
-  ['stick','#joystick','왼쪽 원을 밀면 내 캐릭터가 걸어요.'],
-  ['direct','#go-direct','목적지까지 바로 움직여요. 도착한 뒤 직접 말을 걸어요.'],
-  ['phone','#phone','폰에서 문자와 미래 일기를 확인해요.'],
-  ['view','#look','둘러보기로 카메라 시점을 바꿔요.'],
-  ['sound','#sound-toggle','스피커를 누르면 게임 소리를 켜거나 꺼요.'],
-  ['energy','#status-rail [data-stat="energy"]','체력은 달리거나 활동할 때 줄어요.'],
-  ['quest','#quest-log','퀘스트 목록에서 진행 중인 일을 확인해요.'],
-];
-
 export function gameplayLearning(root,storage,key) {
   const practice=root.querySelector('#rebuttal-practice'),tip=root.querySelector('#first-ui-tip');
   const seen=seenGameplayHelp(storage,key);
+  const town=townCoach(root,seen);
   let state,active,nextTipAt=0;
   const hidePractice=()=>{practice.hidden=true;practice.replaceChildren();state=null;};
   const hideTip=now=>{tip.hidden=true;active=null;nextTipAt=now+1400;};
@@ -101,7 +90,8 @@ export function gameplayLearning(root,storage,key) {
     if(event.key==='Escape'&&state){event.preventDefault();hidePractice();}
     else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(event.key))dismissOutside(event);
   },true);
-  return {showPractice,sync(now,context) {
+  return {showPractice,armTown:town.arm,townVisible:town.visible,sync(now,context,outdoors) {
+    town.sync(context==='world'&&outdoors&&!state);
     if(state) {
       if(context==='world')return;
       hidePractice();
@@ -110,8 +100,8 @@ export function gameplayLearning(root,storage,key) {
       if(context===active.context&&visible(active.anchor)&&now<active.until)return;
       hideTip(now);
     }
-    if(!context||now<nextTipAt||root.querySelector('[data-label-visible]'))return;
-    const rows=context==='rebuttal'?[...rebuttalTips,...statusTips]:worldTips;
+    if(context!=='rebuttal'||now<nextTipAt)return;
+    const rows=[...rebuttalTips,...statusTips];
     for(const [id,selector,line] of rows) {
       if(seen.seen(id))continue;
       const anchor=[...root.querySelectorAll(selector)].find(visible);
@@ -130,3 +120,5 @@ export function gameplayLearning(root,storage,key) {
     }
   }};
 }
+import { townCoach } from './coach-spotlight.mjs';
+

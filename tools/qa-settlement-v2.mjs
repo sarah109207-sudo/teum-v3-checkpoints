@@ -290,6 +290,8 @@ async function play(route) {
   async function walk(phase,next) {
     mark=phase;
     await stage(phase);
+    const coach=page.locator('#town-coach');
+    if(phase===(route==='dorm'?'walk-yuri':'walk-mentor'))await coach.tap();
     const time=await now();
     let paused=0;
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
@@ -708,6 +710,7 @@ async function reviewOnboarding() {
     await step('next');
     await step('reply');
     for(let i=0;i<3&&await page.locator('#preview').getAttribute('data-settlement-phase')!=='walk-mentor';i++)await step('next');
+    await page.locator('#town-coach').tap();
     const controls=['look','phone','follow-route','sound-toggle'];
     await page.waitForFunction(ids=>ids.every(id=>document.getElementById(id).hasAttribute('data-label-visible')),controls);
     await snap('18-icon-labels');

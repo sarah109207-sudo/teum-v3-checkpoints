@@ -1626,8 +1626,10 @@ function setPanel(next) {
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
   paintCoach();
-  if(!next&&['settlement-intro','settlement-travel'].includes(previous)&&settlementOf(game)?.phase==='walk-mentor')
+  if(!next&&['settlement-intro','settlement-travel'].includes(previous)&&settlementOf(game)?.phase==='walk-mentor'){
+    gameplayHelp.armTown();
     gameplayHelp.showPractice();
+  }
   if(settlementActive(game))settlementHint.hidden=!!panel||!settlementWalking(game)||settlementNear();
   if(openingTown){hud();feedback.announce(townUnlockedMessage,'story',{hold:5200,importance:3});}
 }
@@ -3379,7 +3381,7 @@ function tick(t) {
     const testimony=panel?.kind==='settlement-rebuttal'&&sheet.querySelector('.rebuttal[data-mode="testimony"]:not(:has(.rebut-cutin))');
     const context=game&&!document.hidden&&loadingScreen.hidden&&!exitTransition.active?
       testimony?'rebuttal':!panel&&!impact?'world':null:null;
-    gameplayHelp.sync(t,context);
+    gameplayHelp.sync(t,context,view!=='inside');
   }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
@@ -3570,7 +3572,7 @@ function tick(t) {
   requestAnimationFrame(tick);
 }
 
-const showFirstIconLabels=iconLabels(root,()=>!!game&&!panel&&!document.hidden&&$('#app-loading').hidden);
+const showFirstIconLabels=iconLabels(root,()=>!!game&&!panel&&!gameplayHelp.townVisible()&&!document.hidden&&$('#app-loading').hidden);
 $('#map-button').addEventListener('click',()=>{
   if(!game||panel||chapterOneLocked(game))return;
   setPanel({kind:'map'});

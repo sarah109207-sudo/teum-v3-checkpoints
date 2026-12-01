@@ -12,7 +12,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const host=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=new URL('../reviews/settlement-v2/gameplay-ux/',import.meta.url);
+const out=new URL('../reviews/settlement-v2/rebuttal-onboarding/',import.meta.url);
 await mkdir(out,{recursive:true});
 const key='teum.chapter1.test.v1',seenKey='teum.gameplay-help.test.v1',url=new URL('?test=1',host.url).href;
 const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-12-01',profile:{housing:'월세'}})));
@@ -41,34 +41,33 @@ try {
   const page=await open('reply');
   const old=await reread(page,key);
   await next(page);
-  const practice=page.getByRole('region',{name:'미래 폰 문자 반박 실습'});
-  await practice.waitFor();
-  assert(await inFrame(practice));
-  assert(await practice.getByRole('button',{name:'이 단서 내밀기'}).isDisabled());
-  await shot(page,'04-first-practice');
-  await practice.getByRole('button',{name:'도서관 운영 시간'}).tap();
-  await practice.getByRole('button',{name:'이 단서 내밀기'}).tap();
-  await practice.getByText(/문자 속 장소와 물건/).waitFor();
-  await practice.getByRole('button',{name:'분실물 사진 · 초록 우산'}).tap();
-  await practice.getByRole('button',{name:'이 단서 내밀기'}).tap();
-  await practice.getByRole('button',{name:'일기 복구'}).tap();
-  await practice.getByText('분실물함에서 우산을 찾았다.',{exact:true}).waitFor();
-  await practice.getByRole('button',{name:'실습 끝내기'}).tap();
-  assert(await practice.isHidden());
-  assert.deepEqual((await reread(page,key)).depth.diary,old.depth.diary);
-  await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
-  assert.equal(await practice.count(),0);
-  assert((await reread(page,seenKey)).includes('practice'));
+  const coach=page.locator('#town-coach');
+  await coach.waitFor();
+  assert(await page.locator('#rebuttal-practice').isHidden());
+  assert.deepEqual(await coach.locator('[data-coach-anchor]').allTextContents(),
+    ['끌어서 걷기','눌러서 바로 이동','단서·카드 보관함','바뀐 미래 점수']);
+  assert.equal(await coach.locator('svg g[stroke] ellipse').count(),4);
+  const labels=await coach.locator('[data-coach-anchor]').all();
+  for(const label of labels)assert(await inFrame(label));
+  const boxes=await Promise.all(labels.map(label=>label.boundingBox()));
+  for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1)){
+    assert(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y);
+  }
+  await shot(page,'01-town-coach');
+  await page.touchscreen.tap(12,380);
+  await coach.waitFor({state:'hidden'});
+  const after=await reread(page,key);
+  assert.equal(after.depth.settlement.phase,'walk-mentor');
+  assert.deepEqual(after.depth.diary,old.depth.diary);
+  assert.deepEqual(after.position,old.position);
+  await page.evaluate(({key,raw})=>localStorage.setItem(key,raw),{key,raw:writeSave(checkpoint('reply'))});
+  await page.reload();
+  await page.locator('#app-loading').waitFor({state:'hidden'});
+  await next(page);
+  await page.locator('#go-direct').waitFor();
+  assert(await coach.isHidden()&&await page.locator('#rebuttal-practice').isHidden());
+  assert((await reread(page,seenKey)).includes('town-coach'));
   await page.close();
-
-  const skip=await open('reply');
-  await next(skip);
-  await skip.getByRole('button',{name:'건너뛰기',exact:true}).tap();
-  await skip.reload();await skip.locator('#app-loading').waitFor({state:'hidden'});
-  assert(await skip.locator('#rebuttal-practice').isHidden());
-  assert((await reread(skip,seenKey)).includes('practice'));
-  await skip.close();
-
   const tips=await open('registry-result');
   await next(tips);
   const glass=tips.locator('#first-ui-tip[data-ui-tip=glass]');
