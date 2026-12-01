@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearOrbitDistance,coastOrbit,coastTilt,defaultPitch,orbitDrag,roomPitchRange,tiltDrag,townPitchRange } from './world-camera.mjs';
+import { clearOrbitDistance,coastOrbit,coastTilt,defaultPitch,easeCameraFollow,orbitDrag,roomPitchRange,tiltDrag,townPitchRange } from './world-camera.mjs';
 import { cameraInsideBuilding } from './terrain.mjs';
 import { osm } from './osm-navigation.mjs';
+
+test('camera follow eases into movement and settles more slowly with reduced motion',()=>{
+  const target={x:4,y:0,z:-2};
+  const normal={x:0,y:0,z:0},slow={...normal},speed={...normal},slowSpeed={...normal};
+  easeCameraFollow(normal,target,speed,1/60,false);
+  easeCameraFollow(slow,target,slowSpeed,1/60,true);
+  assert(0<slow.x&&slow.x<normal.x&&normal.x<.1);
+  const first=normal.x;
+  easeCameraFollow(normal,target,speed,1/60,false);
+  assert(normal.x-first>first);
+  for(let frame=0;frame<180;frame++) {
+    easeCameraFollow(normal,target,speed,1/60,false);
+    easeCameraFollow(slow,target,slowSpeed,1/60,true);
+    assert(normal.x<=target.x&&slow.x<=target.x);
+  }
+  assert(Math.abs(normal.x-target.x)<.001&&Math.abs(slow.z-target.z)<.001);
+});
 
 test('the town and room tilt independently, ease into their stops and never overshoot',()=>{
   for(const limits of [townPitchRange,roomPitchRange]) {
