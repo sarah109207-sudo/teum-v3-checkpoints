@@ -26,7 +26,8 @@ import { advanceSecondV2,completeSecondV2,isSecondV2,secondPreview,secondView,se
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
-import { flashMs,glassMs,incomingMessage,messageArrivals } from './settlement-effects.mjs';
+import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
+import { phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -81,7 +82,7 @@ import { createSettlementFlow,destinations as settlementDestinations,rebuttalLay
 import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementPatch,
   settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
-import { settlementOverlay } from './settlement-ui.mjs';
+import { changedFutureNotice,settlementOverlay } from './settlement-ui.mjs';
 import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits } from './real-open.mjs';
 import { dueTemptation,enterFreeTime,freeChapter,immunityTitle,noteFreeActivity,resolveTemptation } from './free-time.mjs';
@@ -105,6 +106,7 @@ let modelReady=false;
 const coach=$('#coach');
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
 const reduced=playerAccessibility(document.documentElement,safeStorage());
+const livePhoneBanners=phoneBanners($('#future-phone-notice'),reduced,esc);
 const audio=createGameAudio(safeStorage());
 audio.backgrounded(document.hidden);
 const soundToggle=$('#sound-toggle');
@@ -465,6 +467,7 @@ function save({quietFeedback=false}={}) {
   const future=diaryOf(game).messages;
   const message=game.messages.at(-1);
   const signature=JSON.stringify([game.messages.length,message]);
+  const previousNotice=phoneNotice;
   if(lastMessageSignature) {
     if(future.length>lastMessageSignature.future) {
       const latest=future.at(-1);
@@ -472,6 +475,7 @@ function save({quietFeedback=false}={}) {
     } else if(signature!==lastMessageSignature.signature&&message)phoneNotice=[message[0],message[1],++phoneNoticeNumber];
   }
   lastMessageSignature={signature,future:future.length};
+  if(phoneNotice&&phoneNotice!==previousNotice)livePhoneBanners.show('message/'+phoneNotice[2],{app:phoneNotice[0],text:phoneNotice[1]});
   game={...game,place:place || 'street',position:[position.x,position.z],meters,
     mobility:{...game.mobility,patrol:patrolSnapshot(patrols)}};
   try { localStorage.setItem(key,writeSave(game)); } catch { /* Privacy modes may disallow storage. */ }
@@ -1608,7 +1612,7 @@ function setPanel(next) {
   const content=panel?panel.kind.startsWith('settlement-')?
     settlementOverlay(game,panel,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status"><b>${esc(incoming[0])}</b>${incomingMessage('phone/'+incoming[2],incoming[0],`<span>${esc(incoming[1])}</span>`,esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
   if(newNotice) {
     clearTimeout(phoneNoticeTimer);
@@ -1625,6 +1629,8 @@ function setPanel(next) {
     heading?.parentElement.querySelector('button:not(.close):not([data-action="depth-mini"]):not(:disabled)')?.classList.add('coach-target');
   }
   arrivals.render();
+  const rewrite=game&&changedFutureNotice(game,panel);
+  if(rewrite)livePhoneBanners.show(...rewrite);
   portraits.show(sheet,game?.personal);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
@@ -4293,6 +4299,7 @@ function resetSave() {
   }
   setPanel(null);
   hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
+  livePhoneBanners.reset();
   game=null;needsSaveRecovery=false;oldProductionSave=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;

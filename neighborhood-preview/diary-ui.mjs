@@ -16,6 +16,7 @@ import { firstHousingTitle } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementAppLock,settlementFree } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
+import { phoneHistory } from './phone-presentation.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
 import { hanmadiName } from './hanmadi.mjs';
@@ -127,7 +128,7 @@ export function diaryPhone(state,panel,{esc,button}) {
     }
     case 'messages': {
       const notices=diary.messages.length?diary.messages:futureStory(state).notifications;
-      content=`<div class="spine-app-list">${notices.map(row=>`<article>${portraitSlot(row.from??row.app)}<div><b>${esc(row.from??row.app)}</b><p>${esc(row.text)}</p></div></article>`).join('')}</div>`;
+      content=phoneHistory(notices,esc);
       break;
     }
     case 'bank': {
