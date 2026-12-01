@@ -939,6 +939,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 [data-icon-label]{position:relative;touch-action:manipulation;-webkit-touch-callout:none}
 [data-label-visible]::after{content:attr(data-icon-label);position:absolute;right:calc(100% + 7px);top:50%;transform:translateY(-50%);padding:6px 8px;border-radius:8px;background:#263e36;color:#fffaf0;font-size:.8125rem;font-weight:740;white-space:nowrap;pointer-events:none}
 #follow-route[data-label-visible]::after{right:0;top:auto;bottom:calc(100% + 7px);transform:none}
+.follow-controls:has(#go-direct:not([hidden])) #follow-route[data-label-visible]::after{right:53px}
 #preview[data-panel-open] [data-icon-label]::after{display:none}
 #preview .heading { left:14px; right:14px; width:auto; grid-template-columns:max-content max-content 1fr; }
 .heading .location { grid-column:1/-1; max-width:100%; gap:5px; padding:6px 10px; border-radius:13px; }
@@ -1259,6 +1260,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #overlays .settlement-rebuttal{position:relative;width:min(100%,520px);height:100%;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:#e1d8c8;box-shadow:none}
 #preview:has(#overlays[data-kind="settlement-rebuttal"]) :is(.heading,.mini,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit){visibility:hidden}
 .rebuttal{height:100%;display:grid;grid-template-rows:max(15%,calc(118px + env(safe-area-inset-top))) 35% minmax(0,1fr);color:#223a32}
+.rebuttal[data-mode="deck"]:has(.rebut-direct){grid-template-rows:max(15%,calc(118px + env(safe-area-inset-top))) 30% minmax(0,1fr)}
 .rebut-top{position:relative;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:calc(12px + env(safe-area-inset-top)) 17px 8px;color:#fff6e5;background:#233e36}
 .rebut-gauge,.rebut-trust{display:grid;gap:4px;font-size:.81rem}
 .rebut-gauge b{color:#f3e1a9;font-size:1.04rem}
@@ -1370,6 +1372,22 @@ button.rebut-statement[aria-expanded="true"]{background:#ddeddf;border-color:#52
 [data-reduced-motion="true"] .rebuttal .rebut-hit-banner{animation:rebut-banner var(--rebut-banner-time,800ms) both!important;}
 [data-reduced-motion="true"] .rebuttal[data-effect="correct"] .rebut-base{visibility:hidden}
 [data-reduced-motion="true"] .rebut-reaction .dialogue-portrait{transform:none}
+#rebuttal-practice{position:absolute;inset:clamp(112px,28%,236px) 13px auto;z-index:7;width:min(calc(100% - 26px),356px);margin-inline:auto;max-height:58%;overflow:auto;padding:13px;background:#fff8e8;color:#203c33;border:1px solid #8da89a;border-radius:16px;box-shadow:0 8px 26px #142e3552;word-break:keep-all}
+#rebuttal-practice header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#rebuttal-practice h2{margin:0;font-size:1.12rem;line-height:1.25}
+#rebuttal-practice small{display:block;font-weight:750;color:#4b6b60}
+#rebuttal-practice p{margin:7px 0;font-size:.85rem;line-height:1.38}
+#rebuttal-practice .practice-message,#rebuttal-practice .practice-diary{background:#e9eee3;border-radius:9px;padding:8px 9px}
+#rebuttal-practice button{min-height:44px}
+#rebuttal-practice header button,#rebuttal-practice .practice-clues button{padding:5px 9px;border:1px solid #859d92;border-radius:8px;background:#f7f1df;font-size:.83rem}
+#rebuttal-practice .practice-clues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:7px}
+#rebuttal-practice button[aria-pressed="true"]{color:#214238;background:#d8eddb;border-color:#557e6b}
+#rebuttal-practice .primary{display:block;width:100%;margin-top:6px;padding:4px 8px}
+#rebuttal-practice button:disabled{background:#e5e3d5;color:#645f51;box-shadow:none}
+.practice-diary del,.practice-diary strong{display:block;line-height:1.43}
+.practice-diary del{text-decoration-color:#af453d}
+#first-ui-tip{position:absolute;z-index:12;width:max-content;max-width:min(322px,calc(100% - 26px));min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:7px 10px 7px 11px;border:1px solid #aec3b2;border-radius:11px;background:#23463b;color:#fff9e9;box-shadow:0 6px 18px #17362e4f;font-size:.83rem;line-height:1.4}
+#first-ui-tip i{flex:none;font-style:normal;color:#f4dfb1;font-size:1rem}
 .settlement-photo { margin:8px 0; padding:9px; border:1px solid #c2bba8; background:#fffaf0; border-radius:8px; }
 .settlement-photo-scene { position:relative; display:flex; justify-content:center; align-items:end; gap:18px; overflow:hidden; height:151px; background:radial-gradient(ellipse at 58% 22%,#eee0bc,#a0b8aa 92%); }
 .settlement-photo figcaption { padding-top:6px; font-size:.76rem; color:#526459; }

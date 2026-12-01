@@ -16,7 +16,8 @@ const out=new URL('../reviews/settlement-v2/rebuttal/',import.meta.url);
 const deckReview=process.env.TEUM_REBUTTAL_DECK_REVIEW==='1';
 const polish=new URL(deckReview?'../reviews/settlement-v2/road-spots/':'../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
 const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
-const ux=new URL('../reviews/settlement-v2/rebuttal-ux/',import.meta.url);
+const gameplayReview=process.env.TEUM_GAMEPLAY_REBUTTAL==='1';
+const ux=new URL(gameplayReview?'../reviews/settlement-v2/gameplay-ux/':'../reviews/settlement-v2/rebuttal-ux/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...state,story:{...state.story,openingSeen:true,charged:true}},
@@ -115,7 +116,7 @@ async function solve() {
     await act('open-deck');
     assert.equal(await page.locator('.rebut-slot').count(),2);
     await page.getByText('증거 2장을 겹쳐 내밀어 보세요 (0/2)',{exact:true}).waitFor();
-    await uxShot(page,'02-combo-slots');
+    if(!gameplayReview)await uxShot(page,'02-combo-slots');
     await chooseCard('fixed_date');
     assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
     assert.equal((await saved()).depth.settlement.rebuttal.trust,3);
@@ -215,9 +216,10 @@ async function recover() {
     await cutIn.waitFor({state:'detached'});
     await act('close-deck');
     await page.getByText(/집주인이 그날 전입신고/).waitFor();
+    await page.getByText('카드는 맞았어요! 형광펜 친 문장을 골라 보세요',{exact:true}).waitFor();
     assert.equal(await page.locator('[data-has-hint] .rebut-statement[data-weak] span').count(),2);
     assert.equal(await page.locator('.rebut-statement[data-weak] span').first().evaluate(node=>getComputedStyle(node).fontWeight),'850');
-    await uxShot(page,'03-testimony-hint');
+    if(!gameplayReview)await uxShot(page,'03-testimony-hint');
     await statement('s3');
     await act('open-deck');
     await chooseCard('fixed_date');
@@ -260,9 +262,10 @@ async function guidedCombo() {
     assert.equal(await page.locator('.rebut-slot[data-matched]').count(),1);
     assert(await page.locator('.rebut-deck [data-value=fixed_date]').isDisabled());
     assert.equal((await saved()).depth.settlement.rebuttal.trust,2);
-    await uxShot(page,'04-one-card-matches');
+    if(!gameplayReview)await uxShot(page,'04-one-card-matches');
     await chooseCard('registry_mortgage_line');await act('submit');await act('next');
     await page.getByText('미래 폰 힌트',{exact:true}).waitFor();
+    await page.locator('.rebut-direct').getByText(/확정일자는 안 받아도 돼요/).waitFor();
     assert.deepEqual(await page.locator('.rebut-deck [data-hint-card]').evaluateAll(nodes=>
       nodes.map(node=>[node.dataset.value,getComputedStyle(node).animationName])),[
       ['move_in_report','rebut-card-glint'],['fixed_date','rebut-card-glint']]);
@@ -272,7 +275,7 @@ async function guidedCombo() {
       return rows.map((rect,index)=>rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight&&
         (!index||rows[index-1].bottom<=rect.top));
     }),[true,true,true,true]);
-    await uxShot(page,'05-exact-card-hint');
+    await uxShot(page,gameplayReview?'02-direct-hint':'05-exact-card-hint');
     await chooseCard('move_in_report');
     await page.getByRole('button',{name:'이걸로 반박하기',exact:true}).tap();
     assert.equal((await saved()).depth.settlement.rebuttal.verdict,'correct');

@@ -90,6 +90,7 @@ import { findHanmadiIssue,findHanmadiSide,hanmadiAfterEnding,hanmadiCard,hanmadi
 import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet,mentorPoint,mentorTalkPosition,officeEntry,
   roadSpotRadius,settlementStarts,yuriMeet,yuriPoint } from './settlement-route.mjs';
 import { iconLabels } from './icon-labels.mjs';
+import { gameplayLearning } from './gameplay-learning.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -125,6 +126,7 @@ const testSecondFlyer=params.get('no_flyer')!=='1';
 const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):testSecond?'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer'):testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
 const friendTest=testMode?createFriendTest(safeStorage()):null;
 function safeStorage(){try {return localStorage;} catch {return null;}}
+const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-help.test.v1':'teum.gameplay-help.v1');
 const fpsKey='teum.dev.fps';
 const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
@@ -1624,6 +1626,8 @@ function setPanel(next) {
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
   paintCoach();
+  if(!next&&['settlement-intro','settlement-travel'].includes(previous)&&settlementOf(game)?.phase==='walk-mentor')
+    gameplayHelp.showPractice();
   if(settlementActive(game))settlementHint.hidden=!!panel||!settlementWalking(game)||settlementNear();
   if(openingTown){hud();feedback.announce(townUnlockedMessage,'story',{hold:5200,importance:3});}
 }
@@ -3370,7 +3374,13 @@ function tick(t) {
     finishLoadingFrame();
     requestAnimationFrame(tick);return;
   }
-  if(t>=nextLearning){nextLearning=t+110;updateLearning(t);}
+  if(t>=nextLearning){
+    nextLearning=t+110;updateLearning(t);
+    const testimony=panel?.kind==='settlement-rebuttal'&&sheet.querySelector('.rebuttal[data-mode="testimony"]:not(:has(.rebut-cutin))');
+    const context=game&&!document.hidden&&loadingScreen.hidden&&!exitTransition.active?
+      testimony?'rebuttal':!panel&&!impact?'world':null:null;
+    gameplayHelp.sync(t,context);
+  }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
   const walkingDelta=__TEUM_PORTRAIT_AUDIT__&&safeTrip&&!safeTrip.manual?delta*auditWalkMultiplier:delta;
