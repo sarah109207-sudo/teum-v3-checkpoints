@@ -8,7 +8,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const chrome=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
-const out=new URL('../reviews/phone-structure/',import.meta.url);
+const out=new URL(`../reviews/${process.env.TEUM_PHONE_REVIEW??'phone-structure'}/`,import.meta.url);
 try {
   await mkdir(out,{recursive:true});
   const page=await chrome.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
@@ -17,7 +17,10 @@ try {
   const sheet=page.locator('#overlays'),root=page.locator('#preview');
   const act=(name,value)=>sheet.locator(`[data-action="${name}"]${value?`[data-value="${value}"]`:''}`);
   const stage=name=>page.waitForFunction(name=>document.querySelector('#preview').dataset.settlementPhase===name,name);
-  const noOverflow=element=>element.evaluate(node=>node.clientWidth>=node.scrollWidth&&node.getBoundingClientRect().bottom<=window.innerHeight);
+  const noOverflow=element=>element.evaluate(node=>{
+    const bounds=node.getBoundingClientRect();
+    return node.clientWidth>=node.scrollWidth&&bounds.left>=0&&bounds.right<=window.innerWidth&&bounds.bottom<=window.innerHeight;
+  });
   const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
   await page.goto(app.url+'?test=1');
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
@@ -26,6 +29,8 @@ try {
   const lock=sheet.locator('.phone-lock-view');
   assert.equal(await lock.locator('.phone-clock').textContent(),'3:12');
   assert.equal(await lock.locator('.settlement-notices article').count(),3);
+  assert.deepEqual(await lock.locator('.settlement-notices .phone-app-icon').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
+    ['bank','message','message']);
   assert(await noOverflow(lock));
   await snap('01-lock');
   const swipe=await lock.locator('[data-phone-unlock] small').boundingBox();
@@ -54,7 +59,11 @@ try {
   await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   const home=sheet.locator('.handset-home');
   await home.waitFor();
+  await home.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
   assert.equal(await home.locator('.spine-app').count(),7);
+  assert.deepEqual(await home.locator('button .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
+    ['diary','bank','search','gallery','calendar','lens','hanmadi','message','lock','handset','settings']);
+  assert.equal(await home.evaluate(node=>getComputedStyle(node).backgroundImage),'none');
   assert.equal(await home.locator('.handset-plan [data-settlement-clock]').count(),1);
   assert(await noOverflow(home));
   await snap('02-home');

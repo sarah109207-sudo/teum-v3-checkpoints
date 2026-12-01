@@ -27,16 +27,9 @@ import { wageCalculatorTitle } from './wage-calculator.mjs';
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
 const apps={
-  diary:['일기','M5 3h13v17H6a2 2 0 0 1 0-4h12M5 3a2 2 0 0 0-2 2v13m6-11h5m-5 4h5'],
-  calendar:['캘린더','M4 5h16v15H4zm4-3v6m8-6v6M4 10h16m-11 4h2m3 0h2'],
-  search:['검색 기록','M11 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12m4 11 5 5'],
-  messages:['메시지','M4 4h16v12h-9l-4 4v-4H4zm4 5h8m-8 3h5'],
-  bank:['은행','M3 9l9-6 9 6zm2 2v7m5-7v7m4-7v7m5-7v7M3 20h18'],
-  gallery:['사진첩','M3 5h18v14H3zm1 12 5-5 4 3 3-4 4 5M8 9h1'],
-  lens:['미래 렌즈','M3 8h5l2-3h4l2 3h5v11H3zm9 2a3 3 0 1 1 0 6 3 3 0 0 1 0-6'],
-  hanmadi:[hanmadiName,'M3 5h18v11H10l-5 4v-4H3zm5 4h8m-8 3h5'],
+  diary:'일기', calendar:'캘린더', search:'검색 기록', messages:'메시지',
+  bank:'은행', gallery:'사진첩', lens:'미래 렌즈', hanmadi:hanmadiName,
 };
-const icon=id=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${apps[id][1]}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
 
 import { portraitSlot } from './dialogue-portrait.mjs';
@@ -63,10 +56,10 @@ export function diaryPhone(state,panel,{esc,button}) {
   if(screen==='hanmadi')return hanmadiScreen(panel,{esc,button});
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
   const appButton=id=>{
-    const [name]=apps[id];
+    const name=apps[id];
     const lockedAt=settlementAppLock(state,id);
     return `<button type="button" class="spine-app" data-action="future-tab" data-value="${id}" ${lockedAt?'disabled':''}>
-      <span>${icon(id)}</span><b>${name}</b>${lockedAt?`<small>안정도 ${lockedAt}%</small>`:''}</button>`;
+      ${phoneIcon(id==='messages'?'message':id)}<b>${name}</b>${lockedAt?`<small>안정도 ${lockedAt}%</small>`:''}</button>`;
   };
   if(screen==='home') {
     const plan=visibleDiary(state).find(row=>row.dday_game&&diaryPage(state,row.id).open&&!diaryPage(state,row.id).result);
@@ -96,11 +89,11 @@ export function diaryPhone(state,panel,{esc,button}) {
       <nav class="handset-dock" aria-label="폰 바로가기">
         ${appButton('messages')}
         ${dock('미래 4칸','future-tab','lock','lock')}
-        ${dock('지금 폰','phone-tab','messages','home')}
+        ${dock('지금 폰','phone-tab','messages','handset')}
         ${dock('설정','player-settings','','settings')}
       </nav></section>`;
   }
-  const title=apps[screen]?.[0]??(screen==='memo'?'메모':'잠금화면');
+  const title=apps[screen]??(screen==='memo'?'메모':'잠금화면');
   const lockedAt=settlementAppLock(state,screen);
   const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
   const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;

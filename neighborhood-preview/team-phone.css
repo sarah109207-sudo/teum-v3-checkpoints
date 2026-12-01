@@ -1,11 +1,11 @@
 #preview #overlays[data-kind]:has(.handset-view) {
   align-items:center; justify-items:center; padding:max(8px,env(safe-area-inset-top)) 7px max(8px,env(safe-area-inset-bottom));
-  background:#192e2acd;
+  background:#19212aca;
 }
 #preview #overlays .panel:has(>.handset-view,.handset-home) {
   width:min(100%,414px); height:100%; max-height:870px; padding:0; overflow:hidden;
-  border:6px solid #293e36; border-radius:32px; box-shadow:0 0 0 1px #7f9084,0 18px 40px #121f1f85;
-  background:#d6e1d9;
+  border:5px solid #262e3a; border-radius:29px; box-shadow:0 0 0 1px #d7dce240,0 16px 32px #10172260;
+  background:#edf1f6;
 }
 #preview:has(#overlays .handset-view) :is(.heading,.mini,.camera-tools,.bottom,#settlement-clock,#sound-toggle,.osm-credit,#future-phone-notice) { visibility:hidden; }
 .panel.phone:has(.handset-home) .phone-case-top { display:none; }
@@ -17,99 +17,108 @@
   word-break:keep-all;
 }
 .handset-status { display:flex; align-items:center; gap:7px; min-height:48px; font-size:.75rem; letter-spacing:.005em; }
-.handset-mark { display:grid; place-items:center; width:25px; height:23px; border-radius:7px 7px 7px 2px;
-  flex:none; font-weight:850; color:#fff4d9; background:#34584d; }
-.handset-status>b { font-weight:750; }
+.handset-mark { flex:none; padding-inline-end:7px; border-inline-end:1px solid currentColor; font-size:.84rem; font-weight:820; }
+.handset-status>b { font-weight:650; }
 .handset-battery { display:flex; gap:5px; align-items:center; margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+.handset-status .spine-battery { gap:5px; padding:0; color:#4c5a71; background:none; }
+.handset-status .spine-battery b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.handset-status .spine-battery span { gap:1px; padding:2px; }
+.handset-status .spine-battery i { width:3px; height:6px; }
 .handset-battery-icon { width:19px; height:9px; border:1px solid currentColor; border-radius:2px;
-  background:linear-gradient(90deg,#efab7a 0 10%,transparent 10%); }
-.phone-lock-view {
-  color:#fffaee; background:radial-gradient(ellipse at 108% 107%,#6a7265 0 31%,transparent 31.4%),
-    radial-gradient(ellipse at 104% 106%,#43595b 0 48%,transparent 48.4%),linear-gradient(162deg,#101e28,#283b46 72%,#35474c);
-}
+  background:linear-gradient(90deg,#f0ae8e 0 10%,transparent 10%); }
+.phone-lock-view { color:#f7f9fd; background:#182235; }
 .phone-lock-view>header { margin:clamp(14px,4vh,40px) 0 clamp(13px,3vh,28px); }
-.phone-lock-view>header p,.phone-lock-view>header span {color:#f3eee1}
+.phone-lock-view>header p,.phone-lock-view>header span { color:#dbe4f4; }
 .phone-lock-view>header h2 { font-size:clamp(2rem,10vw,3.7rem); color:inherit; }
 .phone-lock-view>header .phone-clock { font-size:clamp(4.25rem,20vw,6.25rem); font-weight:340; letter-spacing:-.06em; line-height:1.07; }
-.phone-lock-view .future-identity { justify-content:center; margin-top:8px; color:#f3eee1; }
-.phone-lock-view>header .handset-low-power { margin-inline-start:8px; color:#f1ae85; }
+.phone-lock-view .future-identity { justify-content:center; margin-top:8px; color:#ebf0fa; }
+.phone-lock-view .future-identity span { color:#cdd8e9; }
+.phone-lock-view>header .handset-low-power { margin-inline-start:8px; color:#f4b793; }
 .phone-lock-view .settlement-notices { margin:0; align-content:start; overflow:auto; padding-block:5px; }
-.phone-lock-view .settlement-notices article { background:#b3c6cc29; backdrop-filter:blur(9px); color:#fffaf0; border:1px solid #e0eef24a; border-radius:16px;
+.phone-lock-view .settlement-notices article { background:#e7eeff1c; color:#f8faff; border:1px solid #e7eeff20; border-radius:15px;
   padding:11px; animation:teum-notice-drop .28s calc(var(--notice-index,0)*.48s) both; }
 .phone-lock-view .settlement-notices article :is(b,p) { color:inherit; }
 @keyframes teum-notice-drop { from { opacity:0;transform:translateY(-14px); } to { opacity:1;transform:none; } }
-.phone-app-icon { width:35px; height:35px; flex:0 0 35px; display:grid; place-items:center; color:#fdf7e8;
-  background:#416b5b; border-radius:10px; }
-.phone-app-icon[data-icon=bank] { background:#476679; }
-.phone-app-icon[data-icon=home] { background:#865a40; }
-.phone-app-icon[data-icon=diary] { background:#5b6c43; }
-.phone-app-icon svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.phone-app-icon {
+  --icon-tile:#3d5bd6;
+  --icon-main:#fff;
+  --icon-detail:#acbeff;
+  --icon-cut:var(--icon-tile);
+  width:35px; height:35px; flex:0 0 35px; display:grid; place-items:center;
+  background:var(--icon-tile); border-radius:10px;
+}
+.phone-app-icon[data-icon=bank] { --icon-tile:#185b6b; --icon-detail:#a5e5dc; }
+.phone-app-icon[data-icon=diary] { --icon-tile:#fff; --icon-main:#5873c6; --icon-detail:#364e9b; }
+.phone-app-icon[data-icon=search] { --icon-tile:#fff; --icon-main:#354359; --icon-detail:#e3ebfc; }
+.phone-app-icon[data-icon=gallery] { --icon-tile:#fafdff; --icon-main:#4a83bd; --icon-detail:#c1ddfa; }
+.phone-app-icon[data-icon=lens] { --icon-tile:#fafdff; --icon-main:#25364f; --icon-detail:#5276ba; }
+.phone-app-icon[data-icon=hanmadi] { --icon-tile:#735cb5; --icon-detail:#c6b4f3; }
+.phone-app-icon[data-icon=settings] { --icon-tile:#fff; --icon-main:#526074; }
+.phone-app-icon[data-icon=handset] { --icon-tile:#30415d; }
+.phone-app-icon[data-icon=calendar] { --icon-tile:#e9efff; --icon-main:#3c5ca9; }
+.phone-app-icon[data-icon=lock] { --icon-tile:#e7edf8; --icon-main:#445b85; }
+.phone-app-icon svg { display:block; width:92%; height:92%; }
+.phone-app-icon .icon-main { fill:var(--icon-main); }
+.phone-app-icon .icon-detail { fill:var(--icon-detail); }
+.phone-app-icon .icon-cut { fill:var(--icon-cut); }
+.phone-app-icon .icon-sun { fill:#ffd58e; }
+.phone-app-icon .icon-stroke { fill:none; stroke:var(--icon-main); stroke-width:3.4; stroke-linecap:round; stroke-linejoin:round; }
 .phone-bottom { align-self:end; margin-top:10px; }
 .phone-bottom .panel-buttons { margin:0; }
 .phone-bottom button { min-height:44px; }
-.phone-lock-view .phone-bottom button { width:100%; background:#ecf0e2ed; color:#203a33; border-color:#fff6; }
+.phone-lock-view .phone-bottom button { width:100%; background:#f3f6fe; color:#24344d; border-color:#fff6; }
 .handset-unlock { touch-action:none; text-align:center; padding:7px 0 5px; }
-.handset-unlock>small { display:block; margin:0 0 7px; color:#e1eadf; }
-.phone-message-view { color:#223832; background:#d2e2e0; }
-.phone-message-view>header { padding:4px 0 10px; border-bottom:1px solid #b6cbc6; }
+.handset-unlock>small { display:block; margin:0 0 7px; color:#d5deed; }
+.phone-message-view { color:#252f40; background:#f6f8fc; }
+.phone-message-view>header { padding:4px 0 10px; border-bottom:1px solid #dce3ef; }
 .phone-message-view>header>div { display:flex; align-items:center; justify-content:center; gap:8px; }
 .phone-message-view>header .phone-app-icon { width:26px; height:26px; flex-basis:26px; border-radius:7px; }
-.phone-message-view>header .phone-app-icon svg { width:17px; height:17px; }
 .phone-message-view>header h2 { margin:0; font-size:1.23rem; }
 .phone-thread-scroll { overflow-y:auto; padding:12px 0; }
 .phone-thread-scroll .handset-thread-date { width:fit-content; margin:0 auto 14px; padding:4px 10px; border-radius:8px;
-  color:#37534d; background:#eaf2eea6; font-size:.75rem; }
+  color:#4e5c72; background:#e8edf5; font-size:.75rem; }
 .handset-thread-incoming { display:grid; grid-template-columns:34px minmax(0,1fr); gap:7px; }
 .handset-thread-incoming aside .dialogue-portrait,.handset-thread-incoming aside .phone-app-icon { width:34px; height:34px;
   margin:0; border-radius:10px; overflow:hidden; }
 .handset-thread-incoming aside .dialogue-portrait canvas { width:100%; height:100%; object-fit:cover; }
-.handset-thread-incoming small { display:block; margin:0 0 3px; color:#415d55; font-weight:700; }
+.handset-thread-incoming small { display:block; margin:0 0 3px; color:#4f5d73; font-weight:700; }
 [data-message-body] { display:flex; flex-direction:column; gap:8px; align-items:start; }
-.phone-bubble { max-width:92%; width:fit-content; padding:9px 13px; border-radius:4px 17px 17px; background:#fdfbf1;
-  color:#203832; word-break:keep-all; overflow-wrap:anywhere; }
+.phone-bubble { max-width:92%; width:fit-content; padding:9px 13px; border-radius:4px 17px 17px; background:#e9eef6;
+  color:#243046; word-break:keep-all; overflow-wrap:anywhere; }
 .phone-bubble p { margin:0; font-size:1rem; line-height:1.45; }
-.phone-bubble.phone-sent { margin:0 0 13px auto; border-radius:16px 4px 16px 16px; background:#3e6557;color:#fff9ed; }
-.handset-message-actions { min-height:56px; padding:9px; margin:0 -5px; border-radius:14px;
-  background:#f4f2e7; border:1px solid #b8cac0; }
-.handset-message-actions p { margin:0 0 6px; color:#466155; font-size:.76rem; }
+.phone-bubble.phone-sent { margin:0 0 13px auto; border-radius:16px 4px 16px 16px; background:#3555bd; color:#fff; }
+.handset-message-actions { min-height:56px; padding:9px 0 1px; margin:0; border-top:1px solid #dce3ef; }
+.handset-message-actions p { margin:0 0 6px; color:#4f5d73; font-size:.76rem; }
 .handset-message-actions .panel-buttons { align-items:stretch; }
 .handset-message-actions .panel-buttons button { flex:1; min-width:0; padding-inline:7px; }
-.handset-home.spine-app-home { min-height:0; border:0; border-radius:0; overflow:hidden; color:#203d32;
-  background:radial-gradient(ellipse at 115% 105%,#a8bba6 0 27%,transparent 27.3%),
-    radial-gradient(ellipse at 83% 112%,#cbd5bc 0 35%,transparent 35.3%),linear-gradient(150deg,#e3ebdf,#d5ded0 66%,#cbd7c6); }
+.handset-message-actions .panel-buttons .primary { color:#fff; background:#354db0; border:1px solid #354db0; box-shadow:none; }
+.handset-message-actions .panel-buttons .primary + .primary { background:#f6f8fc; border-color:#8294cc; color:#2e468f; }
+.handset-home.spine-app-home { min-height:0; border:0; border-radius:0; overflow:hidden; color:#253149; background:#edf1f6; }
 .handset-home-header { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:10px; }
 .handset-home .spine-profile { flex:1; min-width:0; margin:0; padding:7px 0; background:transparent; border:0; }
-.handset-home .spine-profile :is(span,p) { color:#455f52; }
-.handset-home .handset-close { position:static; min-height:44px; min-width:44px; font-size:1.2rem; border-radius:12px; background:#fdf9e9; }
+.handset-home .spine-profile :is(span,p) { color:#536078; }
+.handset-home .handset-close { position:static; min-height:44px; min-width:44px; font-size:1.2rem; border:0;
+  border-radius:50%; color:#36425a; background:#f8faff; }
 .handset-home-scroll { overflow:auto; display:grid; align-content:start; gap:16px; padding:3px 2px 9px; }
 .handset-home .spine-app-grid,.handset-dock { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
-.handset-home .spine-app { gap:5px; min-height:70px; color:#29463a; word-break:keep-all; }
+.handset-home .spine-app { gap:5px; min-height:70px; color:#253149; word-break:keep-all; }
 .handset-home .spine-app b { font-size:.75rem; white-space:normal; }
-.handset-home .spine-app span,.handset-dock .phone-app-icon { width:44px; height:44px; border-radius:13px;
-  color:#fff8e9; background:#466f64; border:1px solid #ffffff7d; box-shadow:0 2px 5px #596e5333; }
-.handset-home .spine-app[data-value=bank] span { background:#496481; }
-.handset-home .spine-app[data-value=search] span { background:#536b41; }
-.handset-home .spine-app[data-value=gallery] span { background:#946449; }
-.handset-home .spine-app[data-value=lens] span { background:#5e626e; }
-.handset-home .spine-app[data-value=hanmadi] span { background:#866149; }
-.handset-home .spine-app[data-value=messages] span { background:#34675b; }
-.handset-home .spine-app:disabled { opacity:1; color:#4d5e52; }
-.handset-home .spine-app:disabled span { color:#f7f6eb; background:#656c62; }
+.handset-home .spine-app .phone-app-icon,.handset-dock .phone-app-icon { width:50px; height:50px; border-radius:14px;
+  background:var(--icon-tile); border:1px solid #21314d12; box-shadow:0 1px 2px #18284319; }
+.handset-home .spine-app .phone-app-icon svg { width:92%; height:92%; }
+.handset-home .spine-app:disabled { opacity:1; color:#536078; }
+.handset-home .spine-app:disabled .phone-app-icon { filter:saturate(.45); }
 .handset-home .spine-app small { font-size:.65rem; line-height:1.18; }
 .handset-calendar { display:grid; grid-template-columns:77px minmax(0,1fr); text-align:left; align-items:center; gap:10px;
-  width:100%; min-height:108px; padding:12px; border-radius:18px; border:1px solid #fcfbf2; background:#fcf8e8; color:#244337;
-  box-shadow:0 4px 13px #87988545; }
+  width:100%; min-height:101px; padding:12px; border-radius:16px; border:1px solid #dce3ee; background:#fff; color:#263653; }
 .handset-calendar>span:first-child { display:grid; gap:6px; justify-items:center; font-size:.74rem; }
-.handset-plan { display:grid; gap:2px; padding:1px 0 1px 11px; border-left:1px solid #cad6c6; }
-.handset-plan small,.handset-plan>span { color:#4c695a; }
+.handset-plan { display:grid; gap:2px; padding:1px 0 1px 11px; border-left:1px solid #e0e6ef; }
+.handset-plan small,.handset-plan>span { color:#536078; }
 .handset-plan strong { font-size:clamp(1.1rem,5vw,1.45rem); font-variant-numeric:tabular-nums; letter-spacing:-.035em; }
-.handset-dock { align-items:start; margin-top:6px; padding:8px 3px 3px; border:1px solid #f8fff5ad; border-radius:16px;
-  background:#eef2e6ad; }
+.handset-dock { align-items:start; margin-top:6px; padding:8px 3px 5px; border:1px solid #dce3ef; border-radius:18px; background:#f9fbff; }
 .handset-dock>button { padding:0 2px; min-height:65px; border:0; display:grid; justify-items:center; gap:5px; align-content:start;
-  color:#254438; background:transparent; font-size:.75rem; font-weight:750; }
+  color:#253149; background:transparent; font-size:.75rem; font-weight:750; }
 .handset-dock .phone-app-icon { display:grid; }
-.handset-dock .phone-app-icon[data-icon=home] { background:#99664a; }
-.handset-dock .phone-app-icon[data-icon=settings] { background:#535e65; }
 .phone-history article { margin:10px 0 13px; }
 .phone-history article>b { display:block; margin-bottom:4px; font-size:.82rem; }
 .phone-message-view:has([data-message-arrival][aria-busy=true]) .phone-bottom .panel-buttons { visibility:hidden; }
