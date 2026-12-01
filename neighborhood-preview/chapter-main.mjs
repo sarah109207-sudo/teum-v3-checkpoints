@@ -27,7 +27,7 @@ import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-scri
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
-import { phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
+import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
@@ -97,6 +97,7 @@ import { gameplayLearning } from './gameplay-learning.mjs';
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
 const arrivals=messageArrivals(sheet);
+bindPhoneUnlockGesture(sheet);
 const settlementClock=$('#settlement-clock'),settlementPin=$('#settlement-pin');
 const mentorCaption=$('#settlement-mentor-label');
 mentorCaption.textContent=settlementMentorName;

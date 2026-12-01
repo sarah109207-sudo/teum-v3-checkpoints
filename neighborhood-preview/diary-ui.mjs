@@ -1,7 +1,7 @@
 import { predict } from '../simulation/forecast.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { futurePanel, lockFace, metersPanel } from './story-ui.mjs';
-import { futureStory, story, threeYearsLater } from './story-state.mjs';
+import { futurePhoneName, futureStory, story, threeYearsLater } from './story-state.mjs';
 import { cluesNeeded, daysUntil, deadlineLabel, diaryBefore, diaryCardIds, diaryChapter, diaryChapterSettled, diaryDate, diaryDeadline, diaryEntry, diaryFragment, diaryOf,
   diaryPage, diarySearch, diaryStage, diaryText, diaryWithoutCharge, visibleDiary } from './diary-state.mjs';
 import { diaryScenes } from './diary-stories.mjs';
@@ -14,9 +14,9 @@ import { available, currentLesson } from './tutorial.mjs';
 import { firstHousingDiary, firstHousingQuest } from './housing-story.mjs';
 import { firstHousingTitle } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
-import { settlementAppLock,settlementFree } from './settlement-state.mjs';
+import { countdownText,settlementAppLock,settlementFree,settlementOf,settlementTimed } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
-import { phoneHistory } from './phone-presentation.mjs';
+import { phoneHistory,phoneIcon,phoneStatus } from './phone-presentation.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
 import { hanmadiName } from './hanmadi.mjs';
@@ -62,21 +62,44 @@ export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
   if(screen==='hanmadi')return hanmadiScreen(panel,{esc,button});
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
-  const appButton=([id,[name]])=>{
+  const appButton=id=>{
+    const [name]=apps[id];
     const lockedAt=settlementAppLock(state,id);
     return `<button type="button" class="spine-app" data-action="future-tab" data-value="${id}" ${lockedAt?'disabled':''}>
       <span>${icon(id)}</span><b>${name}</b>${lockedAt?`<small>안정도 ${lockedAt}%</small>`:''}</button>`;
   };
-  if(screen==='home')return `<section class="spine-app-home">
-    <div class="spine-device"><div><small>기록 복구</small><strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong></div>${batteryBadge(diary)}</div>
-    <div class="spine-profile" aria-label="내 프로필">${futurePhoneIdentity(state,esc)}
-      <p>${esc(futurePhoneProfile(state).status)}</p></div>
-    ${freeChapter(state)?`<div class="spine-next-chapter">${button('다음 장 시작','next-chapter','',true)}</div>`:''}
-    ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
-    ${depleted}
-    <div class="spine-app-grid">${Object.entries(apps).map(appButton).join('')}</div>
-    <div class="spine-phone-links">${button('잠금화면 · 미래 4칸','future-tab','lock')}
-      ${freeChapter(state)?button('자유 퀘스트 게시판','settlement-board'):''}</div></section>`;
+  if(screen==='home') {
+    const plan=visibleDiary(state).find(row=>row.dday_game&&diaryPage(state,row.id).open&&!diaryPage(state,row.id).result);
+    const contract=settlementTimed(state);
+    const dock=(label,action,value,kind)=>`<button type="button" data-action="${action}" data-value="${value}">${phoneIcon(kind)}<span>${label}</span></button>`;
+    return `<section class="spine-app-home handset-home handset-view">
+      ${phoneStatus('3년 뒤 내 폰',batteryBadge(diary),esc)}
+      <header class="handset-home-header"><div class="spine-profile" aria-label="내 프로필">
+        <h2 id="panel-title" class="sr-only">${futurePhoneName}</h2>${futurePhoneIdentity(state,esc)}
+        <p>${esc(futurePhoneProfile(state).status)}</p></div>
+        <button class="close handset-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      <div class="handset-home-scroll">
+        ${freeChapter(state)?`<div class="spine-next-chapter">${button('다음 장 시작','next-chapter','',true)}</div>`:''}
+        <div class="spine-app-grid">${['diary','bank','search','gallery'].map(appButton).join('')}</div>
+        <button class="handset-calendar" type="button" data-action="future-tab" data-value="calendar">
+          <span>${phoneIcon('calendar')} <b>캘린더</b></span>
+          <span class="handset-plan"><small>게임 속 오늘 · ${diaryDate(state).replaceAll('-','.')}</small>
+            ${contract?`<strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><span>유리 계약까지</span>`:
+              plan?`<strong>${deadlineLabel(daysUntil(state,plan))}</strong><span>${esc(diaryLabel(state,plan))}</span>`:
+                `<strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong><span>미래 기록 날짜</span>`}</span>
+        </button>
+        <div class="spine-app-grid">${['lens','hanmadi'].map(appButton).join('')}</div>
+        ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
+        ${depleted}
+        ${freeChapter(state)?`<div class="spine-phone-links">${button('자유 퀘스트 게시판','settlement-board')}</div>`:''}
+      </div>
+      <nav class="handset-dock" aria-label="폰 바로가기">
+        ${appButton('messages')}
+        ${dock('미래 4칸','future-tab','lock','lock')}
+        ${dock('지금 폰','phone-tab','messages','home')}
+        ${dock('설정','player-settings','','settings')}
+      </nav></section>`;
+  }
   const title=apps[screen]?.[0]??(screen==='memo'?'메모':'잠금화면');
   const lockedAt=settlementAppLock(state,screen);
   const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
@@ -107,7 +130,9 @@ export function diaryPhone(state,panel,{esc,button}) {
     case 'calendar': {
       const entries=visibleDiary(state).filter(row=>row.dday_game&&diaryPage(state,row.id).open);
       content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
-        <div class="spine-app-list">${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
+        <div class="spine-app-list">${settlementTimed(state)?`<article class="spine-calendar-entry">
+          <strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><b>유리 계약까지</b></article>`:''}
+          ${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
           <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
           <b>${esc(diaryLabel(state,row))}</b>${row.id==='d2_loan'?'<small>현실 1차 접수 마감 · 2027.01.07 18:00</small>':''}</div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;
       break;
