@@ -172,15 +172,31 @@ export function createGameAudio(storage,Audio=globalThis.AudioContext??globalThi
     return effect('opening-'+index,'effects',(now,output)=>tone(hz,index===2?'triangle':'sine',now,.22,.023,output,{end:hz*.7}));
   }
 
-  function step(cue) {
-    return effect('footstep','effects',(now,output)=>{
-      const source=context.createBufferSource(),filter=context.createBiquadFilter(),level=context.createGain();
-      source.buffer=noiseBuffer();filter.type='bandpass';filter.frequency.value=cue.frequency;filter.Q.value=.88;
-      level.gain.setValueAtTime(.028,now);
-      level.gain.exponentialRampToValueAtTime(.0001,now+cue.duration);
-      source.connect(filter).connect(level).connect(output);
-      startVoice(source,[filter,level],now,now+cue.duration);
+  function noisyHit(at,length,frequency,peak,output,q=.88) {
+    const source=context.createBufferSource(),filter=context.createBiquadFilter(),level=context.createGain();
+    source.buffer=noiseBuffer();filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=q;
+    level.gain.setValueAtTime(peak,at);
+    level.gain.exponentialRampToValueAtTime(.0001,at+length);
+    source.connect(filter).connect(level).connect(output);
+    startVoice(source,[filter,level],at,at+length);
+  }
+
+  function rebuttalImpact() {
+    return effect('rebuttal-impact','effects',(now,output)=>{
+      tone(123,'sine',now,.26,.22,output,{attack:.010,end:42});
+      noisyHit(now,.11,560,.13,output);
     });
+  }
+
+  function rebuttalGlass() {
+    return effect('rebuttal-glass','effects',(now,output)=>{
+      noisyHit(now,.18,4280,.14,output,1.4);
+      [1800,3190,4910].forEach((hz,i)=>tone(hz,'sine',now+i*.022,.14+i*.017,.042/(1+i*.33),output,{attack:.003,end:hz*.9}));
+    });
+  }
+
+  function step(cue) {
+    return effect('footstep','effects',(now,output)=>noisyHit(now,cue.duration,cue.frequency,.028,output));
   }
 
   function horn(distance,id) {
@@ -248,7 +264,7 @@ export function createGameAudio(storage,Audio=globalThis.AudioContext??globalThi
     scheduledMusic=at+3.8;
   }
 
-  return {settings:()=>settings,unlock,backgrounded,toggle,setVolume,duck,keyChime,cut,step,horn,followHorn,world,music,
+  return {settings:()=>settings,unlock,backgrounded,toggle,setVolume,duck,keyChime,cut,rebuttalImpact,rebuttalGlass,step,horn,followHorn,world,music,
     inspect:()=>({settings,state:context?.state??'waiting',background,ducked,plays:{...plays},levels:{...worldLevels},sirenId,
       mixedTown:settings.enabled&&!background?settings.town/100*(ducked?.5:1):0}),
   };

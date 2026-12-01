@@ -24,7 +24,7 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
   const art=(caption,line)=>`<div class="seoul-cut"${panel.fallback?' data-fallback':''}><div class="seoul-cut-top"><b>${esc(caption)}</b></div>
     <div class="seoul-cut-bottom"><h2 id="panel-title">${esc(line)}</h2>${rideControls(panel.ride,panel.stops,'c3-ride-skip')}</div></div>`;
   const quote=([who,line])=>`<article class="seoul-quote">${who==='민지'?portraitSlot('minji'):''}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`;
-  const ticket=c.ticket&&tickets[c.ticket],day=seoulDayNumber(state);
+  const ticket=c.ticket&&tickets[c.ticket],day=seoulDayNumber(state),newStory=c.version===2;
   const maps=panel.map??{};
   const site=panel.near?.find(key=>key!=='station')??panel.near?.[0];
   const date=row=>daysUntil(state,row)===null?'기한 없음':`${diaryDate(state,diaryDeadline(state,row))} · ${deadlineLabel(daysUntil(state,row))}`;
@@ -37,13 +37,13 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
         const option=travel.options[trip.option];
         return `<button data-action="c3-ticket" data-value="${id}" type="button">
           <b>${esc(trip.name)}</b><span>${esc(trip.origin)} → ${esc(trip.arrival)}</span>
-          <small>${esc(option.time.split('(')[0].split(', 하루')[0])} · ${id==='ktx'?'게임 비용 더 큼':won(trip.fare)+' 안팎'}</small></button>`;
-      }).join('')}</div><p class="seoul-meta">게임에서 적용되는 이동 시간과 비용이에요.</p>
+          ${newStory?'':`<small>${esc(option.time.split('(')[0].split(', 하루')[0])} · ${id==='ktx'?'게임 비용 더 큼':won(trip.fare)+' 안팎'}</small>`}</button>`;
+      }).join('')}</div>${newStory?'':`<p class="seoul-meta">게임에서 적용되는 이동 시간과 비용이에요.</p>
       <details class="details"><summary>더보기 · 교통 정보 출처</summary><p>기준일 ${esc(travel.asof)}. 실제 요금과 시간표는 예매 전 확인해요.</p>
-      ${[...new Map(Object.values(travel.options).flatMap(x=>x.src).map(([text,url])=>[url,text]))].map(([url,text])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`).join('<br>')}</details>`;
+      ${[...new Map(Object.values(travel.options).flatMap(x=>x.src).map(([text,url])=>[url,text]))].map(([url,text])=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>`).join('<br>')}</details>`}`;
     if(c.phase==='transfer')return art('조치원 → 오송역','오송역까지 시내버스');
     if(c.phase==='window')return art(`${ticket.origin} → ${ticket.arrival}`,ticket.name+' 창가');
-    if(c.phase==='arrival')return `${title('서울에 도착했어요',ticket.arrival)}${quote(['민지','나 5번 출구 앞에 있어. 천천히 와!'])}
+    if(c.phase==='arrival')return `${title('서울에 도착했어요',ticket.arrival)}${newStory?'':quote(['민지','나 5번 출구 앞에 있어. 천천히 와!'])}
       ${c.debt?note('부족했던 교통비는 서울 첫 달 가계부에 남겼어요.'):''}${footer(main('신림행 지하철로','travel-next'))}`;
     if(c.phase==='subway')return art('지하철 · 환승',stations[c.nextArea]+'에서 내리기');
   }

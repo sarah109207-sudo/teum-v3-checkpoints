@@ -35,3 +35,27 @@ test('only the detecting car can have a 2.4 second enforcement signal',()=>{
   assert.equal(carEnforcement(event,720+sirenDuration-1),'campus-car');
   assert.equal(carEnforcement(event,720+sirenDuration),null);
 });
+
+test('rebuttal synthesizes two effects only after activation and respects the saved effects slider and mute',async()=>{
+  const parameter=()=>({cancelScheduledValues(){},setTargetAtTime(){},setValueAtTime(){},
+    linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const node=()=>({frequency:parameter(),gain:parameter(),Q:{},connect(other){return other;},disconnect(){},start(){},stop(){}});
+  class Audio {
+    state='suspended';currentTime=0;sampleRate=1000;destination={};
+    createGain=node;createBufferSource=node;createBiquadFilter=node;createOscillator=node;
+    createBuffer(){return {getChannelData:()=>new Float32Array(this.sampleRate)};}
+    async resume(){this.state='running';}
+    async suspend(){this.state='suspended';}
+  }
+  const audio=createGameAudio(local(),Audio);
+  assert.equal(audio.rebuttalImpact(),false);assert.equal(audio.rebuttalGlass(),false);
+  audio.unlock();
+  assert.equal(audio.rebuttalImpact(),true);assert.equal(audio.rebuttalGlass(),true);
+  assert.equal(audio.rebuttalGlass(),false);
+  audio.setVolume('effects',0);
+  assert.equal(audio.rebuttalImpact(),false);
+  await Promise.resolve();
+  audio.toggle();
+  assert.equal(audio.rebuttalGlass(),false);
+  assert.deepEqual(audio.inspect().plays,{'rebuttal-impact':1,'rebuttal-glass':1});
+});

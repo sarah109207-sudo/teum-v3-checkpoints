@@ -236,7 +236,7 @@ export function chapterInterior(id) {
     block(scene,wood,[.66,.12,1.53],[-1.93,.85,-.55],.044);
   }
   if(id==='cornerShop') {
-    object(scene,new T.PlaneGeometry(2.45,.49),paperLabel('모퉁이 편의점',['카운터']),0,2.32,-2.04);
+    object(scene,new T.PlaneGeometry(2.45,.49),paperLabel('틈새마트',['카운터']),0,2.32,-2.04);
     block(scene,highlight,[2.04,.78,.61],[.31,.40,-.67],.05);
     block(scene,churchWhite,[2.15,.10,.74],[.31,.81,-.65],.035);
     block(scene,darkGlass,[.31,.26,.17],[-.35,1.00,-.64],.026);

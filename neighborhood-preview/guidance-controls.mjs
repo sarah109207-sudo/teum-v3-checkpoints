@@ -1,5 +1,5 @@
 import { crossings, crossingsAt } from './crossings.mjs';
-import { distance } from './osm-navigation.mjs';
+import { distance, onSegment, osm } from './osm-navigation.mjs';
 import { sidewalkPoint, streetAt } from './street-access.mjs';
 import { obstructionBetween, terrainObstacle } from './terrain.mjs';
 
@@ -14,10 +14,18 @@ export function doorApproach(door) {
   return near&&distance(point(at),point(near))<3.25&&!obstructionBetween(point(at),point(near))?near:at;
 }
 
-export function scooterPullOver(start) {
-  if(!streetAt(start.x,start.z).carriageway)return start;
-  const curb=sidewalkPoint(start.x,start.z,1.5,true);
-  return curb&&!obstructionBetween(point(start),point(curb))?curb:start;
+const deviationLimit=10*osm.scale;
+export function offGuidedRoute(position,anchor,path) {
+  if(!path.length)return false;
+  const at=point(position);
+  let previous=point(anchor);
+  if(distance(at,previous)<deviationLimit)return false;
+  for(const stop of path) {
+    const next=point(stop);
+    if(distance(at,onSegment(at,previous,next).point)<deviationLimit)return false;
+    previous=next;
+  }
+  return true;
 }
 
 export function guidanceLeg(a,b,mode,grade=0) {

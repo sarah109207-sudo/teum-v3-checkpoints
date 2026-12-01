@@ -1,6 +1,9 @@
 import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs';
+import { validThirdV2 } from './chapter-three-v2.mjs';
+import { validSecondV2 } from './chapter-two-v2.mjs';
+import { settlementSaveShape } from './settlement-state.mjs';
 
-export const saveVersion=3;
+export const saveVersion=4;
 const backupPrefix='TEUM:';
 const maximumSaveLength=2_000_000;
 const chapterTwoPhases=new Set(['opening','job','contract-rumor','contract','contract-friend','payslip','evidence',
@@ -32,7 +35,7 @@ function validShape(state) {
   if(!validOptional(state.mobility,{parked:record,transit:record,accidentHistory:records,
     ride:ride=>ride===null||record(ride)&&['scooter','bike','bus'].includes(ride.type),
     hospital:value=>value===null||record(value)&&point(value.recovery)}))return false;
-  if(!validOptional(state.depth,{day:positiveDay,room:record,diary:record,acts:strings,internet:strings,
+  if(!validOptional(state.depth,{day:positiveDay,room:record,diary:record,settlement:settlementSaveShape,acts:strings,internet:strings,
     mini:strings,hidden:strings,friendDone:strings,failures:strings,roomHintsSeen:strings})||
     !validOptional(state.depth?.room,{items:items=>records(items)&&items.every(item=>
       typeof item.id==='string'&&smallInteger(item.cell,14)&&smallInteger(item.rotation,3)),stock:strings}))return false;
@@ -47,22 +50,35 @@ function validShape(state) {
     !positiveDay(diary?.chapterDays?.[3])||
     (['transfer','window','arrival','subway','world','ending'].includes(third.phase)&&!['itx','ktx','bus','deluxe'].includes(third.ticket))||
     (third.phase==='subway'&&!['sillim','yeouido'].includes(third.nextArea))))return false;
+  if(third?.version===2&&!validThirdV2(third))return false;
   const second=state.chapterTwo;
+  if(second?.version===2)return validSecondV2(second);
   return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
     smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),
     accident:accident=>accident===null||record(accident)&&strings(accident.required)&&strings(accident.picked)})&&
     (second.phase!=='accident'||second.accident!=null);
 }
 
-export function parseSaveDocument(text) {
+function saveRecord(text) {
   if(typeof text!=='string'||!text.length||text.length>maximumSaveLength)return null;
   try {
     const raw=JSON.parse(text);
-    if(!record(raw))return null;
+    return record(raw)?raw:null;
+  } catch {return null;}
+}
+
+const previousVersion=version=>Number.isInteger(version)&&version>=1&&version<saveVersion;
+export const isPreviousSave=text=>previousVersion(saveRecord(text)?.version);
+
+export function parseSaveDocument(text) {
+  try {
+    const raw=saveRecord(text);
+    if(!raw)return null;
     let state=raw;
-    if(raw.version===1) {
-      state={...raw,version:saveVersion,brain:record(raw.brain)?JSON.stringify(raw.brain):raw.brain};
-    } else if(raw.version===2)state={...raw,version:saveVersion};
+    if(previousVersion(raw.version)) {
+      const brain=raw.version===1&&record(raw.brain)?JSON.stringify(raw.brain):raw.brain;
+      state={...raw,version:saveVersion,brain};
+    }
     if(state.version!==saveVersion||typeof state.brain!=='string'||!validShape(state))return null;
     return state;
   } catch {return null;}

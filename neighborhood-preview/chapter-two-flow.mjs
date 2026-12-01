@@ -15,7 +15,7 @@ export function createChapterTwoFlow(world) {
   const change=(action,value)=>commit(advanceChapterTwo(state(),action,value));
   const finish=()=>panel(null);
   const view=kind=>()=>show(kind);
-  const current=()=>state()?.chapterTwo;
+  const current=()=>state()?.chapterTwo?.version===2?null:state()?.chapterTwo;
 
   function opening() {
     const beat=chapterTwo.opening.beats[current().beat];
@@ -28,7 +28,7 @@ export function createChapterTwoFlow(world) {
     else finish();
   }
   function start() {
-    if(!state()?.story.chapter2)return false;
+    if(!state()?.story.chapter2||state()?.chapterTwo?.version===2)return false;
     if(!current())commit(startChapterTwo(state(),futureStory(state()).meters));
     return resume();
   }
@@ -43,6 +43,7 @@ export function createChapterTwoFlow(world) {
   }
   function tracker() {
     const data=current();
+    if(!data)return false;
     if(data.phase==='opening')opening();
     else if(data.phase==='mystery')resume();
     else if(checkPanel[data.phase])show(checkPanel[data.phase]);
@@ -125,6 +126,7 @@ export function createChapterTwoFlow(world) {
     return false;
   }
   function action(id,value,currentPanel) {
+    if(!current())return;
     switch(id) {
       case 'opening':nextOpening();break;
       case 'job':

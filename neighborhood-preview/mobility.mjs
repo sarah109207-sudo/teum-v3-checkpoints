@@ -8,7 +8,14 @@ import { returnBike, spendTravel } from './transit-state.mjs';
 export const pmCard=source.pm;
 export const licenseOptions=['없음','원동기','2종 보통','1종 보통','모름'];
 export { busFare, busRoute, busStops, scooterRacks };
-export const scooterSpeedMultiplier=2;
+const scooterSpeedLimitKmh=20;
+const walkingPaceKmh=10; // Use the game's compressed travel clock and keep the original walking pace.
+export function scooterTravelPace(guideSpeed,slowGround) {
+  return Math.min(scooterSpeedLimitKmh,scooterSpeedLimitKmh*guideSpeed)*(slowGround?.5:1);
+}
+export function scooterTravelMultiplier(guideSpeed,slowGround) {
+  return scooterTravelPace(guideSpeed,slowGround)/walkingPaceKmh;
+}
 export const safeRideExp=8;
 export const safeStreakRides=3, safeStreakExp=12;
 export const pavementFine=30000;
@@ -86,7 +93,7 @@ export function nearestRentalSite(type,position) {
 
 export function parkRental(state,{x,z},yaw) {
   const {ride,parked,notice,hospital,incident}=state.mobility;
-  if(!Object.hasOwn(rentalSites,ride?.type)||parked?.[ride.type]||notice||hospital||incident||![x,z,yaw].every(Number.isFinite))return state;
+  if(ride?.type!=='bike'||parked?.bike||notice||hospital||incident||![x,z,yaw].every(Number.isFinite))return state;
   // The stop confirmation is location-specific. A docking stop returns the rental.
   if(nearestRentalSite(ride.type,{x,z})?.near)return state;
   return withMobility(state,{ride:null,parked:{...parked,[ride.type]:{x,z,yaw,ride:{...ride}}}});
@@ -103,9 +110,10 @@ export function resumeRental(state,type,position) {
 
 export function returnRental(state,id,position) {
   const type=state.mobility.ride?.type;
+  if(type==='scooter')return leaveScooter(state);
+  if(type!=='bike')return state;
   const nearby=nearestRentalSite(type,position);
-  if(!nearby?.near||nearby.site.id!==id)return state;
-  return type==='bike'?returnBike(state,id):leaveScooter(state);
+  return nearby?.near&&nearby.site.id===id?returnBike(state,id):state;
 }
 
 export function boardBus(state,from,to) {

@@ -6,7 +6,8 @@ import { serveBuild } from './local-build-server.mjs';
 import { boardBus,busFare,busStops } from '../neighborhood-preview/mobility.mjs';
 import { readSave,startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { startChapterTwo } from '../neighborhood-preview/chapter-two.mjs';
-import { seoulTravel,startSeoul,tickets } from '../neighborhood-preview/chapter-three.mjs';
+import { tickets } from '../neighborhood-preview/chapter-three.mjs';
+import { advanceThirdV2,startThirdV2 } from '../neighborhood-preview/chapter-three-v2.mjs';
 import { busWaitMinutes } from '../neighborhood-preview/transit-map.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -21,7 +22,8 @@ const street={...state,story:{...state.story,openingSeen:true,charged:true,endin
 const base={money:1,home:1,school:1,people:1};
 const second=startChapterTwo({...street,story:{...street.story,chapter2:true}},base);
 const solved={...second,chapterTwo:{...second.chapterTwo,phase:'complete',ending:4,chapter3:true}};
-const travel=seoulTravel(startSeoul(solved,base),'begin');
+let travel=startThirdV2(solved,base);
+travel=advanceThirdV2(advanceThirdV2(advanceThirdV2(travel,'next'),'next'),'choose','wait');
 const errors=[],measurements={};
 const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,serviceWorkers:'block'});
 page.setDefaultTimeout(27000);
@@ -107,10 +109,9 @@ async function intercity(id,{skip=false,capture=false,auto=false}={}) {
   const duration=await elapsed(id==='ktx'?'오송역까지 시내버스':skip?'skip':trip.name+' 창가',trip.arrival);
   const saved=await stored();
   assert.equal(saved.chapterThree.phase,'arrival');
-  assert.equal(balance(saved),balance(travel)-trip.fare);
-  assert.equal(saved.depth.time,1);
-  assert.equal(saved.mobility.hours,travel.mobility.hours+trip.hours);
-  await open('c3-transition').getByText('나 5번 출구 앞에 있어. 천천히 와!',{exact:true}).waitFor();
+  assert.equal(balance(saved),balance(travel));
+  assert.equal(saved.depth.time,travel.depth.time);
+  assert.equal(saved.mobility.hours,travel.mobility.hours);
   if(capture)await snap('04-express-arrival.png');
   return duration;
 }
@@ -147,12 +148,14 @@ try {
   measurements.expressSkip=await intercity('bus',{skip:true});
   measurements.ktxDefault=await intercity('ktx');
 
-  // Use the real toggle in the chapter-three phone and carry the setting across reload.
+  // The subway skip must retain Minji's mandatory first dialogue.
   await tap('c3-travel-next');
   await heading('신림역에서 내리기').waitFor();
   await tap('c3-ride-skip');
-  await open('c3-world').waitFor();
-  await tap('c3-phone');
+  await heading('민지').waitFor();
+  assert.equal((await stored()).chapterThree.scene,'house/minji_intro');
+  await reset(street);
+  await page.locator('#phone').tap();
   await tap('player-settings');
   const setting=action('ride-skip-setting');
   assert.equal(await setting.getAttribute('aria-pressed'),'false');

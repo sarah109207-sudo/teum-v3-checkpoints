@@ -45,6 +45,7 @@ export function seoulTravel(state,action,value) {
   if(!c)return state;
   if(c.phase==='vacation'&&action==='begin')return seoulPatch(state,{phase:'travel'});
   if(c.phase==='travel'&&action==='ticket'&&Object.hasOwn(tickets,value)) {
+    if(c.version===2)return seoulPatch(state,{ticket:value,phase:value==='ktx'?'transfer':'window'});
     const trip=tickets[value],balance=state.brain.money.balance;
     const moved=depthPatch({...state,brain:{...state.brain,money:{...state.brain.money,balance:Math.max(0,balance-trip.fare)}},
       mobility:{...state.mobility,hours:(state.mobility.hours??0)+trip.hours}}, {time:1});

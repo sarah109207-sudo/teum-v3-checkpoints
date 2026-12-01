@@ -7,6 +7,9 @@ import { playerPreset } from './player-presets.mjs';
 import { byPlace, departments, gamePoint, housingPlace, points, startsAtStation, stationArrival } from './town.mjs';
 import { newStory, questStoryId, restoreStory, scholarshipCard, scholarshipVerdict, storyUpdate } from './story-state.mjs';
 import { newMobility, normalizeLicense, pmCard, pmVerdict, restoreMobility } from './mobility.mjs';
+import { thirdCards } from './chapter-three-script.mjs';
+import { temptationCards } from './free-time.mjs';
+import { secondCards } from './chapter-two-script.mjs';
 import { chapterTwoCards, chapterTwoVerdict } from './chapter-two.mjs';
 import { restoreDepth, newDepth } from './depth-state.mjs';
 import { schoolCardIds, schoolCards, schoolVerdict } from './school-cards.mjs';
@@ -16,13 +19,19 @@ import { seoulCards,seoulVerdict } from './seoul-cards.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
+import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs,savedStoryMessage } from './settlement-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
-export const cards = { ...source.CARDS, 'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
+export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
+  ...(approval.leaseReport?{[leaseReportCardId]:leaseReportCard}:{}),
+  'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
 export const lockedSeoulCards=seoulCards;
 export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+  ...(state.chapterTwo?.version===2?secondCards:{}),
   ...(state.chapterThree?seoulCards:{}),
+  ...(state.chapterThree?.version===2?thirdCards:{}),
+  ...Object.fromEntries(Object.entries(temptationCards).filter(([id])=>state.cards.includes(id))),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
 export const quests = Object.fromEntries([...source.Q,...rentSource.Q].map(quest => [quest.id, quest]));
 export const rentCheckContent = rentSource.check;
@@ -52,18 +61,21 @@ export function normalizeProfile(input) {
   const values = { ...base, ...input };
   const age = validAge(values.age) ? values.age : null;
   const ageProvided = age!==null && (input?.ageProvided ?? Object.hasOwn(input ?? {},'age'));
-  return { ...values, age, ageProvided,department:departments.some(([id])=>id===values.department)?values.department:'모름',
+  const name=Array.from(String(values.name??'').trim()).slice(0,12).join('');
+  const nameProvided=Boolean(name&&name!=='모름'&&(input?.nameProvided??name!==base.name));
+  return { ...values, age, ageProvided,nameProvided,department:departments.some(([id])=>id===values.department)?values.department:'모름',
     schoolYear:['1','2','3','4'].includes(String(values.schoolYear)) ? String(values.schoolYear) : '모름',
-    name: (Array.from(String(values.name ?? '').trim()).slice(0, 12).join('') || base.name),
-    face: Object.hasOwn(faces, values.face) ? values.face : 'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
-    playerOutfit:Object.hasOwn(playerOutfits,values.playerOutfit) ? values.playerOutfit : base.playerOutfit,
+    name: name || base.name,
+    face: values.face==='모름'||Object.hasOwn(faces,values.face)?values.face:'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
+    playerOutfit:values.playerOutfit==='모름'||Object.hasOwn(playerOutfits,values.playerOutfit)?values.playerOutfit:base.playerOutfit,
     preset:playerPreset(values.preset)?.id??'',
-    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license) };
+    monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license),
+    householdBand:realOpenInputs.income.options.includes(values.householdBand)?values.householdBand:householdUnknown };
 }
 
 const validAge = value => Number.isInteger(value) && value >= 1 && value <= 120;
 
-export const alternateRoute = values => !!values.region&&values.region!==base.region;
+export const alternateRoute = values => !!values.region&&values.region!=='모름'&&values.region!==base.region;
 export const defaultProfile = () => ({ ...base });
 
 export function startChapter({ profile, seed, date }) {
@@ -71,6 +83,7 @@ export function startChapter({ profile, seed, date }) {
   const sample = { ...base, name:personal.name, age:personal.age,school:personal.school,region:personal.region,
     housing:personal.housing,status:'대학생', job:'알바', face:personal.face, outfit:personal.coat };
   const brain = newGame({ seed, date, profile: sample, config:{forecastMonths:36} });
+  if(personal.assets!==null)brain.money.balance=Math.max(50_000,Math.min(3_000_000,Number(personal.assets)));
   const commuting=startsAtStation(personal),place=commuting?'street':housingPlace(personal);
   const depth=newDepth();
   if(personal.housing==='기숙사')Object.assign(depth.room,{wall:'mist',floor:'ash',lamp:'day'});
@@ -93,12 +106,17 @@ export function readSave(text) {
     const personal=normalizeProfile({...state.personal,ageProvided,...(legacy&&{housing:'월세'})});
     const rentCheck=newRentCheck();
     const brain=deserialize(state.brain);
+    const depth=restoreDepth(state.depth);
+    if(depth.diary?.messages)depth.diary={...depth.diary,messages:depth.diary.messages.map(row=>{
+      const [from,text]=savedStoryMessage(row.from,row.text);
+      return {...row,from,text};
+    })};
     if(legacy)brain.profile={...brain.profile,housing:personal.housing};
     return {choices:{},cards:[],titles:[],messages:[],meters:0,exp:0,...state,mapVersion,place,position,personal,
-      residenceName:residenceName(personal),
+      residenceName:residenceName(personal),messages:(state.messages??[]).map(([from,text])=>savedStoryMessage(from,text)),
       housingStory:state.housingStory??newHousingStory('rent'),status:{...initial,...state.status},acceptedQuests,
       rentCheck:{...rentCheck,...state.rentCheck},story:restoreStory(state),mobility:restoreMobility(state.mobility),
-      depth:restoreDepth(state.depth),brain};
+      depth,brain};
   } catch {return null;}
 }
 export const writeSave=state=>JSON.stringify({...state,version:saveVersion,residenceName:residenceName(state.personal),brain:serialize(state.brain)});
@@ -250,6 +268,8 @@ function awardChapterQuest(state,q) {
 }
 
 export function cardVerdict(state,id,at=policyDate(state)) {
+  if(Object.hasOwn(temptationCards,id))return {outcome:'확인 필요'};
+  if(state.chapterThree?.version===2&&Object.hasOwn(thirdCards,id))return {outcome:'확인 필요',line:thirdCards[id].next};
   if(state.chapterThree&&Object.hasOwn(seoulCards,id))return seoulVerdict(state,id);
   if(Object.hasOwn(transportCards,id))return transitVerdict(state,id,at);
   if(Object.hasOwn(schoolCards,id))return schoolVerdict(state,id,at);

@@ -2,6 +2,8 @@ import scenes from './chapter-two-scenes.json' with {type:'json'};
 import { chapterTwo, chapterTwoCards, chapterTwoEndingNotice, insuranceIds, olderThanSixMonths, streetEvents, wageForGame } from './chapter-two.mjs';
 import { treatmentCost } from './mobility.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
+import { secondWages } from './chapter-two-v2.mjs';
+import { secondStory,storeName } from './chapter-two-script.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { policyDate,seoulDay } from './policy-clock.mjs';
 
@@ -22,7 +24,7 @@ export const mysteryPhoto=(trip=false)=>`<figure class="c2-photo ${trip?'trip':'
   <div class="c2-photo-art" aria-hidden="true"><i></i><i></i><i></i><span></span><b></b></div>
   <figcaption>${trip?'종강 여행 · 다시 채워진 계절':'병실 창밖 · 2027.7'}</figcaption>
 </figure>`;
-export const contractPhoto=()=>`<figure class="c2-contract-photo"><div aria-hidden="true"><b>근로계약서</b><span></span><span></span><span></span><i></i></div><figcaption>모퉁이 편의점 · 근로계약서 사진</figcaption></figure>`;
+export const contractPhoto=()=>`<figure class="c2-contract-photo"><div aria-hidden="true"><b>근로계약서</b><span></span><span></span><span></span><i></i></div><figcaption>틈새마트 · 근로계약서 사진</figcaption></figure>`;
 
 export function voteStatus(asof,date) {
   return `<div class="c2-stamps"><span>논의 중</span><span>기준일 ${asof}</span>${olderThanSixMonths(asof,date)?'<strong>최신 상황 확인 필요</strong>':''}</div>`;
@@ -51,7 +53,7 @@ export function chapterTwoOverlay(state,panel,ui) {
       return `${head(openingTitle,'미래에서 온 알림',false)}<div class="future-lock">${lockFace()}<article class="future-notice">${portraitSlot(item.app)}<div><b>${esc(item.app)}</b><p>${esc(item.text)}</p></div></article></div>${next('다음','opening')}`;
     }
     case 'c2-job':
-      return `${head(openingTitle,job.title)}${sub('모퉁이 편의점')}${note(job.boss_line)}
+      return `${head(openingTitle,job.title)}${sub('틈새마트')}${note(job.boss_line)}
         ${footer(action('생각해 볼게요','job','wait'),action('할게요','job','accept',true))}
         ${state.personal.school.includes('고려')?footer(button('학교 안 근로 비교','depth-college')):''}`;
     case 'c2-contract': {
@@ -69,28 +71,34 @@ export function chapterTwoOverlay(state,panel,ui) {
       return `${head(openingTitle,'계약서 없이 첫날')}${note('이번 근무는 계약서 사진 없이 시작해요.')}
         ${footer(action('현실 카드 읽기','card',contract.card),action('월급날로','open-payslip','',true))}`;
     case 'c2-payslip': {
-      const amount=wageForGame(state);
+      const amount=panel.chapter===2?secondWages(state):wageForGame(state);
       const lines=[['주 근무시간',`${amount.hours}시간`,'hours'],['근무 기간',`${amount.weeks}주`,'weeks'],
         [choices[0],won(amount.offered),'hourly'],[choices[1],won(0),'holiday']];
       return `${head('내 폰 · 입금 알림',payslip.title)}<div class="c2-receipt">
-        <header><span>모퉁이 편의점</span><b>급여 명세서</b></header>
+        <header><span>${panel.chapter===2?storeName:'틈새마트'}</span><b>급여 명세서</b></header>
         <div class="c2-deposit"><span>첫 입금</span><strong>${won(amount.paid)}</strong></div>
         <div class="c2-slip-lines">${lines.map(([label,money,key])=>`<button type="button" data-action="c2-slip" data-value="${key}" aria-pressed="${data.found.includes(key)}"><span>${label}</span><b>${money}</b></button>`).join('')}</div>
         <small>게임 예시 · 정해진 날은 모두 출근했어요.</small>
-        </div>${note(panel.message??(data.found.length?'잡아낸 줄 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
-        ${data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
+        </div>${note(panel.chapter===2?(data.wageFixed?'이미 고친 시급은 정상이에요. 빠진 주휴수당을 확인해요.':'시급과 주휴수당 줄을 확인해요.'):panel.message??(data.found.length?'잡아낸 줄 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
+        ${panel.chapter===2?(data.found.includes('holiday')&&(data.wageFixed||data.found.includes('hourly'))?footer(button('사장님께 확인하기','settlement-next','',true)):''):
+          data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
     }
     case 'c2-evidence':
-      return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없는데?”')}
+      return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없어요.”')}
         <div class="c2-options">${[['transit','교통카드 내역'],['chat','단톡방 근무표']].map(([id,label])=>
           action(label+(data.evidence.includes(id)?' · 찾음':''),'evidence',id,data.evidence.includes(id))).join('')}</div>
         ${data.evidence.length===2?next('사장님에게 기록 보여 주기','submit-records'):''}`;
     case 'c2-payslip-result': {
-      const result=wageForGame(state);
+      const result=panel.chapter===2?secondWages(state):wageForGame(state);
+      const deposited=panel.chapter===2?(data.paid?result.shortage:0):data.paid;
       return `${head('내 폰 · 입금 기록','급여 명세서 다시 보기')}<div class="c2-receipt"><header><span>게임 예시</span><b>정정 명세</b></header>
         <dl><div><dt>기준 시급</dt><dd>${won(result.minimum)}</dd></div><div><dt>4주 주휴수당</dt><dd>${won(result.holiday)}</dd></div>
-        <div><dt>받아야 할 차액</dt><dd>${won(result.shortage)}</dd></div><div><dt>이번 추가 입금</dt><dd>${won(data.paid)}</dd></div></dl></div>
-        ${note(payslip.tip_line)}${footer(action('현실 카드 읽기','card',payslip.card),action('다음 출근길','leave-wage','',true))}`;
+        <div><dt>받아야 할 차액</dt><dd>${won(result.shortage)}</dd></div><div><dt>이번 추가 입금</dt><dd>${won(deposited)}</dd></div></dl></div>
+        ${panel.chapter===2?note(data.paid?secondStory.s4_payday.resolution.full:secondStory.s4_payday.resolution.partial)+
+          `<details class="details"><summary>임금명세서 교부 근거</summary>${note(secondStory.s4_payday.big_line)}
+          <a href="${esc(secondStory.s4_payday.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(secondStory.s4_payday.source)}</a></details>`+
+          footer(button('바뀐 미래 보기','settlement-next','',true)):
+          note(payslip.tip_line)+footer(action('현실 카드 읽기','card',payslip.card),action('다음 출근길','leave-wage','',true))}`;
     }
     case 'c2-commute': {
       const trip=data.purpose==='school'?'등교':'출근';
@@ -100,6 +108,9 @@ export function chapterTwoOverlay(state,panel,ui) {
     case 'c2-contract-photo':
       return `${head('내 폰 · 사진첩','근로계약서 사진')}${contractPhoto()}`;
     case 'c2-accident': {
+      if(panel.chapter===2)return head('출근길 기록','다친 손목',false)+
+        `<div class="c2-accident-summary">${wardView()}<div>${note(panel.recordText)}</div></div>`+
+        footer(button('첫 월급날로','settlement-next','',true));
       const record=data.accident;
       return `${head(`병실 · ${record.school?'등교':'출근'}길 기록`,'내 치료비는 누가?',false)}
         <div class="c2-accident-summary" data-variant="${record.variant}">${wardView()}<div>${accidentDescription(record).map(text=>`<p>${esc(text)}</p>`).join('')}<small>게임 치료비 ${won(treatmentCost)} · 입원 ${record.hours}시간</small></div></div>

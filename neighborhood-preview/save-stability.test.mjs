@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readSave,startChapter,writeSave } from './chapter.mjs';
 import { activateDiary,diaryOf,restoreDiaryPage } from './diary-state.mjs';
-import { backupCode,backupText,saveVersion } from './save-format.mjs';
+import { backupCode,backupText,isPreviousSave,saveVersion } from './save-format.mjs';
 import { createFriendTest,friendReport } from './friend-test.mjs';
 
 function middle() {
@@ -21,6 +21,13 @@ test('a version-one save migrates once and preserves the accepted quest, diary a
   assert.deepEqual(upgraded.brain.money,state.brain.money);
   assert.deepEqual(diaryOf(upgraded),diaryOf(state));
   assert.deepEqual(readSave(writeSave(upgraded)),upgraded);
+});
+
+test('production can identify versions one through three before loading a new version-four save',()=>{
+  const current=writeSave(middle());
+  for(const version of [1,2,3])assert(isPreviousSave(JSON.stringify({...JSON.parse(current),version})));
+  for(const text of [current,null,'{bad','{"version":999}','{"version":"3"}'])assert(!isPreviousSave(text));
+  assert.equal(JSON.parse(current).version,4);
 });
 
 test('damaged saves and future formats return a recoverable result without throwing',()=>{

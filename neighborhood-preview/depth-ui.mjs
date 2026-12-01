@@ -164,7 +164,7 @@ export function depthOverlay(state,panel,ui) {
         storyLine('익명 · 자취',rentCheckContent.reversal.rumor[1])+action('청년월세 글을 단서로','clue','rent:internet'),
         storyLine('익명 · 문화 생활','나이는 상관없다는 댓글을 봤어요.')+action('문화패스 글을 단서로','clue','culture:internet'),
         storyLine('새 답글',story.mystery.calendar_hint)].join(''),
-      work:()=>[storyLine('모퉁이 편의점',q[0].boss_line),storyLine('주운 전단 · 확인 필요',chapterTwo.street_events.list[0].text)].join(''),
+      work:()=>[storyLine('틈새마트',q[0].boss_line),storyLine('주운 전단 · 확인 필요',chapterTwo.street_events.list[0].text)].join(''),
       market:()=>`<div class="room-tools">${Object.entries(roomFurniture).map(([id,row])=>action(row.label,'market-buy',id)).join('')}</div>`,
       news:()=>['national_scholarship','pm_law_vote'].map(id=>{
         const card=cardList[id]??chapterTwoCards[id];

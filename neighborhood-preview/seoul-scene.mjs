@@ -276,7 +276,7 @@ export function seoulGraphics(profile,mode) {
     room.player.animate(delta,t/1000,moving);
     room.shadow.position.x=at.x;room.shadow.position.z=at.z;
     if(room.welcome){room.welcome.root.visible=!state.met;room.welcome.animate(delta,t/1000,false);}
-    for(const place of room.locations)place.visible=far(at,place.position)<19;
+    for(const place of room.locations)place.visible=!state.storyBackdrop&&far(at,place.position)<19;
     for(const mark of Object.values(room.marks))mark.visible=far(at,mark.position)<27;
     if(area==='sillim'&&!state.met&&room.welcome)room.marks.station.visible=true;
     to.set(at.x-1.15,1.18,at.z-1.8);eye.copy(to).add(shift);
@@ -290,6 +290,12 @@ export function seoulGraphics(profile,mode) {
   }
   return {
     render,go,click,
+    backdrop(renderer,aspect,area,t){
+      const room=begin(area),anchor=room.grid.anchors[area==='sillim'?'villa':'office'];
+      room.player.root.position.set(anchor.x,.125,anchor.z);
+      keys.clear();way=[];
+      return render(renderer,aspect,{area,positions:{},met:true,storyBackdrop:true},t);
+    },
     key(key,press) {
       if(!movableKeys.has(key))return false;
       if(press)keys.add(key);else keys.delete(key);return true;

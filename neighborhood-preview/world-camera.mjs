@@ -13,13 +13,13 @@ export function cameraPitch(value) {
 }
 
 export function orbitDrag({width,turn},dx,seconds) {
-  const radians=-dx*2*Math.PI/Math.max(240,width*1.20);
-  return {turn:turn+radians,velocity:Math.max(-7,Math.min(7,radians/Math.max(.012,seconds)))};
+  const radians=-dx*2*Math.PI/Math.max(240,width*1.55);
+  return {turn:turn+radians,velocity:Math.max(-4,Math.min(4,radians/Math.max(.012,seconds)))};
 }
 
 export function coastOrbit({turn,velocity},seconds) {
-  const decay=Math.exp(-8*seconds);
-  return {turn:turn+velocity*(1-decay)/8,velocity:Math.abs(velocity*decay)<.015?0:velocity*decay};
+  const decay=Math.exp(-12*seconds);
+  return {turn:turn+velocity*(1-decay)/12,velocity:Math.abs(velocity*decay)<.015?0:velocity*decay};
 }
 
 function tiltStep(pitch,delta,[min,max]) {
@@ -29,9 +29,9 @@ function tiltStep(pitch,delta,[min,max]) {
 }
 
 export function tiltDrag(pitch,dy,height,seconds,limits) {
-  const next=tiltStep(pitch,dy*Math.PI/Math.max(400,height*.95),limits);
+  const next=tiltStep(pitch,dy*Math.PI/Math.max(400,height*1.15),limits);
   const speed=(next-pitch)/Math.max(.012,seconds);
-  return {pitch:next,velocity:Math.abs(next-pitch)<.0001?0:Math.max(-1.65,Math.min(1.65,speed))};
+  return {pitch:next,velocity:Math.abs(next-pitch)<.0001?0:Math.max(-1.1,Math.min(1.1,speed))};
 }
 
 export function coastTilt(pitch,velocity,seconds,limits) {

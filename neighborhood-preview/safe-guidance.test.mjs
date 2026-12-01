@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { crossings } from './crossings.mjs';
+import { offGuidedRoute } from './guidance-controls.mjs';
 import { canGuideScooter, crossingWait, doorApproach, guidanceLeg, manualCrossing, safeGuidancePlan, safeGuidanceRoute } from './safe-guidance.mjs';
 import { byPlace } from './town.mjs';
 import { osm, worldBounds } from './osm-navigation.mjs';
@@ -13,6 +14,16 @@ const point=({x,z})=>[x,z];
 const origin=doorApproach(byPlace.home), campus=doorApproach(byPlace.campus);
 const office=doorApproach(byPlace.office);
 const facing=([x,z])=>({x,z});
+
+test('guidance replans at a 10 m deviation from the remaining route, including bends',()=>{
+  const at=(x,z)=>({x:x*osm.scale,z:z*osm.scale});
+  const start=at(0,0),turn=at(0,30),end=at(35,30);
+  assert(!offGuidedRoute(at(9.9,20),start,[turn,end]));
+  assert(offGuidedRoute(at(10,20),start,[turn,end]));
+  assert(!offGuidedRoute(at(17,36),start,[turn,end]));
+  assert(offGuidedRoute(at(0,0),turn,[end]));
+  assert(!offGuidedRoute(end,end,[]));
+});
 
 test('automatic walking goes from the apartment to campus without cutting across a carriageway',()=>{
   const route=safeGuidanceRoute(origin,campus);

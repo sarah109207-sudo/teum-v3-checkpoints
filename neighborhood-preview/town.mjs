@@ -91,7 +91,7 @@ const campusApproaches=[...thoroughfares,...osm.roads.filter(([kind,,grade])=>gr
 const campusRecords=new Map(osm.buildings.map(record=>[record[0],record]));
 const libraryId='campus-434752711';
 const shopFootprint=campusRecords.get('777731496');
-definitions.cornerShop={id:shopFootprint[0],title:'모퉁이 편의점',outline:shopFootprint[3]};
+definitions.cornerShop={id:shopFootprint[0],title:'틈새마트',outline:shopFootprint[3]};
 const facultyBuildings={'석원경상관':'business','공공정책관':'policy','과학기술1관':'science','과학기술2관':'pharmacy','체육관':'sports'};
 export const campusLocations=(osm.campusNames??[]).map(([name,osmId])=>{
   if (!osmId) return {name,location_check:true};
@@ -151,7 +151,7 @@ const neighborSpot=(()=>{
 export const points = {
   landlord: { place: 'street', type: 'npc', name: '집주인 아주머니', at: landlordSpots.home },
   neighbor: { place:'street',type:'npc',name:'옆방 사람',at:neighborSpot },
-  clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83], coat: '#bfd3dc', hair: 'parted', shape: 'slim', garment: 'shirt', gear: 'badge', trousers: '#586574' },
+  clerk: { place: 'office', type: 'npc', name: '민원 주무관', at: [.01, 0, -1.83] },
   prof: { place: 'faculty', type: 'npc', name: '정 교수님', at: [.48, 0, -1.77] },
   yuri: { place: 'street', type: 'npc', name: '유리', at: [yuriLocation.x, 0, yuriLocation.z] },
   board: { place: 'hall', type: 'object', name: '학생회관 게시판', at: [-.86, 1.99, -1.80] },

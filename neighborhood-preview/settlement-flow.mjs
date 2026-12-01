@@ -1,0 +1,299 @@
+import { addCard } from './depth-state.mjs';
+import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
+import { housingKind } from './housing-story.mjs';
+import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
+import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
+  settlementStability,settlementWalking } from './settlement-state.mjs';
+import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
+import { centerJourney } from './settlement-route.mjs';
+
+export const rebuttalLayout=item=>!!item?.rebuttal&&
+  (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
+
+export const destinations={
+  'walk-yuri':{name:'유리',label:'해든빌 앞 골목',hint:'유리가 있는 골목으로 가자.',y:1.9},
+  'walk-mentor':{name:'해든빌 가는 길',label:'서창리 골목',hint:'해든빌 쪽으로 걸어가자.',y:1.9},
+  'walk-contract':{name:'해든빌 203호',label:'해든빌 203호',hint:'서명하기 전에 등기부부터 확인하자.',y:1.35},
+  'walk-office':{name:'민원 창구',label:settlementScript.s4_center.place,hint:'행정복지센터에 서류를 가져가자.',y:1.6},
+};
+
+const openingStages=new Set(['black','lock','diary','present','message','reply']);
+const commuteTimes={'commute-train':1500,'commute-bus':1000};
+const legacyRebuttal={
+  'rebut1-trap':'rebut-landlord','rebut1-pick':'rebut-landlord','rebut1-wrong':'rebut-landlord',
+  'rebut2-trap':'rebut-agent','rebut2-pick':'rebut-agent','rebut2-wrong':'rebut-agent',
+};
+const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
+  'commute-bus':'walk-mentor','office-journey':'office',mentor:'taeo','registry-intro':'registry',
+  'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
+  'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
+  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice'};
+
+function splitDialogue(rows) {
+  return rows.flatMap(row=>{
+    const chunks=[];let chunk='';
+    for(const word of row.text.match(/\d+시 \d+분\S*|\S+/g)??[]) {
+      if(chunk.length+word.length>39&&chunk){chunks.push(chunk);chunk='';}
+      chunk+=(chunk?' ':'')+word;
+    }
+    return [...chunks,chunk].map((text,index)=>({...row,text,action:index===chunks.length?row.action:null}));
+  });
+}
+
+export function settlementLines(item) {
+  const beat=item.phase,step=contract[beat.split('-')[0]];
+  if(step?.type==='card_rebuttal') {
+    const late=item.late&&step.id==='rebut2';
+    if(beat.endsWith('-trap'))return splitDialogue([late?{who:'주무관',text:'확정일자 없이 계약서만 갖고 계셨다고요?'}:step.trap]);
+    if(beat.endsWith('-wrong'))return splitDialogue([late?{who:'주무관',text:'다른 서류 같네요. 계약서에 날짜를 받는 카드예요.'}:step.wrong_card_reaction]);
+    if(beat.endsWith('-response'))return splitDialogue(late?[
+      {who:'나',text:'먼저 설정된 권리가 있는지도 확인해야겠네요.'},
+      {who:'주무관',face:'기본',text:'네. 확정일자도 지금 같이 확인하시죠.'},
+    ]:step.after_correct);
+  }
+  switch(beat) {
+    case 'reply':return opening.choice.options.find(option=>option.id===item.choice).reply.map(text=>({who:'유리',text}));
+    case 'yuri':return splitDialogue(settlementScript.s1_yuri.lines);
+    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines.map(row=>
+      row.who==='유리'?{...row,who:'나'}:row));
+    case 'taeo':return settlementScript.s2_kkultip.taeo_cameo.lines;
+    case 'registry-intro':return contract.registry.lines;
+    case 'registry-result':return [contract.registry.result_line];
+    case 'late':return [{who:'유리',face:'당황',text:item.rebuttal?.trust===0?zeroTrustLine:'나 먼저 서명했어. 시간이 다 돼서…'}];
+    case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
+    case 'sign':return contract.sign.lines;
+    case 'office':{
+      const [greeting,report,deadline]=settlementScript.s4_center.lines;
+      if(!approval.leaseReport)return splitDialogue([greeting]);
+      const [amount,...rest]=report.text.split('. ');
+      return splitDialogue([greeting,{...report,text:amount+'. 계약서도 같이 접수할게요.'},
+        {...report,text:rest.join('. ')},deadline]);
+    }
+    default:return [];
+  }
+}
+
+const dialogueGroups={reply:[2],yuri:[2,2,3],mentor:[2,2,3],office:[1,2,1],
+  'registry-intro':[2],'clause-response':[2],sign:[2]};
+export function settlementDialoguePage(item) {
+  const lines=settlementLines(item);
+  const size=Math.max(1,Math.ceil(lines.length/3));
+  const groups=dialogueGroups[item.phase]??Array(3).fill(size);
+  let start=0;
+  for(const count of groups) {
+    const end=Math.min(start+count,lines.length);
+    if(item.line<end)return {rows:lines.slice(start,end),next:end,last:end===lines.length};
+    start=end;
+  }
+  return {rows:[],next:lines.length,last:true};
+}
+
+const endingStarts=[0,2,5,8];
+export function settlementEndingPage(shot) {
+  const page=endingStarts.findLastIndex(start=>shot>=start);
+  const first=endingStarts[page],next=endingStarts[page+1];
+  return {page,first,next,shots:ending.slice(first,next)};
+}
+
+export function settlementEndingText(item) {
+  const rewrite=ending.find(shot=>shot.type==='diary_rewrite');
+  return [item.late?partialEnding:rewrite.new,rewrite.extra_by_choice[item.choice],item.clause?rewrite.extra_if_clause:''].filter(Boolean).join(' ');
+}
+
+export function createSettlementFlow(api) {
+  let timer,cutInTimer,cutIn,unsaved=0,clockDebt=0,journeyMs=0;
+  const item=()=>settlementOf(api.get());
+  const change=(patch,store=true,award)=>api.set(awardSettlementStability(settlementPatch(api.get(),patch),award),store);
+  const move=(phase,patch,award)=>{change({phase,line:0,...patch},true,award);resume();};
+  function dismissCutIn() {
+    if(!cutIn)return;
+    clearTimeout(cutInTimer);
+    cutIn=null;
+    api.hideCutIn?.();
+  }
+  function resume(effect,stabilityGain) {
+    clearTimeout(timer);
+    if(!rebuttalLayout(item()))dismissCutIn();
+    if(!settlementActive(api.get()))return false;
+    const pending=item();
+    if(pending.yuriSeen===undefined&&['walk-mentor','mentor','taeo'].includes(pending.phase))
+      change({yuriSeen:true});
+    if(settlementWalking(api.get())){api.walk();return true;}
+    const oldPhase=legacyRebuttal[item().phase];
+    if(oldPhase&&!item().late)change({phase:oldPhase,line:0,rebuttal:startRebuttal()});
+    const {phase,shot}=item();
+    const state=api.get();
+    let next=phase==='receipt'&&approval.leaseReport?addCard(state,leaseReportCardId):state;
+    if(phase==='receipt'&&item().late===false)next=awardSettlementStability(next,'defense');
+    if(phase==='ending')next=awardSettlementStability(next,'diary');
+    if(next!==state)api.set(next);
+    api.scene(phase);
+    const cinematic=Object.hasOwn(commuteTimes,phase)||phase==='office-journey';
+    if(phase==='office-journey')journeyMs=0;
+    api.show({kind:cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
+      openingStages.has(phase)?'settlement-intro':'settlement-scene',
+      mandatory:true,effect,cutIn,startedAt:cinematic?performance.now():null,cinematic});
+    if(effect==='correct')api.rebuttalImpact?.(stabilityGain);
+    const endingPage=phase==='ending'?settlementEndingPage(shot):null;
+    const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
+      endingPage?.next?(ending[endingPage.next].t-ending[endingPage.first].t)*1000:0);
+    if(duration) {
+      const active=api.panel();
+      const advance=()=>{
+        if(api.panel()!==active)return;
+        if(document.hidden){timer=setTimeout(advance,500);return;}
+        action('next');
+      };
+      timer=setTimeout(advance,duration);
+    }
+    return true;
+  }
+
+  function arrive() {
+    if(!settlementWalking(api.get())||!api.near())return;
+    const phase=item().phase;
+    if(roadSpotsForLeg[phase]) {
+      const state=api.get(),next=queueRoadSpots(state,roadSpotsForLeg[phase]);
+      if(next!==state)api.set(next);
+    }
+    if(phase==='walk-contract') {
+      api.set(arriveAtContract(api.get()));
+      resume();
+    } else if(phase==='walk-mentor')move('mentor',{mentorSeen:true});
+    else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
+  }
+
+  function finish(startTwo=false) {
+    const state=api.get(),record=item();
+    const diary=diaryOf(state);
+    const resolved=diaryPatch(state,{rows:{...diary.rows,d1_yuri_deposit:{open:true,result:record.late?'partial':'after'}},
+      fragments:[...new Set([...diary.fragments,1])]});
+    const next=settlementPatch(addCard(markDiaryChapter(resolved,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
+    api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,deposit:!record.late}});
+    api.finish(startTwo);
+    if(startTwo)api.startTwo();
+  }
+
+  function rebuttalAction(record,name,value) {
+    const {phase,rebuttal}=record;
+    if(name==='rebuttal-next') {
+      if(phase==='rebut-pressure'&&!canPresent(phase,rebuttal))move(approval.specialClause?'clause':'sign');
+      else if(rebuttal.mode!=='result')return;
+      else if(rebuttal.trust===0)move('late',{late:true,clause:false});
+      else if(rebuttal.verdict==='correct') {
+        const next={'rebut-landlord':'rebut-agent','rebut-agent':'rebut-pressure',
+          'rebut-pressure':approval.specialClause?'clause':'sign'}[phase];
+        move(next,{rebuttal:startRebuttal(rebuttal)});
+      } else {
+        change({rebuttal:updateRebuttal(phase,rebuttal,'retry')});
+        resume();
+      }
+      return;
+    }
+    const action=name.slice('rebuttal-'.length),next=updateRebuttal(phase,rebuttal,action,value);
+    if(next===rebuttal)return;
+    if(next.trust<rebuttal.trust){
+      clearTimeout(cutInTimer);
+      cutIn=trustCutIn(next.trust);
+      cutInTimer=setTimeout(dismissCutIn,2500);
+      cutInTimer.unref?.();
+    }
+    const award=next.evidence.length>rebuttal.evidence.length?'loan':
+      next.verdict==='correct'?{'rebut-landlord':'landlord','rebut-agent':'broker'}[phase]:null;
+    const effect=action==='submit'&&next.mode==='result'?next.verdict:undefined;
+    const stabilityBefore=effect==='correct'?settlementStability(api.get()):0;
+    change({rebuttal:next},true,award);
+    resume(effect,effect==='correct'?settlementStability(api.get())-stabilityBefore:undefined);
+  }
+
+  function action(name,value) {
+    const record=item(),phase=record?.phase;
+    if(name==='rebuttal-dismiss-cutin'){dismissCutIn();return;}
+    if(name==='arrive'){arrive();return;}
+    if(name==='board'&&phase==='done'){api.show({kind:'settlement-board'});return;}
+    if(name==='info'&&record){api.show({kind:'settlement-info'});return;}
+    if(name==='start-two'){
+      if(phase==='done')api.startTwo();
+      else if(phase==='ending'&&settlementEndingPage(record.shot).next===undefined)finish(true);
+      return;
+    }
+    if(name==='accept-free'&&phase==='done') {
+      const state=api.get(),next=acceptFreeQuest(state,value);
+      if(next!==state){api.set(restoreDiaryPage(next,value));api.free(value);}
+      return;
+    }
+    if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
+    if(name==='resume'){resume();return;}
+    if(!record||phase==='done')return;
+    if(Object.hasOwn(rebuttalRounds,phase)){
+      if(name.startsWith('rebuttal-'))rebuttalAction(record,name,value);
+      return;
+    }
+    if(name==='reply'&&phase==='message'&&opening.choice.options.some(option=>option.id===value)){move('reply',{choice:value});return;}
+    if(name==='office-travel'&&phase==='office-travel-choice'&&['walk','short'].includes(value)){
+      move(value==='walk'?'walk-office':'office-journey');return;
+    }
+    if(name==='registry'&&phase==='registry') {
+      if(value==='loan')move('registry-result');
+      else api.hint('소유권 아래의 을구를 더 살펴봐요.');
+      return;
+    }
+    if(name==='pick'&&/^rebut[12]-pick$/.test(phase)&&Object.values(cardIds).includes(value)) {
+      const key=phase.split('-')[0];
+      move(key+'-'+(cardIds[contract[key].card]===value?'response':'wrong'));
+      return;
+    }
+    if(name==='clause'&&phase==='clause'&&approval.specialClause&&['yes','no'].includes(value)) {
+      move(value==='yes'?'clause-response':'sign',{clause:value==='yes'},value==='yes'?'clause':null);return;
+    }
+    if(name==='lease-card'&&phase==='receipt'&&approval.leaseReport) {
+      api.show({kind:'card',id:leaseReportCardId,back:{kind:'settlement-scene',mandatory:true}});return;
+    }
+    if(name!=='next')return;
+    if(phase==='ending') {
+      const {next}=settlementEndingPage(record.shot);
+      if(next===undefined)finish();
+      else {change({shot:next});resume();}
+      return;
+    }
+    const page=settlementDialoguePage(record);
+    if(!page.last){change({line:page.next});resume();return;}
+    if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':'walk-mentor');return;}
+    if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
+    if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
+    if(phase==='mentor')api.mentorExit();
+    if(phase==='registry-result'){move('rebut-landlord',{rebuttal:startRebuttal()});return;}
+    if(phase==='late'&&record.rebuttal?.trust===0){move('office-travel-choice');return;}
+    if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
+    if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
+    if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
+    if(phase==='receipt'){move('ending');return;}
+    if(nextPhase[phase])move(nextPhase[phase]);
+  }
+
+  return {resume,action,arrive,journeyMs:()=>journeyMs,tick(seconds){
+    if(!settlementActive(api.get()))return;
+    if(item().phase==='office-journey') {
+      journeyMs+=seconds*1000;
+      if(journeyMs>=centerJourney.duration) {
+        const id='spot_center_flyer';
+        const state=api.get(),next=queueRoadSpots(state,[id]);
+        if(next!==state)api.set(next);
+        action('next');
+        api.roadAtArrival?.(id);
+      }
+      return;
+    }
+    if(api.tipOpen?.())return;
+    clockDebt+=seconds;
+    if(clockDebt<.10)return;
+    const state=api.get(),next=elapseSettlement(state,clockDebt);
+    if(next!==state) {
+      unsaved+=clockDebt;
+      api.set(next,unsaved>=5);
+      if(unsaved>=5)unsaved=0;
+    }
+    clockDebt=0;
+    api.paint(countdownText(item().remaining));
+  }};
+}

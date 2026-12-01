@@ -1,4 +1,5 @@
 import { depthOf, depthPatch } from './depth-state.mjs';
+import { settlementFree,settlementOf } from './settlement-state.mjs';
 
 export const lessons=[
   {id:'desk',name:'충전기 찾기',hint:'조이스틱을 밀어 책상까지 걸어가세요.',target:'#joystick'},
@@ -23,6 +24,7 @@ export const miniLessons={
 };
 export const tutorialOf=state=>depthOf(state).tutorial;
 export const currentLesson=state=>{
+  if(settlementOf(state)&&!tutorialOf(state)?.practice)return null;
   const tutorial=tutorialOf(state);
   return tutorial&&!tutorial.skipped ? lessons[tutorial.step]??null : null;
 };
@@ -60,6 +62,7 @@ export function acknowledgeMini(state,id) {
 }
 
 export function available(state,feature) {
+  if(['room','day','side','travel','internet'].includes(feature)&&settlementOf(state))return settlementFree(state);
   const depth=depthOf(state), phase=state.chapterTwo?.phase;
   const cards=phase||depth.presented.landlord||state.status.q1==='completed'||tutorialOf(state)?.step>=5;
   const settled=phase||state.status.q1==='completed'&&state.status.q4==='completed';

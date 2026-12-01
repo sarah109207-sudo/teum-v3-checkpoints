@@ -3,11 +3,15 @@ import { chapterTwo, chapterTwoGlitch } from './chapter-two.mjs';
 import { mysteryPhoto } from './chapter-two-ui.mjs';
 import { diaryDate, diaryOf } from './diary-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { settlementFutureCard } from './settlement-ui.mjs';
+import { futurePhoneIdentity } from './future-phone-profile.mjs';
+
+const esc=text=>String(text).replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[char]));
 
 export const lockFace=state=>{
   const date=threeYearsLater(state?diaryDate(state):undefined).replaceAll('-','.');
   const battery=state?diaryOf(state).charge:3;
-  return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div><div class="screen-fracture" aria-hidden="true"></div>`;
+  return `<div class="signal"><span>기록 복구</span><span>${battery}% ▱</span></div><div class="future-clock">21:36</div><div class="future-date">${date}</div>${state?futurePhoneIdentity(state,esc):''}<div class="screen-fracture" aria-hidden="true"></div>`;
 };
 const notices=items=>items.map(item=>`<article class="future-notice">${portraitSlot(item.app)}<div><b>${item.app}</b><p>${item.text}</p></div></article>`).join('');
 
@@ -59,7 +63,8 @@ export function futurePanel(state,section='lock') {
     ${chapter?.photo?mysteryPhoto():''}
     ${state.status.q3==='completed'?'<p>새 사진 · 공연장 앞에서 나만 눈을 감았다.</p>':''}</article>`;
   if(section==='calendar')return `<article class="future-paper"><b>반복 일정</b><p>${story.mystery.calendar_hint}</p><p>${['3','4'].includes(state.personal.schoolYear)?'사회초년생':'졸업반'} · 날짜가 어긋난 기록</p></article>`;
-  return `<div class="future-lock">${lockFace(state)}${metersPanel(projection.meters)}<div class="future-list">${notices(projection.notifications)}</div></div>`;
+  const meters=projection.stabilityMeters&&(!state.chapterTwo||state.chapterTwo.version===2)&&!state.chapterThree?settlementFutureCard(state):metersPanel(projection.meters);
+  return `<div class="future-lock">${lockFace(state)}${meters}<div class="future-list">${notices(projection.notifications)}</div></div>`;
 }
 
 export function glitchView(state,event) {

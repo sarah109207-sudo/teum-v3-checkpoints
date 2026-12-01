@@ -4,6 +4,7 @@ import { applyChapterTwoFuture } from './chapter-two.mjs';
 import { routeLine } from './depth-state.mjs';
 import { diaryMeters, diaryOf } from './diary-state.mjs';
 import { seoulTimestamp } from './policy-clock.mjs';
+import { settlementFutureMeters,settlementStability } from './settlement-state.mjs';
 
 export const story=content;
 export const futurePhoneName='3년 뒤 내 폰';
@@ -69,7 +70,8 @@ export function futureStory(state) {
   if(routeLine(state))notifications.set('career',{id:'career',app:'메모',text:routeLine(state),meter:'school'});
   for(const row of diaryOf(state).messages)notifications.set(row.id,{...row,app:'메시지'});
   const projected=applyChapterTwoFuture(state,{meters,notifications:[...notifications.values()]});
-  const future={...projected,meters:diaryMeters(state,projected.meters)};
+  const future={...projected,meters:diaryMeters(state,projected.meters),
+    stability:settlementStability(state),stabilityMeters:settlementFutureMeters(state)};
   if(state.mobility?.accidentHistory?.some(item=>item.severity==='severe')) {
     return {...future,meters:{...future.meters,school:0,money:Math.max(0,future.meters.money-1)}};
   }
