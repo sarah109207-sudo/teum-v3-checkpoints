@@ -29,7 +29,7 @@ export function ridePresentation(kind,{skip=false,progress=0}={}) {
 
 const stopText=stops=>`남은 정거장 ${stops}개`;
 const arrivalText=seconds=>seconds>0?`도착까지 약 ${seconds}초`:'도착';
-const skipText=frame=>frame.requested?(frame.required?'환승 장면 뒤 건너뛰기':'곧 도착해요'):'도착까지 건너뛰기';
+const skipText=frame=>frame.requested?(frame.required?'환승 장면 뒤 건너뛰기':'곧 도착해요'):'목적지로 바로 이동';
 
 export function rideControls(frame,stops,action) {
   return `<div class="ride-controls" aria-label="탑승 정보"><div class="ride-time"><span data-ride-stops>${stopText(stops)}</span><span data-ride-time>${arrivalText(frame.seconds)}</span></div>

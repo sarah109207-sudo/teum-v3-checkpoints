@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { clearOrbitDistance,coastTilt,defaultPitch,roomPitchRange,tiltDrag,townPitchRange } from './world-camera.mjs';
+import { clearOrbitDistance,coastOrbit,coastTilt,defaultPitch,orbitDrag,roomPitchRange,tiltDrag,townPitchRange } from './world-camera.mjs';
 import { cameraInsideBuilding } from './terrain.mjs';
 import { osm } from './osm-navigation.mjs';
 
@@ -24,6 +24,16 @@ test('a release drifts slightly in the same direction and decays to a full stop'
   for(let i=0;i<70;i++)({pitch,velocity}=coastTilt(pitch,velocity,.016,townPitchRange));
   assert(pitch>released&&pitch-released<.16);
   assert.equal(velocity,0);
+});
+
+test('a fast drag at 390px has a capped yaw and short coast',()=>{
+  let result=orbitDrag({width:390,turn:0},100,.014);
+  assert(Math.abs(result.turn)<Math.PI/2);
+  assert.equal(result.velocity,-4);
+  const released=result.turn;
+  for(let i=0;i<70;i++)result=coastOrbit(result,.016);
+  assert.equal(result.velocity,0);
+  assert(Math.abs(result.turn-released)<.34);
 });
 
 test('camera collision tests building height and finds a free point on the same sight line',()=>{
