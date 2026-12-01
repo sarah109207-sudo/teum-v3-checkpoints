@@ -11,3 +11,7 @@
 - 유리 균열은 540ms다. 동작 줄이기에서는 균열과 성공 움직임을 끈다.
 
 표시 변경으로 갱신한 Chrome 검증은 `qa-settlement-rebuttal`의 `solve`, `guidedCombo`, `proceedWithoutLoanClue`, `qa-v2-story-steps`의 3장 성공 애니메이션과 동작 줄이기, `qa-settlement-v2`의 안정도 미러 확인이다. 법령 문장·출처와 성공 판정 검증은 같은 기준으로 확인한다.
+
+## 2. 우산 실습
+
+`umbrellaPracticeEnabled` 플래그를 껐다. 기존 실습 전이 테스트를 유지하고 기본 플래그가 꺼져 있는지 검사한다. `qa-gameplay-learning`의 오프닝 화면 검증은 실습 미노출을 확인한다.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { advancePractice,freshPractice,seenGameplayHelp } from './gameplay-learning.mjs';
+import { advancePractice,freshPractice,seenGameplayHelp,umbrellaPracticeEnabled } from './gameplay-learning.mjs';
 
 test('the practice and each tooltip are recorded independently and survive another game session',()=>{
   const data=new Map();
@@ -27,4 +27,8 @@ test('practice requires a clue, supports retry, and only then restores the sampl
   assert.equal(current.step,'diary');
   current=advancePractice(current,'restore');
   assert.equal(current.step,'done');
+});
+
+test('the opening practice is disabled with its original flow available behind the flag',()=>{
+  assert.equal(umbrellaPracticeEnabled,false);
 });

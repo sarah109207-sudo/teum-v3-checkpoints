@@ -20,6 +20,7 @@ export function seenGameplayHelp(storage,key) {
 }
 
 const clues=[['photo','분실물 사진 · 초록 우산'],['hours','도서관 운영 시간']];
+export const umbrellaPracticeEnabled=false;
 export const freshPractice=()=>({step:'clue',selected:null,wrong:false});
 export function advancePractice(state,action) {
   if(state.step==='clue') {
@@ -76,7 +77,7 @@ export function gameplayLearning(root,storage,key) {
   const visible=node=>node.getClientRects().length>0&&getComputedStyle(node).visibility==='visible';
   function paintPractice() {practice.innerHTML=practiceContent(state);}
   function showPractice() {
-    if(!seen.claim('practice'))return;
+    if(!umbrellaPracticeEnabled||!seen.claim('practice'))return;
     hideTip(performance.now());
     state=freshPractice();paintPractice();practice.hidden=false;
   }
