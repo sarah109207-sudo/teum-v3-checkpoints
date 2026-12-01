@@ -16,7 +16,10 @@ import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
 import { mentorMeet,settlementStarts } from '../neighborhood-preview/settlement-route.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
-const app=await serveBuild(process.argv[2]??'dist');
+const remote=process.env.TEUM_SETTLEMENT_URL;
+const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
+const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
+const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
@@ -24,13 +27,14 @@ const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
+const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
 const voiceReviewEnabled=process.env.TEUM_SETTLEMENT_VOICE_REVIEW==='1';
 const homeOptions={rent:'월세',dorm:'기숙사',commute:'본가·통학'};
 const routes=process.argv.slice(3).length?process.argv.slice(3):meterReviewEnabled?['rent']:roadReviewEnabled?['rent','dorm']:Object.keys(homeOptions);
-const saveKey='teum.chapter1.test.v1';
+const saveKey=playUrl.searchParams.get('test')==='1'?'teum.chapter1.test.v1':'teum.chapter1.v1';
 await mkdir(out,{recursive:true});
 await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
@@ -239,6 +243,7 @@ async function play(route) {
   const meterSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',meterOut)),scale:'css'});
   const roadSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
   const voiceSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',voiceOut)),scale:'css'});
+  const productionSnap=name=>productionReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',productionOut)),scale:'css'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
@@ -296,7 +301,10 @@ async function play(route) {
     if(await leave.isVisible())await leave.tap();
     if(phase==='walk-mentor') {
       const opened=await now();
-      await page.locator('#town-coach').tap();
+      const coach=page.locator('#town-coach');
+      await coach.waitFor();
+      await productionSnap('02-town-coach');
+      await coach.tap();
       paused+=await now()-opened;
       if(await current()===phase)await page.locator('#follow-route').tap();
       await Promise.race([stage(next,45000),runtimeError]);
@@ -333,8 +341,16 @@ async function play(route) {
     }
   }
   try {
-    await page.goto(new URL('?test=1',app.url).href);
+    const response=await page.goto(playUrl.href);
+    if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
+    if(productionReview) {
+      await heading('나 확인하기').waitFor();
+      assert.equal(await state(),null);
+      assert(await page.locator('#friend-shortcut').isHidden());
+      assert(await page.locator('#fps-readout').isHidden());
+      await productionSnap('01-first-screen');
+    }
     if(process.env.TEUM_SETTLEMENT_FAST==='1')await page.evaluate(()=>window.portraitAudit.guideRate(3));
     await page.locator('#identity select[name=housing]').selectOption(homeOptions[route]);
     const started=await now();
@@ -430,6 +446,10 @@ async function play(route) {
         await present('s3','move_in_report');
       } else {
         await page.locator('#rebuttal-coach[data-coach-step="1"]').waitFor();
+        if(productionReview) {
+          await page.locator('.rebut-base .dialogue-portrait[data-resolved-slot]').waitFor();
+          await productionSnap('03-guided-rebuttal');
+        }
         await press('rebuttal-statement','s3');
         await press('rebuttal-card','move_in_report');
         await press('rebuttal-submit');
@@ -536,6 +556,15 @@ async function play(route) {
       await share.getByText('공유 링크를 복사했어요.').waitFor();
       assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/1장 등급 S · 미래 안정도 69%/);
     }
+    if(productionReview){
+      await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:playUrl.origin});
+      await share.getByRole('button',{name:'링크 복사'}).tap();
+      await share.getByText('공유 링크를 복사했어요.').waitFor();
+      const copy=await page.evaluate(()=>navigator.clipboard.readText());
+      assert(copy.includes(`1장 등급 ${grade} · 미래 안정도 ${score}%`));
+      assert(copy.trimEnd().endsWith(playUrl.href));
+      console.log('Production chapter-one share copy includes the correct grade, score and public URL.');
+    }
     if(roadReview&&route==='rent')await roadSnap('04-ending-share');
     await share.getByRole('button',{name:'닫기'}).tap();
     await heading('동네가 열렸어요').waitFor();
@@ -591,6 +620,33 @@ async function play(route) {
       assert.deepEqual(await listedIds(),['national_scholarship','national_work_study','kus_dream']);
       await roadSnap('07-results-dorm');
       for(let i=0;i<3;i++)await page.locator('#overlays [data-action=close]').tap();
+    }
+    if(productionReview||process.env.TEUM_FRIEND_RESULT==='1'){
+      await page.locator('#phone').tap();
+      if(productionReview)assert.equal(await page.getByRole('button',{name:'개발자 메뉴',exact:true}).count(),0);
+      await page.locator('[data-action="player-settings"]').tap();
+      if(productionReview)assert.equal(await page.getByRole('button',{name:'테스트 끝내기',exact:true}).count(),0);
+    }
+    if(process.env.TEUM_FRIEND_RESULT==='1'){
+      await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:playUrl.origin});
+      await page.locator('[data-action="friend-end"]').tap();
+      const form=page.locator('#friend-survey');
+      await form.getByText('응',{exact:true}).tap();
+      await form.locator('[name=fun]').fill('반박할 증거를 고르는 순간');
+      await form.locator('[name=friction]').fill('길 안내를 처음에 못 봤어요');
+      await form.getByRole('button',{name:'결과 복사',exact:true}).tap();
+      await form.getByText('결과를 복사했어요. 카톡에 붙여 넣을 수 있어요.').waitFor();
+      const copy=await page.evaluate(()=>navigator.clipboard.readText());
+      assert.match(copy,/1장 소요 시간 .+ · 완료/);
+      assert.match(copy,/다음 일기 열어 보고 싶어\? 응/);
+      assert(copy.includes('반박할 증거를 고르는 순간')&&copy.includes('길 안내를 처음에 못 봤어요'));
+      await page.screenshot({path:fileURLToPath(new URL('05-friend-result.png',productionOut)),scale:'css'});
+      await page.locator('#overlays .close').tap();
+      console.log('Fresh test-mode chapter-one run: completed game log and all three answers reached the native clipboard.');
+    }
+    if(productionReview||process.env.TEUM_FRIEND_RESULT==='1'){
+      await page.locator('#overlays .close').tap();
+      await page.locator('#overlays .close').tap();
     }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
     await page.locator('#quest-log').tap();

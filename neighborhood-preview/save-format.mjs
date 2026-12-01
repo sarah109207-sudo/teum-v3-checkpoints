@@ -3,7 +3,7 @@ import { validThirdV2 } from './chapter-three-v2.mjs';
 import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
 
-export const saveVersion=3;
+export const saveVersion=4;
 const backupPrefix='TEUM:';
 const maximumSaveLength=2_000_000;
 const chapterTwoPhases=new Set(['opening','job','contract-rumor','contract','contract-friend','payslip','evidence',
@@ -59,15 +59,26 @@ function validShape(state) {
     (second.phase!=='accident'||second.accident!=null);
 }
 
-export function parseSaveDocument(text) {
+function saveRecord(text) {
   if(typeof text!=='string'||!text.length||text.length>maximumSaveLength)return null;
   try {
     const raw=JSON.parse(text);
-    if(!record(raw))return null;
+    return record(raw)?raw:null;
+  } catch {return null;}
+}
+
+const previousVersion=version=>Number.isInteger(version)&&version>=1&&version<saveVersion;
+export const isPreviousSave=text=>previousVersion(saveRecord(text)?.version);
+
+export function parseSaveDocument(text) {
+  try {
+    const raw=saveRecord(text);
+    if(!raw)return null;
     let state=raw;
-    if(raw.version===1) {
-      state={...raw,version:saveVersion,brain:record(raw.brain)?JSON.stringify(raw.brain):raw.brain};
-    } else if(raw.version===2)state={...raw,version:saveVersion};
+    if(previousVersion(raw.version)) {
+      const brain=raw.version===1&&record(raw.brain)?JSON.stringify(raw.brain):raw.brain;
+      state={...raw,version:saveVersion,brain};
+    }
     if(state.version!==saveVersion||typeof state.brain!=='string'||!validShape(state))return null;
     return state;
   } catch {return null;}

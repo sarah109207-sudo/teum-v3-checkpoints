@@ -70,7 +70,7 @@ import { walkingOrigin } from './guidance-origin.mjs';
 import { guidanceGrid,guidancePlan,warmGuidance } from './guidance-client.mjs';
 import { modestDevice,takeWebGL } from './render-budget.mjs';
 import { policyDate } from './policy-clock.mjs';
-import { backupCode,backupText } from './save-format.mjs';
+import { backupCode,backupText,isPreviousSave } from './save-format.mjs';
 import { playerAccessibility } from './accessibility.mjs';
 import { paintRideControls,ridePresentation } from './ride-presentation.mjs';
 import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
@@ -118,6 +118,7 @@ try {alwaysSkipRides=safeStorage()?.getItem(rideSkipKey)==='1';}catch { /* Use t
 usePresetTexture(root);
 const params=new URLSearchParams(location.search);
 const testMode=params.get('test')==='1';
+const showDeveloperTools=testMode||import.meta.env.DEV||__TEUM_PORTRAIT_AUDIT__;
 const previewChapterTwo=!testMode&&params.get('preview')==='chapter2';
 const testSecond=testMode&&params.get('chapter')==='2';
 const testThird=testMode&&['3','ending'].includes(params.get('chapter'));
@@ -131,7 +132,7 @@ const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-h
 const fpsKey='teum.dev.fps';
 const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
-try {fpsEnabled=localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
+try {fpsEnabled=showDeveloperTools&&localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
 let playerLook='projection';
 try {if(localStorage.getItem(playerLookKey)==='existing')playerLook='existing';} catch { /* Storage can be disabled. */ }
 const fpsReadout=$('#fps-readout');
@@ -217,6 +218,7 @@ const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
 let game, renderer, player, busTrip, pendingMount, busYielding=false;
 let needsSaveRecovery=false;
+let oldProductionSave=false;
 let running=false,runDistance=0,bikePushing=false;
 let safeTrip=null, scooterPushing=false, safeThisFrame=false, guidanceTime=0, crossingOffer=[], guidanceConnection=null, blockedCrossings=new Set();
 let busExitTarget=null;
@@ -350,7 +352,8 @@ function addPlayer(profile) {
 
 try {
   const raw=localStorage.getItem(key);
-  if(raw!==null) {
+  oldProductionSave=key==='teum.chapter1.v1'&&isPreviousSave(raw);
+  if(raw!==null&&!oldProductionSave) {
     game=readSave(raw);
     needsSaveRecovery=!game;
     if(game) {
@@ -1604,7 +1607,7 @@ function setPanel(next) {
   syncFollowButton();
   const content=panel?panel.kind.startsWith('settlement-')?
     settlementOverlay(game,panel,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
-    overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides},mapState()):'';
+    overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status"><b>${esc(incoming[0])}</b>${incomingMessage('phone/'+incoming[2],incoming[0],`<span>${esc(incoming[1])}</span>`,esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
   if(newNotice) {
@@ -2433,7 +2436,7 @@ function depthQuestAction(action,value) {
       game=depthPatch(game,{mini:[]});save();setPanel({...panel});break;
     case 'mini':
       game=acknowledgeMini(game,value);save();setPanel({...panel});break;
-    case 'developer':body('developer',{back:panel});break;
+    case 'developer':if(showDeveloperTools)body('developer',{back:panel});break;
     case 'risk':if(panel?.kind==='depth-developer')body('risk',{back:panel});break;
     case 'grid-debug': {
       if(panel?.kind!=='depth-developer')break;
@@ -3748,6 +3751,7 @@ root.addEventListener('click',event=>{
 });
 
 function closePanel() {
+  if(panel.kind==='save-upgrade')return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
@@ -3831,7 +3835,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='save-copy'&&game)copyIntoPanel(backupCode(writeSave(game)),'저장 백업 코드를 복사했어요.');
   else if(name==='save-import')setPanel({kind:'save-import',back:panel});
   else if(name==='save-reset')setPanel({kind:'save-reset',back:panel});
-  else if(name==='save-reset-confirm'&&['save-reset','save-recovery'].includes(panel.kind))resetSave();
+  else if(name==='save-reset-confirm'&&['save-reset','save-recovery','save-upgrade'].includes(panel.kind))resetSave();
   else if(name.startsWith('depth-'))depthAction(name.slice(6),value);
   else if(name.startsWith('campus-'))campusAction(name.slice(7),value);
   else if(name==='c2-leave-wage'&&diaryEnabled(game))setPanel({kind:'phone',tab:'future',section:'diary'});
@@ -4026,7 +4030,7 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='after-level') afterReward();
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
-  else if (name==='toggle-fps') toggleFPS();
+  else if (name==='toggle-fps'&&showDeveloperTools) toggleFPS();
   else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone','settlement-info'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
   else if(name==='ride-skip-setting'&&panel.kind==='player-settings') {
     alwaysSkipRides=!alwaysSkipRides;
@@ -4278,7 +4282,10 @@ function loadBackup(form) {
 }
 
 function resetSave() {
-  try {localStorage.removeItem(key);localStorage.removeItem(wageCalculatorKey);}
+  try {
+    localStorage.removeItem(key);
+    if(panel.kind!=='save-upgrade')localStorage.removeItem(wageCalculatorKey);
+  }
   catch {setPanel({...panel,message:'이 기기의 저장 공간을 열 수 없어요.'});return;}
   if(previewChapterTwo) {
     const next=new URL(location.href);next.searchParams.delete('preview');location.replace(next.href);
@@ -4286,7 +4293,7 @@ function resetSave() {
   }
   setPanel(null);
   hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
-  game=null;needsSaveRecovery=false;view='inside';outsideView='overhead';place='home';
+  game=null;needsSaveRecovery=false;oldProductionSave=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;
   impactSpeech.hidden=true;delete root.dataset.impact;
@@ -5112,7 +5119,8 @@ if(renderer){
   }
   requestAnimationFrame(firstFrame);
 }
-if(!game)setPanel(needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
+if(!game)setPanel(oldProductionSave?{kind:'save-upgrade',mandatory:true}:
+  needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
 else if(renderer) {
   if(!settlementOf(game)&&chapterOneLocked(game)&&!__TEUM_PORTRAIT_AUDIT__) {
     game=startSettlement(activateDiary(game));
