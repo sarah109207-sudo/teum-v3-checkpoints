@@ -18,6 +18,88 @@ export function paintSpotlight(svg,root,id,holes) {
     <g fill="none" stroke="#fffdf2" stroke-width="2" stroke-dasharray="3 4">${shapes}</g>`;
 }
 
+const rebuttalSteps=[
+  ['.rebut-testimony','어? 이 말 이상하지 않아? 수상한 말을 눌러 봐.'],
+  ['.rebut-deck [data-value="move_in_report"]','이 말을 깰 증거를 슬롯에 넣어.'],
+  ['[data-action="settlement-rebuttal-submit"]','이제 내밀어!'],
+  ['.rebut-hearts','틀리면 하트가 줄어. 이번 첫 판은 안 줄었어.'],
+];
+
+export function rebuttalCoach(root,seen,impactMs) {
+  const layer=root.querySelector('#rebuttal-coach');
+  const bubble=layer.querySelector('aside'),hand=layer.querySelector('.rebut-coach-hand');
+  const skip=layer.querySelector('[data-rebut-coach-skip]');
+  const dismiss=layer.querySelector('[data-rebut-coach-dismiss]');
+  const svg=layer.querySelector('svg');
+  let step=0,active=false,impactTimer;
+
+  function position() {
+    if(!active||!step)return;
+    const [selector,line]=rebuttalSteps[step-1];
+    const anchor=coachAnchor(root,selector);
+    const lower=coachAnchor(root,'.rebut-lower');
+    if(!anchor||!lower){layer.hidden=true;return;}
+    layer.hidden=false;
+    layer.dataset.coachStep=step;
+    dismiss.hidden=step!==4;
+    bubble.querySelector('p').textContent=line;
+    const {width}=root.getBoundingClientRect();
+    bubble.style.top=(step===4?Math.max(124,anchor.y+104):lower.y-bubble.offsetHeight-43)+'px';
+    const x=step===4?anchor.x-29:Math.min(width-37,anchor.x+anchor.width-24);
+    hand.style.left=Math.max(8,x)+'px';
+    hand.style.top=(step===4?anchor.y-2:anchor.y-25)+'px';
+    hand.classList.toggle('toward-hearts',step===4);
+    paintSpotlight(svg,root,'rebuttal-coach-mask',[anchor]);
+  }
+
+  function close() {
+    clearTimeout(impactTimer);
+    active=false;
+    step=0;
+    layer.hidden=true;
+    svg.replaceChildren();
+    delete layer.dataset.coachStep;
+    root.querySelector('#overlays .panel')?.focus({preventScroll:true});
+  }
+  skip.addEventListener('click',close);
+  dismiss.addEventListener('click',close);
+  new ResizeObserver(position).observe(root);
+
+  return {
+    sync(eligible,progress) {
+      if(!eligible) {if(active)close();return;}
+      if(!active) {
+        if(progress?.mode!=='testimony'||progress.mistakes||!seen.claim('rebuttal-coach'))return;
+        active=true;step=1;
+      }
+      position();
+    },
+    handle(action,value,perform) {
+      if(!active)return false;
+      if(step===1&&action==='rebuttal-statement'&&['s1','s3'].includes(value)) {
+        step=2;
+        perform(action,value);
+        perform('rebuttal-open-deck');
+      } else if(step===2&&action==='rebuttal-card'&&value==='move_in_report') {
+        step=3;
+        perform(action,value);
+      } else if(step===3&&action==='rebuttal-submit') {
+        step=0;
+        delete layer.dataset.coachStep;
+        svg.replaceChildren();
+        perform(action,value);
+        const showHearts=()=>{step=4;position();};
+        const delay=impactMs();
+        if(delay)impactTimer=setTimeout(showHearts,delay);
+        else showHearts();
+      }
+      return true;
+    },
+    visible:()=>active,
+    close,
+  };
+}
+
 const townTargets=[
   ['stick','#joystick','끌어서 걷기'],
   ['direct','#go-direct','눌러서 바로 이동'],

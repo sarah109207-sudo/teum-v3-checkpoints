@@ -126,7 +126,8 @@ const testSecondFlyer=params.get('no_flyer')!=='1';
 const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):testSecond?'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer'):testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
 const friendTest=testMode?createFriendTest(safeStorage()):null;
 function safeStorage(){try {return localStorage;} catch {return null;}}
-const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-help.test.v1':'teum.gameplay-help.v1');
+const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-help.test.v1':'teum.gameplay-help.v1',
+  ()=>reduced.matches?0:glassMs);
 const fpsKey='teum.dev.fps';
 const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
@@ -1626,6 +1627,8 @@ function setPanel(next) {
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
   paintCoach();
+  const settlement=settlementOf(game);
+  gameplayHelp.rebuttal.sync(panel?.kind==='settlement-rebuttal'&&!panel.chapter&&settlement?.phase==='rebut-landlord',settlement?.rebuttal);
   if(!next&&['settlement-intro','settlement-travel'].includes(previous)&&settlementOf(game)?.phase==='walk-mentor'){
     gameplayHelp.armTown();
     gameplayHelp.showPractice();
@@ -3378,10 +3381,8 @@ function tick(t) {
   }
   if(t>=nextLearning){
     nextLearning=t+110;updateLearning(t);
-    const testimony=panel?.kind==='settlement-rebuttal'&&sheet.querySelector('.rebuttal[data-mode="testimony"]:not(:has(.rebut-cutin))');
-    const context=game&&!document.hidden&&loadingScreen.hidden&&!exitTransition.active?
-      testimony?'rebuttal':!panel&&!impact?'world':null:null;
-    gameplayHelp.sync(t,context,view!=='inside');
+    const world=game&&!document.hidden&&loadingScreen.hidden&&!exitTransition.active&&!panel&&!impact;
+    gameplayHelp.sync(world,view!=='inside');
   }
   // Keep walking on time when rendering stalls, with short steps for wall collisions.
   const stepLimit=safeTrip&&!safeTrip.manual ? .018 : .05;
@@ -3747,6 +3748,7 @@ root.addEventListener('click',event=>{
 });
 
 function closePanel() {
+  if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
   if(panel.kind==='settlement-tip')return;
@@ -3789,7 +3791,7 @@ sheet.addEventListener('click',event=>{
     const action=name.slice(11);
     if(panel.chapter===3)thirdAction(action,value);
     else if(panel.chapter===2)secondAction(action,value);
-    else settlementFlow.action(action,value);
+    else if(!gameplayHelp.rebuttal.handle(action,value,settlementFlow.action))settlementFlow.action(action,value);
   }
   else if(name.startsWith('housing-'))housingAction(name.slice(8),value);
   else if(name==='third-start')startThirdChapter();

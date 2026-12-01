@@ -36,7 +36,10 @@ async function open(reducedMotion='no-preference') {
     reducedMotion,serviceWorkers:'block'});
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.addInitScript(({key,raw})=>{if(!localStorage.getItem(key))localStorage.setItem(key,raw);},{key,raw:writeSave(checkpoint)});
+  await page.addInitScript(({key,raw})=>{
+    if(!localStorage.getItem(key))localStorage.setItem(key,raw);
+    localStorage.setItem('teum.gameplay-help.test.v1',JSON.stringify(['rebuttal-coach']));
+  },{key,raw:writeSave(checkpoint)});
   await page.goto(new URL('?test=1',app.url).href);
   await page.locator('#app-loading').waitFor({state:'hidden'});
   const tap=(action,value)=>page.locator(`#overlays [data-action="settlement-${action}"]${value===undefined?'':`[data-value="${value}"]`}`).tap();

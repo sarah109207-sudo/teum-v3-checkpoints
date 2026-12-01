@@ -1,3 +1,5 @@
+import { rebuttalCoach,townCoach } from './coach-spotlight.mjs';
+
 export function seenGameplayHelp(storage,key) {
   const seen=new Set();
   function refresh() {
@@ -48,77 +50,38 @@ function practiceContent(state) {
     <button class="primary" type="button" data-practice="${changed?'finish':'restore'}">${changed?'실습 끝내기':'일기 복구'}</button>`;
 }
 
-const rebuttalTips=[
-  ['glass','.rebut-gauge','틈 유리창은 반박으로 깨뜨리는 칸이에요.'],
-  ['trust','.rebut-trust','오답마다 하트 하나를 잃고, 모두 잃으면 부분 성공으로 이어져요.'],
-];
-const statusTips=[
-  ['stability','#status-rail [data-stat="stability"], #settlement-modal-stats [data-modal-stability]','미래 안정도는 내 선택이 미래를 얼마나 바꿨는지 보여 줘요.'],
-  ['money','#status-rail [data-stat="money"], #settlement-modal-stats [data-modal-money]','잔액은 게임 속에서 지금 쓸 수 있는 돈이에요.'],
-];
-export function gameplayLearning(root,storage,key) {
-  const practice=root.querySelector('#rebuttal-practice'),tip=root.querySelector('#first-ui-tip');
+export function gameplayLearning(root,storage,key,impactMs) {
+  const practice=root.querySelector('#rebuttal-practice');
   const seen=seenGameplayHelp(storage,key);
   const town=townCoach(root,seen);
-  let state,active,nextTipAt=0;
+  const rebuttal=rebuttalCoach(root,seen,impactMs);
+  let state;
   const hidePractice=()=>{practice.hidden=true;practice.replaceChildren();state=null;};
-  const hideTip=now=>{tip.hidden=true;active=null;nextTipAt=now+1400;};
-  const visible=node=>node.getClientRects().length>0&&getComputedStyle(node).visibility==='visible';
   function paintPractice() {practice.innerHTML=practiceContent(state);}
   function showPractice() {
     if(!umbrellaPracticeEnabled||!seen.claim('practice'))return;
-    hideTip(performance.now());
     state=freshPractice();paintPractice();practice.hidden=false;
   }
   function dismissOutside(event) {
-    if(event.target instanceof Element&&(practice.contains(event.target)||tip.contains(event.target)))return;
+    if(event.target instanceof Element&&practice.contains(event.target))return;
     if(state)hidePractice();
-    if(active)hideTip(performance.now());
   }
   practice.addEventListener('click',event=>{
     const action=event.target.closest('[data-practice]')?.dataset.practice;
     if(!action)return;
-    if(action==='finish'||action==='skip'){hidePractice();nextTipAt=performance.now()+850;return;}
+    if(action==='finish'||action==='skip'){hidePractice();return;}
     const next=advancePractice(state,action);
     if(next===state)return;
     state=next;paintPractice();
     practice.querySelector(`[data-practice="${state.step==='diary'?'restore':state.step==='done'?'finish':action}"]`)?.focus({preventScroll:true});
   });
-  tip.addEventListener('click',()=>hideTip(performance.now()));
   root.addEventListener('pointerdown',dismissOutside,true);
   window.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&state){event.preventDefault();hidePractice();}
     else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(event.key))dismissOutside(event);
   },true);
-  return {showPractice,armTown:town.arm,townVisible:town.visible,sync(now,context,outdoors) {
-    town.sync(context==='world'&&outdoors&&!state);
-    if(state) {
-      if(context==='world')return;
-      hidePractice();
-    }
-    if(active) {
-      if(context===active.context&&visible(active.anchor)&&now<active.until)return;
-      hideTip(now);
-    }
-    if(context!=='rebuttal'||now<nextTipAt)return;
-    const rows=[...rebuttalTips,...statusTips];
-    for(const [id,selector,line] of rows) {
-      if(seen.seen(id))continue;
-      const anchor=[...root.querySelectorAll(selector)].find(visible);
-      if(!anchor||!seen.claim(id))continue;
-      active={anchor,context,until:now+7800};
-      tip.dataset.uiTip=id;
-      tip.firstElementChild.textContent=line;
-      tip.hidden=false;
-      const frame=root.getBoundingClientRect(),at=anchor.getBoundingClientRect(),box=tip.getBoundingClientRect();
-      const lower=at.top-frame.top>frame.height*.57;
-      const left=Math.max(13,Math.min(frame.width-box.width-13,at.left-frame.left+at.width/2-box.width/2));
-      const top=context==='rebuttal'?Math.min(145,Math.max(106,at.bottom-frame.top+8)):
-        lower?Math.min(frame.height-195,at.top-frame.top-box.height-10):Math.max(184,at.bottom-frame.top+10);
-      tip.style.left=left+'px';tip.style.top=Math.max(10,top)+'px';
-      break;
-    }
+  return {showPractice,armTown:town.arm,townVisible:town.visible,rebuttal,sync(world,outdoors) {
+    town.sync(world&&outdoors&&!state);
+    if(state&&!world)hidePractice();
   }};
 }
-import { townCoach } from './coach-spotlight.mjs';
-

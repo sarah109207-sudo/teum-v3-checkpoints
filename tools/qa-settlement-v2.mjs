@@ -290,13 +290,14 @@ async function play(route) {
   async function walk(phase,next) {
     mark=phase;
     await stage(phase);
-    const coach=page.locator('#town-coach');
-    if(phase===(route==='dorm'?'walk-yuri':'walk-mentor'))await coach.tap();
     const time=await now();
     let paused=0;
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
     if(await leave.isVisible())await leave.tap();
     if(phase==='walk-mentor') {
+      const opened=await now();
+      await page.locator('#town-coach').tap();
+      paused+=await now()-opened;
       if(await current()===phase)await page.locator('#follow-route').tap();
       await Promise.race([stage(next,45000),runtimeError]);
     } else if(!await arrive.isVisible()) {
@@ -423,10 +424,17 @@ async function play(route) {
       await press('registry','loan');await stage('registry-result');await snap('05-registry-loan');await press('next');
       await stage('rebut-landlord');
       if(meterReview){
+        await page.locator('[data-rebut-coach-skip]').tap();
         await press('rebuttal-statement','s2');await press('rebuttal-press');
         for(let i=0;i<3;i++)await press('rebuttal-press-next');
+        await present('s3','move_in_report');
+      } else {
+        await page.locator('#rebuttal-coach[data-coach-step="1"]').waitFor();
+        await press('rebuttal-statement','s3');
+        await press('rebuttal-card','move_in_report');
+        await press('rebuttal-submit');
+        await page.locator('#rebuttal-coach[data-coach-step="4"] [data-rebut-coach-dismiss]').tap();
       }
-      await present('s3','move_in_report');
       await verifyRule('rebut-landlord');
       if(voiceReview) {
         await page.getByText(rebuttalRounds['rebut-landlord'].npc_react.text,{exact:true}).waitFor();
