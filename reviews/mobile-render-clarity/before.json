@@ -1,0 +1,374 @@
+[
+  {
+    "mode": "chrome",
+    "cpuRate": 1,
+    "cores": 12,
+    "ram": 8,
+    "first": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "initial": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "motion": {
+      "fps": 118.66666666666667,
+      "p95": 8.800000000001091,
+      "max": 50.100000000000364,
+      "gapsOver50": 1,
+      "gapsOver100": 0,
+      "frames": 1068,
+      "widths": [
+        390
+      ],
+      "turns": [
+        "30"
+      ],
+      "meters": 110.77
+    },
+    "after": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "94.48,47.89",
+      "yaw": 30,
+      "pitch": "45.00"
+    }
+  },
+  {
+    "mode": "chrome",
+    "cpuRate": 1,
+    "cores": 12,
+    "ram": 8,
+    "first": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "initial": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "motion": {
+      "fps": 119.77777777777777,
+      "p95": 8.799999999999272,
+      "max": 16.69999999999891,
+      "gapsOver50": 0,
+      "gapsOver100": 0,
+      "frames": 1078,
+      "widths": [
+        390
+      ],
+      "turns": [
+        "30"
+      ],
+      "meters": 110.71
+    },
+    "after": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        390,
+        844
+      ],
+      "drawingBuffer": [
+        390,
+        844
+      ],
+      "dpr": 3,
+      "ratio": 1,
+      "locked": false,
+      "antialias": true,
+      "samples": 4,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "94.74,48.20",
+      "yaw": 30,
+      "pitch": "45.00"
+    }
+  },
+  {
+    "mode": "low",
+    "cpuRate": 4,
+    "cores": 6,
+    "ram": 4,
+    "first": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "initial": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "motion": {
+      "fps": 24.617490561455416,
+      "p95": 83.40000000000146,
+      "max": 133.39999999999782,
+      "gapsOver50": 54,
+      "gapsOver100": 6,
+      "frames": 223,
+      "widths": [
+        273
+      ],
+      "turns": [
+        "30"
+      ],
+      "meters": 111.98
+    },
+    "after": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "90.36,48.50",
+      "yaw": 30,
+      "pitch": "45.00"
+    }
+  },
+  {
+    "mode": "low",
+    "cpuRate": 4,
+    "cores": 6,
+    "ram": 4,
+    "first": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "initial": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "110.62,33.08",
+      "yaw": 30,
+      "pitch": "45.00"
+    },
+    "motion": {
+      "fps": 23.82350659855729,
+      "p95": 83.40000000000146,
+      "max": 291.7000000000007,
+      "gapsOver50": 57,
+      "gapsOver100": 6,
+      "frames": 215,
+      "widths": [
+        273
+      ],
+      "turns": [
+        "30"
+      ],
+      "meters": 111.02
+    },
+    "after": {
+      "css": [
+        390,
+        844
+      ],
+      "canvas": [
+        273,
+        590
+      ],
+      "drawingBuffer": [
+        273,
+        590
+      ],
+      "dpr": 3,
+      "ratio": 0.7,
+      "locked": false,
+      "antialias": false,
+      "samples": 0,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "imageRendering": "auto",
+      "position": "89.85,48.58",
+      "yaw": 30,
+      "pitch": "45.00"
+    }
+  }
+]

@@ -64,7 +64,10 @@ try {
       await page.locator('[data-action=map-places]').tap();
       await page.locator('button[data-action=guide][data-value=station]').tap();
       await page.locator('[data-action=walk-guidance]').tap();
-      await page.locator('#preview[data-guidance=moving]').waitFor({timeout:60000});
+      await page.waitForFunction(()=>{
+        const {guidance,walking,meters}=document.querySelector('#preview').dataset;
+        return guidance==='moving'&&walking==='true'&&Number(meters)>1;
+      },{},{timeout:25000});
       const motion=await page.evaluate(()=>new Promise(resolve=>{
         const root=document.querySelector('#preview'),canvas=document.querySelector('#world canvas');
         const gaps=[],widths=new Set(),turns=new Set(),start=Number(root.dataset.meters);
