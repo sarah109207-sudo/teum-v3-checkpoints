@@ -40,16 +40,16 @@ export function phoneBanners(node,reduced,esc) {
     show(id,notice) {
       if(last===id)return;
       last=id;
-      const edge=Math.max(root.getBoundingClientRect().top+15,...[...root.querySelectorAll('.heading,.mini,#settlement-clock')]
+      const edge=Math.max(root.getBoundingClientRect().top+15,...[...root.querySelectorAll('.heading,.mini,#settlement-clock,#stability-announcement')]
         .filter(el=>!el.hidden&&el.getClientRects().length&&getComputedStyle(el).visibility==='visible')
-        .map(el=>el.getBoundingClientRect().bottom+8));
+        .map(el=>el.getBoundingClientRect().bottom+12));
       node.style.top=(edge-root.getBoundingClientRect().top)+'px';
       node.innerHTML=phoneNotice(notice,esc);
       node.toggleAttribute('data-rewrite',!!notice.old);
       node.hidden=false;
       clearTimeout(timer);
       node.getAnimations().forEach(animation=>animation.cancel());
-      if(!reduced.matches)node.animate([{transform:'translateY(-18px)',opacity:0},{transform:'none',opacity:1}],{duration:240,easing:'ease-out'});
+      if(!reduced.matches)node.animate([{transform:'translateY(-8px)',opacity:0},{transform:'none',opacity:1}],{duration:240,easing:'ease-out'});
       timer=setTimeout(()=>{node.hidden=true;},notice.old?3500:2800);
     },
     reset(){clearTimeout(timer);last=undefined;node.hidden=true;},

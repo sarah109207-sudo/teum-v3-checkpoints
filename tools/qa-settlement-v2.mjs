@@ -286,11 +286,13 @@ async function play(route) {
     await choices.tap();
     await answer.getByText(settlementSpots[id].after,{exact:true}).waitFor();
     if(roadReview&&route==='rent'&&id==='spot_alley_tip')await roadSnap('02-tip-answer');
+    if(id!=='spot_alley_tip')await answer.getByRole('button').tap({timeout:1100}).catch(async error=>{
+      if(await answer.isVisible())throw error;
+    });
     const awarded=choice===settlementSpots[id].answer;
     await collected(id);
     assert.equal(settlementStability(await state()),settlementStability(before)+(awarded?2:0));
     if(id==='spot_alley_tip')await answer.waitFor({state:'hidden',timeout:2400});
-    else await answer.getByRole('button').tap();
     return (await now())-start;
   }
   async function dialogue(next) {
@@ -581,7 +583,7 @@ async function play(route) {
       assert.equal(await notice.locator('.phone-notice-text').textContent(),settlementEndingText((await state()).depth.settlement));
       assert(await notice.evaluate(el=>{
         const box=el.getBoundingClientRect();
-        const hud=[...document.querySelectorAll('.heading,.mini,#settlement-clock')];
+        const hud=[...document.querySelectorAll('.heading,.mini,#settlement-clock,#stability-announcement')];
         return box.width<=390&&hud.every(part=>part.hidden||getComputedStyle(part).visibility==='hidden'||
           part.getBoundingClientRect().bottom<=box.top);
       }));
