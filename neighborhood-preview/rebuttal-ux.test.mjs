@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { secondRound } from './chapter-two-script.mjs';
 import { thirdRound } from './chapter-three-script.mjs';
-import { matchesStatement,rebuttalHint,rebuttalRounds,requiredEvidence,startRebuttal,updateRebuttal,
+import { matchesStatement,rebuttalDeck,rebuttalHint,rebuttalRounds,requiredEvidence,startRebuttal,updateRebuttal,
   validRebuttal } from './settlement-rebuttal.mjs';
 
 const cases=[
@@ -64,6 +64,24 @@ test('한 장만 맞으면 고정하고, 두 번째 오답 후 안내된 카드�
   const won=act(phase,round,second,...submit('move_in_report'));
   assert.equal(won.verdict,'correct');
   assert.equal(won.trust,1);
+});
+
+test('1~3장 모든 콤보에서 고정 카드를 슬롯에만 두고 안 고른 정답 카드만 빛낸다',()=>{
+  for(const [phase,round] of cases.filter(([,round])=>requiredEvidence(round)===2)) {
+    const initial=startRebuttal(undefined,round.answer.cards);
+    for(const matched of round.answer.cards) {
+      const remaining=round.answer.cards.find(id=>id!==matched);
+      const progress={...initial,mode:'deck',selected:round.answer.statement,
+        hand:[matched],matchedCard:matched,roundMistakes:2,mistakes:2,trust:1};
+      const render=rebuttal=>rebuttalDeck(rebuttal,round,round.answer.cards);
+      const deck=render(progress);
+      assert(!deck.some(({id})=>id===matched),`${phase}/${matched}`);
+      assert.deepEqual(deck.filter(card=>card.hinted).map(card=>card.id),[remaining],phase);
+      const filled=act(phase,round,progress,['card',remaining]);
+      assert(!render(filled).some(card=>card.hinted),phase);
+      assert.equal(act(phase,round,filled,['submit']).verdict,'correct',phase);
+    }
+  }
 });
 
 test('정답 단서가 없으면 얻을 증언을 안내하고 캐묻기에는 하트를 쓰지 않는다',()=>{

@@ -42,6 +42,15 @@ export const hasLoanClue=progress=>includes(progress.evidence,loan);
 export const canPresent=(phase,progress)=>phase!=='rebut-pressure'||hasLoanClue(progress);
 export const availableEvidence=(progress,round)=>round?.deck?round.deck.filter(id=>!id.startsWith('clue_')||progress.evidence.includes(id)):
   ['move_in_report','fixed_date',...progress.evidence];
+
+export function rebuttalDeck(progress,round,hintedCards) {
+  const available=availableEvidence(progress,round);
+  return [...new Set([...available,...hintedCards])].filter(id=>id!==progress.matchedCard).map(id=>{
+    const picked=progress.hand.includes(id);
+    return {id,picked,missing:!available.includes(id),hinted:!picked&&hintedCards.includes(id)};
+  });
+}
+
 export const rebuttalGrade=progress=>progress.mistakes===0&&hasLoanClue(progress)?'S':progress.mistakes<=1?'A':'B';
 export const zeroTrustLine=rules.trust.on_zero.match(/"([^"]+)"/)[1];
 export const trustCutIn=remaining=>remaining===0?zeroTrustLine:rules.trust.on_loss[rules.trust.start-remaining-1];

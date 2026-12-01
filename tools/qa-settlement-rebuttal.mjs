@@ -17,7 +17,8 @@ const deckReview=process.env.TEUM_REBUTTAL_DECK_REVIEW==='1';
 const polish=new URL(deckReview?'../reviews/settlement-v2/road-spots/':'../reviews/settlement-v2/rebuttal-polish/',import.meta.url);
 const portraits=new URL('../../qa/rebuttal-polish/',import.meta.url);
 const gameplayReview=process.env.TEUM_GAMEPLAY_REBUTTAL==='1';
-const ux=new URL(gameplayReview?'../reviews/settlement-v2/gameplay-ux/':'../reviews/settlement-v2/rebuttal-ux/',import.meta.url);
+const lockReview=process.env.TEUM_REBUTTAL_LOCK_REVIEW==='1';
+const ux=new URL('../reviews/settlement-v2/'+(lockReview?'rebuttal-lock':gameplayReview?'gameplay-ux':'rebuttal-ux')+'/',import.meta.url);
 const key='teum.chapter1.test.v1';
 const state=startSettlement(activateDiary(startChapter({seed:35,date:'2026-11-29',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...state,story:{...state.story,openingSeen:true,charged:true}},
@@ -260,23 +261,24 @@ async function guidedCombo() {
     await page.getByText('1장은 맞았어요! 나머지 1장만 바꿔 보세요',{exact:true}).waitFor();
     await act('next');
     assert.equal(await page.locator('.rebut-slot[data-matched]').count(),1);
-    assert(await page.locator('.rebut-deck [data-value=fixed_date]').isDisabled());
+    assert.equal(await page.locator('.rebut-deck [data-value=fixed_date]').count(),0);
     assert.equal((await saved()).depth.settlement.rebuttal.trust,2);
-    if(!gameplayReview)await uxShot(page,'04-one-card-matches');
+    if(!gameplayReview&&!lockReview)await uxShot(page,'04-one-card-matches');
     await chooseCard('registry_mortgage_line');await act('submit');await act('next');
     await page.getByText('미래 폰 힌트',{exact:true}).waitFor();
     await page.locator('.rebut-direct').getByText(/확정일자는 안 받아도 돼요/).waitFor();
+    assert.equal(await page.locator('.rebut-deck [data-value=fixed_date]').count(),0);
     assert.deepEqual(await page.locator('.rebut-deck [data-hint-card]').evaluateAll(nodes=>
-      nodes.map(node=>[node.dataset.value,getComputedStyle(node).animationName])),[
-      ['move_in_report','rebut-card-glint'],['fixed_date','rebut-card-glint']]);
+      nodes.map(node=>[node.dataset.value,getComputedStyle(node).animationName])),[['move_in_report','rebut-card-glint']]);
     assert.deepEqual(await page.locator('.rebut-lower').evaluate(section=>{
       const rows=['.rebut-hint','.rebut-slots','.rebut-deck','.panel-buttons'].map(selector=>
         section.querySelector(selector).getBoundingClientRect());
       return rows.map((rect,index)=>rect.left>=0&&rect.right<=innerWidth&&rect.bottom<=innerHeight&&
         (!index||rows[index-1].bottom<=rect.top));
     }),[true,true,true,true]);
-    await uxShot(page,gameplayReview?'02-direct-hint':'05-exact-card-hint');
+    await uxShot(page,lockReview?'01-broker-fixed-card':gameplayReview?'02-direct-hint':'05-exact-card-hint');
     await chooseCard('move_in_report');
+    assert.equal(await page.locator('.rebut-deck [data-hint-card]').count(),0);
     await page.getByRole('button',{name:'이걸로 반박하기',exact:true}).tap();
     assert.equal((await saved()).depth.settlement.rebuttal.verdict,'correct');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
@@ -310,9 +312,8 @@ async function proceedWithoutLoanClue() {
 }
 
 try {
-  await solve();
+  if(!lockReview)await solve();
   await guidedCombo();
-  await recover();
-  await proceedWithoutLoanClue();
+  if(!lockReview){await recover();await proceedWithoutLoanClue();}
   console.log(JSON.stringify(timings));
 } finally {await browser.close();app.close();}

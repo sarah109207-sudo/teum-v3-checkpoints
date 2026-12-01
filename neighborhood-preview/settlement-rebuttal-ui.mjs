@@ -1,7 +1,7 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
-import { availableEvidence,canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,
+import { canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
 
 const caseURL='https://www.law.go.kr/LSW/precInfoP.do?evtNo=99%EB%8B%A49981&mode=0';
@@ -67,21 +67,19 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       row.system?`<p class="rebut-note">대답이 흔들렸어요.</p>`:speech(row);
     body=`<blockquote>${esc(selected.text)}</blockquote>${copy}${footer(action('다음','press-next','',true))}`;
   } else if(mode==='deck') {
-    const available=availableEvidence(progress,round);
-    const deck=[...new Set([...available,...hintedCards])];
+    const deck=rebuttalDeck(progress,round,hintedCards);
     const countText=needed===1?'증거 1장을 골라 내밀어 보세요':'증거 2장을 겹쳐 내밀어 보세요';
     const remaining=needed-pickedCount;
     body=`<blockquote>${esc(selected.text)}</blockquote>${hintMarkup}
       <p class="rebut-slot-instruction" aria-live="polite">${countText} <strong>(${Math.min(pickedCount,needed)}/${needed})</strong></p>
       <div class="rebut-slots" data-slots="${needed}" aria-label="제시할 카드 ${needed}칸">${Array.from({length:needed},(_,i)=>slot(i)).join('')}</div>
       <div class="rebut-deck" aria-label="카드 덱">
-      ${deck.map(id=>{
+      ${deck.map(({id,picked,missing,hinted})=>{
         const {title,type}=cards[id];
-        const picked=progress.hand.includes(id),missing=!available.includes(id);
-        const disabled=missing||id===matched||!picked&&needed===2&&remaining<=0;
+        const disabled=missing||!picked&&needed===2&&remaining<=0;
         const clue=type==='단서',reused=round?.reused?.includes(id);
         return `<button type="button" data-action="settlement-rebuttal-card" data-value="${id}" aria-pressed="${picked}"
-          ${clue?'data-clue-card':''} ${hintedCards.includes(id)?'data-hint-card':''} ${disabled?'disabled':''}>
+          ${clue?'data-clue-card':''} ${hinted?'data-hint-card':''} ${disabled?'disabled':''}>
           <small${clue?' class="rebut-card-clue"':''}>${missing?'단서 미획득':reused?'다시 쓰는 카드':type}</small><b>${esc(title)}</b></button>`;
       }).join('')}</div>${footer(
         remaining===0?action('이걸로 반박하기','submit','',true):
