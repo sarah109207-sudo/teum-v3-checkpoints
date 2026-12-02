@@ -35,3 +35,7 @@
 .wall-ending-future blockquote { margin:10px 0 0; border-left:3px solid #bd9254; padding-left:10px; font-weight:650; line-height:1.5; }
 .wall-lessons { padding-left:22px; line-height:1.55; }
 .wall-story .policy-card-row { white-space:normal; }
+.wall-replay { margin:16px 0; border-top:1px solid #d8ceb6; }
+.wall-replay summary { min-height:44px; align-content:center; font-weight:650; cursor:pointer; }
+.wall-replay div { display:flex; flex-wrap:wrap; gap:7px; }
+.wall-replay button { white-space:normal; }

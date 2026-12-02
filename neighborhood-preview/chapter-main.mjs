@@ -23,7 +23,7 @@ import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { advanceSecondV2,completeSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,startSecondV2 } from './chapter-two-v2.mjs';
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { aidStory,isAidChapter } from './aid-data.mjs';
-import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallReady,wallStory } from './wall-state.mjs';
+import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallEnding,wallReady,wallStory } from './wall-state.mjs';
 import { wallScreen } from './wall-ui.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
@@ -5110,7 +5110,23 @@ function startWall() {
   save({quietFeedback:true});showWall();
 }
 
+async function shareWallReceipt() {
+  const current=panel;
+  const result=wallStory.endings[wallEnding(game)];
+  if(!result)return;
+  const text=`틈 · ${result.title}\n${result.line}`,url=cleanHandoffUrl(location.href);
+  if(navigator.share&&url) {
+    try {await navigator.share({title:'틈 · 한 학기 영수증',text,url});return;}
+    catch(error) {if(error.name==='AbortError')return;}
+  }
+  let copied=false;
+  try {await navigator.clipboard.writeText([text,url].filter(Boolean).join('\n'));copied=true;} catch { /* Clipboard can be restricted in embedded browsers. */ }
+  const status=current===panel&&sheet.querySelector('.wall-share-status');
+  if(status){status.hidden=false;status.textContent=copied?'영수증과 링크를 복사했어요.':'공유할 수 없어요. 브라우저에서 다시 시도해 주세요.';}
+}
+
 function wallAction(action,value) {
+  if(action==='share'){void shareWallReceipt();return;}
   const next=advanceWallChapter(game,action,value);
   if(action==='appeal'&&next.chapterThree.appeal) {
     game=next;save({quietFeedback:true});
@@ -5118,7 +5134,9 @@ function wallAction(action,value) {
     return;
   }
   if(next===game)return;
-  game=next;save({quietFeedback:true});showWall();
+  game=next;save({quietFeedback:true});
+  if(isWallChapter(game))showWall();
+  else startSecondChapter();
 }
 
 function startSecondChapter() {

@@ -14,6 +14,14 @@ function graduation(photo,esc) {
     <figcaption>미래 졸업사진 · ${photo==='없음'?'내 자리 비어 있음':`내 모습이 ${esc(photo)}에 보임`}</figcaption></figure>`;
 }
 
+const replayOptions=[['job','알바 장면'],['rent-message','청년월세 결과'],['portal','마지막 선택'],['aid-choice','2장 학비·생활비 선택']];
+
+function replayMenu(state,button) {
+  return `<details class="wall-replay"><summary>장면 다시 하기</summary>
+    ${state.wallEndings?.includes('kept')?'<p>진엔딩 힌트 · 지켜 낸 것을 기억하고, 돌아온 알림에 내 말을 한 줄 남겨 봐요.</p>':''}
+    <div>${replayOptions.map(([value,label])=>button(label,'wall-replay',value)).join('')}</div></details>`;
+}
+
 export function wallEndingSection(state,ui) {
   const {esc,head,button,footer,myCards,realOpenScreen}=ui;
   const header=label=>head('3장 · '+wallStory.title,label,false);
@@ -38,7 +46,8 @@ export function wallEndingSection(state,ui) {
             `<p>학기 장부 · 가상 빚 ${won(debt)}</p>${state.chapterTwo.choice==='follow'?
               '<p>대출 연체 · 캘린더에는 주말 알바가 이어졌다.</p>':'<p>보증금 반환 지연 · 남은 생활비를 벌기 위해 알바를 이어 갔다.</p>'}`}
           <blockquote>${esc(line)}</blockquote></article>
-        ${next('이번 학기에 배운 세 가지')}</div>`;
+        ${footer(button('영수증 공유','wall-share'),button('이번 학기에 배운 세 가지','wall-next','',true))}
+        <p class="wall-share-status" role="status" hidden></p>${replayMenu(state,button)}</div>`;
     }
     case 'lessons':return header('이번 학기에 배운 세 가지')+
       `<ol class="wall-lessons">${Object.values(journalLines).map(line=>`<li class="wall-paper">${esc(line)}</li>`).join('')}</ol>`+next('내 카드 보기');
@@ -53,7 +62,7 @@ export function wallEndingSection(state,ui) {
       return header('만든 사람들 이야기')+
         `<article class="wall-paper">${wallStory.makers.map(line=>`<p>${esc(line)}</p>`).join('')}</article>
           <article class="wall-paper"><h3>정책 출처</h3>${sources.map(source=>link(source,esc)).join('')}
-            <small>3장 정책 기준일 <time datetime="${wallStory.asof}">${wallStory.asof}</time></small></article>`;
+            <small>3장 정책 기준일 <time datetime="${wallStory.asof}">${wallStory.asof}</time></small></article>`+replayMenu(state,button);
     }
     default:return '';
   }

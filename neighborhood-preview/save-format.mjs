@@ -4,7 +4,7 @@ import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
 import { isAidChapter } from './aid-data.mjs';
 import { validAidChapter } from './aid-state.mjs';
-import { isWallChapter,validWallChapter } from './wall-state.mjs';
+import { isWallChapter,validWallChapter,validWallEndings } from './wall-state.mjs';
 
 export const saveVersion=4;
 const backupPrefix='TEUM:';
@@ -28,7 +28,7 @@ function validShape(state) {
   if(!validOptional(state,{cards:strings,failurePolicyCards:ids=>strings(ids)&&new Set(ids).size===ids.length&&
       ids.every(id=>state.cards?.includes(id)),titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
     messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
-    story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record,housingStory:record}))return false;
+    wallEndings:validWallEndings,story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record,housingStory:record}))return false;
   const housing=state.housingStory;
   if(housing&&(!housingKinds.includes(housing.origin)||!housingIntroSteps.includes(housing.intro)||
     !strings(housing.checks)||!housing.checks.every(value=>(housingTasks[housing.origin]??[]).includes(value))||

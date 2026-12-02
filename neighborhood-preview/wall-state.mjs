@@ -30,14 +30,15 @@ export function advanceWallChapter(state,action,value) {
   if(action==='next'&&data.scene==='reasons')return patch(state,{scene:'actions'});
   if(action==='appeal'&&data.scene==='actions'&&!data.appeal)return patch(state,{appeal:true});
   if(action==='next'&&data.scene==='actions')return patch(state,{scene:'portal'});
-  if(action==='close-portal'&&data.scene==='portal')return patch(state,{scene:'receipt',choice:'close'});
+  if(action==='close-portal'&&data.scene==='portal')return rememberEnding(patch(state,{scene:'receipt',choice:'close'}));
   if(action==='write'&&data.scene==='portal')return patch(state,{scene:'write'});
   if(action==='back'&&data.scene==='write')return patch(state,{scene:'portal'});
   if(action==='post'&&data.scene==='write') {
     const note=sanitizeWallNote(value);
     if(note)return patch(state,{scene:'posted',choice:'post',note});
   }
-  if(action==='next'&&data.scene==='posted')return patch(state,{scene:'receipt'});
+  if(action==='next'&&data.scene==='posted')return rememberEnding(patch(state,{scene:'receipt'}));
+  if(action==='replay'&&['receipt','makers'].includes(data.scene))return replayWall(state,value);
   const finish=['receipt','lessons','cards','benefits','participate','makers'];
   const step=finish.indexOf(data.scene);
   if(action==='next'&&step>=0&&step<finish.length-1) {
@@ -45,6 +46,25 @@ export function advanceWallChapter(state,action,value) {
     return patch(next,{scene:finish[step+1]});
   }
   return state;
+}
+
+function rememberEnding(state) {
+  return {...state,wallEndings:[...new Set([...(state.wallEndings??[]),wallEnding(state)])]};
+}
+
+function replayWall(state,scene) {
+  const diary=diaryOf(state);
+  const next=diaryPatch(state,{fragments:diary.fragments.filter(chapter=>chapter!==3)});
+  if(scene==='aid-choice') {
+    return {...diaryPatch(next,{fragments:diary.fragments.filter(chapter=>chapter<2)}),
+      chapterThree:undefined,chapterTwo:{...state.chapterTwo,phase:'aid',scene:'choice',choice:null}};
+  }
+  if(!['job','rent-message','portal'].includes(scene))return state;
+  return patch(next,{scene,choice:null,note:null,bounced:scene==='job'?null:state.chapterThree.bounced});
+}
+
+export function validWallEndings(items) {
+  return Array.isArray(items)&&new Set(items).size===items.length&&items.every(item=>Object.hasOwn(story.endings,item));
 }
 
 export function sanitizeWallNote(text) {
