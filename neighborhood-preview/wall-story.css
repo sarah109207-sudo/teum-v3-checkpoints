@@ -16,3 +16,6 @@
 @keyframes wall-bounce { 0% { transform:translate(65px,30px) rotate(8deg); } 34% { transform:translate(-12px,-7px) rotate(-9deg); } 65% { transform:translate(7px,4px) rotate(4deg); } 100% { transform:none; } }
 @media (prefers-reduced-motion:reduce) { .wall-bouncing-card { animation:none; } }
 [data-reduce-motion="true"] .wall-bouncing-card { animation:none; }
+.wall-numbers { margin:8px 0; }
+.wall-numbers div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid #e3d8bd; }
+.wall-numbers dd { margin:0; font-weight:700; text-align:right; }
