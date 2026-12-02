@@ -20,6 +20,7 @@ import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
 import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs,savedStoryMessage } from './settlement-data.mjs';
+import { clayLooks } from './world-clay-style.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
@@ -68,7 +69,7 @@ export function normalizeProfile(input) {
     name: name || base.name,
     face: values.face==='모름'||Object.hasOwn(faces,values.face)?values.face:'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     playerOutfit:values.playerOutfit==='모름'||Object.hasOwn(playerOutfits,values.playerOutfit)?values.playerOutfit:base.playerOutfit,
-    preset:playerPreset(values.preset)?.id??'',
+    preset:clayLooks.find(look=>look.id===values.preset)?.id??playerPreset(values.preset)?.id??'',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license),
     householdBand:realOpenInputs.income.options.includes(values.householdBand)?values.householdBand:householdUnknown };
 }

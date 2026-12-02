@@ -1,8 +1,8 @@
 import * as T from 'three';
 import assets from 'teum-character-assets';
-import { createProjectedCast } from './projected-cast.mjs';
-import { playerPreset } from './player-presets.mjs';
-import { createNeighborhoodCast } from './settlement-stage.mjs';
+import { clayLook } from './world-clay-style.mjs';
+import { createWorldClay } from './world-clay-cast.mjs';
+import { createPortraitCast } from './settlement-stage.mjs';
 import { settlementMentorName } from './settlement-data.mjs';
 
 const castAliases={career:'sheet-f5',patrol:'sheet-m6'};
@@ -57,7 +57,7 @@ export function portraitStage() {
       }
       // Never put a world actor or world geometry in this scene.
       const options={shadow:false,expression,originalFabric:transparent};
-      const model=player?createProjectedCast(stage,key,options):createNeighborhoodCast(stage,key,options);
+      const model=player?createWorldClay(stage,'me',{profile:{preset:key},shadow:false}):createPortraitCast(stage,key,options);
       stage.remove(model.root);
       await model.ready;
       stage.add(model.root);
@@ -69,7 +69,7 @@ export function portraitStage() {
         const canvas=document.createElement('canvas');
         canvas.width=224;canvas.height=284;
         canvas.getContext('2d').drawImage(renderer.domElement,0,0);
-        return {canvas,id:model.root.name,staffBadge};
+        return {canvas,id:model.root.name,staffBadge,...(player&&{source:'unified-clay'})};
       } finally {
         stage.remove(model.root);
         model.root.traverse(node=>{
@@ -105,7 +105,7 @@ export function portraitStage() {
     const current=++generation;
     await Promise.all(Array.from(container.querySelectorAll('.dialogue-portrait[data-speaker]'),async mount=>{
       const speaker=mount.dataset.speaker;
-      const key=speaker==='me'?(playerPreset(profile?.preset)?.cast??'sheet-f3'):(castAliases[speaker]??speaker);
+      const key=speaker==='me'?clayLook(profile?.preset).id:(castAliases[speaker]??speaker);
       try {
         const slot=mount.dataset.portraitSlot,expression=mount.closest('[data-face]')?.dataset.face;
         const prepared=await portraitImage(speaker,slot??(expression==='surprised'?'flustered':'default'));

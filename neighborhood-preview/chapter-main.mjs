@@ -1,6 +1,4 @@
 import * as T from 'three';
-import { createProjectedCast } from './projected-cast.mjs';
-import { createAvatar } from './avatar.mjs';
 import { createPlayerVisual } from './player-model.mjs';
 import { portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
@@ -39,7 +37,7 @@ import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity,
-  settlementButton,settlementFooter,settlementHead,usePresetTexture } from './interface.mjs';
+  settlementButton,settlementFooter,settlementHead } from './interface.mjs';
 import { cameraPitch, clampZoom, clearOrbitDistance, coastOrbit, coastTilt, defaultCameraYaw, defaultPitch, joystickOffset,
   nextZoom, normalizeAngle, orbitDrag, roomPitchRange, tiltDrag, townPitchRange } from './world-camera.mjs';
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
@@ -123,7 +121,6 @@ let showMovementHud=false;
 let alwaysSkipRides=false;
 try {showMovementHud=safeStorage()?.getItem(movementHudKey)==='1';}catch { /* Use the default when storage is unavailable. */ }
 try {alwaysSkipRides=safeStorage()?.getItem(rideSkipKey)==='1';}catch { /* Use the default when storage is unavailable. */ }
-usePresetTexture(root);
 const params=new URLSearchParams(location.search);
 const testMode=params.get('test')==='1';
 const showDeveloperTools=testMode||import.meta.env.DEV||__TEUM_PORTRAIT_AUDIT__;
@@ -138,11 +135,9 @@ function safeStorage(){try {return localStorage;} catch {return null;}}
 const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-help.test.v1':'teum.gameplay-help.v1',
   ()=>reduced.matches?0:glassMs);
 const fpsKey='teum.dev.fps';
-const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
 try {fpsEnabled=showDeveloperTools&&localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
-let playerLook='existing';
-try {if(localStorage.getItem(playerLookKey)==='projection')playerLook='projection';} catch { /* Storage can be disabled. */ }
+const playerLook='clay';
 const fpsReadout=$('#fps-readout');
 fpsReadout.hidden=!fpsEnabled;
 let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
@@ -219,7 +214,7 @@ function wakeResident(person,index) {
   const [dx,dz]=person.start??[0,0];
   person.route=routeMeasure(pedestrianRun([x+dx,z+dz],[x+person.offset[0],z+person.offset[1]]));
   person.track=initializeWalker(person,index);
-  person.model=createProjectedCast(street,person.cast,{shadow:false});
+  person.model=createNeighborhoodCast(street,person.cast,{shadow:false});
   person.model.root.scale.setScalar(index?.83:.87);
 }
 let patrols=[],policeModels,enforcement,patrolReview=false;
@@ -306,9 +301,8 @@ const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer
 
 function actor(id, scene) {
   const point=points[id];
-  const model=point.coat&&id!=='boss'?createAvatar(scene,point):createNeighborhoodCast(scene,id);
+  const model=createNeighborhoodCast(scene,id);
   model.root.position.set(...point.at);
-  if (id==='landlord') model.root.scale.set(.99,.96,.99);
   if (id==='yuri') model.root.rotation.y=-.26;
   avatars.set(id,model);
 }
@@ -325,7 +319,7 @@ function placeLandlord() {
   model.root.visible=housingKind(game?.personal)==='rent';
   avatars.get('neighbor').root.visible=model.root.visible;
 }
-const busGrandma=createProjectedCast(street,'grandma');
+const busGrandma=createNeighborhoodCast(street,'grandma');
 const stopX=byPlace.stop.doorX+1.2,stopZ=byPlace.stop.doorZ+.5;
 const busBench=sidewalkPoint(stopX,stopZ,7)??{x:stopX,z:stopZ};
 busGrandma.root.position.set(busBench.x,groundHeight(busBench.x,busBench.z),busBench.z);
@@ -353,10 +347,11 @@ function addPlayer(profile) {
   player?.dispose();
   const visual=createPlayerVisual(street,profile,{mode:playerLook});
   player=visual;
-  root.dataset.playerModel='existing';
+  root.dataset.playerModel=visual.root.userData.modelMode;
   visual.ready.then(()=>{if(player===visual){root.dataset.playerModel=visual.root.userData.modelMode;modelReady=true;}});
   root.dataset.playerOutfit=profile.playerOutfit;
   root.dataset.playerPreset=profile.preset??'';
+  root.dataset.playerArt=visual.root.name;
   player.root.rotation.y=rotation;
   player.root.position.copy(position);
 }
@@ -1649,7 +1644,7 @@ function setPanel(next) {
   const content=panel?panel.kind.startsWith('settlement-')?
     settlementOverlay(game,panel.kind==='settlement-office'?{...panel,edit:params.get('hotspot_edit')==='1'}:panel,
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
-    overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
+    overlayContent(game,{...panel,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
   if(newNotice) {
@@ -2281,10 +2276,9 @@ function getPersonalRoom() {
       roommate.root.position.set(.30,0,-.73);roommate.root.rotation.y=.07;
     }
   }
-  if(!roomPlayer||roomPlayer.root.userData.roomLook!==playerLook||roomPlayer.root.userData.roomProfile!==game.personal) {
+  if(!roomPlayer||roomPlayer.root.userData.roomProfile!==game.personal) {
     roomPlayer?.dispose();
     roomPlayer=createPlayerVisual(roomScene,game.personal,{mode:playerLook});
-    roomPlayer.root.userData.roomLook=playerLook;
     roomPlayer.root.userData.roomProfile=game.personal;
   } else if(roomChanged)roomScene.add(roomPlayer.root);
   return roomScene;
@@ -4116,18 +4110,8 @@ sheet.addEventListener('click',event=>{
     save();setPanel(panel);
     sheet.querySelector('[data-action=long-trip-prompt]')?.focus({preventScroll:true});
   }
-  else if (name==='player-look'&&['existing','projection'].includes(value)) {
-    if(playerLook!==value) {
-      playerLook=value;
-      try {localStorage.setItem(playerLookKey,value);} catch { /* The selection still applies to the current page. */ }
-      addPlayer(game.personal);
-    }
-    setPanel(panel);
-    sheet.querySelector('[data-action="player-look"][aria-pressed="true"]')?.focus({preventScroll:true});
-  }
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='edit-profile') setPanel({kind:'edit-profile',back:panel});
-  else if (name==='edit-outfit') setPanel({kind:'outfit'});
   else if (name==='edit-preset') setPanel({kind:'preset',back:panel});
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
@@ -4311,21 +4295,10 @@ sheet.addEventListener('submit',event=>{
       householdBand:event.target.elements.householdBand?.value??game.personal.householdBand})};
     save();setPanel({kind:'phone',tab:'messages'});return;
   }
-  if(event.target.id==='edit-outfit') {
-    event.preventDefault();
-    game={...game,personal:normalizeProfile({...game.personal,playerOutfit:event.target.elements.playerOutfit.value})};
-    addPlayer(game.personal);save();setPanel({kind:'phone',tab:'messages'});return;
-  }
   if(event.target.id==='edit-profile') {
     event.preventDefault();
-    const before=game.personal,personal=normalizeProfile(readProfile(event.target,before));
-    const changeLook=['face','playerOutfit'].some(key=>personal[key]!=='모름'&&personal[key]!==before[key]);
+    const personal=normalizeProfile(readProfile(event.target,game.personal));
     game={...game,personal,brain:{...game.brain,profile:{...game.brain.profile,name:personal.name,age:personal.age,region:personal.region,face:personal.face}}};
-    if(changeLook){
-      playerLook='existing';
-      try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
-      addPlayer(personal);
-    }
     save();setPanel(panel.back);return;
   }
   if(event.target.id==='edit-preset') {
@@ -4338,10 +4311,6 @@ sheet.addEventListener('submit',event=>{
   const date=today();
   friendTest?.newChapterOne();
   game=startSettlement(activateDiary(startChapter({profile:readProfile(event.target),seed:crypto.getRandomValues(new Uint32Array(1))[0],date})));
-  if(game.personal.face!=='모름'||game.personal.playerOutfit!=='모름'){
-    playerLook='existing';
-    try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
-  }
   setSettlementStart();
   initializePatrols();placeLandlord();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();

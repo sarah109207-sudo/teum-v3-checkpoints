@@ -13,7 +13,7 @@ import { settlementDialoguePage,settlementEndingText,settlementLines } from '../
 import { rebuttalRounds,rebuttalScript,startRebuttal } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
-import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
+import { clayLooks } from '../neighborhood-preview/world-clay-style.mjs';
 import { mentorMeet,settlementStarts } from '../neighborhood-preview/settlement-route.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -183,7 +183,7 @@ async function reviewSettlementFinish() {
       await portrait.waitFor();
       const clerkArt=await portrait.getAttribute('data-model');
       assert.equal(clerkArt,'StoryCast:clerk');
-      await page.waitForFunction(expected=>window.portraitAudit.sceneCast('clerk')===expected,clerkArt);
+      await page.waitForFunction(()=>window.portraitAudit.sceneCast('clerk')==='ClayCast:clerk');
       await snap('14-clerk');
       const clerk={phase:'office',line:0};
       let screens=0;
@@ -824,8 +824,8 @@ async function reviewSettlementCast() {
     }
   },saveKey);
   const models={};
-  const presetModels=new Set(presetGroups.flatMap(group=>group.items.map(item=>'ProjectedCast:'+item.cast)));
-  assert.equal(presetModels.size,12);
+  const presetModels=new Set(clayLooks.map(({id})=>'ClayCast:me-'+id));
+  assert.equal(presetModels.size,3);
   try {
     await page.goto(new URL('?test=1',app.url).href);
     for(const [name,actor,phase,place,site] of cast) {
@@ -845,7 +845,8 @@ async function reviewSettlementCast() {
       assert(!Object.entries(models).some(([id,model])=>id!==actor&&model===models[actor]),
         name+' shares a cast model');
       if(actor==='taeo')await page.evaluate(raw=>window.portraitAudit.stage(raw,'cafe'),raw);
-      await page.waitForFunction(([speaker,model])=>window.portraitAudit.sceneCast(speaker)===model,[actor,models[actor]]);
+      await page.waitForFunction(speaker=>window.portraitAudit.sceneCast(speaker)==='ClayCast:'+speaker,actor);
+      assert(!presetModels.has(await page.evaluate(speaker=>window.portraitAudit.sceneCast(speaker),actor)));
       if(actor==='clerk') {
         assert.equal(await portrait.getAttribute('data-staff-badge'),'true');
         assert(await page.evaluate(()=>window.portraitAudit.clerkBadge()));
@@ -869,7 +870,8 @@ async function reviewOnboarding() {
     await page.goto(new URL('?test=1',app.url).href);
     await page.locator('#app-loading').waitFor({state:'hidden'});
     const identity=page.locator('#identity'),more=identity.locator('details');
-    assert.equal(await identity.locator('input[name=preset]').count(),12);
+    assert.deepEqual(await identity.locator('input[name=preset]').evaluateAll(inputs=>inputs.map(input=>input.value)),
+      clayLooks.map(({id})=>id));
     assert(!await identity.locator('[name=region]').isVisible());
     await snap('16-first-profile');
     await more.locator('summary').tap();
@@ -898,9 +900,9 @@ async function reviewOnboarding() {
     await snap('18-icon-labels');
     await page.locator('[data-label-visible]').first().waitFor({state:'hidden'});
     const personal=(await state()).personal;
-    assert.equal(personal.preset,'f3');
+    assert.equal(personal.preset,'moss');
     assert.equal(personal.school,'고려대 세종캠퍼스');
-    for(const key of ['region','status','department','schoolYear','name','face','playerOutfit','license'])assert.equal(personal[key],'모름',key);
+    for(const key of ['region','status','department','schoolYear','name','license'])assert.equal(personal[key],'모름',key);
     for(const key of ['age','monthlyIncome','assets'])assert.equal(personal[key],null,key);
     await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
     await page.locator('#phone').waitFor({state:'visible'});

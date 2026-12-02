@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block,clay,object,oval } from './model.mjs';
 import { travelWindow } from './travel-window.mjs';
 import { createPlayerVisual } from './player-model.mjs';
-import { createProjectedCast } from './projected-cast.mjs';
+import { createWorldClay } from './world-clay-cast.mjs';
 import { seoulGrid } from './seoul-grid.mjs';
 import zones from './osm-data/seoul.json' with {type:'json'};
 
@@ -216,7 +216,7 @@ export function seoulGraphics(profile,mode) {
     const player=createPlayerVisual(scene,profile,{mode});
     const initial=stored&&grid.nearest(...stored)||grid.anchors.station;
     player.root.position.set(initial.x,.125,initial.z);
-    const welcome=id==='sillim'?createProjectedCast(scene,'minji'):null;
+    const welcome=id==='sillim'?createWorldClay(scene,'minji'):null;
     if(welcome) {
       const spawn=grid.anchors.station;
       const next=grid.nearest(spawn.x-1.15,spawn.z+.65,true)??spawn;

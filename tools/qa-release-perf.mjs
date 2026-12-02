@@ -29,7 +29,7 @@ try {
     game={...game,place:'street',story:{...game.story,openingSeen:true,charged:true}};
     await page.addInitScript(raw=>localStorage.setItem('teum.chapter1.v1',raw),writeSave(game));
     await page.goto(url,{waitUntil:'domcontentloaded',timeout:100000});
-    await page.locator('#preview[data-renderer=three-webgl][data-frame-ms][data-player-model=projection]').waitFor({timeout:110000});
+    await page.locator('#preview[data-renderer=three-webgl][data-frame-ms][data-player-model=unified-clay]').waitFor({timeout:110000});
     await page.locator('#app-loading').waitFor({state:'hidden',timeout:15000});
     const measure=()=>page.evaluate(()=>{
       const navigation=performance.getEntriesByType('navigation')[0];
