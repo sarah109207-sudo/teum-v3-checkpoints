@@ -19,6 +19,7 @@ import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
 import { allHiddenPagesRestored,diaryDate } from './diary-state.mjs';
 import { wageCalculator,wageCalculatorTitle } from './wage-calculator.mjs';
+import { rewritePaper } from './diary-paper.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -97,6 +98,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const title=(label,name)=>head(label,name,false);
   const article=(tag,body,kind='')=>`<article class="settlement-paper ${kind}"><small>${esc(tag)}</small>${body}</article>`;
   const p=text=>`<p>${esc(text)}</p>`;
+  const yuriBubble=({who,text})=>`<div class="diary-yuri-note"><small>${esc(who)}</small>
+    <div class="phone-bubble">${p(text)}</div></div>`;
   const label=(text)=>`<p class="settlement-label">${esc(text)}</p>`;
   const arrival=(id,from,lines)=>incomingMessage(id,from,[lines].flat().map(p),esc);
   const thread=(id,from,lines,title,footer,extra,options={})=>phoneThread({
@@ -362,8 +365,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       const {page,shots,next}=settlementEndingPage(item.shot);
       const bodies=shots.map(shot=>{
         switch(shot.type) {
-          case 'diary_rewrite':return article(shot.date,`<p class="settlement-strike">${esc(shot.strike)}</p><p class="settlement-strike">${esc(diary.lines.at(-1))}</p>
-            <div class="settlement-new">${p(settlementEndingText(item))}${label(item.late?'나 · 부분 성공':shot.stamp_to)}</div>`);
+          case 'diary_rewrite':return rewritePaper({date:shot.date,oldLines:[shot.strike,diary.lines.at(-1)],
+            text:settlementEndingText(item),signature:item.late?'나 · 부분 성공':shot.stamp_to},esc);
           case 'contact_rename':return article('연락처',`<del>${esc(shot.from)}</del><b class="settlement-new-contact">${esc(shot.to)}</b>`);
           case 'photo':return settlementAppLock(state,'gallery')?label('사진첩 · 미래 안정도 25%에 열려요'):photo();
           case 'unknown_sender':return unknown();
@@ -372,13 +375,13 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
           case 'breadcrumb':return datePaper();
           case 'chapter_card':return article('다음 장',p(shot.text));
           case 'unlock':return article('1장 · 정착',p(shot.text));
-          default:return article(shot.who,p(shot.text));
+          default:return page===0&&shot.who==='유리'?yuriBubble(shot):article(shot.who,p(shot.text));
         }
       }).join('');
       const names=['다시 쓰이는 일기','새 메시지','남겨진 기록','동네가 열렸어요'];
       const labels=['연락처와 메시지 보기','은행과 마지막 기록 보기','다음 장 확인'];
       const hint=settlementScript.s5_ending.youth_rent_hint;
-      return `${title('1장 · 정착',names[page])}<div class="settlement-ending-page">${bodies}${page===0?article(hint.who,p(hint.text)):''}</div>
+      return `${title('1장 · 정착',names[page])}<div class="settlement-ending-page${page===0?' diary-rewrite-page':''}">${bodies}${page===0?yuriBubble(hint):''}</div>
         ${next===undefined?settlementFutureCard(state,true)+`<div class="chapter-end-actions">${action('바로 다음 장','start-two')}${action('조치원 돌아다니기','next','',false)}</div>`+footer(button('친구에게 공유','share-ending')):more(labels[page])}`;
     }
     default:{

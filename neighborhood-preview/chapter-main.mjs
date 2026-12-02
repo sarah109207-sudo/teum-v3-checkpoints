@@ -27,6 +27,7 @@ import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,th
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
+import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
 import { availableOfficeArtwork,officeArt,officeCoordinates } from './office-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
@@ -1664,6 +1665,7 @@ function setPanel(next) {
   arrivals.render();
   const rewrite=game&&changedFutureNotice(game,panel);
   if(rewrite)livePhoneBanners.show(...rewrite);
+  animateDiaryPaper(sheet,reduced.matches);
   portraits.show(sheet,game?.personal);
   if (panel) sheet.querySelector('.panel').focus({preventScroll:true});
   else if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
