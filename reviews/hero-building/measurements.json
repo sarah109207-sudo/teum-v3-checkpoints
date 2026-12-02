@@ -1,0 +1,311 @@
+{
+  "captures": {
+    "far": [
+      {
+        "detail": false,
+        "approach": 0,
+        "settled": true,
+        "position": [
+          -18.5,
+          0.083,
+          2.3
+        ],
+        "eye": [
+          -9.180623613291626,
+          13.073167499819773,
+          -0.988259567067872
+        ],
+        "fov": 44.050000000000004,
+        "yaw": 1.91,
+        "ratio": 2,
+        "css": [
+          390,
+          844
+        ],
+        "buffer": [
+          780,
+          1688
+        ],
+        "dpr": 3,
+        "antialias": true,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frame": 298,
+        "calls": 120,
+        "triangles": 74392,
+        "points": 0,
+        "lines": 0,
+        "textures": 7
+      },
+      {
+        "detail": true,
+        "approach": 0,
+        "settled": true,
+        "position": [
+          -18.5,
+          0.083,
+          2.3
+        ],
+        "eye": [
+          -9.180623613291626,
+          13.073167499819773,
+          -0.988259567067872
+        ],
+        "fov": 44.050000000000004,
+        "yaw": 1.91,
+        "ratio": 2,
+        "css": [
+          390,
+          844
+        ],
+        "buffer": [
+          780,
+          1688
+        ],
+        "dpr": 3,
+        "antialias": true,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frame": 332,
+        "calls": 124,
+        "triangles": 76156,
+        "points": 0,
+        "lines": 0,
+        "textures": 8
+      }
+    ],
+    "near": [
+      {
+        "detail": false,
+        "approach": 0,
+        "settled": true,
+        "position": [
+          -23.15,
+          0.083,
+          3.25
+        ],
+        "eye": [
+          -16.50874383360495,
+          7.694901111360531,
+          -1.3838315504967325
+        ],
+        "fov": 42,
+        "yaw": 2.18,
+        "ratio": 2,
+        "css": [
+          390,
+          844
+        ],
+        "buffer": [
+          780,
+          1688
+        ],
+        "dpr": 3,
+        "antialias": true,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frame": 382,
+        "calls": 110,
+        "triangles": 68492,
+        "points": 0,
+        "lines": 0,
+        "textures": 7
+      },
+      {
+        "detail": true,
+        "approach": 0,
+        "settled": true,
+        "position": [
+          -23.15,
+          0.083,
+          3.25
+        ],
+        "eye": [
+          -16.50874383360495,
+          7.694901111360531,
+          -1.3838315504967325
+        ],
+        "fov": 42,
+        "yaw": 2.18,
+        "ratio": 2,
+        "css": [
+          390,
+          844
+        ],
+        "buffer": [
+          780,
+          1688
+        ],
+        "dpr": 3,
+        "antialias": true,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frame": 418,
+        "calls": 114,
+        "triangles": 70256,
+        "points": 0,
+        "lines": 0,
+        "textures": 8
+      }
+    ]
+  },
+  "stats": {
+    "0": [
+      {
+        "fps": 32.455103773113855,
+        "p95FrameMs": 50,
+        "slowestFps": 13.333333333333334,
+        "calls": 107,
+        "triangles": 56358,
+        "textures": 7,
+        "buffer": [
+          487,
+          1055
+        ],
+        "ratio": 1.25,
+        "css": [
+          390,
+          844
+        ],
+        "dpr": 1.25,
+        "antialias": false,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frames": 195
+      },
+      {
+        "fps": 55.99533372218982,
+        "p95FrameMs": 33.399999999999636,
+        "slowestFps": 15.015015015014933,
+        "calls": 107,
+        "triangles": 56358,
+        "textures": 7,
+        "buffer": [
+          487,
+          1055
+        ],
+        "ratio": 1.25,
+        "css": [
+          390,
+          844
+        ],
+        "dpr": 1.25,
+        "antialias": false,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frames": 336
+      }
+    ],
+    "1": [
+      {
+        "fps": 50.5,
+        "p95FrameMs": 33.400000000001455,
+        "slowestFps": 17.152658662092303,
+        "calls": 111,
+        "triangles": 58122,
+        "textures": 8,
+        "buffer": [
+          487,
+          1055
+        ],
+        "ratio": 1.25,
+        "css": [
+          390,
+          844
+        ],
+        "dpr": 1.25,
+        "antialias": false,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frames": 303
+      },
+      {
+        "fps": 58.00521880765204,
+        "p95FrameMs": 33.29999999999927,
+        "slowestFps": 20,
+        "calls": 111,
+        "triangles": 58122,
+        "textures": 8,
+        "buffer": [
+          487,
+          1055
+        ],
+        "ratio": 1.25,
+        "css": [
+          390,
+          844
+        ],
+        "dpr": 1.25,
+        "antialias": false,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "frames": 349
+      }
+    ]
+  },
+  "camera": {
+    "near": {
+      "detail": true,
+      "approach": 0.9600998746084264,
+      "settled": true,
+      "position": [
+        -23.15,
+        0.083,
+        3.25
+      ],
+      "eye": [
+        -14.063125197425736,
+        10.963233593860767,
+        0.043776561387871116
+      ],
+      "fov": 44.050000000000004,
+      "yaw": 1.91,
+      "ratio": 2,
+      "css": [
+        390,
+        844
+      ],
+      "buffer": [
+        780,
+        1688
+      ],
+      "dpr": 3,
+      "antialias": true,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frame": 418,
+      "calls": 124,
+      "triangles": 65624,
+      "points": 0,
+      "lines": 0,
+      "textures": 8
+    },
+    "far": {
+      "detail": true,
+      "approach": 0.029624660597961604,
+      "settled": true,
+      "position": [
+        -17,
+        0.083,
+        2.25
+      ],
+      "eye": [
+        -7.683932842197141,
+        13.006343622338632,
+        -1.0370919349048764
+      ],
+      "fov": 44.050000000000004,
+      "yaw": 1.91,
+      "ratio": 2,
+      "css": [
+        390,
+        844
+      ],
+      "buffer": [
+        780,
+        1688
+      ],
+      "dpr": 3,
+      "antialias": true,
+      "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "frame": 586,
+      "calls": 119,
+      "triangles": 74788,
+      "points": 0,
+      "lines": 0,
+      "textures": 8
+    }
+  },
+  "haedeunTextureBytes": 174763
+}
