@@ -1,6 +1,7 @@
 import '../src/room-life.css';
 import './style.css';
 import './team-phone.css';
+import './episode-phone.css';
 import './team-paper.css';
 import './office-investigation.css';
 import './intro-trailer.css';

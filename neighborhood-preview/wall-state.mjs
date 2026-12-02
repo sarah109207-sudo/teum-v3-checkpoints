@@ -4,6 +4,8 @@ import { aidBudgetData,aidChoiceBudget } from './aid-budget.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter } from './diary-state.mjs';
 import { addCard } from './depth-state.mjs';
+import { housingEpisode } from './episode-data.mjs';
+import { enterEpisodeChapter,episodeCardLocked,finishEpisodeChapter,rememberEpisodeNote } from './episode-state.mjs';
 
 export const wallStory=story;
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
@@ -13,14 +15,15 @@ const patch=(state,fields)=>({...state,chapterThree:{...state.chapterThree,...fi
 
 export function startWallChapter(state) {
   if(!wallReady(state)||state.chapterThree)return state;
-  return patch(markDiaryChapter(addCard(state,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null,appeal:false,choice:null,note:null});
+  const entered=enterEpisodeChapter(state,housingEpisode.id,2);
+  return patch(markDiaryChapter(addCard(entered,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null,appeal:false,choice:null,note:null});
 }
 
 export function advanceWallChapter(state,action,value) {
   if(!isWallChapter(state))return state;
   const data=state.chapterThree;
   if(data.scene==='job'&&action==='choose-card')return patch(state,{scene:'job-cards'});
-  if(data.scene==='job-cards'&&action==='bounce'&&state.cards.includes(value))
+  if(data.scene==='job-cards'&&action==='bounce'&&state.cards.includes(value)&&!episodeCardLocked(state,value))
     return patch(state,{scene:'job-wall',bounced:value});
   if(action==='next'&&data.scene==='job-wall')return patch(state,{scene:'rent-message'});
   if(action==='next'&&data.scene==='rent-message')return patch(state,{scene:'rent-brief'});
@@ -35,7 +38,7 @@ export function advanceWallChapter(state,action,value) {
   if(action==='back'&&data.scene==='write')return patch(state,{scene:'portal'});
   if(action==='post'&&data.scene==='write') {
     const note=sanitizeWallNote(value);
-    if(note)return patch(state,{scene:'posted',choice:'post',note});
+    if(note)return patch(rememberEpisodeNote(state,housingEpisode.id,2,note),{scene:'posted',choice:'post',note});
   }
   if(action==='next'&&data.scene==='posted')return rememberEnding(patch(state,{scene:'receipt'}));
   if(action==='replay'&&['receipt','makers'].includes(data.scene))return replayWall(state,value);
@@ -49,18 +52,22 @@ export function advanceWallChapter(state,action,value) {
 }
 
 function rememberEnding(state) {
-  return {...state,wallEndings:[...new Set([...(state.wallEndings??[]),wallEnding(state)])]};
+  const ending=wallEnding(state);
+  const result={lost:'missed',kept:'partial',recorded:'kept'}[ending];
+  const finished=finishEpisodeChapter(state,housingEpisode.id,2,state.chapterThree.choice==='post'?'now':'later',result);
+  return {...finished,wallEndings:[...new Set([...(state.wallEndings??[]),ending])]};
 }
 
 function replayWall(state,scene) {
   const diary=diaryOf(state);
   const next=diaryPatch(state,{fragments:diary.fragments.filter(chapter=>chapter!==3)});
   if(scene==='aid-choice') {
-    return {...diaryPatch(next,{fragments:diary.fragments.filter(chapter=>chapter<2)}),
+    const entered=enterEpisodeChapter(next,housingEpisode.id,1);
+    return {...diaryPatch(entered,{fragments:diary.fragments.filter(chapter=>chapter<2)}),
       chapterThree:undefined,chapterTwo:{...state.chapterTwo,phase:'aid',scene:'choice',choice:null}};
   }
   if(!['job','rent-message','portal'].includes(scene))return state;
-  return patch(next,{scene,choice:null,note:null,bounced:scene==='job'?null:state.chapterThree.bounced});
+  return patch(enterEpisodeChapter(next,housingEpisode.id,2),{scene,choice:null,note:null,bounced:scene==='job'?null:state.chapterThree.bounced});
 }
 
 export function validWallEndings(items) {

@@ -5,6 +5,8 @@ import { aidFailureCard,aidJournalLine } from './aid-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { phoneLock } from './phone-presentation.mjs';
 import { originalFuture } from './story-v31.mjs';
+import { conditionChapter } from './episode-data.mjs';
+import { episodeEntryNotice } from './episode-ui.mjs';
 
 export function aidDiaryMarkup(data,esc) {
   if(!data?.choice)return '';
@@ -18,7 +20,7 @@ export function aidScreen(state,ui,compareOpen=false) {
   const title=name=>head('2장 · '+aidStory.title,name,false);
   const next=label=>footer(button(label,'aid-next','',true));
   switch(data.scene) {
-    case 'campus':return `${title(aidStory.campus.place)}<div class="aid-campus"><p class="aid-date">${esc(aidStory.date)}</p>
+    case 'campus':return `${title(aidStory.campus.place)}${episodeEntryNotice(state,esc)}<div class="aid-campus"><p class="aid-date">${esc(aidStory.date)}</p>
       <p class="aid-deadline">${esc(aidStory.deadline)}</p><div class="phone-bubble">${aidStory.campus.lines.map(line=>`<p>${esc(line)}</p>`).join('')}</div></div>${next('장학금 공고문 펼치기')}`;
     case 'notice':return aidNoticePaper(data,ui);
     case 'message':return aidOfferThread(data,ui);
@@ -35,7 +37,9 @@ export function aidScreen(state,ui,compareOpen=false) {
     case 'ending':return `${title('미래 일기')}<div class="aid-ending-message">${portraitSlot('mentor')}
       <div class="phone-bubble"><b>${esc(aidStory.cafe.from)}</b><p>${esc(aidStory.finalLine)}</p></div></div>
       ${aidDiaryMarkup(data,esc)}<p class="aid-graduation">${esc(aidStory.graduation[data.choice])}</p>
-      ${footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next'),button('3장 시작하기','aid-next','wall',true))}`;
+      <p class="episode-choice-prompt">${esc(conditionChapter.defer.prompt)}</p>
+      ${footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next'),
+        button(conditionChapter.defer.later,'aid-next','later'),button(conditionChapter.defer.now,'aid-next','wall',true))}`;
     default:return '';
   }
 }

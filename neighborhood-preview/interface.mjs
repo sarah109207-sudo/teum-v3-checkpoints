@@ -35,6 +35,7 @@ import { isAidChapter } from './aid-data.mjs';
 import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
 import { wageCalculator } from './wage-calculator.mjs';
 import { fieldsCollected,policyFields } from './story-v31.mjs';
+import { episodeCardLocked } from './episode-state.mjs';
 import { aidCards } from './aid-data.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
@@ -288,8 +289,9 @@ export function myCards(state) {
     <section class="policy-fields"><b>7개 분야 중 ${fields.size}개</b><ul>${policyFields.map(field=>
       `<li data-collected="${fields.has(field)}">${esc(field)}<span class="sr-only">${fields.has(field)?' · 보유':' · 미발견'}</span></li>`).join('')}</ul></section>
     ${owned.length?owned.map(([id,card])=>
-      `<button type="button" class="soft policy-card-row" data-action="view-card" data-value="${esc(id)}">
-        <b>${esc(card.t)}</b>${policyCardTags(card,state.failurePolicyCards?.includes(id))}</button>`).join(''):
+      `<button type="button" class="soft policy-card-row" data-action="view-card" data-value="${esc(id)}" ${episodeCardLocked(state,id)?'disabled':''}>
+        <b>${esc(card.t)}</b>${episodeCardLocked(state,id)?'<small>이번 장이 끝나면 열려요.</small>':
+          policyCardTags(card,state.failurePolicyCards?.includes(id))}</button>`).join(''):
       '<article class="fog">게임에서 챙긴 현실 카드를 여기서 볼 수 있어요.</article>'}
     ${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}
     ${locked.length?`<details class="policy-locked"><summary>3장에서 열리는 카드</summary>${locked.map(([,card])=>
@@ -299,7 +301,7 @@ export function myCards(state) {
 function phone(state, panel) {
   const tab = panel.tab;
   if(panel.wageOpen)return wageCalculator(panel,{esc,head,button,footer});
-  if(tab==='future'&&(!panel.section||panel.section==='home'))return diaryPhone(state,panel,{esc,button});
+  if(tab==='future'&&(!panel.section||panel.section==='home'||panel.section.startsWith('category-')))return diaryPhone(state,panel,{esc,button});
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${panel.showDeveloperTools?button('개발자 메뉴','depth-developer'):''}</div>`;

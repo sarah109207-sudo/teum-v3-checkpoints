@@ -87,6 +87,8 @@ import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firs
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
 import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
+import { categoryById } from './episode-data.mjs';
+import { episodeCardLocked } from './episode-state.mjs';
 import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementPatch,
   settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
@@ -3925,6 +3927,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='third-start')startThirdChapter();
   else if(name==='second-explore'&&panel.chapter===2)exploreAfterSecond();
   else if(name==='next-chapter'&&panel.kind==='phone')nextChapterFromPhone();
+  else if(name==='episode-open'&&panel.kind==='phone'&&panel.tab==='future')openEpisodeApp(value);
   else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
   else if(name==='wage-open')openWageCalculator();
   else if(name==='wage-close'&&panel.wageOpen)closeWageCalculator();
@@ -3978,7 +3981,8 @@ sheet.addEventListener('click',event=>{
     setPanel({kind:'phone',tab:'future'});
   } else if (name==='future-tab') {
     if(settlementAppLock(game,value))return;
-    const back=panel.kind.startsWith('settlement-')?panel:panel.back?.kind?.startsWith('settlement-')?panel.back:undefined;
+    const returnToStory=item=>['aid-story','wall-story'].includes(item?.kind)||item?.kind?.startsWith('settlement-');
+    const back=returnToStory(panel)?panel:returnToStory(panel.back)?panel.back:undefined;
     const open=()=>setPanel({kind:'phone',tab:'future',section:value,back});
     if(value==='bank'&&panel.section!=='bank')counterTicket('미래 은행',open);
     else open();
@@ -4053,7 +4057,8 @@ sheet.addEventListener('click',event=>{
     else if(diaryCardIds(game,row).some(id=>shown[id]))openDiaryQuest(value,'도감에서 카드를 다시 볼 수 있어요.');
     else openDiaryQuest(value,'면담 전에 물어볼 것을 정리했어요.');
   }
-  else if(name==='diary-view-card'&&game.cards.includes(value)&&cardsFor(game)[value])setPanel({kind:'card',id:value,back:panel});
+  else if(name==='diary-view-card'&&game.cards.includes(value)&&cardsFor(game)[value]&&!episodeCardLocked(game,value))
+    setPanel({kind:'card',id:value,back:panel});
   else if(name==='diary-paper'&&panel.kind==='diary-choice'&&panel.id==='d2_loan') {
     const picked=panel.picked.includes(value)?panel.picked.filter(id=>id!==value):[...panel.picked,value];
     setPanel({...panel,picked});
@@ -4223,7 +4228,7 @@ sheet.addEventListener('click',event=>{
     setPanel({kind:'card',id:'pm',back:{kind:'scooter',id:panel.id}});
   }
   else if (name==='view-card') {
-    if(!game?.cards.includes(value)||!cardsFor(game)[value])return;
+    if(!game?.cards.includes(value)||!cardsFor(game)[value]||episodeCardLocked(game,value))return;
     if (value!==quests.rent.card||panel.tab==='dex'&&settlementOf(game)) setPanel({kind:'card',id:value,back:panel});
     else if (game.rentCheck.noticeRead) continueRentCheck();
     else showRentRumor();
@@ -5058,6 +5063,26 @@ function nextChapterFromPhone() {
   else startThirdChapter();
 }
 
+function openEpisodeApp(id) {
+  const category=categoryById[id];
+  if(!category)return;
+  if(!category.episode) {
+    setPanel({...panel,section:'category-'+id});
+    return;
+  }
+  if(isWallChapter(game)){showWall();return;}
+  if(wallReady(game)){startWall();return;}
+  if(game.chapterTwo&&game.chapterTwo.phase!=='complete'){startSecondChapter();return;}
+  if(settlementFree(game)) {
+    if(freeChapter(game))nextChapterFromPhone();
+    else setPanel(null);
+    return;
+  }
+  if(!settlementOf(game)){game=startSettlement(activateDiary(game));save();}
+  if(settlementOf(game)?.phase==='lock')settlementFlow.action('next');
+  else settlementFlow.resume();
+}
+
 function checkFreeTemptation() {
   if(!game||panel||impact||safeTrip||rideType()||exitTransition.active||document.hidden||view==='inside'&&!roomOpen)return;
   const chapter=dueTemptation(game);
@@ -5097,7 +5122,7 @@ function aidAction(action,value,options={}) {
   game=next;
   if(next.chapterTwo.phase==='complete') {
     stopSafeTrip();guide='';setPanel(null);leave(true);save({quietFeedback:true});hud();updateGuide();
-    if(value==='wall')startWall();
+    if(value==='wall'||value==='later')startWall();
     else feedback.announce('2장 학비·생활비를 마쳤어요.','story');
     return;
   }

@@ -1,12 +1,14 @@
 import source from './teum-story-ch1-v2.json' with {type:'json'};
 import roadSpots from './teum-road-spots-ch1.json' with {type:'json'};
 import realOpenSource from './teum-real-open-ch1.json' with {type:'json'};
+import { factChapter } from './episode-data.mjs';
 
 export const settlementScript=source;
-export const settlementMentorName=source.s2_kkultip.lines[0].who;
-export const opening=Object.fromEntries(source.s0_opening.shots.map(shot=>[shot.type,shot]));
-export const contract=Object.fromEntries(source.s3_contract.steps.map(step=>[step.id,step]));
-export const ending=source.s5_ending.shots;
+export const settlementScenes=Object.fromEntries(factChapter.scenes.map(scene=>[scene.id,{...scene,script:source[scene.source]}]));
+export const settlementMentorName=settlementScenes.mentor.script.lines[0].who;
+export const opening=Object.fromEntries(settlementScenes.opening.script.shots.map(shot=>[shot.type,shot]));
+export const contract=Object.fromEntries(settlementScenes.office.script.steps.map(step=>[step.id,step]));
+export const ending=settlementScenes.ending.script.shots;
 const mentorKakao=ending.find(shot=>shot.type==='kakao').text;
 const priorMentorName='꿀팁 형';
 const priorMentorKakao='후배님~ 방학 꿀알바 자리 났어. 계약서 없이 당일 현금 15만 원! 할래?';
@@ -42,14 +44,14 @@ export const roadSpotsForLeg={
 export const roadOfferMs=4500;
 export const roadAnswerMs=1500;
 export const address=opening.message.address;
-const homeVariants=source.s0_opening.housing_variants;
+const homeVariants=settlementScenes.opening.script.housing_variants;
 export const contractReason=housing=>(homeVariants[housing]??homeVariants.rent).reason;
 export const contractCountdown=opening.countdown.text;
 export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));
 export const cardIds={move_in_report:'jeonip',fixed_date:'fixed_date'};
 export const legalURL='https://www.law.go.kr/lsInfoP.do?efYd=20260102&lsiSeq=276291';
-const leaseReport=source.s4_center.lease_report;
+const leaseReport=settlementScenes.center.script.lease_report;
 export const approval={specialClause:!contract.special_clause.needs_source,leaseReport:!leaseReport.needs_source};
 export const leaseReportLawURL='https://law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1021709921';
 export const leaseReportCardId='lease_report';
@@ -79,4 +81,4 @@ export const registryRows=[
   ['issued','발급란','발급 확인 · 열람용'],
 ];
 
-export const partialEnding=source.s3_contract.partial_ending;
+export const partialEnding=settlementScenes.office.script.partial_ending;

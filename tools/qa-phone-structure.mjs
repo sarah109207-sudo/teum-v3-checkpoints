@@ -40,6 +40,10 @@ try {
     ['bank','calendar','message']);
   assert(await noOverflow(lock));
   await snap('01-lock');
+  await act('future-tab','home').tap();
+  assert.equal(await sheet.locator('.episode-app').count(),7);
+  await sheet.getByRole('button',{name:'닫기',exact:true}).tap();
+  await stage('lock');
   const swipe=await lock.locator('[data-phone-unlock] small').boundingBox();
   await page.mouse.move(swipe.x+swipe.width/2,swipe.y+swipe.height/2);
   await page.mouse.down();await page.mouse.move(swipe.x+swipe.width/2,swipe.y-70,{steps:5});await page.mouse.up();
@@ -67,8 +71,10 @@ try {
   const home=sheet.locator('.handset-home');
   await home.waitFor();
   await home.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
-  assert.equal(await home.locator('.spine-app').count(),7);
-  assert.deepEqual(await home.locator('button .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
+  assert.deepEqual(await home.locator('.episode-app b').allTextContents(),['주거','복지','교육·직업','일자리','금융','문화','참여']);
+  assert.equal(await home.locator('.episode-app[data-locked=true]').count(),4);
+  assert.equal(await home.locator('.spine-app:not(.episode-app)').count(),7);
+  assert.deepEqual(await home.locator('button:not(.episode-app) .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
     ['diary','bank','search','gallery','calendar','lens','hanmadi','message','lock','handset','settings']);
   for(const [element,asset] of [[home,'/phone/neighborhood.webp'],[home.locator('.handset-calendar'),'/phone/hourglass.svg']]) {
     assert(await element.evaluate(async(node,asset)=>{
@@ -84,8 +90,26 @@ try {
     await page.setViewportSize({width,height:844});
     assert(await noOverflow(home),`Home fits width ${width}`);
     assert(await noOverflow(home.locator('.handset-dock')),`Dock fits width ${width}`);
+    assert(await home.locator('.handset-calendar').evaluate(widget=>{
+      const box=widget.getBoundingClientRect();
+      const plan=widget.querySelector('.handset-plan').getBoundingClientRect();
+      return plan.bottom<=box.bottom&&box.bottom<=widget.nextElementSibling.getBoundingClientRect().top;
+    }),`Calendar fits between app rows at ${width}px`);
   }
   await snap('02-home');
+  for(const [id,title] of [['welfare','건강편'],['education','장학금편'],['work','첫 알바편'],['finance','첫 대출편'],
+    ['culture','숨은 지원금 도감'],['participation','내가 남긴 한 줄']]) {
+    await act('episode-open',id).tap();
+    await sheet.getByRole('heading',{name:title,exact:true}).waitFor();
+    assert(await noOverflow(sheet.locator('[data-episode-app]')));
+    if(id==='welfare')await snap('04-locked-app');
+    await act('future-tab','home').tap();
+  }
+  await act('episode-open','housing').tap();
+  await stage('walk-mentor');
+  await sheet.locator('.panel').waitFor({state:'hidden'});
+  await page.locator('#phone').tap();
+  await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   await act('future-tab','calendar').tap();
   await sheet.getByText('내 계약까지',{exact:true}).waitFor();
   await act('close').last().tap();
@@ -93,5 +117,5 @@ try {
   await home.locator('[data-action="future-tab"][data-value="messages"]').tap();
   await sheet.locator('.phone-history').waitFor();
   assert.deepEqual(errors,[]);
-  console.log('390px: lock swipe, progressive texts, sent reply, live calendar and message history passed. Home and dock fit 360/390/430px.');
+  console.log('390px: lock swipe, progressive texts, sent reply, live calendar, message history and all seven category apps passed. Home and dock fit 360/390/430px.');
 } finally {await chrome.close();app.close();}

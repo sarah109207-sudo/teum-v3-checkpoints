@@ -1,6 +1,7 @@
 import hotspots from './office-hotspots.json' with {type:'json'};
+import { factChapter } from './episode-data.mjs';
 
-export const officeEvidence=hotspots.map(({id})=>id);
+export const officeEvidence=factChapter.clues.filter(({via})=>via==='paper').map(({id})=>id);
 export const officePaperIds=officeEvidence.filter(id=>id!=='registry');
 export const officeComplete=clues=>officeEvidence.every(id=>clues?.includes(id));
 export const officeArt='/scenes/office-interior.png';

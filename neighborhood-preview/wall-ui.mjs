@@ -2,6 +2,9 @@ import { wallEndingSection } from './wall-ending-ui.mjs';
 import { cardsFor } from './chapter.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
 import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
+import { wallChapter } from './episode-data.mjs';
+import { episodeCardLocked } from './episode-state.mjs';
+import { episodeEntryNotice } from './episode-ui.mjs';
 
 function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
@@ -41,10 +44,10 @@ export function wallScreen(state,ui) {
   const next=label=>footer(button(label,'wall-next','',true));
   const {job,rent}=wallStory;
   switch(data.scene) {
-    case 'job':return header('허점 찾기')+conversation('boss',job.speaker,job.line,ui)+
+    case 'job':return header('허점 찾기')+episodeEntryNotice(state,esc)+conversation('boss',job.speaker,job.line,ui)+
       footer(button('내 카드 열기','wall-choose-card','',true));
     case 'job-cards':return header('허점 찾기')+conversation('boss',job.speaker,job.line,ui)+
-      `<section class="wall-card-list" aria-label="내 카드">${state.cards.filter(id=>catalog[id]).map(id=>
+      `<section class="wall-card-list" aria-label="내 카드">${state.cards.filter(id=>catalog[id]&&!episodeCardLocked(state,id)).map(id=>
         button(catalog[id].t,'wall-bounce',id)).join('')}</section>`;
     case 'job-wall':return header('현실의 벽')+bounce(catalog[data.bounced]?.t??'내 카드',esc)+
       `<article class="wall-paper"><h3>${esc(job.verdict)}</h3><p>${esc(job.rule)}</p>${wallSource(job.source,esc)}</article>`+next('9월 문자 보기');
@@ -70,8 +73,8 @@ export function wallScreen(state,ui) {
         <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${wallSource(actions.historySource,esc)}</article>
         <article class="wall-paper"><h3>지켜 낸 것</h3>${earlierMarkup(state)}</article>`+next('돌아온 알림 보기');
     }
-    case 'portal':return wallPortal(footer(button('어쩔 수 없지, 창을 닫는다','wall-close-portal'),
-      button('벽에 한 줄 남기기','wall-write','',true)),esc,true);
+    case 'portal':return wallPortal(footer(button(wallChapter.defer.later,'wall-close-portal'),
+      button(wallChapter.defer.now,'wall-write','',true)),esc,true);
     case 'write':return header('벽에 한 줄 남기기')+
       `<section class="wall-note"><h3>틈 한마디</h3><p>${esc(wallStory.wall.prompt)}</p>
         ${wallStory.wall.sides.map((side,index)=>`<details${index===0?' open':''}><summary>${esc(side.label)}</summary>

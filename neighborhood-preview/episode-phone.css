@@ -1,0 +1,124 @@
+.handset-home .handset-home-scroll { grid-auto-rows: max-content; }
+#preview #overlays .handset-home .handset-calendar { min-height: 118px; }
+
+.handset-home .episode-apps {
+  row-gap: 11px;
+  padding: 9px 6px 10px;
+  border-radius: 22px;
+  background: #fff4e3d9;
+}
+
+.handset-home .episode-app {
+  min-height: 75px;
+  gap: 3px;
+}
+
+.handset-home .episode-app .episode-tile {
+  display: grid;
+  position: relative;
+  place-items: center;
+  width: auto;
+  height: auto;
+  border: 0;
+  background: none;
+}
+
+.handset-home .episode-app .phone-app-icon {
+  width: clamp(42px, 13vw, 58px);
+  height: clamp(42px, 13vw, 58px);
+  background: linear-gradient(145deg, #fff6e8, var(--episode-tint, #dacdaf));
+}
+
+.episode-app[data-locked=true] .phone-app-icon { filter: saturate(.45); }
+.episode-lock-dot {
+  position: absolute;
+  right: -4px;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid #fff6e8;
+  border-radius: 50%;
+  background: #526457;
+}
+.episode-lock-dot::before {
+  content: "";
+  display: block;
+  width: 6px;
+  height: 5px;
+  margin: 4px auto 0;
+  border: 1px solid #fff6e8;
+  border-radius: 5px 5px 1px 1px;
+  box-shadow: inset 0 -2px #fff6e8;
+}
+
+.episode-apps [data-icon=housing], .episode-app-screen [data-icon=housing] { --episode-tint:#cce2cc; --icon-main:#48725b; }
+.episode-apps [data-icon=welfare], .episode-app-screen [data-icon=welfare] { --episode-tint:#edd4ca; --icon-main:#a16761; }
+.episode-apps [data-icon=education], .episode-app-screen [data-icon=education] { --episode-tint:#dfd8ee; --icon-main:#776e9f; --icon-detail:#57577d; }
+.episode-apps [data-icon=work], .episode-app-screen [data-icon=work] { --episode-tint:#d4e1e7; --icon-main:#527384; --icon-detail:#3e606e; }
+.episode-apps [data-icon=finance], .episode-app-screen [data-icon=finance] { --episode-tint:#d3e0cd; --icon-base:#315b57; --icon-main:#678364; --icon-detail:#396753; }
+.episode-apps [data-icon=culture], .episode-app-screen [data-icon=culture] { --episode-tint:#f1dfb6; --icon-main:#9c713b; }
+.episode-apps [data-icon=participation], .episode-app-screen [data-icon=participation] { --episode-tint:#e7d4df; --icon-base:#82647d; --icon-detail:#715870; }
+
+.episode-app-screen {
+  display: grid;
+  align-content: start;
+  min-height: min(580px, 69vh);
+  padding: 2px 4px 16px;
+  color: #263f33;
+}
+.episode-app-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #d8d9c9;
+  font-weight: 720;
+}
+.episode-app-screen header {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 22px 1px 13px;
+}
+.episode-app-screen header .phone-app-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border: 1px solid #fff5e5;
+  border-radius: 16px;
+  background: var(--episode-tint);
+}
+.episode-app-screen .phone-app-icon svg { width: 45px; height: 45px; }
+.episode-app-screen .icon-base { fill: var(--icon-base); }
+.episode-app-screen .icon-paper { fill: #fff3df; }
+.episode-app-screen h2 { margin: 0; font-size: 1.43rem; word-break: keep-all; }
+.episode-lock-label {
+  padding: 3px 8px;
+  border-radius: 100px;
+  color: #394e40;
+  background: #e0e6d7;
+  font-size: .83rem;
+  font-weight: 750;
+}
+.episode-app-body > p, .episode-notes li, .episode-entry-notice {
+  margin: 0;
+  padding: 13px 14px;
+  border: 1px solid #d8dccb;
+  border-radius: 14px;
+  background: #fcf7ea;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.episode-notes { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.episode-entry-notice { margin-bottom: 9px; color: #2b483b; }
+.episode-entry-notice p { margin: 0; }
+.episode-entry-notice small { display: block; margin-top: 4px; color: #4b6256; }
+.episode-choice-prompt { margin: 9px 0 4px; color: #384f43; word-break: keep-all; }
+
+[data-episode-photo="0"] .settlement-photo-scene { filter: blur(3.5px); }
+[data-episode-photo="1"] .settlement-photo-scene { filter: blur(1.6px); }
+[data-episode-photo="2"] .settlement-photo-scene { filter: blur(.8px); }
+[data-episode-photo="3"] .settlement-photo-scene { filter: blur(.3px); }

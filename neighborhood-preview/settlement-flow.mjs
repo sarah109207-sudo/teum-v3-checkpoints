@@ -1,13 +1,15 @@
 import { addCard,learnFromFailure } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
-import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
+import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScenes,settlementScript } from './settlement-data.mjs';
 import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
   settlementStability,settlementWalking } from './settlement-state.mjs';
-import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal } from './settlement-rebuttal.mjs';
+import { canPresent,firstRebuttal,nextRebuttal,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
 import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } from './office-investigation.mjs';
 import { originalFuture } from './story-v31.mjs';
+import { housingEpisode } from './episode-data.mjs';
+import { finishEpisodeChapter } from './episode-state.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -26,7 +28,7 @@ const legacyRebuttal={
   'rebut2-trap':'rebut-agent','rebut2-pick':'rebut-agent','rebut2-wrong':'rebut-agent',
 };
 const nextPhase={black:'lock',portal:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
-  'commute-bus':'walk-mentor','office-journey':'office','registry-intro':'registry',
+  'commute-bus':settlementScenes.mentor.enter,'office-journey':'office','registry-intro':'registry',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
   'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice'};
@@ -55,9 +57,9 @@ export function settlementLines(item) {
   }
   switch(beat) {
     case 'reply':return opening.choice.options.find(option=>option.id===item.choice).reply.map(text=>({who:'유리',text}));
-    case 'yuri':return splitDialogue(settlementScript.s1_yuri.lines);
-    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines);
-    case 'taeo':return settlementScript.s2_kkultip.taeo_cameo.lines;
+    case 'yuri':return splitDialogue(settlementScenes.yuri.script.lines);
+    case 'mentor':return splitDialogue(settlementScenes.mentor.script.lines);
+    case 'taeo':return settlementScenes.mentor.script.taeo_cameo.lines;
     case 'registry-intro':return contract.registry.lines;
     case 'registry-result':return [contract.registry.result_line];
     case 'late':return [{who:'나',text:item.failureReason&&item.failureReason!=='late'?
@@ -65,7 +67,7 @@ export function settlementLines(item) {
     case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
     case 'sign':return contract.sign.lines;
     case 'office':{
-      const [greeting,report,deadline]=settlementScript.s4_center.lines;
+      const [greeting,report,deadline]=settlementScenes.center.script.lines;
       if(!approval.leaseReport)return splitDialogue([greeting]);
       const [amount,...rest]=report.text.split('. ');
       return splitDialogue([greeting,{...report,text:amount+'. 계약서도 같이 접수할게요.'},
@@ -206,18 +208,20 @@ export function createSettlementFlow(api) {
     } else if(name==='office-exit'&&phase==='inspect-office') {
       move('walk-contract');
     } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues)&&record.officeSolved) {
-      move('rebut-landlord',{rebuttal:startRebuttal()});
+      move(firstRebuttal,{rebuttal:startRebuttal()});
     } else if(name==='office-unavailable'&&phase==='inspect-office') {
       move(officeClues.includes('registry')?'registry-result':'registry-intro',{officeClues:undefined});
     }
   }
 
-  function finish(startTwo=false) {
+  function finish(startTwo=false,choice='now') {
     const state=api.get(),record=item();
     const diary=diaryOf(state);
     const resolved=diaryPatch(state,{rows:{...diary.rows,d1_yuri_deposit:{open:true,result:record.late?'partial':'after'}},
       fragments:[...new Set([...diary.fragments,1])]});
-    const next=settlementPatch(addCard(markDiaryChapter(resolved,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
+    const result=record.failureReason==='late'?'missed':record.late||!record.clause?'partial':'kept';
+    const rewarded=finishEpisodeChapter(resolved,housingEpisode.id,0,choice,result);
+    const next=settlementPatch(addCard(markDiaryChapter(rewarded,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
     api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,deposit:!record.late}});
     api.finish(startTwo);
     if(startTwo)api.startTwo();
@@ -230,8 +234,7 @@ export function createSettlementFlow(api) {
       else if(rebuttal.mode!=='result')return;
       else if(rebuttal.trust===0)revealOriginalFuture(phase);
       else if(rebuttal.verdict==='correct') {
-        const next={'rebut-landlord':'rebut-agent','rebut-agent':'rebut-pressure',
-          'rebut-pressure':approval.specialClause?'clause':'sign'}[phase];
+        const next=nextRebuttal(phase)??(approval.specialClause?'clause':'sign');
         move(next,{rebuttal:startRebuttal(rebuttal)});
       } else {
         change({rebuttal:updateRebuttal(phase,rebuttal,'retry')});
@@ -261,9 +264,10 @@ export function createSettlementFlow(api) {
     if(name==='arrive'){arrive();return;}
     if(name==='board'&&phase==='done'){api.show({kind:'settlement-board'});return;}
     if(name==='info'&&record){api.show({kind:'settlement-info'});return;}
-    if(name==='start-two'){
-      if(phase==='done')api.startTwo();
-      else if(phase==='ending'&&settlementEndingPage(record.shot).next===undefined)finish(true);
+    if(name==='start-two'||name==='defer-next'){
+      if(name==='start-two'&&phase==='done')api.startTwo();
+      else if(phase==='ending'&&settlementEndingPage(record.shot).next===undefined)
+        finish(true,name==='defer-next'?'later':'now');
       return;
     }
     if(name==='accept-free'&&phase==='done') {
@@ -284,7 +288,7 @@ export function createSettlementFlow(api) {
     }
     if(name==='reply'&&phase==='message'&&opening.choice.options.some(option=>option.id===value)){move('reply',{choice:value});return;}
     if(name==='office-travel'&&phase==='office-travel-choice'&&['walk','short'].includes(value)){
-      move(value==='walk'?'walk-office':'office-journey');return;
+      move(value==='walk'?settlementScenes.center.enter:'office-journey');return;
     }
     if(name==='registry'&&phase==='registry') {
       if(value==='loan')move('registry-result',record.officeClues?{officeClues:[...record.officeClues,'registry']}:{});
@@ -312,20 +316,20 @@ export function createSettlementFlow(api) {
     }
     const page=settlementDialoguePage(record);
     if(!page.last){change({line:page.next});resume();return;}
-    if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':'walk-mentor');return;}
-    if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
-    if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
-    if(phase==='mentor'){api.mentorExit();move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
+    if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':settlementScenes.mentor.enter);return;}
+    if(phase==='yuri'){move(record.mentorSeen?settlementScenes.office.enter:settlementScenes.mentor.enter,{yuriSeen:true});return;}
+    if(phase==='taeo'){move(record.yuriSeen?settlementScenes.office.enter:settlementScenes.yuri.enter,{mentorSeen:true});return;}
+    if(phase==='mentor'){api.mentorExit();move(record.yuriSeen?settlementScenes.office.enter:settlementScenes.yuri.enter,{mentorSeen:true});return;}
     if(phase==='registry-result'){
       if(record.officeClues)move('inspect-office');
-      else move('rebut-landlord',{rebuttal:startRebuttal()});
+      else move(firstRebuttal,{rebuttal:startRebuttal()});
       return;
     }
     if(phase==='late'&&record.rebuttal?.trust===0){move('office-travel-choice');return;}
     if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
-    if(phase==='receipt'){move('ending');return;}
+    if(phase==='receipt'){move(settlementScenes.ending.enter);return;}
     if(phase==='black'&&api.prelude){move('portal');return;}
     if(nextPhase[phase])move(nextPhase[phase]);
   }

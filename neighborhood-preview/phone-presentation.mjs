@@ -1,5 +1,14 @@
 const icons={
   house:`<path class="icon-main" d="M7 21 21 8a4 4 0 0 1 6 0l14 13v16a3 3 0 0 1-3 3h-9V29H19v11h-9a3 3 0 0 1-3-3Z"/>`,
+  heart:`<path class="icon-main" d="M24 41 8 25a10 10 0 0 1 16-12 10 10 0 0 1 16 12Z"/>
+    <path class="icon-paper" d="M22 19h4v5h5v4h-5v5h-4v-5h-5v-4h5Z"/>`,
+  education:`<path class="icon-detail" d="M9 16h14a4 4 0 0 1 4 4v21H10a3 3 0 0 1-3-3V18a2 2 0 0 1 2-2Zm30 0H25v25h13a3 3 0 0 0 3-3V18a2 2 0 0 0-2-2Z"/>
+    <path class="icon-main" d="M11 9c5 0 9 1 13 5 4-4 8-5 13-5v23c-5 0-9 1-13 5-4-4-8-5-13-5Z"/>
+    <path class="icon-paper" d="M23 15h2v18h-2z"/>`,
+  briefcase:`<path class="icon-handle" d="M18 16v-5h12v5"/><rect class="icon-main" x="7" y="16" width="34" height="24" rx="5"/>
+    <path class="icon-paper" d="M7 25h34v2H7z"/><rect class="icon-detail" x="21" y="23" width="6" height="7" rx="1.5"/>`,
+  ticket:`<path class="icon-main" d="M8 12h32a3 3 0 0 1 3 3v4a5 5 0 0 0 0 10v4a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-4a5 5 0 0 0 0-10v-4a3 3 0 0 1 3-3Z"/>
+    <path class="icon-paper" d="m21 17 2 4 5 .5-3.5 3 1 4.5-4.5-2.2-4 2.2.5-4.5-3-3 4.5-.5Zm10 0h2v4h-2zm0 6h2v4h-2zm0 6h2v3h-2z"/>`,
   message:`<path class="icon-main" d="M8 13a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H20l-8 6v-6a5 5 0 0 1-4-5Z"/>
     <path class="icon-cut" d="M15 17h16v2H15zm0 6h10v2H15z"/>`,
   bank:`<rect class="icon-base" x="3" y="3" width="42" height="42" rx="11"/>

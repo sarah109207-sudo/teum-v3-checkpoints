@@ -4,9 +4,10 @@ import { aidDeck,aidRoundAt,aidRounds,newAidRebuttal } from './aid-rebuttal.mjs'
 import { addCard,learnFromFailure } from './depth-state.mjs';
 import { activateDiary,diaryOf,diaryPatch,markDiaryChapter } from './diary-state.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
-import { journalLines } from './story-v31.mjs';
+import { chapterJournal,conditionChapter,housingEpisode } from './episode-data.mjs';
+import { enterEpisodeChapter,finishEpisodeChapter } from './episode-state.mjs';
 
-const stages=['campus','notice','message','round','original','choice','future','ending','done'];
+const stages=[...conditionChapter.scenes.map(scene=>scene.id),'done'];
 const checked=(data,ids)=>ids.every(id=>data.clues.includes(id));
 const patch=(state,fields)=>({...state,chapterTwo:{...state.chapterTwo,...fields}});
 export const aidRewardIds=['v31_scholarship','v31_student_loan'];
@@ -15,8 +16,9 @@ export const aidFailureCard=round=>aidRoundAt(round).id==='aid-interest'?aidRewa
 export function startAidChapter(state) {
   if(state.chapterTwo||!state.story.chapter2)return state;
   const initialized={...state,housingStory:{...state.housingStory,intro:'done'}};
-  return patch(markDiaryChapter(activateDiary(initialized),2),{
-    version:aidStory.version,phase:'aid',scene:'campus',clues:[],round:0,rebuttal:null,
+  const entered=enterEpisodeChapter(initialized,housingEpisode.id,1);
+  return patch(markDiaryChapter(activateDiary(entered),2),{
+    version:aidStory.version,phase:'aid',scene:stages[0],clues:[],round:0,rebuttal:null,
     band:aidBudgetData.defaultBand,choice:null,street:{pending:null},
   });
 }
@@ -41,7 +43,9 @@ export function advanceAidChapter(state,action,value) {
     case 'future':return patch(addCard(state,...aidRewardIds),{scene:'ending'});
     case 'ending':{
       const diary=diaryOf(state);
-      return patch(diaryPatch(addCard(state,...aidRewardIds),{playing:null,
+      const result=data.choice==='follow'?'missed':data.rebuttal.trust===0?'partial':'kept';
+      const finished=finishEpisodeChapter(state,housingEpisode.id,1,value==='later'?'later':'now',result);
+      return patch(diaryPatch(addCard(finished,...aidRewardIds),{playing:null,
         fragments:[...new Set([...diary.fragments,2])]}),{phase:'complete',scene:'done'});
     }
     default:return state;
@@ -75,4 +79,4 @@ export function validAidChapter(data) {
     (chose?typeof data.choice==='string'&&Object.hasOwn(aidStory.choices,data.choice):data.choice===null);
 }
 
-export const aidJournalLine=journalLines[2];
+export const aidJournalLine=chapterJournal(housingEpisode.id,1);

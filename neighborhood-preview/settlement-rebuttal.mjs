@@ -1,18 +1,22 @@
 import script from './teum-rebuttal-ch1.json' with {type:'json'};
 import { contract } from './settlement-data.mjs';
 import { acknowledgeFromChapter } from './story-v31.mjs';
+import { factChapter } from './episode-data.mjs';
 
 export const rebuttalScript=script;
 const {boss_landlord:landlord,boss_agent:agent,rules}=script;
 const loan='clue_landlord_loan', registry='registry_mortgage_line';
-export const rebuttalRounds={
-  'rebut-landlord':{...landlord.phases[0],npc:landlord.npc,actor:'landlord',title:'전입신고 이야기',
-    alsoAnswers:['s1'],hint_if_stuck:contract.rebut1.hint_if_stuck},
-  'rebut-agent':{...agent.phases[0],npc:agent.npc,actor:'broker',title:'확정일자 이야기',
-    hint_if_stuck:contract.rebut2.hint_if_stuck},
-  'rebut-pressure':{...agent.phases[1],npc:agent.npc,actor:'broker',title:'서명을 재촉하는 말',
-    hint_if_stuck:'서두르기 전에 집주인의 대출 계획과 등기부를 같이 봐요.'},
+const hints={
+  'rebut-landlord':contract.rebut1.hint_if_stuck,
+  'rebut-agent':contract.rebut2.hint_if_stuck,
+  'rebut-pressure':'서두르기 전에 집주인의 대출 계획과 등기부를 같이 봐요.',
 };
+export const rebuttalRounds=Object.fromEntries(factChapter.rebuttals.map(({id,source,phase,actor,title,alsoAnswers})=>{
+  const npc=script[source];
+  return [id,{...npc.phases[phase],npc:npc.npc,actor,title,...(alsoAnswers&&{alsoAnswers}),hint_if_stuck:hints[id]}];
+}));
+export const firstRebuttal=factChapter.rebuttals[0].id;
+export const nextRebuttal=phase=>factChapter.rebuttals[factChapter.rebuttals.findIndex(round=>round.id===phase)+1]?.id;
 export const rebuttalCards={
   move_in_report:{title:'전입신고',type:'생활 필수'},
   fixed_date:{title:'확정일자',type:'생활 필수'},

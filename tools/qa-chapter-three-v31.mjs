@@ -12,7 +12,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const host=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--enable-webgl','--ignore-gpu-blocklist']});
-const out=new URL('../reviews/story-v31-ch3/',import.meta.url);
+const out=new URL(`../reviews/${process.env.TEUM_WALL_REVIEW??'story-v31-ch3'}/`,import.meta.url);
 const errors=[];
 const key='teum.chapter1.test.v1';
 const launch=async state=>{
@@ -42,7 +42,8 @@ async function play(second,ending) {
     const trust=(await read(page)).chapterTwo.rebuttal.trust;
     await tap(page,'aid-next','wall');
     await panelName(page,'허점 찾기');
-    await tap(page,'wall-choose-card');await tap(page,'wall-bounce','v31_scholarship');
+    await tap(page,'wall-choose-card');
+    await tap(page,'wall-bounce','v31_scholarship');
     await panelName(page,'현실의 벽');
     await page.getByText('이건 법 위반이 아니에요',{exact:true}).waitFor();
     if(capture)await shot(page,'01-job-wall');
@@ -76,7 +77,16 @@ async function play(second,ending) {
     }else await tap(page,'wall-close-portal');
     await panelName(page,wallStory.endings[ending].title);
     assert.equal(await page.locator('[data-wall-ending]').getAttribute('data-wall-ending'),ending);
+    assert.equal(await page.locator('.wall-photo').getAttribute('data-episode-photo'),'1');
     await shot(page,'06-ending-'+ending);
+    if(capture) {
+      await tap(page,'future-tab','home');await tap(page,'episode-open','participation');
+      await panelName(page,'내가 남긴 한 줄');
+      assert.deepEqual(await page.locator('.episode-notes li').allTextContents(),['서류에 안 나오는 사정도 들어줘요']);
+      await shot(page,'08-participation');
+      await tap(page,'future-tab','home');await page.getByRole('button',{name:'닫기',exact:true}).tap();
+      await panelName(page,wallStory.endings[ending].title);
+    }
     await next(page);await panelName(page,'이번 학기에 배운 세 가지');
     await next(page);await panelName(page,'내 카드');
     await page.getByText(/7개 분야 중/).waitFor();
@@ -106,6 +116,14 @@ try {
   await opening.getByRole('button',{name:'알림 지우기'}).tap();
   await opening.getByRole('button',{name:'일기 열기'}).waitFor();
   await opening.close();
+  const deferred=await launch(aidBeforeHandoff('apply'));
+  const balance=JSON.parse((await read(deferred)).brain).money.balance;
+  await tap(deferred,'aid-next','later');
+  await deferred.locator('.episode-entry-notice').getByText(/게임 교통비/).waitFor();
+  assert(JSON.parse((await read(deferred)).brain).money.balance<balance);
+  await tap(deferred,'wall-choose-card');
+  assert.equal(await deferred.locator('[data-action=wall-bounce][data-value=v31_student_loan]').count(),0);
+  await deferred.close();
   console.log(JSON.stringify({viewport:'390 × 844',lost:await play('follow','lost'),
     kept:await play('apply','kept'),recorded:await play('apply','recorded'),pageErrors:errors}));
 } finally {await browser.close();await host.close();}

@@ -37,7 +37,8 @@ const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=new URL(integrationReview?'../reviews/integration/':v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
+const meOut=new URL(integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+  v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';

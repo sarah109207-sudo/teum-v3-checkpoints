@@ -1,4 +1,4 @@
-import { canonicalRoadId,freeQuestIds,opening,ending,realOpenInputs,roadSpotChoices,settlementSpots } from './settlement-data.mjs';
+import { canonicalRoadId,freeQuestIds,opening,ending,realOpenInputs,roadSpotChoices,settlementScenes,settlementSpots } from './settlement-data.mjs';
 import { hasLoanClue,rebuttalGrade,rebuttalRounds,rebuttalScript,validRebuttal } from './settlement-rebuttal.mjs';
 
 import { thirdAwards } from './chapter-three-script.mjs';
@@ -7,6 +7,8 @@ import { applyTemptationMeters,temptationMeterDelta,validFreeTime } from './free
 import { officeEvidence } from './office-investigation.mjs';
 import { originalFuture } from './story-v31.mjs';
 import { isAidChapter } from './aid-data.mjs';
+import { housingEpisode } from './episode-data.mjs';
+import { enterEpisodeChapter } from './episode-state.mjs';
 
 const starts=['black','portal','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
@@ -150,8 +152,8 @@ const [hours,minutes,seconds]=opening.countdown.value.split(':').map(Number);
 const startingSeconds=hours*3600+minutes*60+seconds;
 export const settlementClockRate=12;
 export function startSettlement(state) {
-  return settlementOf(state)?state:settlementPatch(state,{
-    contractOwner:'player',phase:'black',line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
+  return settlementOf(state)?state:settlementPatch(enterEpisodeChapter(state,housingEpisode.id,0),{
+    contractOwner:'player',phase:settlementScenes.opening.enter,line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
     mentorSeen:false,yuriSeen:false,roadSpots:[],roadInbox:[],stabilityAwards:[],
   });
 }

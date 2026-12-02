@@ -29,6 +29,8 @@ import { wallReady } from './wall-state.mjs';
 import { wallAppealMarkup } from './wall-ui.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
+import { episodeAppScreen,episodeApps } from './episode-ui.mjs';
+import { episodeInbox } from './episode-state.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
@@ -59,6 +61,7 @@ export function depletedBattery(state,except,button) {
 
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
+  if(screen.startsWith('category-'))return episodeAppScreen(state,screen.slice(9),cardsFor(state),{esc,button});
   if(screen==='hanmadi')return hanmadiScreen(panel,{esc,button});
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
   const appButton=id=>{
@@ -78,6 +81,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         <p>${esc(futurePhoneProfile(state).status)}</p></div>
         <button class="close handset-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="handset-home-scroll">
+        ${episodeApps(esc)}
         ${freeChapter(state)?`<div class="spine-next-chapter">${button('다음 장 시작','next-chapter','',true)}</div>`:''}
         <div class="spine-app-grid">${['diary','bank','search','gallery'].map(appButton).join('')}</div>
         <button class="handset-calendar" type="button" data-action="future-tab" data-value="calendar">
@@ -103,11 +107,13 @@ export function diaryPhone(state,panel,{esc,button}) {
   }
   const title=apps[screen]??(screen==='memo'?'메모':'잠금화면');
   const lockedAt=settlementAppLock(state,screen);
-  const back=(panel.back?.kind?.startsWith('settlement-')||panel.back?.kind==='wall-story')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
+  const back=(panel.back?.kind?.startsWith('settlement-')||['aid-story','wall-story'].includes(panel.back?.kind))?
+    button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
   const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
   if(semester&&['bank','calendar','messages'].includes(screen))return appBar+(screen==='calendar'?wallAppealMarkup(state,esc):'')+aidFutureContent(semester,screen,esc)+
+    (screen==='messages'?phoneHistory(episodeInbox(state),esc):'')+
     (screen==='bank'?`<div class="spine-wage-link">${button(wageCalculatorTitle,'wage-open')}</div>`:'');
   let content;
   switch(screen) {
@@ -156,7 +162,7 @@ export function diaryPhone(state,panel,{esc,button}) {
     }
     case 'messages': {
       const notices=diary.messages.length?diary.messages:futureStory(state).notifications;
-      content=phoneHistory(notices,esc);
+      content=phoneHistory([...episodeInbox(state),...notices],esc);
       break;
     }
     case 'bank': {
