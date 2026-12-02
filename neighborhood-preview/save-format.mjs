@@ -22,7 +22,8 @@ function validShape(state) {
   if(!record(state.personal)||!record(state.status)||!point(state.position)||!strings(state.party))return false;
   if(!validOptional(state.personal,{status:value=>typeof value==='string',school:value=>typeof value==='string',
     region:value=>typeof value==='string',housing:value=>typeof value==='string'}))return false;
-  if(!validOptional(state,{cards:strings,titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
+  if(!validOptional(state,{cards:strings,failurePolicyCards:ids=>strings(ids)&&new Set(ids).size===ids.length&&
+      ids.every(id=>state.cards?.includes(id)),titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
     messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
     story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record,housingStory:record}))return false;
   const housing=state.housingStory;

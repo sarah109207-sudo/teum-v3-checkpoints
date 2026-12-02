@@ -20,6 +20,8 @@ import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
 import { allHiddenPagesRestored,diaryDate } from './diary-state.mjs';
 import { wageCalculator,wageCalculatorTitle } from './wage-calculator.mjs';
 import { rewritePaper } from './diary-paper.mjs';
+import { depositNotice,journalLines,originalFuture } from './story-v31.mjs';
+import { cards } from './chapter.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -38,6 +40,7 @@ export function changedFutureNotice(state,panel) {
     if(scene.type!=='diary_rewrite')return null;
     return ['2/'+scene.id,{app:'미래 일기',old:scene.strike,text:state.chapterTwo.paid?scene.new:scene.new_partial,kind:'diary'}];
   }
+  if(item?.phase==='receipt'&&item.late===false)return ['1/deposit-appointment',depositNotice];
   if(item?.phase!=='ending')return null;
   const shot=settlementEndingPage(item.shot).shots.find(row=>row.type==='diary_rewrite');
   return shot?['1/diary-rewrite',{app:'미래 일기',old:shot.strike,text:settlementEndingText(item),kind:'diary'}]:null;
@@ -303,7 +306,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     ${settlementFlyerCatalog(state,esc,false)||p('아직 수집한 알림이 없어요.')}${footer(close())}`;
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','내 계약')}${settlementRoadInbox(state,button)}
     ${article(diary.date,diary.lines.map(p).join('')+label(address))}${label(opening.countdown.text)}${time}
-    ${footer(button('미래 폰 홈','future-tab','home',true),...futureLinks)}${footer(button('설정','player-settings'),close())}`;
+    ${footer(button('미래 폰 홈','future-tab','home',true),...futureLinks)}${footer(button('내 카드','open-my-cards'),button('설정','player-settings'),close())}`;
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
@@ -313,7 +316,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       ${article('내 계약',diary.lines.map(p).join('')+label(address)+label(diary.stamp))}
       <div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>${more('지금으로 돌아가기')}`;
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
-    case 'message':return thread('1/opening',opening.message.from,firstMessage(state.housingStory.origin),'지금 받은 메시지',
+    case 'message':return thread('1/opening',opening.message.from,firstMessage(),'지금 받은 메시지',
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
       {date:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true});
     case 'reply':{
@@ -322,6 +325,14 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         {sent:opening.choice.options.find(option=>option.id===item.choice)?.text});
     }
     case 'commute-train':case 'commute-bus':return `<h2 class="settlement-travel-title" id="panel-title">${phase==='commute-train'?'통학길 · 기차':'서창리 정류장 · 하차'}</h2>`;
+    case 'original-future':{
+      const learned=originalFuture.chapterOne[item.failureReason];
+      const lessons=learned.map(id=>`<li><b>${esc(cards[id].t)}</b>${state.failurePolicyCards?.includes(id)?
+        '<span class="policy-card-learning">실패에서 배움</span>':''}</li>`).join('');
+      const note=`<section class="original-future-lessons"><p>${esc(originalFuture.note)}</p><ul>${lessons}</ul></section>`;
+      return phoneLock({title:originalFuture.title,date:diary.date,notices:opening.lockscreen.notifications,swipe:false,
+        footer:note+footer(button('내 카드','open-my-cards'),action('지금으로 돌아가기'))},esc);
+    }
     case 'office-travel-choice':return `${title('해든빌 앞 골목','행정복지센터에 갈까?')}
       ${footer(action('같이 빠르게 이동(기본)','office-travel','short'),action('직접 걸어갈래(약 1분)','office-travel','walk',false))}`;
     case 'office-journey':{
@@ -366,7 +377,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       const bodies=shots.map(shot=>{
         switch(shot.type) {
           case 'diary_rewrite':return rewritePaper({date:shot.date,oldLines:[shot.strike,diary.lines.at(-1)],
-            text:settlementEndingText(item),signature:item.late?'나 · 부분 성공':shot.stamp_to},esc);
+            text:settlementEndingText(item),lesson:journalLines[1],signature:item.late?'나 · 부분 성공':shot.stamp_to},esc);
           case 'contact_rename':return article('연락처',`<del>${esc(shot.from)}</del><b class="settlement-new-contact">${esc(shot.to)}</b>`);
           case 'photo':return settlementAppLock(state,'gallery')?label('사진첩 · 미래 안정도 25%에 열려요'):photo();
           case 'unknown_sender':return unknown();
@@ -381,8 +392,11 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       const names=['다시 쓰이는 일기','새 메시지','남겨진 기록','동네가 열렸어요'];
       const labels=['연락처와 메시지 보기','은행과 마지막 기록 보기','다음 장 확인'];
       const hint=settlementScript.s5_ending.youth_rent_hint;
-      return `${title('1장 · 정착',names[page])}<div class="settlement-ending-page${page===0?' diary-rewrite-page':''}">${bodies}${page===0?yuriBubble(hint):''}</div>
-        ${next===undefined?settlementFutureCard(state,true)+`<div class="chapter-end-actions">${action('바로 다음 장','start-two')}${action('조치원 돌아다니기','next','',false)}</div>`+footer(button('친구에게 공유','share-ending')):more(labels[page])}`;
+      return `${title('1장 · 정착',names[page])}<div class="settlement-ending-page${page===0?' diary-rewrite-page':''}">${bodies}${page===0?
+        yuriBubble(hint):''}</div>
+        ${next===undefined?settlementFutureCard(state,true)+`<div class="chapter-end-actions">${action('바로 다음 장','start-two')}${action('조치원 돌아다니기','next','',false)}</div>`+
+          footer(button('내 카드','open-my-cards'),button('친구에게 공유','share-ending')):
+          footer(page===0?button('청년월세 카드 보기','diary-view-card','youth-rent'):'',action(labels[page]))}`;
     }
     default:{
       const {rows,last}=settlementDialoguePage(item);

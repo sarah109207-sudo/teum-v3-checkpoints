@@ -25,15 +25,16 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
-const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
 const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
 const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
-const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1';
-const meOut=new URL('../reviews/me-focus/',import.meta.url);
+const v31Review=process.env.TEUM_STORY_V31_REVIEW==='1';
+const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
+const meOut=new URL(v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
+const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
@@ -463,8 +464,11 @@ async function play(route) {
       await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
       if(process.env.TEUM_SETTLEMENT_FAST==='1')await page.evaluate(()=>window.portraitAudit.guideRate(3));
     }
-    await walk('walk-contract',late?'late':['inspect-office','registry-intro']);
+    await walk('walk-contract',late?'original-future':['inspect-office','registry-intro']);
     if(late){
+      await heading('원래 미래').waitFor();
+      await page.getByRole('button',{name:'지금으로 돌아가기',exact:true}).tap();
+      await stage('late');
       await dialogue('rebut1-pick');
       await press('pick','jeonip');await dialogue('rebut1-key');await press('next');
       await press('office-travel','walk');await walk('walk-office','office');
@@ -517,6 +521,7 @@ async function play(route) {
         await stage('inspect-office');
         for(const id of ['clause','flyer']){
           await press('office-inspect',id);
+          if(v31Review&&id==='flyer')await page.getByText('가계약금 먼저 입금하면 우선 계약 ※ 선착순 마감 ※',{exact:true}).waitFor();
           await press('office-mark',id);
           await page.getByRole('button',{name:'내려놓기',exact:true}).tap();
         }
@@ -526,6 +531,7 @@ async function play(route) {
         await press('office-continue');
       }
       await stage('rebut-landlord');
+      if(v31Review)assert.equal(await page.getByRole('button',{name:'인정',exact:true}).count(),0);
       assert((await state()).depth.settlement.rebuttal.evidence.includes('registry_mortgage_line'));
       if(meterReview){
         await page.locator('[data-rebut-coach-skip]').tap();
@@ -621,6 +627,20 @@ async function play(route) {
     await heading('다시 쓰이는 일기').waitFor();
     await page.locator('#overlays').getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
     await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+    if(v31Review) {
+      assert.equal((await state()).cards.filter(id=>id==='youth-rent').length,1);
+      await page.getByText('틀린 말은 증거로 깰 수 있었다. 그때 나는 증거를 안 찾았다.',{exact:true}).waitFor();
+      if(capture) {
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.diary-paper-lesson')).opacity==='1');
+        await page.locator('#future-phone-notice').waitFor({state:'hidden'});
+        await meSnap('07-youth-rent');
+        await page.getByRole('button',{name:'청년월세 카드 보기'}).tap();
+        await heading('청년월세 지원 (국토교통부)').waitFor();
+        assert.equal(await page.locator('#overlays .verdict').count(),0);
+        await page.locator('#overlays [data-action=close]').tap();
+        await heading('다시 쓰이는 일기').waitFor();
+      }
+    }
     if(capture)await meSnap('05-ending-diary');
     if(teamReview) {
       const notice=page.locator('#future-phone-notice[data-rewrite]:not([hidden])');
@@ -712,7 +732,7 @@ async function play(route) {
     const duration=((await now())-started)/1000;
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
-    assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
+    assert(['jeonip','fixed_date',leaseReportCardId,'youth-rent'].every(id=>finished.cards.includes(id)));
     assert.equal(finished.depth.settlement.roadSpots.filter(id=>id==='spot_center_flyer').length,1);
     if(roadReview&&route==='rent') {
       assert.deepEqual(finished.depth.settlement.roadSpots,['spot_store_flyer','spot_alley_tip','spot_center_flyer']);

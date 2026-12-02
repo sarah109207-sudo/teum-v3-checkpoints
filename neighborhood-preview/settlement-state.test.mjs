@@ -47,10 +47,9 @@ test('each home has its own contract reason and rejoins the same conversation',(
   assert.match(contractReason('rent'),/첫 자취방/);
   assert.match(contractReason('dorm'),/2학기 생활관 선발 탈락/);
   assert.match(contractReason('commute'),/통학이 너무 멀어서/);
-  assert.deepEqual(dorm.slice(1),rent.slice(1));
-  assert.deepEqual(commute.slice(0,-1),rent);
-  assert.match(dorm[0],/생활관/);
-  assert.match(commute.at(-1),/서창리 정류장/);
+  assert.deepEqual(dorm,rent);
+  assert.deepEqual(commute,rent);
+  assert.match(rent[0],/너 오늘 방 계약이지/);
 });
 
 test('the mentor starts the hallway-to-contract route before Yuri and the player asks his question',()=>{
@@ -61,7 +60,7 @@ test('the mentor starts the hallway-to-contract route before Yuri and the player
   assert.equal(item().phase,'mentor');
   assert.equal(settlementLines(item())[0].who,settlementMentorName);
   assert.equal(settlementLines(item()).find(line=>line.text.includes('아직 3학년')).who,'나');
-  while(item().phase==='mentor'||item().phase==='taeo')flow.action('next');
+  while(item().phase==='mentor')flow.action('next');
   assert.equal(item().phase,'walk-yuri');
   assert.deepEqual(unreadRoadSpots(state),[]);
   flow.arrive();
@@ -278,7 +277,13 @@ test('wrong statement and wrong evidence cost one heart each, then existing part
   assert.equal(get().rebuttal.trust,1);
   act('next');deck('s3');act('card','fixed_date');act('submit');
   assert.equal(get().rebuttal.trust,0);
-  reload();act('next');flow.action('next');
+  reload();act('next');
+  assert.equal(get().phase,'original-future');
+  reload();
+  assert.equal(get().phase,'original-future');
+  flow.action('next');
+  assert.equal(get().phase,'late');
+  flow.action('next');
   assert.equal(get().phase,'office-travel-choice');
   flow.action('office-travel','walk');
   assert.equal(get().phase,'walk-office');

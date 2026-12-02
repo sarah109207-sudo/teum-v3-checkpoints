@@ -83,6 +83,7 @@ export function diaryPhone(state,panel,{esc,button}) {
                 `<strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong><span>미래 기록 날짜</span>`}</span>
         </button>
         <div class="spine-app-grid">${['lens','hanmadi'].map(appButton).join('')}</div>
+        ${settlementOf(state)?`<div class="spine-phone-links">${button('내 카드','open-my-cards')}</div>`:''}
         ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
         ${depleted}
         ${freeChapter(state)?`<div class="spine-phone-links">${button('자유 퀘스트 게시판','settlement-board')}</div>`:''}

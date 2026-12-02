@@ -21,14 +21,15 @@ import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
 import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs,savedStoryMessage } from './settlement-data.mjs';
 import { clayLooks } from './world-clay-style.mjs';
+import { withPolicyFields } from './story-v31.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
   ...(approval.leaseReport?{[leaseReportCardId]:leaseReportCard}:{}),
   'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
-export const lockedSeoulCards=seoulCards;
-export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+export const lockedSeoulCards=withPolicyFields(seoulCards);
+export const cardsFor=state=>withPolicyFields({...(state.chapterTwo?allCards:cards),
   ...(state.chapterTwo?.version===2?secondCards:{}),
   ...(state.chapterThree?seoulCards:{}),
   ...(state.chapterThree?.version===2?thirdCards:{}),

@@ -91,7 +91,7 @@
       {
         "id": "spot_center_flyer",
         "where": "행정복지센터 가는 길 게시판",
-        "text": "원룸 급매! 집 안 봐도 OK. 가계약금 먼저 입금하시면 바로 잡아 드려요. 집주인 직접 연락.",
+        "text": "가계약금 먼저 입금하면 우선 계약 ※ 선착순 마감 ※",
         "answer": "suspicious",
         "after": "집은 직접 보고, 계약하는 사람이 등기부 소유자랑 같은지 확인해야지.",
         "lesson_src": "teum-road-spots-ch1.json spot_center_flyer.card.src",

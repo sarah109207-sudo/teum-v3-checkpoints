@@ -71,13 +71,7 @@ export const fixedDateCard={
   vr:'입주·전입신고와 계약서에 찍힌 확정일자를 확인해요.',next:'임대차계약서의 확정일자를 확인해요.',
 };
 
-export function firstMessage(housing) {
-  const lines=opening.message.lines.map(line=>line.replace('{address}',address));
-  const variant=homeVariants[housing];
-  if(variant?.first_message)lines[0]=variant.first_message;
-  if(variant?.last_message)lines.push(variant.last_message);
-  return lines;
-}
+export const firstMessage=()=>opening.message.lines.map(line=>line.replace('{address}',address));
 
 export const registryRows=[
   ['owner','갑구','소유권 · 임대인 이름'],

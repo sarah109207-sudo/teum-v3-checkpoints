@@ -1,9 +1,10 @@
-export function rewritePaper({date,oldLines,text,signature},esc) {
+export function rewritePaper({date,oldLines,text,lesson,signature},esc) {
   return `<article class="diary-rewrite-paper">
     <mark class="diary-paper-date">${esc(date)}</mark>
     <div class="diary-paper-before">${oldLines.map((line,index)=>
       `<p><del style="--pen-delay:${90+index*130}ms">${esc(line)}</del></p>`).join('')}</div>
     <p class="diary-paper-now">${esc(text)}</p>
+    ${lesson?`<p class="diary-paper-lesson">${esc(lesson)}</p>`:''}
     <p class="diary-paper-signature">${esc(signature)}</p>
   </article>`;
 }

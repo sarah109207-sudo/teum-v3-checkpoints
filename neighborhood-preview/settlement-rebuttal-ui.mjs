@@ -3,7 +3,7 @@ import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
 import { rebuttalStageLabel,rebuttalSuccessLabel } from './settlement-effects.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
-import { canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
+import { canAcknowledge,canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
 
 const clauseAction='약속 한 줄 넣기(특약)';
@@ -25,6 +25,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const cards=panel.cards??rebuttalCards,trustLabel=round?.trustLabel??(panel.chapter===2||panel.chapter===3?'유리의 신뢰':'내 판단');
   const trustName=round?.trustName??'유리';
   const correct=mode==='result'&&progress.verdict==='correct';
+  const acknowledgement=mode==='result'&&progress.response==='acknowledge';
   const wrong=mode==='result'&&['statement','card'].includes(progress.verdict);
   const partial=mode==='result'&&progress.verdict==='partial';
   const noClue=round&&!canPresent(phase,progress);
@@ -66,7 +67,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=hintMarkup+`<div class="rebut-testimony">${round.statements.map(row=>`<article>
       ${noClue?`<p class="rebut-statement">${esc(row.text)}</p>`:
         `<button type="button" class="rebut-statement" data-action="settlement-rebuttal-statement" data-value="${row.id}" aria-expanded="${selected?.id===row.id}"${matchesStatement(round,row.id)?' data-weak':''}><span>${esc(row.text)}</span></button>`}
-      ${selected?.id===row.id?footer(action('더 물어보기','press'),action(cardAction,'open-deck','',true)):''}
+      ${selected?.id===row.id?footer(round.press[row.id]?.length?action('더 물어보기','press'):'',
+        canAcknowledge(round)?action('인정','acknowledge'):'',action(cardAction,'open-deck','',true)):''}
       </article>`).join('')}</div>
       ${noClue?`<p class="rebut-note">${esc(pressureNote(progress))}</p>${footer(action(clauseAction,'next','',true))}`:''}`;
   } else if(mode==='press') {
@@ -93,15 +95,16 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
         remaining===0?action(cardAction,'submit','',true):
           `<button type="button" class="primary" data-action="settlement-rebuttal-submit" disabled>${remaining<0?'낼 카드 1장만 골라 주세요':remaining+'장 더 골라 주세요'}</button>`)}`;
   } else if(mode==='result') {
-    const reply=rebuttalReaction(phase,progress.verdict,round);
-    const detail=correct&&round.big_line&&!round.needs_source?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
+    const reply=acknowledgement?selected?.acknowledgement_react??null:rebuttalReaction(phase,progress.verdict,round);
+    const detail=correct&&!acknowledgement&&round.big_line&&!round.needs_source?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
       ${round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:''}${rule(round.source)}`:'';
-    const label=correct?(phase==='rebut-pressure'?'특약 제안':rebuttalSuccessLabel(phase,round.npc)):partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
+    const label=acknowledgement?(correct?'맞는 말을 인정했어요':'이 말은 다시 확인해야 해요'):
+      correct?(phase==='rebut-pressure'?'특약 제안':rebuttalSuccessLabel(phase,round.npc)):partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
     const buttonText=correct?(phase==='rebut-pressure'?clauseAction:'다음'):progress.trust===0?
       (panel.round?trustName==='나'?'결과 확인':trustName+'에게 듣기':'유리에게 듣기'):
       (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'다른 말 고르기';
-    body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>${speech(reply)}
-      ${detail}${correct&&round.break_line?`<details class="rebut-explain"><summary>내가 내민 근거</summary>${speech(round.break_line)}</details>`:''}</div>${hintMarkup}
+    body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>${reply?speech(reply):''}
+      ${detail}${correct&&!acknowledgement&&round.break_line?`<details class="rebut-explain"><summary>내가 내민 근거</summary>${speech(round.break_line)}</details>`:''}</div>${hintMarkup}
       ${footer(action(buttonText,'next','',true))}`;
   } else if(mode==='clause') {
     body=speech(contract.special_clause.lines[0])+`<div class="rebut-clause-picks">${contract.special_clause.options.map((option,index)=>
@@ -139,7 +142,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     </div>
     <figure class="rebut-person" aria-label="${person}">
       <div class="rebut-portrait rebut-base">${portraitSlot(actor,partial?'flustered':'default')}</div>
-      ${correct?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'sweat')}<i class="rebut-sweat" aria-label="땀 한 방울" role="img"></i></div>`:''}
+      ${correct&&!acknowledgement?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'sweat')}<i class="rebut-sweat" aria-label="땀 한 방울" role="img"></i></div>`:''}
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">

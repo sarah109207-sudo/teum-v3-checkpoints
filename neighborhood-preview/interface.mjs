@@ -33,6 +33,7 @@ import { settlementOf } from './settlement-state.mjs';
 import { settlementFlyerCatalog,settlementFutureCard,settlementRoadInbox } from './settlement-ui.mjs';
 import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
 import { wageCalculator } from './wage-calculator.mjs';
+import { fieldsCollected,policyFields } from './story-v31.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -149,8 +150,12 @@ function questPanel(q) {
 function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
   if(!card)return '';
+  const tags=policyCardTags(card,state.failurePolicyCards?.includes(panel.id));
+  if(panel.id==='youth-rent'&&panel.back?.kind==='settlement-scene'&&settlementOf(state)?.phase==='ending')
+    return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">${tags}<p>${esc(card.p)}</p>
+      <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card)}</article>`;
   if(card.report)return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
-    <p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
+    ${tags}<p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
       `<div><dt>${esc(name)}</dt><dd><a href="tel:${esc(number)}">${esc(number)}</a></dd></div>`).join('')}</dl>
     <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}</article>`;
   const personal = ageVerdict(state,panel.id);
@@ -172,6 +177,7 @@ function cardPanel(state, panel) {
   const todayLink=(current||school&&freshness.active&&!freshness.stale)&&verdict.outcome!=='지금은 아님'?card.src.find(([,url])=>url)?.[1]:null;
   const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':leaseReport?'신고 기준 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
   return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
+    ${tags}
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
     ${freshness.ended&&panel.id!=='ieung_pass'?'<p class="card-timing">올해 끝남</p>':''}
@@ -262,7 +268,29 @@ function mapPlaces(map) {
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
 }
 
-const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['future','3년 뒤']];
+const tabs = [['messages','메시지'],['dex','내 카드'],['guild','길드'],['future','3년 뒤']];
+
+function policyCardTags(card,learned) {
+  return `<div class="policy-card-tags">${card.field?`<span>${esc(card.field)}</span>`:''}
+    ${learned?'<span class="policy-card-learning">실패에서 배움</span>':''}</div>`;
+}
+
+function myCards(state) {
+  const available=cardsFor(state);
+  const fields=fieldsCollected(state,available);
+  const owned=Object.entries(available).filter(([id])=>state.cards.includes(id));
+  const locked=Object.entries(lockedSeoulCards).filter(([id])=>!available[id]);
+  return `<div class="phone-list">
+    <section class="policy-fields"><b>7개 분야 중 ${fields.size}개</b><ul>${policyFields.map(field=>
+      `<li data-collected="${fields.has(field)}">${esc(field)}<span class="sr-only">${fields.has(field)?' · 보유':' · 미발견'}</span></li>`).join('')}</ul></section>
+    ${owned.length?owned.map(([id,card])=>
+      `<button type="button" class="soft policy-card-row" data-action="view-card" data-value="${esc(id)}">
+        <b>${esc(card.t)}</b>${policyCardTags(card,state.failurePolicyCards?.includes(id))}</button>`).join(''):
+      '<article class="fog">게임에서 챙긴 현실 카드를 여기서 볼 수 있어요.</article>'}
+    ${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}
+    ${locked.length?`<details class="policy-locked"><summary>3장에서 열리는 카드</summary>${locked.map(([,card])=>
+      `<article class="fog"><div><b>${esc(card.t)}</b><p>3장에서 열림</p></div></article>`).join('')}</details>`:''}</div>`;
+}
 
 function phone(state, panel) {
   const tab = panel.tab;
@@ -275,16 +303,12 @@ function phone(state, panel) {
     ${settlementOf(state)?settlementRoadInbox(state,button):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}${chapterOneLocked(state)?'<small>전체 지도·동네 교통·체력은 1장 끝나면 열림</small>':''}`);
-  else if (tab === 'dex') content = `<div class="phone-list">${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
-    if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
-    const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
-    return button(`${card.t} · ${label}`,'view-card',id);
-  }).join('')}${Object.values(lockedSeoulCards).map(card=>`<article class="fog"><div><b>${esc(card.t)}</b><p>3장에서 열림</p></div></article>`).join('')}</div>`;
+  else if (tab === 'dex') content = myCards(state);
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     content=diaryPhone(state,panel,{esc,button});
   }
-  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id==='messages'||id==='future'||(id==='dex'?available(state,'side'):available(state,'friends'))).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
+  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id!=='guild'||available(state,'friends')).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
 }
 
 function mobilityPanel(state,panel) {

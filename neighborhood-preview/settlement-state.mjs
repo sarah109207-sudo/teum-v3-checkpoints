@@ -5,12 +5,13 @@ import { thirdAwards } from './chapter-three-script.mjs';
 import { secondAwards } from './chapter-two-script.mjs';
 import { applyTemptationMeters,temptationMeterDelta,validFreeTime } from './free-time.mjs';
 import { officeEvidence } from './office-investigation.mjs';
+import { originalFuture } from './story-v31.mjs';
 
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','inspect-office','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
   'rebut1-wrong','rebut1-response','rebut1-key','rebut2-trap','rebut2-pick','rebut2-wrong','rebut2-response','rebut2-key',
-  'clause','clause-response','clause-key','late','sign','commute-train','commute-bus','office-travel-choice',
+  'clause','clause-response','clause-key','original-future','late','sign','commute-train','commute-bus','office-travel-choice',
   'office-journey','office','receipt','ending','done'];
 export const settlementPhases=new Set([...starts,...walks,...panels,...Object.keys(rebuttalRounds)]);
 export const settlementOf=state=>state?.depth?.settlement;
@@ -180,6 +181,7 @@ export function acceptFreeQuest(state,id) {
 
 export function settlementSaveShape(item) {
   return item&&validFreeTime(item)&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
+    (item.failureReason===undefined?item.phase!=='original-future':Object.hasOwn(originalFuture.chapterOne,item.failureReason))&&
     (item.contractOwner===undefined||item.contractOwner==='player')&&
     (item.officeClues===undefined?item.phase!=='inspect-office':Array.isArray(item.officeClues)&&
       new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)))&&

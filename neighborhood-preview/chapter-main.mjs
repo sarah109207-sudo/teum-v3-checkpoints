@@ -1073,9 +1073,11 @@ function hud() {
   $('#hint').hidden=indoor;
   if (!indoor) $('#hint').textContent=statusLine();
   syncMovementHud();
-  settlementClock.hidden=!settlementActive(game)||rebuttalLayout(settlementOf(game))||['black','lock'].includes(settlementOf(game)?.phase);
-  root.dataset.settlementPhase=settlementOf(game)?.phase??'';
-  settlementClock.firstElementChild.textContent=settlementOf(game)?.late?'계약 시각 지남':settlementOf(game)?.late===false?'제시간에 도착':contractCountdown;
+  const settlement=settlementOf(game);
+  settlementClock.hidden=!settlementActive(game)||rebuttalLayout(settlement)||['black','lock','original-future'].includes(settlement?.phase)||
+    !!(settlement?.failureReason&&settlement.failureReason!=='late');
+  root.dataset.settlementPhase=settlement?.phase??'';
+  settlementClock.firstElementChild.textContent=settlement?.late?'계약 시각 지남':settlement?.late===false?'제시간에 도착':contractCountdown;
   root.toggleAttribute('data-settlement',settlementActive(game));
   if(settlementActive(game)) {
     thoughtBox.hidden=true;
@@ -4098,7 +4100,8 @@ sheet.addEventListener('click',event=>{
     else finishCard();
   }
   else if (name==='after-level') afterReward();
-  else if (name==='phone-tab') setPanel({kind:'phone',tab:value});
+  else if (name==='open-my-cards') setPanel({kind:'phone',tab:'dex',back:panel});
+  else if (name==='phone-tab') setPanel({kind:'phone',tab:value,back:panel.back});
   else if (name==='toggle-fps'&&showDeveloperTools) toggleFPS();
   else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone','settlement-info'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
   else if(name==='ride-skip-setting'&&panel.kind==='player-settings') {
@@ -4166,7 +4169,7 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='view-card') {
     if(!game?.cards.includes(value)||!cardsFor(game)[value])return;
-    if (value!==quests.rent.card) setPanel({kind:'card',id:value});
+    if (value!==quests.rent.card||panel.tab==='dex'&&settlementOf(game)) setPanel({kind:'card',id:value,back:panel});
     else if (game.rentCheck.noticeRead) continueRentCheck();
     else showRentRumor();
   }

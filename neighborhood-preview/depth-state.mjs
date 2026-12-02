@@ -1,5 +1,6 @@
 import { housingPlace } from './town.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
+import { policyFieldByCard } from './story-v31.mjs';
 
 export const dayParts=['아침','낮','저녁','밤'];
 export const careerRoutes={
@@ -69,6 +70,11 @@ export function readInternet(state,tab) {
 export function addCard(state,...ids) {
   const cards=[...new Set([...state.cards,...ids])];
   return cards.length===state.cards.length?state:{...state,cards};
+}
+export function learnFromFailure(state,cardIds) {
+  const found=cardIds.filter(id=>Object.hasOwn(policyFieldByCard,id)&&!state.cards.includes(id));
+  if(!found.length)return state;
+  return {...addCard(state,...found),failurePolicyCards:[...new Set([...(state.failurePolicyCards??[]),...found])]};
 }
 export function noteFailure(state,line) {
   const {failures}=depthOf(state);

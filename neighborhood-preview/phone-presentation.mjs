@@ -53,14 +53,14 @@ export function phoneStatus(label,battery,esc,home=false) {
     ${battery?`<div class="handset-battery">${battery}</div>`:''}</div>`;
 }
 
-export function phoneLock({title,clock,date,battery,profile,notices,footer},esc) {
+export function phoneLock({title,clock,date,battery,profile='',notices,footer,swipe=true},esc) {
   const batteryStatus=battery?`<span class="handset-battery-icon" aria-hidden="true"></span>${esc(battery)}`:'';
   return `<div class="settlement-lock phone-lock-view handset-view">${phoneStatus('3년 뒤 내 폰',batteryStatus,esc)}
     <header>${date?`<p>${esc(date)}</p>`:''}<h2 id="panel-title"${clock?' class="phone-clock"':''}>${esc(clock??title)}</h2>
     ${clock?`<span>${esc(title)}</span>`:''}${battery?'<span class="handset-low-power">저전력 모드</span>':''}${profile}</header>
     <div class="settlement-notices" aria-label="잠금화면 알림">${notices.map((notice,i)=>`<article style="--notice-index:${i}">${phoneNotice(notice,esc)}</article>`).join('')}</div>
-    <div class="phone-bottom handset-unlock" data-phone-unlock>
-      <small aria-hidden="true">↑ 밀어서 열기</small>${footer}</div></div>`;
+    <div class="phone-bottom handset-unlock"${swipe?' data-phone-unlock':''}>
+      ${swipe?'<small aria-hidden="true">↑ 밀어서 열기</small>':''}${footer}</div></div>`;
 }
 
 export function phoneThread({title,from,thread,portrait='',date,context,sent,extra='',footer,reply=false},esc) {

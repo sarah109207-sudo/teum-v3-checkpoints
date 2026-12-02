@@ -64,6 +64,7 @@
 }
 
 .diary-rewrite-paper .diary-paper-signature { margin: 9px 0 0; color: #355e4c; }
+.diary-paper-lesson { margin: 8px 0 0; font-size: max(16px, 1rem); line-height: 1.45; }
 .diary-yuri-note { display: grid; justify-items: start; gap: 3px; margin-inline: 3px; }
 .diary-yuri-note > small { color: #58646b; font-size: .74rem; font-weight: 720; padding-inline-start: 3px; }
 .diary-yuri-note .phone-bubble { max-width: 92%; background: #e9eef6; color: #374956; padding: 7px 10px; }
@@ -72,7 +73,7 @@
 .diary-rewrite-paper[data-rewrite-play] .diary-paper-before del {
   animation: diary-pen-stroke .32s var(--pen-delay) ease-out both;
 }
-.diary-rewrite-paper[data-rewrite-play] .diary-paper-signature {
+.diary-rewrite-paper[data-rewrite-play] :is(.diary-paper-signature, .diary-paper-lesson) {
   animation: diary-sign .19s var(--signature-delay) ease-out both;
 }
 
@@ -82,7 +83,7 @@
 }
 @keyframes diary-sign { from { opacity: 0; } }
 
-[data-reduced-motion="true"] .diary-rewrite-paper :is(del, .diary-paper-signature, .diary-paper-now) {
+[data-reduced-motion="true"] .diary-rewrite-paper :is(del, .diary-paper-signature, .diary-paper-now, .diary-paper-lesson) {
   animation: none !important;
   clip-path: none !important;
   opacity: 1 !important;

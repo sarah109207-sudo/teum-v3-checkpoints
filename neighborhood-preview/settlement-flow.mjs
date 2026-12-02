@@ -1,4 +1,4 @@
-import { addCard } from './depth-state.mjs';
+import { addCard,learnFromFailure } from './depth-state.mjs';
 import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-state.mjs';
 import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
@@ -7,6 +7,7 @@ import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText
 import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
 import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } from './office-investigation.mjs';
+import { originalFuture } from './story-v31.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -25,7 +26,7 @@ const legacyRebuttal={
   'rebut2-trap':'rebut-agent','rebut2-pick':'rebut-agent','rebut2-wrong':'rebut-agent',
 };
 const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
-  'commute-bus':'walk-mentor','office-journey':'office',mentor:'taeo','registry-intro':'registry',
+  'commute-bus':'walk-mentor','office-journey':'office','registry-intro':'registry',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
   'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice'};
@@ -59,7 +60,8 @@ export function settlementLines(item) {
     case 'taeo':return settlementScript.s2_kkultip.taeo_cameo.lines;
     case 'registry-intro':return contract.registry.lines;
     case 'registry-result':return [contract.registry.result_line];
-    case 'late':return [{who:'나',text:settlementScript.s3_contract.late_line}];
+    case 'late':return [{who:'나',text:item.failureReason&&item.failureReason!=='late'?
+      originalFuture.signedWithoutEvidence:settlementScript.s3_contract.late_line}];
     case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
     case 'sign':return contract.sign.lines;
     case 'office':{
@@ -105,6 +107,12 @@ export function createSettlementFlow(api) {
   const item=()=>settlementOf(api.get());
   const change=(patch,store=true,award)=>api.set(awardSettlementStability(settlementPatch(api.get(),patch),award),store);
   const move=(phase,patch,award)=>{change({phase,line:0,...patch},true,award);resume();};
+  function revealOriginalFuture(reason,patch) {
+    const lessonIds=originalFuture.chapterOne[reason];
+    const state=learnFromFailure(api.get(),lessonIds);
+    api.set(settlementPatch(state,{...patch,phase:'original-future',failureReason:reason,line:0,late:true,clause:false}));
+    resume();
+  }
   function dismissCutIn() {
     if(!cutIn)return;
     clearTimeout(cutInTimer);
@@ -125,7 +133,7 @@ export function createSettlementFlow(api) {
     const state=api.get();
     let next=phase==='receipt'&&approval.leaseReport?addCard(state,leaseReportCardId):state;
     if(phase==='receipt'&&item().late===false)next=awardSettlementStability(next,'defense');
-    if(phase==='ending')next=awardSettlementStability(next,'diary');
+    if(phase==='ending')next=awardSettlementStability(addCard(next,'youth-rent'),'diary');
     if(next!==state)api.set(next);
     api.scene(phase);
     const cinematic=Object.hasOwn(commuteTimes,phase)||phase==='office-journey';
@@ -167,12 +175,14 @@ export function createSettlementFlow(api) {
         if(hasArtwork){
           const officeClues=item().officeClues??[];
           const late=wasLate&&!item().officeClues;
-          move(late?'late':'inspect-office',{late,officeClues});
+          if(late)revealOriginalFuture('late',{officeClues});
+          else move('inspect-office',{late,officeClues});
           return;
         }
       }
-      move(wasLate?'late':item().officeClues?.includes('registry')?'registry-result':'registry-intro',
-        {late:wasLate,officeClues:undefined});
+      if(wasLate)revealOriginalFuture('late',{officeClues:undefined});
+      else move(item().officeClues?.includes('registry')?'registry-result':'registry-intro',
+        {late:false,officeClues:undefined});
     } else if(phase==='walk-mentor')move('mentor',{mentorSeen:true});
     else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
   }
@@ -218,7 +228,7 @@ export function createSettlementFlow(api) {
     if(name==='rebuttal-next') {
       if(phase==='rebut-pressure'&&!canPresent(phase,rebuttal))move(approval.specialClause?'clause':'sign');
       else if(rebuttal.mode!=='result')return;
-      else if(rebuttal.trust===0)move('late',{late:true,clause:false});
+      else if(rebuttal.trust===0)revealOriginalFuture(phase);
       else if(rebuttal.verdict==='correct') {
         const next={'rebut-landlord':'rebut-agent','rebut-agent':'rebut-pressure',
           'rebut-pressure':approval.specialClause?'clause':'sign'}[phase];
@@ -293,6 +303,7 @@ export function createSettlementFlow(api) {
       api.show({kind:'card',id:leaseReportCardId,back:{kind:'settlement-scene',mandatory:true}});return;
     }
     if(name!=='next')return;
+    if(phase==='original-future'){move('late');return;}
     if(phase==='ending') {
       const {next}=settlementEndingPage(record.shot);
       if(next===undefined)finish();
@@ -304,7 +315,7 @@ export function createSettlementFlow(api) {
     if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':'walk-mentor');return;}
     if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
     if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
-    if(phase==='mentor')api.mentorExit();
+    if(phase==='mentor'){api.mentorExit();move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
     if(phase==='registry-result'){
       if(record.officeClues)move('inspect-office');
       else move('rebut-landlord',{rebuttal:startRebuttal()});

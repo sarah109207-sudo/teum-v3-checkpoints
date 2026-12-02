@@ -45,14 +45,17 @@
         "statements": [
           {
             "id": "s1",
+            "truth": false,
             "text": "전입신고는 다음 달쯤 해 줘요."
           },
           {
             "id": "s2",
+            "truth": false,
             "text": "내가 세금 때문에 좀 그래서요."
           },
           {
             "id": "s3",
+            "truth": false,
             "text": "계약서 있잖아요. 보증금은 걱정 마요.",
             "weak": true
           }
@@ -133,14 +136,17 @@
         "statements": [
           {
             "id": "s1",
+            "truth": false,
             "text": "아까 그 근저당은 집주인 대출이에요."
           },
           {
             "id": "s2",
+            "truth": false,
             "text": "집값이 훨씬 높아서 괜찮아요."
           },
           {
             "id": "s3",
+            "truth": false,
             "text": "확정일자는 안 받아도 돼요. 계약서만 갖고 계시면 돼요.",
             "weak": true
           }
@@ -214,10 +220,12 @@
         "statements": [
           {
             "id": "s1",
+            "truth": false,
             "text": "요즘 다 이렇게 계약해요."
           },
           {
             "id": "s2",
+            "truth": false,
             "text": "빨리 안 하시면 다른 분한테 넘어가요.",
             "weak": true
           }
