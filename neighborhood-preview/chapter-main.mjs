@@ -5091,6 +5091,11 @@ function startWall() {
 
 function wallAction(action,value) {
   const next=advanceWallChapter(game,action,value);
+  if(action==='appeal'&&next.chapterThree.appeal) {
+    game=next;save({quietFeedback:true});
+    setPanel({kind:'phone',tab:'future',section:'calendar',back:panel});
+    return;
+  }
   if(next===game)return;
   game=next;save({quietFeedback:true});showWall();
 }

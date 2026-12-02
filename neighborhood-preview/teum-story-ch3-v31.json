@@ -28,5 +28,13 @@
     {"id":"yuri","name":"유리","line":"그럼 우린 계속 14시간 반만 해야 해?"},
     {"id":"clerk","name":"담당자","line":"예산이 정해져 있어서, 부모님 도움을 받기 어려운 청년부터 먼저 돕는 기준이에요."},
     {"id":"me","name":"나","line":"저 도움 안 받고 사는데요. 그건 서류에 안 나와요?"}
-  ]
+  ],
+  "actions": {
+    "appeal": "통지받은 날부터 30일 이내에 이의신청할 수 있어요. 결과는 다시 심사한 뒤에 정해져요.",
+    "appealLabel": "청년월세 이의신청 서류 준비",
+    "appealWindow": "통지받은 날부터 30일 이내",
+    "appealSource": ["청년월세 지원사업 공고 · 부평구", "https://www.icbp.go.kr/main/bbs/bbsMsgDetail.do?bcd=notice&msg_seq=37564"],
+    "workStudy": ["국가근로장학금 공식 안내 · 한국장학재단", "https://www.kosaf.go.kr/ko/scholar.do?pg=scholarship05_04_01p"],
+    "history": "이 제도도 처음엔 한시 사업이었다. 2026년에 계속사업으로 전환됐다."
+  }
 }

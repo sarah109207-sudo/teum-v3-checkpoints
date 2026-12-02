@@ -19,3 +19,6 @@
 .wall-numbers { margin:8px 0; }
 .wall-numbers div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid #e3d8bd; }
 .wall-numbers dd { margin:0; font-weight:700; text-align:right; }
+.wall-link { display:flex; align-items:center; color:#28594b; font-weight:650; text-underline-offset:3px; }
+.wall-paper button { margin-top:8px; }
+[data-reduced-motion="true"] .wall-bouncing-card { animation:none; }

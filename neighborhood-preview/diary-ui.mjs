@@ -26,6 +26,7 @@ import { freeChapter,immunityTitle } from './free-time.mjs';
 import { wageCalculatorTitle } from './wage-calculator.mjs';
 import { isAidChapter } from './aid-data.mjs';
 import { wallReady } from './wall-state.mjs';
+import { wallAppealMarkup } from './wall-ui.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
 
@@ -102,11 +103,11 @@ export function diaryPhone(state,panel,{esc,button}) {
   }
   const title=apps[screen]??(screen==='memo'?'메모':'잠금화면');
   const lockedAt=settlementAppLock(state,screen);
-  const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
+  const back=(panel.back?.kind?.startsWith('settlement-')||panel.back?.kind==='wall-story')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
   const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
-  if(semester&&['bank','calendar','messages'].includes(screen))return appBar+aidFutureContent(semester,screen,esc)+
+  if(semester&&['bank','calendar','messages'].includes(screen))return appBar+(screen==='calendar'?wallAppealMarkup(state,esc):'')+aidFutureContent(semester,screen,esc)+
     (screen==='bank'?`<div class="spine-wage-link">${button(wageCalculatorTitle,'wage-open')}</div>`:'');
   let content;
   switch(screen) {

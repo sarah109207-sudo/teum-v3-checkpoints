@@ -1,17 +1,19 @@
 import story from './teum-story-ch3-v31.json' with {type:'json'};
 import { isAidChapter } from './aid-data.mjs';
+import { aidBudgetData,aidChoiceBudget } from './aid-budget.mjs';
+import { settlementOf } from './settlement-state.mjs';
 import { markDiaryChapter } from './diary-state.mjs';
 import { addCard } from './depth-state.mjs';
 
 export const wallStory=story;
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
 export const wallReady=state=>story.enabled&&isAidChapter(state)&&state.chapterTwo.phase==='complete';
-const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons'];
+const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions'];
 const patch=(state,fields)=>({...state,chapterThree:{...state.chapterThree,...fields}});
 
 export function startWallChapter(state) {
   if(!wallReady(state)||state.chapterThree)return state;
-  return patch(markDiaryChapter(addCard(state,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null});
+  return patch(markDiaryChapter(addCard(state,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null,appeal:false});
 }
 
 export function advanceWallChapter(state,action,value) {
@@ -25,11 +27,24 @@ export function advanceWallChapter(state,action,value) {
   if(action==='bounce'&&data.scene==='rent-brief'&&value==='youth-rent'&&state.cards.includes(value))
     return patch(state,{scene:'rent-wall',bounced:value});
   if(action==='next'&&data.scene==='rent-wall')return patch(state,{scene:'reasons'});
+  if(action==='next'&&data.scene==='reasons')return patch(state,{scene:'actions'});
+  if(action==='appeal'&&data.scene==='actions'&&!data.appeal)return patch(state,{appeal:true});
   return state;
+}
+
+export function keptFromEarlierChapters(state) {
+  const first=settlementOf(state),second=state.chapterTwo;
+  const budget=aidChoiceBudget(second.band,second.choice);
+  return {
+    deposit:first?.late===false||state.story.deposit===true,
+    grant:budget.grant,
+    hours:Math.round((budget.grant??0)/aidBudgetData.hourly),
+    debt:budget.debt,
+  };
 }
 
 export function validWallChapter(data,state) {
   const sceneIndex=scenes.indexOf(data.scene);
-  return wallReady(state)&&data.phase==='wall'&&sceneIndex>=0&&
+  return wallReady(state)&&data.phase==='wall'&&sceneIndex>=0&&typeof data.appeal==='boolean'&&
     (sceneIndex<2?data.bounced===null:typeof data.bounced==='string'&&state.cards.includes(data.bounced));
 }
