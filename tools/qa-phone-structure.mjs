@@ -30,7 +30,7 @@ try {
   assert.equal(await lock.locator('.phone-clock').textContent(),'3:12');
   assert.equal(await lock.locator('.settlement-notices article').count(),3);
   assert.deepEqual(await lock.locator('.settlement-notices .phone-app-icon').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
-    ['bank','message','message']);
+    ['bank','calendar','message']);
   assert(await noOverflow(lock));
   await snap('01-lock');
   const swipe=await lock.locator('[data-phone-unlock] small').boundingBox();

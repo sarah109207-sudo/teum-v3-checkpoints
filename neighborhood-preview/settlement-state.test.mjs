@@ -45,7 +45,7 @@ test('only one board quest is open at a time and a completed quest cannot be ret
 test('each home has its own contract reason and rejoins the same conversation',()=>{
   const [rent,dorm,commute]=['rent','dorm','commute'].map(firstMessage);
   assert.match(contractReason('rent'),/첫 자취방/);
-  assert.match(contractReason('dorm'),/2학기 생활관 선발에서 떨어져서/);
+  assert.match(contractReason('dorm'),/2학기 생활관 선발 탈락/);
   assert.match(contractReason('commute'),/통학이 너무 멀어서/);
   assert.deepEqual(dorm.slice(1),rent.slice(1));
   assert.deepEqual(commute.slice(0,-1),rent);

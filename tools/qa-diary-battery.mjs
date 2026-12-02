@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
-import { activateDiary,restoreDiaryPage } from '../neighborhood-preview/diary-state.mjs';
+import { activateDiary,diaryPatch,hearDiaryRumor,restoreDiaryPage } from '../neighborhood-preview/diary-state.mjs';
 import { sleepThroughDiaryDay } from '../neighborhood-preview/diary-progression.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT||'playwright');
@@ -42,24 +42,31 @@ try {
   await tutorial.close();
 
   const day3=sleepThroughDiaryDay(sleepThroughDiaryDay(day1));
-  const prepared=['d1_yuri_deposit','d2_loan'].reduce((state,id)=>restoreDiaryPage(state,id),day3);
+  const pages=['d1_yuri_deposit','d2_loan','d5_culture'].reduce((state,id)=>restoreDiaryPage(state,id),day3);
+  const prepared=diaryPatch(hearDiaryRumor(pages,'d5_culture'),{charge:1});
   const phone=await open(prepared);
   await phone.getByRole('button',{name:'일기',exact:true}).tap();
   await phone.locator('[data-action="diary-restore"][data-value="d3_career"]').tap();
+  assert.equal(await phone.locator('.spine-battery strong').textContent(),'1 / 3');
+  await phone.getByRole('button',{name:'‹ 폰 홈',exact:true}).tap();
+  await phone.getByRole('button',{name:'검색 기록',exact:true}).tap();
+  await phone.getByRole('button',{name:'문화패스 내 나이',exact:true}).tap();
   assert.equal(await phone.locator('.spine-battery strong').textContent(),'0 / 3');
   const note=phone.getByRole('region',{name:'배터리와 다음 할 일'});
   await note.getByText('내일 아침 충전돼요',{exact:true}).waitFor();
   assert.equal(await note.getByRole('button').count(),1);
   await screenshot(phone,'02-depleted-suggestion-390.png');
   await note.getByRole('button',{name:'내 방 계약 확인하기'}).tap();
-  await phone.locator('#overlays[data-kind="diary-quest"]').getByRole('button',{name:'소문이 시작된 곳으로'}).waitFor();
+  const lead=phone.locator('#overlays[data-kind="diary-quest"] [data-action="diary-visit"][data-value="rumor"]');
+  await lead.waitFor();
+  assert.equal(await lead.textContent(),'말 걸러 가기');
   await phone.reload();
   await futurePhone(phone);
   assert.equal(await phone.locator('.spine-battery strong').textContent(),'0 / 3');
   await phone.getByText('내일 아침 충전돼요',{exact:true}).waitFor();
   await phone.close();
   assert.deepEqual(errors,[]);
-  console.log('390px Chrome: 5/5 on day one, 0/3 after the last use on day three, one reachable quest, depleted save persists.');
+  console.log('390px Chrome: 5/5 on day one, main entry stays free, optional search uses the last charge, one reachable quest, depleted save persists.');
 } finally {
   await browser.close();
 }

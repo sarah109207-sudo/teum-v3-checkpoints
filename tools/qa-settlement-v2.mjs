@@ -21,7 +21,8 @@ const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist'
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+  args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
+    ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=new URL('../reviews/settlement-v2/',import.meta.url);
 const routeOut=new URL('shorter-route/',out);
 const meterOut=new URL('future-stability/',out);
@@ -395,8 +396,14 @@ async function play(route) {
       assert(await messages.first().isVisible());
     }
     for(const line of firstMessage(route))await page.getByText(line,{exact:true}).waitFor();
-    assert.equal(await page.locator('.handset-thread-context').textContent(),contractReason(route));
-    assert(await page.locator('.handset-thread-context').isVisible());
+    const reason=page.locator('.handset-thread-context');
+    assert.equal(await reason.textContent(),contractReason(route));
+    assert(await reason.isVisible());
+    assert(await reason.evaluate(node=>{
+      const style=getComputedStyle(node);
+      const textHeight=node.getBoundingClientRect().height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+      return textHeight<parseFloat(style.lineHeight)*1.1;
+    }),'390px contract reason fits on one line');
     await meSnap('02-reason-'+route);
     await teamSnap('02-message');
     await snap('03-yuri-reply');
