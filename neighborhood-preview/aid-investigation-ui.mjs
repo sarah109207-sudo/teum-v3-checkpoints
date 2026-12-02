@@ -7,6 +7,7 @@ export function aidNoticePaper(data,{esc,button,footer}) {
   const {survey}=aidPolicy;
   const ready=aidNoticeClues.every(id=>data.clues.includes(id));
   return investigationPaper({label:survey.context,title:survey.title,
+    instruction:'근거가 되는 조항을 눌러 보세요',
     rows:survey.rows.map(row=>({...row,text:row.evidence?aidEvidence[row.id].rule:row.text,
       clue:row.evidence,action:'aid-mark'})),marked:data.clues,hint:survey.hint,putDown:'aid-return',
     controls:ready?footer(button('카페에서 선배 만나기','aid-next','',true)):'',

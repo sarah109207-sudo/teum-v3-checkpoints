@@ -79,11 +79,18 @@
 .aid-calendar li { margin: 3px 0 0; }
 .aid-forecast-notices { display: grid; gap: 6px; }
 .aid-forecast-notices article {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
   border: 1px solid #c6d5c7;
   border-radius: 11px;
   background: #e8efe9;
   color: #233e36;
 }
+.aid-forecast-notices .phone-app-icon { flex: 0 0 36px; }
+.aid-forecast-notices .phone-notice-old { display: block; }
+[data-reduced-motion="true"] .aid-forecast-notices .phone-notice-old { animation: none; }
 .aid-forecast-notices .phone-notice-copy p { white-space: normal; }
 .aid-ending-message { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 9px; }
 .aid-ending-message .dialogue-portrait { flex: 0 0 44px; height: 44px; border-radius: 50%; overflow: hidden; }

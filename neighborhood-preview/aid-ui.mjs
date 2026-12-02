@@ -30,7 +30,7 @@ export function aidScreen(state,ui,compareOpen=false) {
         footer:card+footer(button('내 카드','open-my-cards'),button('지금의 선택으로','aid-next','',true))},esc);
     }
     case 'choice':return aidChoiceScreen(data,ui,compareOpen);
-    case 'future':return `${title('달라진 미래 폰')}${aidFutureContent(data,'bank',esc)}${aidFutureContent(data,'calendar',esc)}
+    case 'future':return `${title(data.choice==='follow'?originalFuture.title:'달라진 미래 폰')}${aidFutureContent(data,'bank',esc)}${aidFutureContent(data,'calendar',esc)}
       ${aidFutureContent(data,'messages',esc)}${next('일기 보기')}`;
     case 'ending':return `${title('미래 일기')}<div class="aid-ending-message">${portraitSlot('mentor')}
       <div class="phone-bubble"><b>${esc(aidStory.cafe.from)}</b><p>${esc(aidStory.finalLine)}</p></div></div>

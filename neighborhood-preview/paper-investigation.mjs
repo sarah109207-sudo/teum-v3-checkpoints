@@ -1,8 +1,9 @@
-export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint,conceal=false,putDown='paper-put-down'},esc) {
+export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint,conceal=false,
+  putDown='paper-put-down',instruction='의심되는 문장을 직접 눌러 보세요'},esc) {
   const hasMarks=Array.isArray(marked)?marked.length>0:marked;
   return `<div class="paper-investigation" data-paper-hint="${esc(hint)}"${conceal?' data-paper-conceal':''}>
     <header><small>${esc(label)}</small><h2 id="panel-title">${esc(title)}</h2>
-      <p>의심되는 문장을 직접 눌러 보세요</p></header>
+      <p>${esc(instruction)}</p></header>
     <div class="paper-inspect-scroll">
       <div class="paper-lines settlement-registry">${rows.map(({id,part,text,clue,action,quote,heading})=>{
         const found=clue&&(Array.isArray(marked)?marked.includes(id):marked);

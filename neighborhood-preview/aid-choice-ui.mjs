@@ -21,7 +21,7 @@ export function aidChoiceScreen(data,{head,button,esc},compareOpen=false) {
       <label for="aid-band">소득구간 바꿔 보기</label>
       <select id="aid-band" name="aid-band">${[...aidBands].map(([id,{label}])=>
         `<option value="${id}"${id===band?' selected':''}>${esc(label)}</option>`).join('')}</select>
-      <p aria-live="polite">${grant===null?esc(notes.unknown):`${year}년 Ⅰ유형 · 학기 ${won(grant)}`}</p>
+      <p aria-live="polite">${grant===null?esc(notes.unknown):`${year}년 Ⅰ유형 · ${band==='base'?'등록금 전액':'학기 '+won(grant)}`}</p>
       ${band==='9'?`<p>${esc(notes.ninth)}</p>`:''}
     </section>
     <p class="aid-hours"><b>장학금 신청 한 번 = 최저시급 알바 약 ${aidHoursEquivalent}시간</b><small>7~8구간 선정 예시</small></p>

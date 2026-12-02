@@ -14,7 +14,8 @@ export const aidFailureCard=round=>aidRoundAt(round).id==='aid-interest'?aidRewa
 
 export function startAidChapter(state) {
   if(state.chapterTwo||!state.story.chapter2)return state;
-  return patch(markDiaryChapter(activateDiary(state),2),{
+  const initialized={...state,housingStory:{...state.housingStory,intro:'done'}};
+  return patch(markDiaryChapter(activateDiary(initialized),2),{
     version:aidStory.version,phase:'aid',scene:'campus',clues:[],round:0,rebuttal:null,
     band:aidBudgetData.defaultBand,choice:null,street:{pending:null},
   });
@@ -29,7 +30,8 @@ export function advanceAidChapter(state,action,value) {
     return data.clues.includes(value)?state:patch(state,{clues:[...data.clues,value]});
   if(scene==='round'&&action.startsWith('rebuttal-'))return advanceRound(state,action.slice(9),value);
   if(scene==='choice'&&action==='band'&&aidBands.has(value)&&value!==data.band)return patch(state,{band:value});
-  if(scene==='choice'&&action==='choose'&&Object.hasOwn(aidStory.choices,value))return patch(state,{choice:value,scene:'future'});
+  if(scene==='choice'&&action==='choose'&&Object.hasOwn(aidStory.choices,value))
+    return patch(value==='follow'?learnFromFailure(state,[aidRewardIds[0]]):state,{choice:value,scene:'future'});
   if(action!=='next')return state;
   switch(scene) {
     case 'campus':return patch(state,{scene:'notice'});

@@ -5073,6 +5073,7 @@ function startSecondChapter() {
   if(settlementActive(game)||!game.story.chapter2)return false;
   if(!game.chapterTwo&&useAidStory) {
     game=startAidChapter(game);
+    feedback.clearNotices();livePhoneBanners.reset();
     stopSafeTrip();guide='';
   }
   if(isAidChapter(game)) {
@@ -5284,6 +5285,7 @@ else if(renderer) {
   else if(game.mobility.incident)setPanel({kind:'incident'});
   else if(game.mobility.notice)setPanel({kind:'patrol'});
   else if(rideType()==='bus')showBusWindow();
+  else if(isAidChapter(game))startSecondChapter();
   else if(resumeHousingIntro()) { /* Continue the saved housing introduction. */ }
   else if(checkoutDue(game))showDormCheckout();
   else if(view==='inside'&&place===housingPlace(game.personal)&&!game.story.openingSeen)showOpening();

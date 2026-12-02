@@ -10,8 +10,8 @@ export const aidRounds=data.questions.map(({evidence,truth,text,reaction},index)
   return {
     chapter:2,id:'aid-'+evidence,allowAcknowledgement:true,statements:[
       {id,text,truth,...truth&&{acknowledgement_react:reply}}],
-    npc:data.mentor,actor:'mentor',title:truth?'맞는 말도 있어요':'선배의 말 확인하기',
-    stageLabel:`허점 찾기 ${index+1}/${data.questions.length}`,trustLabel:'내 판단',
+    npc:data.mentor,actor:'mentor',title:'선배의 말 확인하기',
+    stageLabel:`허점 찾기 ${index+1}/${data.questions.length}`,trustLabel:'내 판단',trustName:'나',
     press:{},answer:{statement:id,cards:[card]},deck:Object.keys(aidDeck),
     npc_react:reply,big_line:proof.rule,src:proof.src,asof:proof.asof,source:proof.src[0][0],
     wrong:{wrong_card:{who:data.mentor,text:data.wrong},wrong_statement:{who:data.mentor,text:data.wrong}},
