@@ -11,9 +11,9 @@ function brickTexture() {
   const canvas=document.createElement('canvas');
   canvas.width=brickWidth;canvas.height=brickHeight;
   const ctx=canvas.getContext('2d');
-  ctx.fillStyle='#b99e92';
+  ctx.fillStyle='#c3a7a1';
   ctx.fillRect(0,0,brickWidth,brickHeight);
-  const colors=['#b78a84','#be918a','#b28682','#bb8d86','#c0928a'];
+  const colors=['#c79a97','#ce9f9a','#c09694','#cb9c99','#d0a19b'];
   for(let row=0;row<8;row++)for(let col=0;col<8;col++) {
     const x=(col+.5*(row%2))*32,y=row*16;
     for(const tileX of [x,x-brickWidth]) {
@@ -122,6 +122,8 @@ export function createHaedeun(record,entrance) {
   }
 
   const side=faces[(faces.indexOf(front)+1)%faces.length];
+  put(front,front.len*.34,height+.111,-.43,.36,.235,.29,cream);
+  for(const y of [.087,.122,.157])put(front,front.len*.34,height+y,-.276,.237,.016,.008,'#829089');
   put(side,side.len*.31,.33,.091,.43,.22,.17,cream);
   for(const x of [-.11,-.055,0,.055,.11])put(side,side.len*.31+x,.33,.180,.020,.126,.014,'#829089');
   const meter=side.len*.80;
