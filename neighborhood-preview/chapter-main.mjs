@@ -29,6 +29,7 @@ import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,th
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
+import { availableOfficeArtwork,officeArt,officeCoordinates } from './office-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -511,6 +512,7 @@ const screenLabels={
   'housing-cut':'통학 오프닝','housing-first':'사는 곳 첫 퀘스트','housing-rental-choice':'통학 중간 점검',
   'housing-last-train':'막차 놓친 날','housing-checkout':'기숙사 퇴사',
   'save-recovery':'저장 복구','save-import':'백업 불러오기','save-reset':'처음부터 다시','player-settings':'설정',
+  'settlement-office':'부동산 실내 조사','settlement-office-paper':'부동산 서류',
 };
 const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
   bank:'은행',gallery:'사진첩',lens:'미래 렌즈',hanmadi:hanmadiName,memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
@@ -1567,6 +1569,9 @@ paperReopen.addEventListener('click',()=>{
 
 function putDownPaper() {
   if(panel.kind==='settlement-tip'){closeRoadAnswer();return;}
+  if(panel.kind==='settlement-office-paper'||settlementOf(game)?.officeClues&&/^registry/.test(settlementOf(game).phase)){
+    settlementFlow.action('office-return');return;
+  }
   pausedInvestigation=settlementOf(game).phase;
   setPanel(null);
   paperReopen.focus({preventScroll:true});
@@ -1623,13 +1628,20 @@ function setPanel(next) {
     if (pendingMount) {pendingMount=null;hud();}
   }
   sheet.dataset.kind=panel?.kind||'';
+  const officePhase=settlementOf(game)?.phase;
+  const officePanel=!!panel&&!panel.chapter&&settlementOf(game)?.officeClues&&
+    /^(inspect-office$|registry|rebut-|rebut1-|clause|sign$|late$)/.test(officePhase);
+  sheet.toggleAttribute('data-office-art',!!officePanel);
+  if(officePanel)sheet.style.setProperty('--office-art',`url("${officeArt}")`);
+  else sheet.style.removeProperty('--office-art');
   sheet.toggleAttribute('data-housing-wake',panel?.entry==='housing-roommate'&&panel.mandatory);
   sheet.toggleAttribute('data-car-stop',panel?.kind==='patrol'&&game?.mobility.notice?.officer?.kind==='car');
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind.startsWith('settlement-')?
-    settlementOverlay(game,panel,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
+    settlementOverlay(game,panel.kind==='settlement-office'?{...panel,edit:params.get('hotspot_edit')==='1'}:panel,
+      {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,fpsEnabled,playerLook,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
   sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
@@ -3388,6 +3400,7 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
+  if(loadingScreen.hidden&&sheet.hasAttribute('data-office-art')) { requestAnimationFrame(tick); return; }
   checkFreeTemptation();
   const settlementPhase=settlementOf(game)?.phase;
   const commuteScene=panel?.kind==='settlement-travel'&&(panel.busCut?'bus':settlementPhase?.startsWith('commute-')&&settlementPhase.slice(8));
@@ -3780,6 +3793,10 @@ function closePanel() {
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
+  if(panel.kind==='settlement-office'){settlementFlow.action('office-exit');return;}
+  if(panel.kind==='settlement-scene'&&settlementOf(game)?.officeClues&&settlementOf(game).phase==='registry-intro'){
+    settlementFlow.action('office-return');return;
+  }
   if(sheet.querySelector('.paper-investigation')){putDownPaper();return;}
   if(panel.kind==='settlement-tip-answer'){closeRoadAnswer();return;}
   if(panel.kind==='real-open-intro'){openRealBenefits(false);return;}
@@ -3799,6 +3816,11 @@ function closePanel() {
 }
 
 sheet.addEventListener('click',event=>{
+  const office=event.target.closest('[data-hotspot-edit] .office-art');
+  if(office) {
+    office.querySelector('.office-coordinates').textContent=officeCoordinates(event,office);
+    return;
+  }
   if(inspectPaperLine(event.target))return;
   const info=event.target.closest('.official-sources :is(summary,a)');
   if(friendTest&&info) {
@@ -4140,6 +4162,16 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='memento') setPanel({kind:'room',memory:({notice:'입주할 때 챙기던 종이가 남았다.',prints:'상담을 마치고 다시 꺼내 본 시험 촬영 사진.',frame:'영화 약속을 하던 날의 웃음.',sticker:'셋이서 다음 기수를 기다리기로 했다.'})[value]});
 });
+
+sheet.addEventListener('load',event=>{
+  if(event.target.matches('.office-art img')) {
+    const {naturalWidth,naturalHeight}=event.target;
+    event.target.parentElement.style.setProperty('--office-ratio',naturalWidth/naturalHeight);
+  }
+},true);
+sheet.addEventListener('error',event=>{
+  if(event.target.matches('.office-art img'))settlementFlow.action('office-unavailable');
+},true);
 
 function finishCard() {
   if (pendingLevel) { pendingLevel=false;setPanel({kind:'level'}); }
@@ -4612,7 +4644,8 @@ function settlementTalkLabel() {
 
 function settlementInContract() {
   if(!settlementActive(game))return false;
-  const {phase,late}=settlementOf(game);
+  const {phase,late,officeClues}=settlementOf(game);
+  if(officeClues)return false;
   return /^(registry|rebut-|rebut1|clause)/.test(phase)||['sign','late','office-travel-choice'].includes(phase)||!late&&phase.startsWith('rebut2');
 }
 
@@ -4996,6 +5029,7 @@ function startSecondChapter() {
 }
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
+  officeArtwork:availableOfficeArtwork,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,
   roadAtArrival:openRoadTip,

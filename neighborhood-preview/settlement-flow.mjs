@@ -6,6 +6,7 @@ import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText
   settlementStability,settlementWalking } from './settlement-state.mjs';
 import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
+import { officeComplete,officeEvidence,officePaperIds } from './office-investigation.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -101,7 +102,7 @@ export function settlementEndingText(item) {
 }
 
 export function createSettlementFlow(api) {
-  let timer,cutInTimer,cutIn,unsaved=0,clockDebt=0,journeyMs=0;
+  let timer,cutInTimer,cutIn,unsaved=0,clockDebt=0,journeyMs=0,openingOffice=false;
   const item=()=>settlementOf(api.get());
   const change=(patch,store=true,award)=>api.set(awardSettlementStability(settlementPatch(api.get(),patch),award),store);
   const move=(phase,patch,award)=>{change({phase,line:0,...patch},true,award);resume();};
@@ -130,7 +131,7 @@ export function createSettlementFlow(api) {
     api.scene(phase);
     const cinematic=Object.hasOwn(commuteTimes,phase)||phase==='office-journey';
     if(phase==='office-journey')journeyMs=0;
-    api.show({kind:cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
+    api.show({kind:phase==='inspect-office'?'settlement-office':cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
       openingStages.has(phase)?'settlement-intro':'settlement-scene',
       mandatory:true,effect,cutIn,startedAt:cinematic?performance.now():null,cinematic});
     if(effect==='correct')api.rebuttalImpact?.(stabilityGain);
@@ -149,7 +150,7 @@ export function createSettlementFlow(api) {
     return true;
   }
 
-  function arrive() {
+  async function arrive() {
     if(!settlementWalking(api.get())||!api.near())return;
     const phase=item().phase;
     if(roadSpotsForLeg[phase]) {
@@ -157,10 +158,44 @@ export function createSettlementFlow(api) {
       if(next!==state)api.set(next);
     }
     if(phase==='walk-contract') {
-      api.set(arriveAtContract(api.get()));
-      resume();
+      if(openingOffice)return;
+      const wasLate=settlementOf(arriveAtContract(api.get())).late;
+      if(api.officeArtwork) {
+        openingOffice=true;
+        const hasArtwork=await api.officeArtwork();
+        openingOffice=false;
+        if(item()?.phase!==phase||!api.near()||api.panel())return;
+        if(hasArtwork){
+          const officeClues=item().officeClues??[];
+          const late=wasLate&&!item().officeClues;
+          move(late?'late':'inspect-office',{late,officeClues});
+          return;
+        }
+      }
+      move(wasLate?'late':item().officeClues?.includes('registry')?'registry-result':'registry-intro',
+        {late:wasLate,officeClues:undefined});
     } else if(phase==='walk-mentor')move('mentor',{mentorSeen:true});
     else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
+  }
+
+  function officeAction(record,name,value) {
+    const {phase,officeClues}=record;
+    if(name==='office-inspect'&&phase==='inspect-office'&&officeEvidence.includes(value)) {
+      if(value==='registry')move(officeClues.includes(value)?'registry-result':'registry-intro');
+      else api.show({kind:'settlement-office-paper',id:value,mandatory:true});
+    } else if(name==='office-mark'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-paper'&&
+        api.panel().id===value&&officePaperIds.includes(value)) {
+      if(!officeClues.includes(value))change({officeClues:[...officeClues,value]});
+      api.show({kind:'settlement-office-paper',id:value,mandatory:true});
+    } else if(name==='office-return'&&['inspect-office','registry-intro','registry','registry-result'].includes(phase)) {
+      move('inspect-office');
+    } else if(name==='office-exit'&&phase==='inspect-office') {
+      move('walk-contract');
+    } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues)) {
+      move('rebut-landlord',{rebuttal:startRebuttal()});
+    } else if(name==='office-unavailable'&&phase==='inspect-office') {
+      move(officeClues.includes('registry')?'registry-result':'registry-intro',{officeClues:undefined});
+    }
   }
 
   function finish(startTwo=false) {
@@ -225,6 +260,10 @@ export function createSettlementFlow(api) {
     if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
     if(name==='resume'){resume();return;}
     if(!record||phase==='done')return;
+    if(record.officeClues&&['office-inspect','office-mark','office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
+      officeAction(record,name,value);
+      return;
+    }
     if(Object.hasOwn(rebuttalRounds,phase)){
       if(name.startsWith('rebuttal-'))rebuttalAction(record,name,value);
       return;
@@ -234,7 +273,7 @@ export function createSettlementFlow(api) {
       move(value==='walk'?'walk-office':'office-journey');return;
     }
     if(name==='registry'&&phase==='registry') {
-      if(value==='loan')move('registry-result');
+      if(value==='loan')move('registry-result',record.officeClues?{officeClues:[...record.officeClues,'registry']}:{});
       else api.hint('소유권 아래의 을구를 더 살펴봐요.');
       return;
     }
@@ -262,7 +301,11 @@ export function createSettlementFlow(api) {
     if(phase==='yuri'){move(record.mentorSeen?'walk-contract':'walk-mentor',{yuriSeen:true});return;}
     if(phase==='taeo'){move(record.yuriSeen?'walk-contract':'walk-yuri',{mentorSeen:true});return;}
     if(phase==='mentor')api.mentorExit();
-    if(phase==='registry-result'){move('rebut-landlord',{rebuttal:startRebuttal()});return;}
+    if(phase==='registry-result'){
+      if(record.officeClues)move('inspect-office');
+      else move('rebut-landlord',{rebuttal:startRebuttal()});
+      return;
+    }
     if(phase==='late'&&record.rebuttal?.trust===0){move('office-travel-choice');return;}
     if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}

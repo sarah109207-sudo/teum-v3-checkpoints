@@ -249,7 +249,8 @@ async function play(route) {
   const productionSnap=name=>productionReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',productionOut)),scale:'css'});
   const teamSnap=name=>teamReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',teamOut)),scale:'css',animations:'disabled'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
-  const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
+  const stage=(phase,timeout)=>page.waitForFunction(phases=>phases.includes(document.querySelector('#preview').dataset.settlementPhase),
+    [phase].flat(),{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
   const heading=text=>page.getByRole('heading',{name:text,exact:true});
   const now=()=>page.evaluate(()=>performance.now());
@@ -437,7 +438,7 @@ async function play(route) {
       await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
       if(process.env.TEUM_SETTLEMENT_FAST==='1')await page.evaluate(()=>window.portraitAudit.guideRate(3));
     }
-    await walk('walk-contract',late?'late':'registry-intro');
+    await walk('walk-contract',late?'late':['inspect-office','registry-intro']);
     if(late){
       await dialogue('rebut1-pick');
       await press('pick','jeonip');await dialogue('rebut1-key');await press('next');
@@ -458,6 +459,8 @@ async function play(route) {
         assert.equal(await source.locator('a').first().textContent(),round.source);
         assert.equal(await source.locator('time').textContent(),rebuttalScript.asof);
       };
+      const propertyOffice=await current()==='inspect-office';
+      if(propertyOffice)await press('office-inspect','registry');
       await dialogue('registry');
       const registry=page.locator('.paper-investigation');
       const registryNote=registry.locator('.paper-inspect-note');
@@ -472,7 +475,8 @@ async function play(route) {
         assert.deepEqual((await state()).depth.settlement.rebuttal,prior.rebuttal);
         await registry.getByRole('button',{name:'내려놓기'}).tap();
         await registry.waitFor({state:'hidden'});
-        await page.locator('#paper-reopen').tap();
+        if(propertyOffice){await press('office-inspect','registry');await dialogue('registry');}
+        else await page.locator('#paper-reopen').tap();
         await registry.waitFor();
       }
       await press('registry','loan');await stage('registry-result');
@@ -484,6 +488,16 @@ async function play(route) {
       assert.equal(await registry.locator('.settlement-mark').count(),1);
       assert.deepEqual((await state()).depth.settlement,savedClue);
       await press('next');
+      if(propertyOffice) {
+        await stage('inspect-office');
+        for(const id of ['clause','flyer']){
+          await press('office-inspect',id);
+          await press('office-mark',id);
+          await page.getByRole('button',{name:'내려놓기',exact:true}).tap();
+        }
+        assert.equal(await page.locator('.office-hotspot[data-found=true]').count(),3);
+        await press('office-continue');
+      }
       await stage('rebut-landlord');
       assert((await state()).depth.settlement.rebuttal.evidence.includes('registry_mortgage_line'));
       if(meterReview){
