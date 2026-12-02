@@ -1,4 +1,5 @@
 import {markIntroSeen} from './intro-fixture.mjs';
+import {playV31Finale,playTrailerFromStart,verifyPanelFit} from './qa-integration-steps.mjs';
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import { mkdir } from 'node:fs/promises';
@@ -21,7 +22,9 @@ const remote=process.env.TEUM_SETTLEMENT_URL;
 const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
-if(playUrl.searchParams.get('test')==='1')playUrl.searchParams.set('chapter2_version','2');
+const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1';
+if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
+if(integrationReview)playUrl.searchParams.set('detail','1');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
@@ -32,9 +35,9 @@ const voiceOut=new URL('story-voice/',out);
 const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
 const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
-const v31Review=process.env.TEUM_STORY_V31_REVIEW==='1';
+const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=new URL(v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
+const meOut=new URL(integrationReview?'../reviews/integration/':v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
@@ -350,7 +353,13 @@ async function play(route) {
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
     walks.push([phase,Number((((await now())-time-paused)/1000).toFixed(2))]);
-    if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
+    if(phase!=='walk-mentor'){
+      if(integrationReview&&phase==='walk-contract'){
+        assert.equal(new URL(page.url()).searchParams.get('detail'),'1');
+        await meSnap('06-haedeun-approach-detail-1');
+      }
+      await arrive.tap();await stage(next);
+    }
     if(phase==='walk-mentor') {
       if(voiceReview) {
         await heading(settlementMentorName).waitFor();
@@ -366,8 +375,12 @@ async function play(route) {
     }
   }
   try {
-    await markIntroSeen(page);
+    if(!integrationReview)await markIntroSeen(page);
     const response=await page.goto(playUrl.href);
+    if(integrationReview) {
+      assert.equal(await state(),null,'fresh browser has no game save');
+      await playTrailerFromStart(page,meSnap);
+    }
     if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
     if(productionReview) {
@@ -381,6 +394,11 @@ async function play(route) {
     await page.locator('#identity select[name=housing]').selectOption(homeOptions[route]);
     const started=await now();
     await page.locator('#identity button[type=submit]').tap();
+    if(integrationReview) {
+      await stage('portal');
+      await page.getByText('국가장학금 2차 신청 안내',{exact:true}).waitFor();
+      await press('next');
+    }
     await stage('lock');await snap('01-lock');
     await teamSnap('01-lockscreen');
     const notices=page.locator('.settlement-notices article');
@@ -388,6 +406,7 @@ async function play(route) {
     assert.deepEqual(await notices.locator('.phone-notice-text').allTextContents(),
       ['대출 잔액이 남아 있어요','휴학 신청 마감 · 오늘','보증금은 경매 끝나야 줄 수 있어요']);
     if(capture)await meSnap('01-lock');
+    if(integrationReview)await verifyPanelFit(page.locator('.panel.settlement-intro'));
     await press('next');await stage('diary');await snap('02-diary-timer');
     assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
     await page.getByText('내가 보증금을 잃은 날. 500만 원을 한 푼도 못 받았다.',{exact:true}).waitFor();
@@ -490,6 +509,7 @@ async function play(route) {
         assert.equal(await source.locator('time').textContent(),rebuttalScript.asof);
       };
       const propertyOffice=await current()==='inspect-office';
+      if(integrationReview)assert(propertyOffice,'bundled office artwork opens the 2D inspection');
       if(propertyOffice)await press('office-inspect','registry');
       await dialogue('registry');
       const registry=page.locator('.paper-investigation');
@@ -527,6 +547,7 @@ async function play(route) {
           await page.getByRole('button',{name:'내려놓기',exact:true}).tap();
         }
         assert.equal(await page.locator('.office-hotspot[data-found=true]').count(),3);
+        if(integrationReview)await meSnap('09-office-clues');
         await press('office-notebook');
         await press('office-answer','mortgage-first');
         await press('office-continue');
@@ -541,6 +562,10 @@ async function play(route) {
         await present('s3','move_in_report');
       } else {
         await page.locator('#rebuttal-coach[data-coach-step="1"]').waitFor();
+        if(integrationReview) {
+          assert(await page.locator('.rebut-gauge').isHidden());
+          await meSnap('10-guided-rebuttal');
+        }
         if(productionReview) {
           await page.locator('.rebut-base .dialogue-portrait[data-resolved-slot]').waitFor();
           await productionSnap('03-guided-rebuttal');
@@ -681,6 +706,10 @@ async function play(route) {
     const grade=meterReview?'S':late?'B':'A';
     const gradeLabel=share.locator(`[data-grade="${grade}"]`);
     await gradeLabel.waitFor();
+    if(integrationReview) {
+      await verifyPanelFit(share);
+      await meSnap('11-chapter-one-ending');
+    }
     const totals=await share.locator('[data-future-score]').evaluateAll(tiles=>tiles.map(tile=>Number(tile.dataset.futureScore)));
     const score=settlementStability(await state());
     assert.equal(totals.length,4);
@@ -787,25 +816,37 @@ async function play(route) {
       await page.locator('#overlays .close').tap();
     }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
-    await page.locator('#quest-log').tap();
-    await heading('자유 퀘스트 게시판').waitFor();
-    assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),4);
-    if(capture)await page.locator('#street-notice').waitFor({state:'hidden'});
-    await snap('10-free-board');
-    if(capture) {
-      await press('accept-free','d2_loan');
-      assert.equal((await state()).depth.settlement.free,'d2_loan');
-      await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
-      await page.locator('#quest-log').tap();await heading('자유 퀘스트 게시판').waitFor();
-      assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
-      assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
-      await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
-      if(process.env.TEUM_FINAL_E2E==='1') {
-        const started=await state(),withFlyer=started.chapterTwo.hasFlyer;
-        const second=await playSecondV2(page,{key:saveKey,withFlyer});
-        await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedPhone=data;}}));
-        const third=await playThirdV2(page,{key:saveKey,withFlyer:started.depth.settlement.roadSpots.includes('spot_center_flyer')});
-        console.log(JSON.stringify({completeChapters:[1,2,3],firstSeconds:duration,second,third}));
+    if(integrationReview) {
+      await page.locator('#phone').tap();
+      await page.locator('#overlays [data-action="phone-tab"][data-value="future"]').tap();
+      const futureHome=page.locator('#overlays .handset-home');
+      await futureHome.waitFor();
+      await futureHome.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
+      await verifyPanelFit(page.locator('#overlays .panel'));
+      await meSnap('11b-future-phone-home');
+      await page.locator('#overlays [data-action="next-chapter"]').tap();
+      await playV31Finale(page,{read:state,snapshot:meSnap});
+    } else {
+      await page.locator('#quest-log').tap();
+      await heading('자유 퀘스트 게시판').waitFor();
+      assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),4);
+      if(capture)await page.locator('#street-notice').waitFor({state:'hidden'});
+      await snap('10-free-board');
+      if(capture) {
+        await press('accept-free','d2_loan');
+        assert.equal((await state()).depth.settlement.free,'d2_loan');
+        await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
+        await page.locator('#quest-log').tap();await heading('자유 퀘스트 게시판').waitFor();
+        assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
+        assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
+        await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
+        if(process.env.TEUM_FINAL_E2E==='1') {
+          const started=await state(),withFlyer=started.chapterTwo.hasFlyer;
+          const second=await playSecondV2(page,{key:saveKey,withFlyer});
+          await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedPhone=data;}}));
+          const third=await playThirdV2(page,{key:saveKey,withFlyer:started.depth.settlement.roadSpots.includes('spot_center_flyer')});
+          console.log(JSON.stringify({completeChapters:[1,2,3],firstSeconds:duration,second,third}));
+        }
       }
     }
     assert.deepEqual(issues,[]);

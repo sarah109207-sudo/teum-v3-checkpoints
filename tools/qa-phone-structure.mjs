@@ -17,7 +17,7 @@ try {
   page.on('pageerror',error=>errors.push(error.message));
   const sheet=page.locator('#overlays'),root=page.locator('#preview');
   const act=(name,value)=>sheet.locator(`[data-action="${name}"]${value?`[data-value="${value}"]`:''}`);
-  const stage=name=>page.waitForFunction(name=>document.querySelector('#preview').dataset.settlementPhase===name,name);
+  const stage=name=>page.waitForFunction(names=>names.includes(document.querySelector('#preview').dataset.settlementPhase),[name].flat());
   const noOverflow=element=>element.evaluate(node=>{
     const bounds=node.getBoundingClientRect();
     return node.clientWidth>=node.scrollWidth&&bounds.left>=0&&bounds.right<=window.innerWidth&&bounds.bottom<=window.innerHeight;
@@ -27,6 +27,11 @@ try {
   await page.goto(app.url+'?test=1');
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
   await page.locator('#identity button[type=submit]').tap();
+  await stage(['portal','lock']);
+  if(await root.getAttribute('data-settlement-phase')==='portal') {
+    await sheet.getByText('국가장학금 2차 신청 안내',{exact:true}).waitFor();
+    await act('settlement-next').tap();
+  }
   await stage('lock');
   const lock=sheet.locator('.phone-lock-view');
   assert.equal(await lock.locator('.phone-clock').textContent(),'3:12');
