@@ -249,6 +249,7 @@ const roomYaw=Math.atan2(1.10,6.61),roomOrbitRadius=Math.hypot(1.10,5.04,6.61);
 const eyeArm=new T.Vector3();
 try {zoom=zoomShown=clampZoom(Number(localStorage.getItem(cameraKey))||1);}catch { /* The camera still works with storage disabled. */ }
 let width=1, height=1, yaw=defaultCameraYaw, shoulder=0, angleSnap=true, walkPath=[], meters=0, gesture, stickId;
+let haedeunApproach=0;
 const cameraTouches=new Map();
 let lastTime=0, nextMap=0, nextMeasure=0, isMoving=false, priorNear='', returnFocus=null, previousMarker='';
 let openingTimer, openingDirector, openingLoad, freezeUntil=0, nextRideSave=0;
@@ -3001,6 +3002,10 @@ function keepOutdoorEyeClear() {
 
 function faceCamera(delta) {
   const previousFov=camera.fov;
+  const approaching=heroDetail&&!roomOpen&&view==='overhead'&&!panel&&!rideType()&&settlementActive(game);
+  const distanceToVilla=approaching?Math.hypot(position.x-contractEntry.x,position.z-contractEntry.z):Infinity;
+  const approach=1-T.MathUtils.smoothstep(distanceToVilla,3,8);
+  haedeunApproach=reduced.matches?0:T.MathUtils.damp(haedeunApproach,approach,2.5,delta);
   if(view==='shoulder'||zoom>=1.5)player.detail?.();
   zoomShown=reduced.matches?zoom:T.MathUtils.damp(zoomShown,zoom,8,delta);
   const mode=orbitMode();
@@ -3083,7 +3088,8 @@ function faceCamera(delta) {
     preventCameraClip=true;
   } else {
     const overviewWidth=Math.max(0,1-zoomShown);
-    const pitch=orbitTilt('overhead'),range=15.9*(1+overviewWidth*.35)/zoomShown,flat=range*Math.cos(pitch);
+    const pitch=Math.max(townPitchRange[0],orbitTilt('overhead')-T.MathUtils.degToRad(5)*haedeunApproach);
+    const range=15.9*(1+overviewWidth*.35)*(1-.10*haedeunApproach)/zoomShown,flat=range*Math.cos(pitch);
     const sx=Math.sin(yaw),cz=Math.cos(yaw);
     aim.set(position.x-sx*1.85/zoomShown,position.y+.74,position.z-cz*1.85/zoomShown);
     eye.set(aim.x+sx*flat,aim.y+range*Math.sin(pitch),aim.z+cz*flat);
