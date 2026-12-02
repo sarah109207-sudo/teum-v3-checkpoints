@@ -1,9 +1,5 @@
 const visibleAt = ({ start, end }, time) => start <= time && time < end;
 
-export function captionWidth(text) {
-  return Array.from(text).reduce((units, char) => units + (/\p{Script=Hangul}/u.test(char) ? 1 : /\s/u.test(char) ? .31 : .54), 0);
-}
-
 export function introFrame(timeline, time) {
   const { captions, lock, message, diary, title } = timeline;
   const onLock = visibleAt(lock, time);

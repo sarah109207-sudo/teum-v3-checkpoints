@@ -32,7 +32,7 @@ test('the lock screen accumulates three notices and clears before rewind', () =>
   assert.equal(introFrame(timeline, 8).lock, false);
 });
 
-test('message and diary replace the captions at their boundaries and the strike lands before the diary leaves', () => {
+test('the diary remains legible under the strike through the end of its shot', () => {
   assert.equal(introFrame(timeline, 10.999).message,'');
   assert.equal(introFrame(timeline, 11).message,timeline.message.text);
   assert.equal(introFrame(timeline, 14.999).message,timeline.message.text);
@@ -41,9 +41,13 @@ test('message and diary replace the captions at their boundaries and the strike 
   assert.equal(diaryCue.diary,timeline.diary.text);
   assert.equal(diaryCue.struck,false);
   assert.equal(introFrame(timeline, timeline.diary.strike.end).struck,true);
-  assert.equal(introFrame(timeline,17).diary,'');
+  assert.equal(introFrame(timeline, 17).caption, timeline.captions[3].text);
+  const lastDiaryFrame = introFrame(timeline, 18.999);
+  assert.equal(lastDiaryFrame.diary, timeline.diary.text);
+  assert.equal(lastDiaryFrame.struck, true);
+  assert.equal(introFrame(timeline, 19).diary, '');
   for(let time=0;time<timeline.duration;time+=.05){
-    const {message,diary,caption}=introFrame(timeline,time);
-    assert([message,diary,caption].filter(Boolean).length<=1);
+    const {message,caption}=introFrame(timeline,time);
+    assert([message,caption].filter(Boolean).length<=1);
   }
 });

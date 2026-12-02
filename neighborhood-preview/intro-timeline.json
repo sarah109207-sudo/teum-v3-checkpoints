@@ -21,7 +21,7 @@
   "message": {"start": 11, "end": 15, "text": "이번엔 나중에 하지 마."},
   "diary": {
     "start": 15,
-    "end": 17,
+    "end": 19,
     "text": "나중에 하지. 그랬지.",
     "page": {"left": 0.52, "right": 0.90, "baseline": 0.518},
     "strike": {"start": 15.55, "end": 16.72}

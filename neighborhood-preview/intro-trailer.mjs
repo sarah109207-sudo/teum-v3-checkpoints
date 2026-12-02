@@ -1,6 +1,6 @@
 import timeline from './intro-timeline.json';
-import { captionWidth, introFrame } from './intro-clock.mjs';
-import { phoneIcon, phoneNotice } from './phone-presentation.mjs';
+import { introFrame } from './intro-clock.mjs';
+import { phoneNotice } from './phone-presentation.mjs';
 
 const seenKey = 'teum.intro-seen.v1';
 const poster = '/intro/intro-poster.webp';
@@ -36,14 +36,15 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
           <span class="intro-clock">${esc(timeline.lock.clock)}</span>
           <ol class="intro-notices" aria-label="미래 폰 알림"></ol>
         </div>
-        <p class="intro-caption" hidden></p>
-        <div class="intro-message" hidden aria-label="미래 폰 문자">
-          ${phoneIcon('message')}<p>${esc(timeline.message.text)}</p>
-        </div>
         <div class="intro-diary" hidden style="--diary-left:${timeline.diary.page.left * 100}%; --diary-right:${(1 - timeline.diary.page.right) * 100}%; --diary-y:${timeline.diary.page.baseline * 100}%">
           <p>${esc(timeline.diary.text)}</p>
         </div>
-        <div class="intro-title" hidden><strong>${esc(timeline.title.text)}</strong><span>${esc(timeline.title.sub)}</span></div>
+        <div class="intro-title" hidden><strong>${esc(timeline.title.text)}</strong></div>
+        <div class="intro-picture-overlay">
+          <p class="intro-caption intro-band" hidden><span></span></p>
+          <div class="intro-message intro-band" hidden aria-label="미래 폰 문자"><p>${esc(timeline.message.text)}</p></div>
+          <p class="intro-subtitle intro-band" hidden><span>${esc(timeline.title.sub)}</span></p>
+        </div>
         <div class="intro-controls">
           <button class="intro-skip" type="button" hidden>건너뛰기</button>
           <button class="intro-mute" type="button" hidden>소리 끄기</button>
@@ -62,6 +63,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
     const notices = find('.intro-notices');
     const caption = find('.intro-caption');
     const message = find('.intro-message');
+    const subtitle = find('.intro-subtitle');
     const diary = find('.intro-diary');
     const title = find('.intro-title');
     const next = find('.intro-continue');
@@ -72,6 +74,26 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
     let finished = false;
     video.muted = !sound().enabled;
     video.volume = sound().master / 100;
+
+    function fitBand(band) {
+      if (band.hidden) return;
+      const line = band.firstElementChild;
+      const {paddingLeft, paddingRight} = getComputedStyle(band);
+      const room = band.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+      // Keep the original glyph height and fit long Korean captions on one line.
+      line.style.scale = `${Math.min(1, room / (line.offsetWidth || 1))} 1`;
+    }
+
+    function showBand(band, text) {
+      const line = band.firstElementChild;
+      if (band.hidden === !text && (!text || line.textContent === text)) return;
+      band.hidden = !text;
+      if (text && line.textContent !== text) line.textContent = text;
+      fitBand(band);
+    }
+
+    const pictureSizer = new ResizeObserver(() => [caption, message, subtitle].forEach(fitBand));
+    pictureSizer.observe(find('.intro-picture-overlay'));
 
     function draw() {
       const reduce = !!motion.matches;
@@ -87,12 +109,9 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
         item.innerHTML = phoneNotice(state.notices[previousNotices++], esc);
         notices.append(item);
       }
-      if (caption.textContent !== state.caption) {
-        caption.textContent = state.caption;
-        caption.style.setProperty('--caption-width', Math.max(1, captionWidth(state.caption)));
-      }
-      caption.hidden = !state.caption;
-      message.hidden = !state.message;
+      showBand(caption, state.caption);
+      showBand(message, state.message);
+      showBand(subtitle, state.title ? timeline.title.sub : '');
       diary.hidden = !state.diary;
       diary.toggleAttribute('data-struck', state.struck);
       title.hidden = !state.title;
@@ -107,6 +126,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
       remember();
       clearTimeout(skipTimer);
       cancelAnimationFrame(captionFrame);
+      pictureSizer.disconnect();
       document.removeEventListener('visibilitychange', pauseWhenHidden);
       video.pause();
       video.removeAttribute('src');
@@ -124,7 +144,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
       current.dataset.stage = 'fallback';
       video.hidden = true;
       fallback.hidden = false;
-      lock.hidden = caption.hidden = title.hidden = message.hidden = diary.hidden = true;
+      lock.hidden = caption.hidden = title.hidden = message.hidden = diary.hidden = subtitle.hidden = true;
       play.focus();
     }
 

@@ -11,7 +11,7 @@ import { serveBuild } from './local-build-server.mjs';
 const timeline=JSON.parse(await readFile(new URL('../neighborhood-preview/intro-timeline.json',import.meta.url),'utf8'));
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const app=await serveBuild(process.argv[2]??'dist');
-const captures=new URL('../reviews/trailer-revised/',import.meta.url);
+const captures=new URL('../reviews/trailer-caption-polish/',import.meta.url);
 const errors=[];
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:[
   '--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl',
@@ -61,6 +61,17 @@ try {
   assert.equal(await video.evaluate(node=>node.muted),false);
   const caption=shell.locator('.intro-caption'),diary=shell.locator('.intro-diary');
   const singleLine=locator=>locator.evaluate(node=>node.getBoundingClientRect().width+1>=node.scrollWidth);
+  const bandFits=locator=>locator.evaluate(band=>{
+    const style=getComputedStyle(band);
+    const box=band.getBoundingClientRect();
+    const line=band.firstElementChild.getBoundingClientRect();
+    const picture=band.parentElement.getBoundingClientRect();
+    return parseFloat(style.fontSize)>=22
+      && line.left>=box.left+parseFloat(style.paddingLeft)-1
+      && line.right<=box.right-parseFloat(style.paddingRight)+1
+      && Math.abs(line.height-parseFloat(style.lineHeight))<1
+      && Math.abs(box.top+box.height/2-picture.top-picture.height*2/3)<1;
+  });
   for(const [time,appCount] of [[3.3,1],[4.3,2],[5.3,3]]){
     await seek(video,time);
     assert.deepEqual(await shell.locator('.intro-notices b').allTextContents(),timeline.lock.notices.slice(0,appCount).map(item=>item.app));
@@ -73,7 +84,7 @@ try {
   ]){
     await seek(video,time);
     assert.equal(await caption.textContent(),label);
-    assert(await singleLine(caption));
+    assert(await bandFits(caption),label);
     if(name==='03-notices'){
       assert.deepEqual(await shell.locator('.intro-notices .phone-notice-text').allTextContents(),timeline.lock.notices.map(item=>item.text));
       await shell.locator('.intro-notices').evaluate(root=>Promise.all(root.getAnimations({subtree:true}).map(animation=>animation.finished)));
@@ -85,7 +96,7 @@ try {
   await message.waitFor();
   assert.equal(await message.locator('p').textContent(),timeline.message.text);
   assert(await caption.isHidden());
-  assert(await singleLine(message));
+  assert(await bandFits(message));
   await snap(page,'05-message');
   await seek(video,15.35);
   await diary.waitFor();
@@ -96,9 +107,17 @@ try {
   await snap(page,'06a-diary');
   await seek(video,16.88);
   assert.equal(await diary.getAttribute('data-struck'),'');
+  assert.equal(await diary.locator('p').textContent(),timeline.diary.text);
+  await seek(video,18.85);
+  assert(await diary.isVisible());
+  assert.equal(await diary.getAttribute('data-struck'),'');
+  assert.equal(await diary.locator('p').textContent(),timeline.diary.text);
+  assert(await bandFits(caption));
   await snap(page,'06b-diary-strike');
   await seek(video,19.25);
+  assert(await diary.isHidden());
   assert(await shell.locator('.intro-title').isVisible());
+  assert(await bandFits(shell.locator('.intro-subtitle')));
   await snap(page,'08-title-crack');
   await seek(video,timeline.duration-.5);
   await video.evaluate(node=>node.play());
