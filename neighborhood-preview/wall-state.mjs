@@ -2,13 +2,13 @@ import story from './teum-story-ch3-v31.json' with {type:'json'};
 import { isAidChapter } from './aid-data.mjs';
 import { aidBudgetData,aidChoiceBudget } from './aid-budget.mjs';
 import { settlementOf } from './settlement-state.mjs';
-import { markDiaryChapter } from './diary-state.mjs';
+import { diaryOf,diaryPatch,markDiaryChapter } from './diary-state.mjs';
 import { addCard } from './depth-state.mjs';
 
 export const wallStory=story;
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
 export const wallReady=state=>story.enabled&&isAidChapter(state)&&state.chapterTwo.phase==='complete';
-const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions','portal','write','posted','receipt'];
+const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions','portal','write','posted','receipt','lessons','cards','benefits','participate','makers'];
 const patch=(state,fields)=>({...state,chapterThree:{...state.chapterThree,...fields}});
 
 export function startWallChapter(state) {
@@ -38,6 +38,12 @@ export function advanceWallChapter(state,action,value) {
     if(note)return patch(state,{scene:'posted',choice:'post',note});
   }
   if(action==='next'&&data.scene==='posted')return patch(state,{scene:'receipt'});
+  const finish=['receipt','lessons','cards','benefits','participate','makers'];
+  const step=finish.indexOf(data.scene);
+  if(action==='next'&&step>=0&&step<finish.length-1) {
+    const next=step===0?diaryPatch(state,{fragments:[...new Set([...diaryOf(state).fragments,3])]}):state;
+    return patch(next,{scene:finish[step+1]});
+  }
   return state;
 }
 
@@ -46,6 +52,14 @@ export function sanitizeWallNote(text) {
     .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu,'')
     .replace(/\p{Nd}(?:[\s.()+\-]*\p{Nd})+/gu,'').replace(/\s+/gu,' ').trim();
   return Array.from(cleaned).slice(0,60).join('');
+}
+
+export function wallEnding(state) {
+  if(!isWallChapter(state)||!state.chapterThree.choice)return null;
+  const first=settlementOf(state);
+  const missed=first?.failureReason==='late'||first?.late===true&&!first.failureReason&&first.rebuttal?.trust!==0;
+  if(missed||state.chapterTwo.choice==='follow')return 'lost';
+  return state.chapterThree.choice==='post'?'recorded':'kept';
 }
 
 export function keptFromEarlierChapters(state) {

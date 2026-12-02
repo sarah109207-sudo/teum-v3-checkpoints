@@ -45,5 +45,20 @@
       {"label":"실제 도움을 따로 보기","presets":["부모님 도움 없이 사는 경우엔 내 월세와 소득도 따로 살펴줬으면 좋겠어.", "서류상 가족 소득 말고 실제로 받는 도움을 설명할 기회가 있었으면 해."]}
     ],
     "yuri": "나도. 서류에 안 나오는 사정도 들어줬으면 좋겠어."
-  }
+  },
+  "endings": {
+    "lost": {"title":"흘려보낸 학기","line":"다들 그렇게 사는 줄 알았는데, 나만 몰랐네.","photo":"없음"},
+    "kept": {"title":"내 몫만 지킨 학기","line":"나는 빠져나왔는데, 규칙은 그대로네.","photo":"가장자리"},
+    "recorded": {"title":"틈을 기록한 학기","line":"벽은 그대로였다. 그런데 이번엔 그 앞에 서 있는 법을 알았다.","photo":"가운데"}
+  },
+  "participation": [
+    ["온통청년 · 정책 제안","https://www.youthcenter.go.kr/youthJoin/ythJoinSinmungo/ythjsRegistry/ythjsRegStep01"],
+    ["국민신문고","https://www.epeople.go.kr/"],
+    ["유난무브먼트 · 공식 채널","https://www.younanmovement.org/about"]
+  ],
+  "makers": [
+    "보증금을 지키는 일, 학비를 마련하는 일, 월세 지원을 신청하는 일을 골랐어요. 학생이 한 학기 안에 마주칠 수 있는 일이니까요.",
+    "증거로 바로잡을 말도 있고, 기준을 이해한 뒤에도 내 사정이 남는 순간도 있어요. 마지막에는 그 사정을 한 줄로 남길 자리를 만들었어요."
+  ],
+  "deposit": 5000000
 }

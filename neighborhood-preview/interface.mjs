@@ -278,7 +278,7 @@ function policyCardTags(card,learned) {
     ${learned?'<span class="policy-card-learning">실패에서 배움</span>':''}</div>`;
 }
 
-function myCards(state) {
+export function myCards(state) {
   const available=cardsFor(state);
   const fields=fieldsCollected(state,available);
   const owned=Object.entries(available).filter(([id])=>state.cards.includes(id));

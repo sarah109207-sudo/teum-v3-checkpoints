@@ -44,7 +44,7 @@ import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue,
   mainCleared,nextRentQuestion, npcName, objective, normalizeProfile, questDecision, quests, readSave, recruit, rentCheckContent, rentQuestAvailable,
   rentRetryFields, retryRentAnswer, startChapter, trackedObjective, writeSave } from './chapter.mjs';
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity,
-  settlementButton,settlementFooter,settlementHead } from './interface.mjs';
+  myCards,settlementButton,settlementFooter,settlementHead } from './interface.mjs';
 import { cameraPitch, clampZoom, clearOrbitDistance, coastOrbit, coastTilt, defaultCameraYaw, defaultPitch, joystickOffset,
   nextZoom, normalizeAngle, orbitDrag, roomPitchRange, tiltDrag, townPitchRange } from './world-camera.mjs';
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
@@ -92,7 +92,7 @@ import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settl
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { changedFutureNotice,settlementOverlay } from './settlement-ui.mjs';
 import { canonicalRoadId,contractCountdown,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
-import { canOpenRealBenefits } from './real-open.mjs';
+import { canOpenRealBenefits,realOpenScreen } from './real-open.mjs';
 import { dueTemptation,enterFreeTime,freeChapter,immunityTitle,noteFreeActivity,resolveTemptation } from './free-time.mjs';
 import { calculateWages,savedWageInputs,wageCalculatorKey } from './wage-calculator.mjs';
 import { findHanmadiIssue,findHanmadiSide,hanmadiAfterEnding,hanmadiCard,hanmadiName,hanmadiShare } from './hanmadi.mjs';
@@ -1655,7 +1655,7 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='wall-story'?
-    wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
+    wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen}):
     panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
@@ -4304,7 +4304,8 @@ sheet.addEventListener('change',event=>{
     sheet.querySelector('#aid-band')?.focus({preventScroll:true});
     return;
   }
-  if(event.target.form?.id!=='real-open-options'||panel?.kind!=='real-open-results')return;
+  const wallBenefits=panel?.kind==='wall-story'&&game.chapterThree.scene==='benefits';
+  if(event.target.form?.id!=='real-open-options'||panel?.kind!=='real-open-results'&&!wallBenefits)return;
   const {name,value}=event.target;
   if(!realOpenInputs[name]?.options.includes(value))return;
   if(name==='income')game={...game,personal:normalizeProfile({...game.personal,householdBand:value})};

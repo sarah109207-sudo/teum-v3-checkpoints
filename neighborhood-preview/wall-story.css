@@ -29,3 +29,9 @@
 .wall-note form { display:grid; gap:7px; padding:12px; background:#eee7d7; border-radius:12px; }
 .wall-note textarea { min-height:66px; padding:8px; border:1px solid #9aab9e; border-radius:6px; background:#fffdf7; color:inherit; font:inherit; }
 .wall-note small { line-height:1.4; }
+.wall-photo { margin:12px 0; }
+.wall-photo .settlement-photo-scene { gap:2px; }
+.wall-photo[data-position="가장자리"] [data-graduate="me"] { position:absolute; right:-21px; opacity:.48; }
+.wall-ending-future blockquote { margin:10px 0 0; border-left:3px solid #bd9254; padding-left:10px; font-weight:650; line-height:1.5; }
+.wall-lessons { padding-left:22px; line-height:1.55; }
+.wall-story .policy-card-row { white-space:normal; }

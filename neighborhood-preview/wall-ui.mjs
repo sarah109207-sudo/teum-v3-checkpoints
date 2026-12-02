@@ -1,9 +1,10 @@
+import { wallEndingSection } from './wall-ending-ui.mjs';
 import { cardsFor } from './chapter.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
 
-export function wallSource([label,url],esc) {
+function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
 }
 
@@ -32,7 +33,8 @@ function earlierMarkup(state) {
       state.chapterTwo.choice==='apply'?'장학금을 신청했다. 이 구간의 기본 지원액 예시는 0원이었다.':'알바를 늘렸다. 장학금으로 줄인 시간은 없었다.'}</p>`;
 }
 
-export function wallScreen(state,{esc,head,button,footer}) {
+export function wallScreen(state,ui) {
+  const {esc,head,button,footer}=ui;
   if(!isWallChapter(state))return '';
   const data=state.chapterThree;
   const catalog=cardsFor(state);
@@ -84,7 +86,6 @@ export function wallScreen(state,{esc,head,button,footer}) {
         </form></section>`+footer(button('알림으로 돌아가기','wall-back'));
     case 'posted':return header('벽에 남긴 한 줄')+`<article class="wall-paper"><h3>나</h3><p>${esc(data.note)}</p></article>
       ${conversation('yuri','유리',wallStory.wall.yuri,esc)}<p class="wall-paper">다음 사람 자리</p>`+next('학기 마무리 보기');
-    case 'receipt':return header('학기 마무리');
-    default:return '';
+    default:return wallEndingSection(state,ui);
   }
 }
