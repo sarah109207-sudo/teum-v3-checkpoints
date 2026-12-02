@@ -1,0 +1,72 @@
+{
+  "viewport": 390,
+  "dpr": 1.25,
+  "cpuThrottle": 4,
+  "durationMs": 3400,
+  "measures": {
+    "before": [
+      {
+        "frames": 46,
+        "seconds": 3.87,
+        "fps": 13.11,
+        "triangles": 63982.54,
+        "draws": 117.65,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "frames": 37,
+        "seconds": 3.53,
+        "fps": 10.54,
+        "triangles": 64935.35,
+        "draws": 118.3,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "frames": 51,
+        "seconds": 3.41,
+        "fps": 14.71,
+        "triangles": 64587.69,
+        "draws": 118.25,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      }
+    ],
+    "after": [
+      {
+        "frames": 68,
+        "seconds": 3.41,
+        "fps": 19.66,
+        "triangles": 30686.04,
+        "draws": 32.25,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "frames": 99,
+        "seconds": 3.42,
+        "fps": 28.54,
+        "triangles": 30133.06,
+        "draws": 32.28,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      },
+      {
+        "frames": 82,
+        "seconds": 3.41,
+        "fps": 23.82,
+        "triangles": 31547.95,
+        "draws": 32.46,
+        "gpu": "ANGLE (Intel, Intel(R) Arc(TM) Pro 140T GPU (32GB) (0x00007D51) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+      }
+    ]
+  },
+  "summary": {
+    "before": {
+      "fps": 13.11,
+      "calls": 118.25,
+      "triangles": 64587.69
+    },
+    "after": {
+      "fps": 23.82,
+      "calls": 32.28,
+      "triangles": 30686.04
+    }
+  }
+}

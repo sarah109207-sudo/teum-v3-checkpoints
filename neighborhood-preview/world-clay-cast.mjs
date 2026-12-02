@@ -6,6 +6,23 @@ import { castLooks, clayLook } from './world-clay-style.mjs';
 export const clayHeight=1.89;
 
 const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.91,metalness:0});
+const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+const distance=new T.MeshDistanceMaterial();
+// Every generated vertex belongs to exactly one joint. The color and shadow
+// passes can use that transform directly instead of blending four bone fetches.
+function rigidSkin(shader) {
+  shader.vertexShader=shader.vertexShader
+    .replace('#include <skinbase_vertex>',`#ifdef USE_SKINNING
+      mat4 clayBone = bindMatrixInverse * getBoneMatrix( skinIndex.x ) * bindMatrix;
+      #endif`)
+    .replace('#include <skinnormal_vertex>',`#ifdef USE_SKINNING
+      objectNormal = mat3( clayBone ) * objectNormal;
+      #endif`)
+    .replace('#include <skinning_vertex>',`#ifdef USE_SKINNING
+      transformed = ( clayBone * vec4( transformed, 1.0 ) ).xyz;
+      #endif`);
+}
+for(const surface of [material,depth,distance])surface.onBeforeCompile=rigidSkin;
 const orb=new T.SphereGeometry(1,12,8);
 const smallOrb=new T.SphereGeometry(1,8,6);
 const block=new T.BoxGeometry(1,1,1);
@@ -195,6 +212,10 @@ export function createWorldClay(parent,id,{profile,seated=false,shadow=true}={})
   const bodyMesh=new T.SkinnedMesh(geometry,material);
   bodyMesh.castShadow=shadow;
   bodyMesh.boundingSphere=geometry.boundingSphere;
+  if(shadow){
+    bodyMesh.customDepthMaterial=depth;
+    bodyMesh.customDistanceMaterial=distance;
+  }
   rig.add(bodyMesh);
   const joints={};
   for(const name of jointOrder){

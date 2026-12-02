@@ -11,16 +11,17 @@ import {markIntroSeen} from './intro-fixture.mjs';
 import {serveBuild} from './local-build-server.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
-const [before,after='dist']=process.argv.slice(2);
+const [before,after='dist',mode]=process.argv.slice(2);
 assert(before,'Pass the unmodified build, then the updated build');
 const out=new URL('../reviews/clay-cast/',import.meta.url);
-const time=1800;
+const accelerated=mode==='hardware';
+const time=accelerated?3400:1800;
+const benchmarkDpr=accelerated?1.25:2;
 const saveKey='teum.chapter1.test.v1';
-const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:[
-  '--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl',
-]});
+const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:accelerated?
+  ['--enable-webgl','--ignore-gpu-blocklist']:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const sources=await Promise.all([serveBuild(before),serveBuild(after)]);
-const makePage=()=>browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,
+const makePage=(deviceScaleFactor=2)=>browser.newPage({viewport:{width:390,height:844},deviceScaleFactor,
   isMobile:true,hasTouch:true,serviceWorkers:'block'});
 const snap=(page,name)=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
 const street=byPlace.home;
@@ -38,17 +39,23 @@ async function seed(page,raw) {
 }
 
 async function walking(host,label,repeat){
-  const page=await makePage();
+  const page=await makePage(repeat>0?benchmarkDpr:2);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  page.on('console',message=>{
+    if(message.type()==='error'&&/WebGLProgram|Shader Error/.test(message.text()))errors.push(message.text());
+  });
   await seed(page,checkpoint('office-travel-choice'));
-  await page.goto(host.url+'?test=1');
-  await page.waitForFunction(()=>window.portraitAudit&&document.querySelector('#app-loading').hidden);
   if(repeat>0){
     const cdp=await page.context().newCDPSession(page);
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
-    await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:4});
+    await cdp.send('Emulation.setHardwareConcurrencyOverride',{hardwareConcurrency:6});
+    await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{value:4}));
   }
+  await page.goto(host.url+'?test=1');
+  await page.waitForFunction(()=>window.portraitAudit&&document.querySelector('#app-loading').hidden);
+  if(repeat>0&&accelerated)
+    assert.equal(await page.evaluate(()=>window.portraitAudit.villaFrame().ratio),benchmarkDpr);
   const afterTap=Date.now();
   await choose(page,'office-travel','short').tap();
   await page.locator('#preview[data-settlement-phase="office-journey"]').waitFor();
@@ -140,24 +147,27 @@ async function introPicks(host) {
 
 try{
   await mkdir(out,{recursive:true});
-  for(const [index,label] of ['before','after'].entries()){
-    await walking(sources[index],label,0);
-    await dialogue(sources[index],label);
+  if(!accelerated){
+    for(const [index,label] of ['before','after'].entries()){
+      await walking(sources[index],label,0);
+      await dialogue(sources[index],label);
+    }
+    await introPicks(sources[1]);
+    console.log('390px Chrome passed: capture parity, three saved looks, profile in future lock and home, no JavaScript errors.');
   }
-  await introPicks(sources[1]);
   const measures={before:[],after:[]};
   for(let trial=1;trial<=3;trial++){
-    measures.before.push(await walking(sources[0],'before',trial));
-    measures.after.push(await walking(sources[1],'after',trial));
+    for(const label of (trial%2?['before','after']:['after','before']))
+      measures[label].push(await walking(sources[label==='before'?0:1],label,trial));
   }
   const med=(runs,key)=>runs.map(run=>run[key]).sort((a,b)=>a-b)[1];
   const summary=Object.fromEntries(Object.entries(measures).map(([key,runs])=>[key,{
     fps:med(runs,'fps'),calls:med(runs,'draws'),triangles:med(runs,'triangles'),
   }]));
-  await writeFile(new URL('mobile-benchmark.json',out),JSON.stringify({viewport:390,dpr:2,cpuThrottle:4,durationMs:time,
+  const filename=accelerated?'mobile-benchmark.json':'swiftshader-benchmark.json';
+  await writeFile(new URL(filename,out),JSON.stringify({viewport:390,dpr:benchmarkDpr,cpuThrottle:4,durationMs:time,
     measures,summary},null,2)+'\n');
   console.log(JSON.stringify(summary));
-  console.log('390px Chrome passed: capture parity, three saved looks, profile in future lock and home, no JavaScript errors.');
 }finally{
   await browser.close();
   for(const host of sources)host.close();
