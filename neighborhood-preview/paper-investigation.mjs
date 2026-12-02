@@ -1,5 +1,5 @@
-export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint},esc) {
-  return `<div class="paper-investigation" data-paper-hint="${esc(hint)}">
+export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint,conceal=false},esc) {
+  return `<div class="paper-investigation" data-paper-hint="${esc(hint)}"${conceal?' data-paper-conceal':''}>
     <header><small>${esc(label)}</small><h2 id="panel-title">${esc(title)}</h2>
       <p>의심되는 문장을 직접 눌러 보세요</p></header>
     <div class="paper-inspect-scroll">

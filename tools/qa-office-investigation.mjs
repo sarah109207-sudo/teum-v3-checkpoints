@@ -62,7 +62,7 @@ try {
     scale:'css',animations:'disabled'});
   await office.getByRole('heading',{name:'부동산 실내 조사'}).waitFor();
   assert.equal(await hotspots.filter({visible:true}).count(),3);
-  assert(await office.getByRole('button',{name:'이야기 이어가기'}).isDisabled());
+  assert(await office.getByRole('button',{name:/조사 수첩 열기/}).isDisabled());
   const before=await state();
   const layout=await office.evaluate(node=>{
     const footer=node.querySelector('footer').getBoundingClientRect(),img=node.querySelector('img');
@@ -111,6 +111,20 @@ try {
   await page.getByRole('button',{name:'계약 자리 들어가기',exact:true}).tap();
   await office.waitFor();
   assert.equal(await office.locator('[data-found=true]').count(),3);
+  await act('office-notebook');
+  const notebook=page.locator('.office-notebook');
+  assert.equal(await notebook.locator('li:not(.office-notebook-empty)').count(),3);
+  assert.equal(await notebook.getByRole('button',{name:'이야기 이어가기'}).count(),0);
+  await act('office-answer','same-day');
+  assert(await notebook.locator('.office-notebook-hint').isVisible());
+  assert.equal((await state()).depth.settlement.officeSolved,undefined);
+  assert.equal((await state()).depth.settlement.phase,'inspect-office');
+  await snap('04-compare-records');
+  await act('office-answer','mortgage-first');
+  assert(await notebook.getByText('하루의 틈을 찾았다',{exact:true}).isVisible());
+  assert.equal((await state()).depth.settlement.officeSolved,true);
+  assert(await notebook.locator('.settlement-source a').isVisible());
+  await snap('05-inference');
   await act('office-continue');
   await page.locator('.rebuttal[data-round="rebut-landlord"]').waitFor();
   assert.deepEqual((await state()).depth.settlement.rebuttal.evidence,['registry_mortgage_line']);
@@ -135,5 +149,5 @@ try {
   await missing.locator('#preview[data-settlement-phase=registry-intro]').waitFor();
   await missing.locator('[data-action=settlement-next]').tap();
   await missing.locator('.paper-investigation').waitFor();
-  console.log(`4 Chrome checks passed at 390px: enter, all 3 papers, return/reload and rebuttal; coordinate editor; late arrival; missing artwork. Artwork: ${testArtwork?'instrumented fixture':officeArt}.`);
+  console.log(`4 Chrome checks passed at 390px: three papers, retry and solve, return/reload and rebuttal; coordinate editor; late arrival; missing artwork. Artwork: ${testArtwork?'instrumented fixture':officeArt}.`);
 } finally { await browser?.close();app.close(); }

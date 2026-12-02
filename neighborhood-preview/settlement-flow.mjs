@@ -6,7 +6,7 @@ import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText
   settlementStability,settlementWalking } from './settlement-state.mjs';
 import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
-import { officeComplete,officeEvidence,officePaperIds } from './office-investigation.mjs';
+import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } from './office-investigation.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -187,11 +187,16 @@ export function createSettlementFlow(api) {
         api.panel().id===value&&officePaperIds.includes(value)) {
       if(!officeClues.includes(value))change({officeClues:[...officeClues,value]});
       api.show({kind:'settlement-office-paper',id:value,mandatory:true});
+    } else if(name==='office-notebook'&&phase==='inspect-office'&&officeClues.length) {
+      api.show({kind:'settlement-office-notebook',mandatory:true,misses:0});
+    } else if(name==='office-answer'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues)) {
+      if(value===officeSequenceAnswer)change({officeSolved:true});
+      api.show({...api.panel(),misses:api.panel().misses+1});
     } else if(name==='office-return'&&['inspect-office','registry-intro','registry','registry-result'].includes(phase)) {
       move('inspect-office');
     } else if(name==='office-exit'&&phase==='inspect-office') {
       move('walk-contract');
-    } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues)) {
+    } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues)&&record.officeSolved) {
       move('rebut-landlord',{rebuttal:startRebuttal()});
     } else if(name==='office-unavailable'&&phase==='inspect-office') {
       move(officeClues.includes('registry')?'registry-result':'registry-intro',{officeClues:undefined});
@@ -260,7 +265,7 @@ export function createSettlementFlow(api) {
     if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
     if(name==='resume'){resume();return;}
     if(!record||phase==='done')return;
-    if(record.officeClues&&['office-inspect','office-mark','office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
+    if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
       officeAction(record,name,value);
       return;
     }

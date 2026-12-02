@@ -513,7 +513,7 @@ const screenLabels={
   'housing-cut':'통학 오프닝','housing-first':'사는 곳 첫 퀘스트','housing-rental-choice':'통학 중간 점검',
   'housing-last-train':'막차 놓친 날','housing-checkout':'기숙사 퇴사',
   'save-recovery':'저장 복구','save-import':'백업 불러오기','save-reset':'처음부터 다시','player-settings':'설정',
-  'settlement-office':'부동산 실내 조사','settlement-office-paper':'부동산 서류',
+  'settlement-office':'부동산 실내 조사','settlement-office-paper':'부동산 서류','settlement-office-notebook':'조사 수첩',
 };
 const phoneLabels={home:'홈',lock:'잠금화면',diary:'일기',calendar:'캘린더',search:'검색 기록',messages:'메시지',
   bank:'은행',gallery:'사진첩',lens:'미래 렌즈',hanmadi:hanmadiName,memo:'메모',dex:'도감',guild:'길드',future:'미래 폰'};
@@ -3795,6 +3795,7 @@ function closePanel() {
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
   if(panel.kind==='settlement-office'){settlementFlow.action('office-exit');return;}
+  if(panel.kind==='settlement-office-notebook'){settlementFlow.action('office-return');return;}
   if(panel.kind==='settlement-scene'&&settlementOf(game)?.officeClues&&settlementOf(game).phase==='registry-intro'){
     settlementFlow.action('office-return');return;
   }

@@ -182,6 +182,7 @@ export function settlementSaveShape(item) {
   return item&&validFreeTime(item)&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
     (item.officeClues===undefined?item.phase!=='inspect-office':Array.isArray(item.officeClues)&&
       new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)))&&
+    (item.officeSolved===undefined||typeof item.officeSolved==='boolean')&&
     Number.isInteger(item.shot)&&item.shot>=0&&item.shot<ending.length&&Number.isFinite(item.remaining)&&
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&
     [null,true,false].includes(item.late)&&(item.free===null||freeQuestIds.includes(item.free))&&typeof item.clause==='boolean'&&

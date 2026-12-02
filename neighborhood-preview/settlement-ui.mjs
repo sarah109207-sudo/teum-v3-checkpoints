@@ -14,7 +14,7 @@ import { story } from './story-state.mjs';
 import { incomingMessage } from './settlement-effects.mjs';
 import { phoneHistory,phoneLock,phoneThread } from './phone-presentation.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
-import { officeArt,officeInvestigation } from './office-investigation.mjs';
+import { officeArt,officeInvestigation,officeNotebook } from './office-investigation.mjs';
 import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
 import { allHiddenPagesRestored,diaryDate } from './diary-state.mjs';
@@ -129,20 +129,26 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const flyer=(id,office=false)=>{
     const spot=settlementSpots[id],location=office?'부동산 · 벽 게시판':spot.location;
     return investigationPaper({label:location,title:office?'게시판 전단지':'꿀팁 감별',
-      rows:[{id:'location',part:'장소',text:location},{id:'flyer',part:'전단지',text:spot.text,clue:true,quote:true,
+      rows:[{id:'location',part:'장소',text:location},
+        ...(office?[{id:'hours',part:'안내',text:'방문 일정은 전화로 조율해 주세요.'}]:[]),
+        {id:'flyer',part:'전단지',text:spot.text,clue:true,quote:true,
         action:office?'settlement-office-mark':undefined}],
-      marked:office&&item.officeClues.includes('flyer'),hint:'전단지에서 무엇을 요구하는지 살펴봐요.',
+      marked:office&&item.officeClues.includes('flyer'),conceal:office,hint:'전단지에서 무엇을 요구하는지 살펴봐요.',
       controls:office?'':`<div class="paper-flyer-choices">${footer(...roadSpotChoices.map(([id,label])=>button(label,'road-choose',id)))}</div>`},esc);
   };
   const clausePaper=(office=false)=>{
     const clause=contract.special_clause;
     return investigationPaper({label:'계약 자리',title:office?'계약서 · 특약':'계약서에 특약 추가',
-      rows:[{id:'section',text:'잔금일과 다음 날'},{id:'clause',text:clause.big_line,clue:true,heading:'settlement-big-line',
+      rows:[{id:'section',text:'잔금일과 다음 날'},
+        ...(office?[{id:'delivery',part:'계약서',text:'입주하는 날 열쇠를 받기로 했다.'}]:[]),
+        {id:'clause',part:office?'여백 메모':undefined,text:clause.big_line,clue:true,heading:office?undefined:'settlement-big-line',
         action:office?'settlement-office-mark':undefined}],
-      marked:office&&item.officeClues.includes('clause'),
+      marked:office&&item.officeClues.includes('clause'),conceal:office,
       hint:'잔금일 뒤까지 이어지는 조건을 살펴봐요.',details:rule(clause),controls:office?'':more()},esc);
   };
   if(panel.kind==='settlement-office')return officeInvestigation(officeArt,item.officeClues,panel.edit,esc);
+  if(panel.kind==='settlement-office-notebook')return officeNotebook(item.officeClues,item.officeSolved,panel.misses,
+    contract.special_clause.big_line,rule(contract.special_clause),button,esc);
   if(panel.kind==='settlement-office-paper')return panel.id==='clause'?clausePaper(true):flyer('spot_center_flyer',true);
   if(panel.kind==='settlement-tip')return flyer(panel.id);
   if(panel.kind==='settlement-tip-answer') {
@@ -324,6 +330,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       const marked=phase==='registry-result';
       return investigationPaper({label:'해든빌 203호 · 게임용 서류',title:'등기사항전부증명서',marked,
         rows:registryRows.map(([id,part,text])=>({id,part,text,clue:id==='loan',action:'settlement-registry'})),
+        conceal:!!item.officeClues,
         hint:'소유권 아래의 을구를 더 살펴봐요.',
         details:marked?speech(contract.registry.result_line):'',controls:marked?more(item.officeClues?'조사 화면으로':'다음'):''},esc);
     }

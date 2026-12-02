@@ -496,6 +496,8 @@ async function play(route) {
           await page.getByRole('button',{name:'내려놓기',exact:true}).tap();
         }
         assert.equal(await page.locator('.office-hotspot[data-found=true]').count(),3);
+        await press('office-notebook');
+        await press('office-answer','mortgage-first');
         await press('office-continue');
       }
       await stage('rebut-landlord');

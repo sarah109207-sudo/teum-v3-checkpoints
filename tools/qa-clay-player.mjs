@@ -14,7 +14,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
-const out=new URL('../reviews/clay-character/',import.meta.url);
+const out=new URL(`../reviews/${process.env.TEUM_CLAY_REVIEW??'clay-character'}/`,import.meta.url);
 const key='teum.chapter1.test.v1',lookKey='teum.player.look.test';
 const base=startSettlement(activateDiary(startChapter({
   seed:42,date:'2026-12-01',profile:{face:'모름',playerOutfit:'모름',preset:'f3'},
