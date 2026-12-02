@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { block, clay, group, object, oval, tube } from './model.mjs';
 
 const churchWhite = clay('#e0cbb8');
@@ -17,7 +18,7 @@ function texture(size, draw) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   draw(canvas.getContext('2d'), size);
-  return new T.CanvasTexture(canvas);
+  return filteredCanvasTexture(canvas,T.NoColorSpace);
 }
 
 const grain = texture(128, (ctx, size) => {

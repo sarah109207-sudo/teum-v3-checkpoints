@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { block, clay, group, object, oval } from './model.mjs';
 import { roomFinishes } from './depth-state.mjs';
 
@@ -54,7 +55,7 @@ function floorMaterial(style) {
       ctx.fillStyle=i%2?'#5a48300b':'#ffeece20';ctx.fillRect(start,y+4+i*5,spread,1);
     }
   }
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const map=filteredCanvasTexture(canvas);
   const material=clay('#ffffff',{map});
   floors.set(style,material);
   return material;
@@ -68,7 +69,7 @@ function cardLabel(title) {
   ctx.strokeStyle='#b97c58';ctx.lineWidth=5;ctx.setLineDash([7,5]);ctx.strokeRect(14,14,356,188);
   ctx.fillStyle='#486c61';ctx.font='800 30px sans-serif';ctx.fillText('현실 열쇠',32,72);
   ctx.fillStyle='#292e39';ctx.font='800 27px sans-serif';ctx.fillText(title.slice(0,15),32,136,320);
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const map=filteredCanvasTexture(canvas);
   return new T.MeshBasicMaterial({map});
 }
 

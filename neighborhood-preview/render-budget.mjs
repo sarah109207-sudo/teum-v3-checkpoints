@@ -16,7 +16,7 @@ export function renderBudget(dpr) {
       locked=true;
       const average=elapsed/frames;
       const cap=average>34?1.25:average>25?1.5:2;
-      return Math.min(initialRatio,cap);
+      return {ratio:Math.min(initialRatio,cap),reduced:average>25};
     },
   };
 }
@@ -26,7 +26,7 @@ let initialContext;
 export function prepareWebGL() {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1;
-  const context=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:!modestDevice,
+  const context=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true,
     premultipliedAlpha:true,powerPreference:'high-performance'});
   if(context)initialContext={canvas,context};
 }

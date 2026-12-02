@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { block,clay,object,oval } from './model.mjs';
 import { travelWindow } from './travel-window.mjs';
@@ -166,7 +167,7 @@ function placeSign(scene,position,label) {
   ctx.fillStyle='#3c5f55';ctx.beginPath();ctx.roundRect(1,1,510,126,26);ctx.fill();
   ctx.fillStyle='#fff8e5';ctx.font='700 52px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(label,256,67,475);
-  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+  const map=filteredCanvasTexture(canvas);
   const sprite=new T.Sprite(new T.SpriteMaterial({map}));
   sprite.position.set(position.x+.2,3.0,position.z-.5);sprite.scale.set(2.8,.70,1);scene.add(sprite);
   return sprite;

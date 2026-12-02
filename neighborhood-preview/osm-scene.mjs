@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { block, clay, group, oval } from './model.mjs';
 import { osm, distance, walkPoint } from './osm-navigation.mjs';
 import { byPlace, campusBuildings, tunnelLine, bridgeLine, raisedPaths } from './town.mjs';
@@ -32,7 +33,7 @@ function label(group3D,line,y,width=2.75,z=.18,background='#415e54') {
     ctx.strokeStyle='#ecd9b9';ctx.lineWidth=4;ctx.strokeRect(6,6,372,84);
     ctx.fillStyle='#fff6e5';ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.font='800 35px Malgun Gothic, sans-serif';ctx.fillText(line,192,49,351);
-    const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+    const map=filteredCanvasTexture(cv);
     signTextures.set(key,map);
   }
   const map=signTextures.get(key);

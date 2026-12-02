@@ -46,7 +46,7 @@ import { answerRentQuestion, cards, cardsFor, chapterTwoPreview, choiceDialogue,
 import { dialogueLines, esc, overlayContent, readFinanceAmount, readFinances, readProfile, refreshFinanceInput, refreshIdentity,
   myCards,settlementButton,settlementFooter,settlementHead } from './interface.mjs';
 import { cameraPitch, clampZoom, clearOrbitDistance, coastOrbit, coastTilt, defaultCameraYaw, defaultPitch, joystickOffset,
-  nextZoom, normalizeAngle, orbitDrag, roomPitchRange, tiltDrag, townPitchRange } from './world-camera.mjs';
+  easeCameraFollow, nextZoom, normalizeAngle, orbitDrag, roomPitchRange, tiltDrag, townPitchRange } from './world-camera.mjs';
 import { addCard, advanceRoom, careerRoutes, decideRumor, depthOf, depthPatch, findClue, finishFriend, finishHidden,
   hiddenQuests, investigations, namedFriends, noteFailure, presentCard, readInternet, roomAt, roomLabel,
   spendTime, strengthen } from './depth-state.mjs';
@@ -177,6 +177,7 @@ coachArrow.rotation.x=-Math.PI/2;coachArrow.visible=false;street.add(coachArrow)
 const position = new T.Vector3(byPlace.home.doorX,0,byPlace.home.doorZ);
 const direction = new T.Vector3(), ray = new T.Raycaster(), floor = new T.Plane(new T.Vector3(0,1,0),0);
 const eye = new T.Vector3(), aim = new T.Vector3(), focus = new T.Vector3(), projected = new T.Vector3();
+const followVelocity=new T.Vector3();
 const routeMaterial = new T.LineDashedMaterial({ color:'#b2ede0',dashSize:.21,gapSize:.13,transparent:true,opacity:.95,depthTest:false });
 const guideCrossing=new T.Group();
 const guideStripe=new T.PlaneGeometry(1,1);
@@ -299,8 +300,8 @@ let labelOrder=labelSites,labelOrderAt={x:Infinity,z:Infinity},labelOrderGoal=''
 for(const building of labelSites){const pin=document.createElement('span');pin.textContent=building.name??building.title;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
 const zoomDestination=document.createElement('span');
 zoomDestination.className='zoom-destination';zoomDestination.hidden=true;labels.append(zoomDestination);
-const resolution=renderBudget(devicePixelRatio);
-let pixelRatio=resolution.initialRatio,resolutionSettled=false;
+const budget=renderBudget(devicePixelRatio);
+let resolutionSettled=false;
 playerRim.visible=!modestDevice;
 let routeCache, fpsAverage=17, qualityRadius=modestDevice?33:51, reducedDetail=modestDevice, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
@@ -308,6 +309,8 @@ let cafeYuri;
 let mentor,contractRoom,taeoWalking,mentorLeavingAt=0;
 const mapBase=document.createElement('canvas');mapBase.width=map.width;mapBase.height=map.height;
 const minimapPoint=drawBase(mapBase.getContext('2d'),map.width,map.height,{defer:true});
+const mapDensity=Math.min(devicePixelRatio||1,2);
+map.width=Math.round(mapBase.width*mapDensity);map.height=Math.round(mapBase.height*mapDensity);
 
 function actor(id, scene) {
   const point=points[id];
@@ -427,7 +430,9 @@ else {
 }
 
 try {
-  renderer=new T.WebGLRenderer({...takeWebGL(),antialias:!modestDevice,powerPreference:'high-performance'});
+  renderer=new T.WebGLRenderer({...takeWebGL(),antialias:true,powerPreference:'high-performance'});
+  renderer.setPixelRatio(budget.initialRatio);
+  root.dataset.renderRatio=String(budget.initialRatio);
   renderer.localClippingEnabled=true;
   renderer.outputColorSpace=T.SRGBColorSpace;
   renderer.toneMapping=T.NeutralToneMapping;
@@ -450,7 +455,6 @@ function resize() {
   width=rect.width; height=rect.height;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
-  renderer?.setPixelRatio(pixelRatio);
   renderer?.setSize(width,height,false);
   if(thoughtOpen)measureThought();
   angleSnap=true;
@@ -820,7 +824,8 @@ function mapState(refresh=false) {
 }
 
 function paintMap() {
-  const {target:objective,selected,path,title}=mapState(),w=map.width,h=map.height;
+  const {target:objective,selected,path,title}=mapState(),w=mapBase.width,h=mapBase.height;
+  context.setTransform(map.width/w,0,0,map.height/h,0,0);
   const locked=chapterOneLocked(game);
   const target=locked&&selected?{...selected,label:selected.label??title??objective?.label??'목적지',mark:objective?.mark??'·'}:objective;
   const angle=view==='shoulder'?shoulder+Math.PI:view==='inside'?0:yaw;
@@ -3037,7 +3042,7 @@ function faceCamera(delta) {
   }
   const lens=panel?.kind==='diary-lens'&&lensLocation(game,panel.id);
   const stoppingCar=panel?.kind==='patrol'&&enforcement&&patrols.find(unit=>unit.spec.id===enforcement.id)?.pose;
-  let followPositionOnly=false,preventCameraClip=false;
+  let followPositionOnly=false,preventCameraClip=false,trackPlayer=false;
   if(roomOpen&&panel?.entry==='housing-roommate'&&roommate) {
     const woke=reduced.matches||!panel.wakeAt?1:Math.min(1,(performance.now()-panel.wakeAt)/650);
     eye.set(-.33,.99+.4*woke,1.86);aim.set(.29,1.23,-.73);
@@ -3100,7 +3105,7 @@ function faceCamera(delta) {
       eye.set(aim.x+dx*flat,aim.y+radius*Math.sin(shoulderTilt),aim.z+dz*flat);
     }
     camera.fov=53;
-    preventCameraClip=true;
+    followPositionOnly=preventCameraClip=trackPlayer=true;
   } else {
     const overviewWidth=Math.max(0,1-zoomShown);
     const pitch=Math.max(townPitchRange[0],orbitTilt('overhead')-T.MathUtils.degToRad(5)*haedeunApproach);
@@ -3109,12 +3114,16 @@ function faceCamera(delta) {
     aim.set(position.x-sx*1.85/zoomShown,position.y+.74,position.z-cz*1.85/zoomShown);
     eye.set(aim.x+sx*flat,aim.y+range*Math.sin(pitch),aim.z+cz*flat);
     camera.fov=42+overviewWidth*41;
-    followPositionOnly=preventCameraClip=true;
+    followPositionOnly=preventCameraClip=trackPlayer=true;
   }
-  const followRate=followPositionOnly?10*Math.max(1,zoomShown):7;
+  const followRate=followPositionOnly?10:7;
   const ease=angleSnap||reduced.matches?1:1-Math.exp(-delta*followRate);
-  focus.lerp(aim,ease);
-  // Ease the tracked point without blending the orbit with the last camera pose.
+  if(trackPlayer&&!angleSnap)easeCameraFollow(focus,aim,followVelocity,delta,reduced.matches);
+  else {
+    focus.lerp(aim,ease);
+    followVelocity.set(0,0,0);
+  }
+  // Translate the eye and target together so walking cannot turn the camera.
   if(followPositionOnly)camera.position.copy(eye).sub(aim).add(focus);
   else camera.position.lerp(eye,ease);
   if(preventCameraClip)keepOutdoorEyeClear();
@@ -3498,18 +3507,18 @@ function tick(t) {
   let trafficNear,vehicle=Infinity,patrolAudio;
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
-    if(!resolutionSettled&&loadingScreen.hidden&&!document.hidden) {
-      const ratio=resolution.sample(frame);
-      if(ratio!==null) {
+    if(!resolutionSettled&&loadingScreen.hidden&&!panel&&!document.hidden) {
+      const selected=budget.sample(frame);
+      if(selected) {
         resolutionSettled=true;
-        if(ratio!==pixelRatio) {
-          pixelRatio=ratio;
-          renderer.setPixelRatio(ratio);
-        }
+        reducedDetail=modestDevice||selected.reduced;
+        if(renderer.getPixelRatio()!==selected.ratio)renderer.setPixelRatio(selected.ratio);
+        root.dataset.renderRatio=String(selected.ratio);
+        root.dataset.renderCalibrated='true';
+        nextQuality=0;
       }
     }
     if(t>nextQuality) {
-      reducedDetail=modestDevice||fpsAverage<(reducedDetail?46:32);
       qualityRadius=(modestDevice?29:reducedDetail?34:48)*Math.min(1.50,Math.max(1,1/zoomShown));
       nextQuality=t+1500;
     }
