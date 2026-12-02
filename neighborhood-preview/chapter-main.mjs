@@ -71,7 +71,7 @@ import { copyText, createFriendTest, friendReport } from './friend-test.mjs';
 import { storyEnding } from './ending-view.mjs';
 import { walkingOrigin } from './guidance-origin.mjs';
 import { guidanceGrid,guidancePlan,warmGuidance } from './guidance-client.mjs';
-import { modestDevice,takeWebGL } from './render-budget.mjs';
+import { modestDevice,renderBudget,takeWebGL } from './render-budget.mjs';
 import { policyDate } from './policy-clock.mjs';
 import { backupCode,backupText,isPreviousSave } from './save-format.mjs';
 import { playerAccessibility } from './accessibility.mjs';
@@ -289,7 +289,8 @@ let labelOrder=labelSites,labelOrderAt={x:Infinity,z:Infinity},labelOrderGoal=''
 for(const building of labelSites){const pin=document.createElement('span');pin.textContent=building.name??building.title;pin.hidden=true;labels.append(pin);campusLabels.set(building.id,pin);}
 const zoomDestination=document.createElement('span');
 zoomDestination.className='zoom-destination';zoomDestination.hidden=true;labels.append(zoomDestination);
-const renderRatio=()=>Math.min(devicePixelRatio||1,modestDevice?.70:reducedDetail?1:1.5);
+const resolution=renderBudget(devicePixelRatio);
+let pixelRatio=resolution.initialRatio,resolutionSettled=false;
 playerRim.visible=!modestDevice;
 let routeCache, fpsAverage=17, qualityRadius=modestDevice?33:51, reducedDetail=modestDevice, nextQuality=0, nextShadow=0, lastScene;
 const markerControls=new Map();
@@ -438,7 +439,7 @@ function resize() {
   width=rect.width; height=rect.height;
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
-  renderer?.setPixelRatio(renderRatio());
+  renderer?.setPixelRatio(pixelRatio);
   renderer?.setSize(width,height,false);
   if(thoughtOpen)measureThought();
   angleSnap=true;
@@ -3471,13 +3472,18 @@ function tick(t) {
   let trafficNear,vehicle=Infinity,patrolAudio;
   if (view!=='inside') {
     fpsAverage=fpsAverage*.95+Math.min(frame,240)*.05;
-    if(t>nextQuality) {
-      const narrow=modestDevice||fpsAverage<(reducedDetail?46:32);
-      if(narrow!==reducedDetail) {
-        reducedDetail=narrow;
-        renderer.setPixelRatio(renderRatio());
-        renderer.setSize(width,height,false);
+    if(!resolutionSettled&&loadingScreen.hidden&&!document.hidden) {
+      const ratio=resolution.sample(frame);
+      if(ratio!==null) {
+        resolutionSettled=true;
+        if(ratio!==pixelRatio) {
+          pixelRatio=ratio;
+          renderer.setPixelRatio(ratio);
+        }
       }
+    }
+    if(t>nextQuality) {
+      reducedDetail=modestDevice||fpsAverage<(reducedDetail?46:32);
       qualityRadius=(modestDevice?29:reducedDetail?34:48)*Math.min(1.50,Math.max(1,1/zoomShown));
       nextQuality=t+1500;
     }

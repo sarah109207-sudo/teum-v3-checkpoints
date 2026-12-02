@@ -1,5 +1,25 @@
-export const modestDevice=matchMedia('(pointer:coarse)').matches&&
+export const modestDevice=globalThis.matchMedia?.('(pointer:coarse)').matches===true&&
   (navigator.hardwareConcurrency<=8||navigator.deviceMemory<=4);
+
+export function renderBudget(dpr) {
+  const initialRatio=Math.min(dpr||1,2);
+  let warmup=750,elapsed=0,frames=0,locked=false;
+  return {
+    initialRatio,
+    sample(frameMs) {
+      if(locked)return null;
+      const interval=Math.min(frameMs,250);
+      if(warmup>0){warmup-=interval;return null;}
+      elapsed+=interval;
+      frames++;
+      if(elapsed<1700)return null;
+      locked=true;
+      const average=elapsed/frames;
+      const cap=average>34?1.25:average>25?1.5:2;
+      return Math.min(initialRatio,cap);
+    },
+  };
+}
 
 let initialContext;
 
