@@ -5038,6 +5038,7 @@ const settlementFlow=createSettlementFlow({
   rebuttalImpact:settlementImpact,
   walk(){
     const phase=settlementOf(game).phase,fromContract=phase==='walk-office'&&place==='home';
+    if(phase==='walk-contract')void availableOfficeArtwork();
     if(view==='inside'&&!(phase==='walk-mentor'&&place===housingPlace(game.personal)&&housingKind(game.personal)==='dorm')) {
       leave(true);
       if(fromContract){setWalkPosition(contractEntry.x,contractEntry.z);save({quietFeedback:true});}

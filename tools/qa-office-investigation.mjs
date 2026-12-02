@@ -66,11 +66,10 @@ try {
   const layout=await office.evaluate(node=>{
     const footer=node.querySelector('footer').getBoundingClientRect(),img=node.querySelector('img');
     const art=img.getBoundingClientRect();
+    const boxes=[...node.querySelectorAll('.office-hotspot')].map(button=>button.getBoundingClientRect());
     return Math.abs(art.width/art.height-img.naturalWidth/img.naturalHeight)<.01&&
-      [...node.querySelectorAll('.office-hotspot')].every(button=>{
-        const hit=button.getBoundingClientRect();
-        return hit.width>=44&&hit.height>=44&&hit.bottom<=footer.top&&hit.left>=0&&hit.right<=390;
-      });
+      boxes.every((hit,index)=>hit.width>=44&&hit.height>=44&&hit.bottom<=footer.top&&hit.left>=0&&hit.right<=390&&
+        boxes.slice(index+1).every(other=>hit.right<=other.left||hit.left>=other.right||hit.bottom<=other.top||hit.top>=other.bottom));
   });
   assert(layout,'390px markers fit above scene actions, with original image ratio');
   await snap('01-office');

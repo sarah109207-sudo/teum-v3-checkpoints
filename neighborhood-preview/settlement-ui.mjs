@@ -125,7 +125,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       footer(button('신고·상담 카드 보기','diary-view-card',card.id,true),close());
   }
   const flyer=(id,office=false)=>{
-    const spot=settlementSpots[id],location=office?'부동산 · 벽 게시판':spot.location;
+    const spot=settlementSpots[id],location=office?'부동산 · 모니터 게시판':spot.location;
     return investigationPaper({label:location,title:office?'게시판 전단지':'꿀팁 감별',
       rows:[{id:'location',part:'장소',text:location},{id:'flyer',part:'전단지',text:spot.text,clue:true,quote:true,
         action:office?'settlement-office-mark':undefined}],

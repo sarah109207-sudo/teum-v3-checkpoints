@@ -1,5 +1,5 @@
 [
-  { "id": "registry", "label": "책상 위 서류", "x": 42, "y": 66 },
-  { "id": "clause", "label": "계약서", "x": 69, "y": 73 },
-  { "id": "flyer", "label": "벽 게시판", "x": 76, "y": 30 }
+  { "id": "registry", "label": "책상 위 자료", "x": 37, "y": 60 },
+  { "id": "clause", "label": "침대 위 계약서", "x": 82.7, "y": 81.5 },
+  { "id": "flyer", "label": "모니터 게시판", "x": 22.3, "y": 45.5 }
 ]

@@ -1,7 +1,7 @@
 #preview #overlays[data-kind="settlement-office"] { padding:0; background:#202e28; }
 #overlays .panel.settlement-office {
   width:min(100%,560px); height:100%; max-height:none; padding:0; border:0; border-radius:0;
-  background:#292f28; color:#fff4dd; overflow:hidden;
+  background:#142b3b; color:#fff4dd; overflow:hidden;
 }
 #preview:has([data-office-art]) :is(.heading,.mini,.camera-tools,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit,.street-notice,#future-phone-notice,#settlement-clock) {
   visibility:hidden;
@@ -12,7 +12,7 @@
 .office-investigation { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; }
 .office-investigation header,.office-investigation footer {
   display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 13px;
-  background:#263e33; color:#fff4dd;
+  background:#1e3944; color:#fff4dd;
 }
 .office-investigation header { padding-top:max(10px,env(safe-area-inset-top)); }
 .office-investigation header h2 { margin:0; color:inherit; font-size:.96rem; }
@@ -20,9 +20,14 @@
 .office-investigation footer button { min-height:44px; }
 .office-investigation footer .primary { flex:1; min-width:0; }
 .office-investigation footer .primary:disabled { background:#40564a; color:#e2e4d8; border-color:#617365; box-shadow:none; }
-.office-illustration { display:grid; place-items:center; min-height:0; container-type:size; }
+.office-illustration { position:relative; isolation:isolate; overflow:hidden; display:grid; place-items:center; min-height:0; container-type:size; }
+.office-illustration::before {
+  content:''; position:absolute; inset:-24px; z-index:-1;
+  background:linear-gradient(#142b3b70,#142b3bbd),var(--office-art) center / cover no-repeat;
+  filter:blur(20px);
+}
 .office-art { position:relative; width:min(100cqw,calc(100cqh * var(--office-ratio,.56))); aspect-ratio:var(--office-ratio,.56); }
-.office-art img { display:block; width:100%; height:100%; object-fit:contain; }
+.office-art img { display:block; width:100%; height:100%; object-fit:contain; box-shadow:0 10px 25px #0b192756; }
 .office-art .office-hotspot {
   position:absolute; left:var(--spot-x); top:var(--spot-y); translate:-50% -50%;
   width:44px; height:44px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:transparent;
