@@ -13,6 +13,11 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
   try { watched = storage?.getItem(seenKey) === '1'; } catch { /* Storage may be disabled. */ }
   let dialog;
 
+  function remember() {
+    watched = true;
+    try { storage?.setItem(seenKey, '1'); } catch { /* Still remember this session. */ }
+  }
+
   function open({replay = false} = {}) {
     if (dialog || (!replay && watched)) return;
     dialog = document.createElement('dialog');
@@ -85,8 +90,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
     }
 
     function close() {
-      watched = true;
-      try { storage?.setItem(seenKey, '1'); } catch { /* Still remember this session. */ }
+      remember();
       clearTimeout(skipTimer);
       cancelAnimationFrame(captionFrame);
       document.removeEventListener('visibilitychange', pauseWhenHidden);
@@ -153,6 +157,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
     video.addEventListener('error', showFallback);
     video.addEventListener('ended', () => {
       finished = true;
+      remember();
       draw();
       current.dataset.stage = 'end';
       skip.hidden = true;

@@ -79,6 +79,7 @@ try {
   await video.evaluate(node=>node.play());
   const next=page.getByRole('button',{name:timeline.title.continue,exact:true});
   await next.waitFor();
+  assert.equal(await page.evaluate(()=>localStorage.getItem('teum.intro-seen.v1')),'1');
   assert(await page.getByText(timeline.title.sub,{exact:true}).isVisible());
   await snap(page,'07-title');
   await next.tap();
