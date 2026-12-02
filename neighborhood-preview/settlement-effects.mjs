@@ -9,7 +9,11 @@ const stages={
   'house/deposit_rebuttal':1,'house/priority_rebuttal':2,
 };
 export function rebuttalStageLabel(phase) {
-  return stages[phase]?`반박 ${stages[phase]}/2단계`:'반박';
+  return stages[phase]?`허점 찾기 ${stages[phase]}/2단계`:'허점 찾기';
+}
+
+export function rebuttalSuccessLabel(phase,npc) {
+  return stages[phase]===1?`${npc} 1단계 통과`:`${npc} 설득 성공`;
 }
 
 export function incomingMessage(id,from,content,esc) {

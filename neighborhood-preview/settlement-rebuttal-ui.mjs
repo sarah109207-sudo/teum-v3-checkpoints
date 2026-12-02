@@ -1,10 +1,14 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
-import { rebuttalStageLabel } from './settlement-effects.mjs';
+import { rebuttalStageLabel,rebuttalSuccessLabel } from './settlement-effects.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { canPresent,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
+
+const clauseAction='약속 한 줄 넣기(특약)';
+const clauseTitle='계약서 약속으로 보증금 지키기';
+const cardAction='이 카드로 바로잡기';
 
 const caseURL='https://www.law.go.kr/LSW/precInfoP.do?evtNo=99%EB%8B%A49981&mode=0';
 const windowPane=`<svg viewBox="0 0 36 36" aria-hidden="true"><rect class="pane" x="2" y="2" width="32" height="32" rx="7"/>
@@ -37,13 +41,13 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const hintedCards=hint?.direct?round.answer.cards:[];
   const clueRow=round?.statements.find(row=>row.id===hint?.clueStatement);
   const hintedStatement=round?.statements.find(row=>row.id===hint?.statement);
-  const hintMarkup=hint?'<aside class="rebut-hint" aria-label="반박 힌트">'+
+  const hintMarkup=hint?'<aside class="rebut-hint" aria-label="허점 찾기 힌트">'+
     (progress.rightCardsWrongStatement?'<p class="rebut-match" role="status">카드는 맞았어요! 형광펜 친 문장을 골라 보세요</p>':'')+
     (matched?'<p class="rebut-match" role="status">1장은 맞았어요! 나머지 1장만 바꿔 보세요</p>':'')+
     (hintedStatement?`<div class="rebut-direct" role="status"><p><b>미래 폰 힌트</b> ${esc(hintedCards.map(cardTitle).join(' + '))}</p>
       <p>「${esc(hintedStatement.text)}」</p></div>`:
       `<p class="rebut-direction">${esc(hint.direction)}</p>`)+
-    (clueRow?`<p class="rebut-clue-guide">「${esc(clueRow.text)}」에서 [캐묻기]로 단서를 챙겨요.</p>`:'')+'</aside>':'';
+    (clueRow?`<p class="rebut-clue-guide">「${esc(clueRow.text)}」에서 [더 물어보기]로 단서를 챙겨요.</p>`:'')+'</aside>':'';
   const rule=(source,judgment=false)=>round?.src?`<footer class="settlement-source rebut-source">
     <a href="${esc(round.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(source)}</a><time>${esc(round.asof)}</time>${round.src.length>1&&panel.chapter===3?
     `<details class="rebut-explain"><summary>공식 출처 더보기</summary>${round.src.slice(1).map(([name,url])=>
@@ -62,9 +66,9 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=hintMarkup+`<div class="rebut-testimony">${round.statements.map(row=>`<article>
       ${noClue?`<p class="rebut-statement">${esc(row.text)}</p>`:
         `<button type="button" class="rebut-statement" data-action="settlement-rebuttal-statement" data-value="${row.id}" aria-expanded="${selected?.id===row.id}"${matchesStatement(round,row.id)?' data-weak':''}><span>${esc(row.text)}</span></button>`}
-      ${selected?.id===row.id?footer(action('캐묻기','press'),action('카드 내밀기','open-deck','',true)):''}
+      ${selected?.id===row.id?footer(action('더 물어보기','press'),action(cardAction,'open-deck','',true)):''}
       </article>`).join('')}</div>
-      ${noClue?`<p class="rebut-note">${esc(pressureNote(progress))}</p>${footer(action('특약 확인','next','',true))}`:''}`;
+      ${noClue?`<p class="rebut-note">${esc(pressureNote(progress))}</p>${footer(action(clauseAction,'next','',true))}`:''}`;
   } else if(mode==='press') {
     const row=pressLine(phase,progress,round);
     const copy=row.clue?`<p class="rebut-clue" role="status">단서 획득 · ${esc(cardTitle(row.clue))}</p>`:
@@ -72,12 +76,12 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     body=`<blockquote>${esc(selected.text)}</blockquote>${copy}${footer(action('다음','press-next','',true))}`;
   } else if(mode==='deck') {
     const deck=rebuttalDeck(progress,round,hintedCards);
-    const countText=needed===1?'증거 1장을 골라 내밀어 보세요':'증거 2장을 겹쳐 내밀어 보세요';
+    const countText=needed===1?'증거 1장을 골라 말을 바로잡아 보세요':'증거 2장을 겹쳐 말을 바로잡아 보세요';
     const remaining=needed-pickedCount;
-    body=`<blockquote>${esc(selected.text)}</blockquote>${hintMarkup}
+    body=`<blockquote aria-label="내가 고른 말">${esc(selected.text)}</blockquote>${hintMarkup}
       <p class="rebut-slot-instruction" aria-live="polite">${countText} <strong>(${Math.min(pickedCount,needed)}/${needed})</strong></p>
-      <div class="rebut-slots" data-slots="${needed}" aria-label="제시할 카드 ${needed}칸">${Array.from({length:needed},(_,i)=>slot(i)).join('')}</div>
-      <div class="rebut-deck" aria-label="카드 덱">
+      <div class="rebut-slots" data-slots="${needed}" aria-label="고를 카드 ${needed}칸">${Array.from({length:needed},(_,i)=>slot(i)).join('')}</div>
+      <div class="rebut-deck" aria-label="내 카드">
       ${deck.map(({id,picked,missing,hinted})=>{
         const {title,type}=cards[id];
         const disabled=missing||!picked&&needed===2&&remaining<=0;
@@ -86,16 +90,16 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
           ${clue?'data-clue-card':''} ${hinted?'data-hint-card':''} ${disabled?'disabled':''}>
           <small${clue?' class="rebut-card-clue"':''}>${missing?'단서 미획득':reused?'다시 쓰는 카드':type}</small><b>${esc(title)}</b></button>`;
       }).join('')}</div>${footer(
-        remaining===0?action('이걸로 반박하기','submit','',true):
+        remaining===0?action(cardAction,'submit','',true):
           `<button type="button" class="primary" data-action="settlement-rebuttal-submit" disabled>${remaining<0?'낼 카드 1장만 골라 주세요':remaining+'장 더 골라 주세요'}</button>`)}`;
   } else if(mode==='result') {
     const reply=rebuttalReaction(phase,progress.verdict,round);
     const detail=correct&&round.big_line&&!round.needs_source?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
       ${round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:''}${rule(round.source)}`:'';
-    const label=correct?(phase==='rebut-pressure'?'특약 제안':'반박 성공'):partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
-    const buttonText=correct?(phase==='rebut-pressure'?'특약 확인':'다음'):progress.trust===0?
+    const label=correct?(phase==='rebut-pressure'?'특약 제안':rebuttalSuccessLabel(phase,round.npc)):partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
+    const buttonText=correct?(phase==='rebut-pressure'?clauseAction:'다음'):progress.trust===0?
       (panel.round?trustName==='나'?'결과 확인':trustName+'에게 듣기':'유리에게 듣기'):
-      (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'증언 다시 보기';
+      (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'다른 말 고르기';
     body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>${speech(reply)}
       ${detail}${correct&&round.break_line?`<details class="rebut-explain"><summary>내가 내민 근거</summary>${speech(round.break_line)}</details>`:''}</div>${hintMarkup}
       ${footer(action(buttonText,'next','',true))}`;
@@ -108,7 +112,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   } else {
     const finish=rebuttalRounds['rebut-pressure'].finisher;
     return investigationPaper({label:'계약 자리 · 특약',
-      title:progress.finisher?'특약으로 막은 하루':'특약을 계약서에 남겼어요',
+      title:progress.finisher?clauseTitle:'특약을 계약서에 남겼어요',
       rows:[{id:'note',text:'입주와 전입신고를 모두 마쳤을 때의 대항력 기준이에요.'},
         {id:'clause',text:finish.big_line,clue:true,heading:'rebut-big-line'}],
       hint:'잔금일 뒤까지 이어지는 조건을 살펴봐요.',
@@ -118,7 +122,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const priorPane=index=>phase==='rebut-pressure'&&index<2?'broken':
     (progress.partial&&index===0?'broken':progress.cracked&&index===0||progress.partial&&index===1?'cracked':'whole');
   const paneState=index=>correct||phase.startsWith('clause')?'broken':priorPane(index);
-  const title=round?.title??'특약으로 막는 하루';
+  const title=round?.title??(mode==='clause'?'계약서에 약속을 덧붙일까?(특약)':clauseTitle);
   const person=round?.npc??'중개인';
   return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${hint?' data-has-hint':''}>
     ${motion==='correct'?screenCrack+'<div class="rebut-hit-banner" hidden></div>':''}
@@ -139,7 +143,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">
-      ${mode==='deck'?'<div class="rebut-deck-heading"><h2 id="panel-title" class="sr-only">카드 덱</h2><button type="button" data-action="settlement-rebuttal-close-deck">← 문장 다시 고르기</button></div>':
+      ${mode==='deck'?'<header class="rebut-deck-heading"><button type="button" data-action="settlement-rebuttal-close-deck">← 다른 말 고르기</button><h2 id="panel-title">내 카드</h2></header>':
         `<header><h2 id="panel-title">${title}</h2>${hasLoanClue(progress)?'<span class="rebut-clue-tag">대출 계획 단서</span>':''}</header>`}
       ${body}
     </section>

@@ -312,16 +312,16 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     }
     case 'rebut1-pick':case 'rebut2-pick':{
       const step=contract[phase.split('-')[0]];
-      return `${title(item.late&&step.id==='rebut2'?'행정복지센터':'해든빌 203호','카드 내밀기')}
+      return `${title(item.late&&step.id==='rebut2'?'행정복지센터':'해든빌 203호','이 카드로 바로잡기')}
         ${p(item.late&&step.id==='rebut2'?'계약서에 어떤 날짜를 남겨야 할까?':step.trap.text)}
         <div class="settlement-card-hand">${[cardIds.move_in_report,cardIds.fixed_date].map(id=>action(cardNames[id],'pick',id,false)).join('')}</div>`;
     }
     case 'rebut1-key':case 'rebut2-key':{
       const step=contract[phase.split('-')[0]];
-      return `${title('계약 자리 · 카드 내밀기','반박 성공')}
+      return `${title('계약 자리 · 이 카드로 바로잡기',phase==='rebut1-key'?'집주인 설득 성공':'중개인 1단계 통과')}
         ${article(cardNames[cardIds[step.card]],`<strong class="settlement-big-line">${esc(step.big_line)}</strong>${step.caution_line?p(step.caution_line):''}${rule(step)}`,'settlement-key')}${more()}`;
     }
-    case 'clause':return `${title('계약 자리','특약을 넣을까?')}${speech(contract.special_clause.lines[0])}
+    case 'clause':return `${title('계약 자리','계약서에 약속을 덧붙일까?(특약)')}${speech(contract.special_clause.lines[0])}
       ${footer(...contract.special_clause.options.map((option,index)=>action(option.text,'clause',index?'no':'yes')))}`;
     case 'clause-key':{
       const clause=contract.special_clause;

@@ -7,7 +7,7 @@ export const lessons=[
   {id:'door',name:'방 나가기',hint:'방 문을 눌러 골목으로 나가요.',target:'#exit'},
   {id:'orbit',name:'회전하고 확대하기',hint:'빈 화면을 끌어 한 바퀴 반 돌고, 줌을 한 번 바꿔요.',target:'#zoom'},
   {id:'npc',name:'느낌표에 말 걸기',hint:'집주인 머리 위의 ! 또는 아래 대화 버튼을 눌러요.',target:'.quest-pin'},
-  {id:'card',name:'카드 내밀기',hint:'집주인에게 지금 상황에 맞는 카드 한 장을 골라요.',target:'.panel.depth-present .depth-quest-list button'},
+  {id:'card',name:'이 카드로 바로잡기',hint:'집주인에게 지금 상황에 맞는 카드 한 장을 골라요.',target:'.panel.depth-present .depth-quest-list button'},
   {id:'log',name:'퀘스트 목록',hint:'퀘스트 목록에서 금색 메인과 초록 자율을 확인해요.',target:'#quest-log'},
   {id:'map',name:'바닥 화살표 따라가기',hint:'바닥의 빛나는 화살표를 따라 걷거나 길 따라 가기를 눌러요.',target:'#follow-route'},
 ];

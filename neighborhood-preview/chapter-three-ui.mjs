@@ -126,10 +126,10 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
   if(panel.kind==='c3-intern')return `${title('모의 근로계약서 · 여의도','계약서의 이상한 줄')}
     <div class="seoul-paper"><b>파란이음 스튜디오</b><p>인사팀에 다시 물어볼 줄을 골라요.</p>
       ${scenes.intern.map(([id,line])=>`<button type="button" class="seoul-line" data-action="c3-intern-line" data-value="${id}" aria-pressed="${c.intern.includes(id)}">${esc(line)}</button>`).join('')}</div>
-    ${note(panel.message)}${footer(main('카드 내밀기','weapon',internId),a('그대로 서명','resolve','sign'),back())}`;
+    ${note(panel.message)}${footer(main('이 카드로 바로잡기','weapon',internId),a('그대로 서명','resolve','sign'),back())}`;
   if(panel.kind==='c3-weapon') {
     const ids=panel.id===leaseId?['jeonse_check','jeonip','hug_guarantee']:['min_wage','labor_contract','intern_wage'];
-    return `${title('D-day · 카드 내밀기',panel.id===leaseId?'계약 뒤 갖춰야 할 권리는?':'근로조건을 서면으로 받으려면?')}
+    return `${title('D-day · 이 카드로 바로잡기',panel.id===leaseId?'계약 뒤 갖춰야 할 권리는?':'근로조건을 서면으로 받으려면?')}
       <div class="seoul-card-hand">${ids.map(id=>a(cardsFor(state)[id].t,'present',id)).join('')}</div>${note(panel.message)}${footer(back())}`;
   }
   if(panel.kind==='c3-verdict') {
@@ -139,7 +139,7 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
       ${footer(main('계약하지 않기','resolve','walk'),a('서류 다시 보기','document',0),a('그래도 계약하기','resolve','sign'))}`;
     return `${title('인사팀 · 근로계약서','서명 전에 질문하기')}
       ${note('수습 70%와 일괄 연장수당 제외를 확인했어요.')}
-      ${footer(main('수정된 계약서 받기','resolve','ask'),a('줄 다시 고르기','intern'),a('그대로 서명','resolve','sign'))}`;
+      ${footer(main('수정된 계약서 받기','resolve','ask'),a('다른 말 고르기','intern'),a('그대로 서명','resolve','sign'))}`;
   }
   if(panel.kind==='c3-budget') {
     const balance=state.brain.money.balance,{items,residual,choices}=seoulBudget(state);

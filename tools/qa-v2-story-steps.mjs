@@ -40,7 +40,7 @@ export async function playSecondV2(page,{key,withFlyer,capture=false,reload=fals
   await next();await next();
   await sheet.locator('.rebuttal[data-round="store/wage"]').waitFor();
   await press('s2',2);await deck('s1','min_wage','clue_short_contract');await act('submit');
-  await sheet.getByText('반박 성공',{exact:true}).waitFor();
+  await sheet.getByText('사장님 1단계 통과',{exact:true}).waitFor();
   assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
   assert.match(await sheet.locator('.rebut-source a').first().getAttribute('href'),/law\.go\.kr/);
   await act('next');
@@ -74,7 +74,7 @@ export async function playSecondV2(page,{key,withFlyer,capture=false,reload=fals
     await deck('s1',withFlyer?'spot_store_flyer':'labor_contract');
     assert.equal(await sheet.locator('.rebut-deck [data-value=spot_store_flyer]').count(),withFlyer?1:0);
     if(reload) {
-      await page.reload();await heading('카드 덱');
+      await page.reload();await heading('내 카드');
       assert.deepEqual((await readState(page,key)).chapterTwo.rebuttal.hand,['labor_contract']);
     }
   }
@@ -113,7 +113,7 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
   const hand=[withFlyer?'spot_center_flyer':'registry_owner_check','clue_proxy_photo'];
   assert.deepEqual((await readState(page,key)).chapterThree.rebuttal.hand,hand);
   if(reload) {
-    await page.reload();await heading('카드 덱');
+    await page.reload();await heading('내 카드');
     assert.deepEqual((await readState(page,key)).chapterThree.rebuttal.hand,hand);
   }
   await act('submit');
@@ -139,7 +139,7 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
     assert.equal(await sheet.locator('.rebut-flash').isVisible(),false);
     assert.equal(await sheet.locator('.rebut-reaction .dialogue-portrait').evaluate(node=>getComputedStyle(node).animationName),'none');
   }
-  await sheet.getByText('반박 성공',{exact:true}).waitFor();
+  await sheet.getByText('임대인 대리인 1단계 통과',{exact:true}).waitFor();
   assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
   assert((await sheet.locator('.rebut-source a[href*="khug.or.kr"]').count())>0);
   if(capture) {
@@ -148,13 +148,13 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
   }
   await act('next');await deck('s1','move_in_report','fixed_date');
   assert.equal(await sheet.getByText('다시 쓰는 카드',{exact:true}).count(),2);
-  await act('submit');await sheet.getByText('반박 성공',{exact:true}).waitFor();
+  await act('submit');await sheet.getByText('임대인 대리인 설득 성공',{exact:true}).waitFor();
   assert((await sheet.locator('.rebut-source a[href*="law.go.kr"]').count())>0);
   await act('next');await choose('walk_away');await next();
   await heading('인턴 근로계약서');await next();
   await sheet.locator('.rebuttal[data-round="intern/intern_rebuttal"]').waitFor();
   await press('s1',2);await deck('s2','min_wage','clue_intern_term');
-  await act('submit');await sheet.getByText('반박 성공',{exact:true}).waitFor();
+  await act('submit');await sheet.getByText('인사 담당자 설득 성공',{exact:true}).waitFor();
   assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
   assert((await sheet.locator('.rebut-source a[href*="law.go.kr"]').count())>0);
   if(capture) {

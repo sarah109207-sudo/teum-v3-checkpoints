@@ -47,7 +47,7 @@ export function lensOverlay(state,panel,scene,seen,battery,{esc,button,depleted}
     <div class="lens-header"><div><small>3년 뒤 내 폰 · 카메라</small><h2 id="panel-title">${esc(scene.place)}</h2></div>
     <button class="close" type="button" data-action="close" aria-label="렌즈 닫기">×</button></div>
     <div class="lens-reticle" aria-hidden="true">${panel.revealed?`<div class="lens-ghost" data-scene="${scene.id}">${ghost}</div>`:'<i></i>'}</div>
-    <div class="lens-controls"><small>${panel.revealed?'미래 단서 기록됨':seen?'복구한 장면':'3년 뒤의 흔적'}</small>
+    <div class="lens-controls"><small>${panel.revealed?'단서 기록됨':seen?'복구한 장면':'3년 뒤의 흔적'}</small>
       ${panel.revealed||battery||seen?`<p>${esc(panel.revealed?scene.future_view:'장소의 윤곽에 초점을 맞춰요.')}</p>`:''}
       ${depleted}
       ${panel.revealed?button('일기 확인','future-tab','diary',true):

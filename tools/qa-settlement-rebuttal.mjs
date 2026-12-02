@@ -88,8 +88,8 @@ async function solve() {
     await portrait('landlord');
     await snap('01-landlord-testimony');
     await statement('s2');
-    await page.getByRole('button',{name:'캐묻기',exact:true}).waitFor();
-    await page.getByRole('button',{name:'카드 내밀기',exact:true}).waitFor();
+    await page.getByRole('button',{name:'더 물어보기',exact:true}).waitFor();
+    await page.getByRole('button',{name:'이 카드로 바로잡기',exact:true}).waitFor();
     await snap('02-testimony-actions');
     await act('press');
     await act('press-next');
@@ -103,7 +103,7 @@ async function solve() {
     assert.equal(await page.locator('.rebut-statement').count(),0);
     assert.equal(await page.locator('.rebut-lower blockquote').count(),1);
     assert.equal(await page.locator('.rebut-slot').count(),1);
-    await page.getByText('증거 1장을 골라 내밀어 보세요 (0/1)',{exact:true}).waitFor();
+    await page.getByText('증거 1장을 골라 말을 바로잡아 보세요 (0/1)',{exact:true}).waitFor();
     assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
     await uxShot(page,'01-single-slot');
     await chooseCard('move_in_report');
@@ -118,7 +118,7 @@ async function solve() {
     await snap('05-cracked-windows');
     await act('next');
     await phase('rebut-agent');
-    assert.equal(await page.locator('.rebut-stage').textContent(),'반박 1/2단계');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 1/2단계');
     assert.equal(await page.locator('.rebut-hearts svg').count(),3);
     assert.equal(await page.locator('.rebut-gauge').isVisible(),false);
     assert.equal(await page.locator('#settlement-modal-stats').isVisible(),false);
@@ -130,7 +130,7 @@ async function solve() {
     await statement('s3');
     await act('open-deck');
     assert.equal(await page.locator('.rebut-slot').count(),2);
-    await page.getByText('증거 2장을 겹쳐 내밀어 보세요 (0/2)',{exact:true}).waitFor();
+    await page.getByText('증거 2장을 겹쳐 말을 바로잡아 보세요 (0/2)',{exact:true}).waitFor();
     if(!gameplayReview)await uxShot(page,'02-combo-slots');
     await chooseCard('fixed_date');
     assert(await page.getByRole('button',{name:'1장 더 골라 주세요',exact:true}).isDisabled());
@@ -157,7 +157,7 @@ async function solve() {
     await review('02-broker-reaction');
     await act('next');
     await phase('rebut-pressure');
-    assert.equal(await page.locator('.rebut-stage').textContent(),'반박 2/2단계');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 2/2단계');
     const pressure=await now();
     timings.agentP1Ms=Math.round(pressure-agent);
     await statement('s2');
@@ -175,7 +175,7 @@ async function solve() {
     assert.equal(await page.locator('.rebut-slot.filled').count(),1);
     await chooseCard('registry_mortgage_line');
     await review('06-deck-direct-select');
-    const back=page.getByRole('button',{name:'← 문장 다시 고르기'});
+    const back=page.getByRole('button',{name:'← 다른 말 고르기'});
     assert((await back.boundingBox()).height>=44);
     await back.tap();
     assert.equal(await page.locator('button.rebut-statement').count(),rebuttalRounds['rebut-pressure'].statements.length);
@@ -194,7 +194,7 @@ async function solve() {
     await tap('clause','yes');
     while((await saved()).depth.settlement.phase==='clause-response')await tap('next');
     await phase('clause-key');
-    await page.getByText('특약으로 막은 하루',{exact:true}).waitFor();
+    await page.getByText('계약서 약속으로 보증금 지키기',{exact:true}).waitFor();
     await snap('08-special-clause');
     await tap('next');
     await phase('sign');
@@ -295,7 +295,7 @@ async function guidedCombo() {
     await uxShot(page,headerReview?'07-combo-locked':lockReview?'01-broker-fixed-card':gameplayReview?'02-direct-hint':'05-exact-card-hint');
     await chooseCard('move_in_report');
     assert.equal(await page.locator('.rebut-deck [data-hint-card]').count(),0);
-    await page.getByRole('button',{name:'이걸로 반박하기',exact:true}).tap();
+    await page.getByRole('button',{name:'이 카드로 바로잡기',exact:true}).tap();
     assert.equal((await saved()).depth.settlement.rebuttal.verdict,'correct');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
   } finally {await page.close();}

@@ -506,7 +506,7 @@ const screenLabels={
   identity:'나 확인하기',opening:'오프닝',commute:'통학 첫날',charger:'충전기',phone:'폰',map:'동네 지도',dialogue:'대화',card:'현실 카드',
   quest:'퀘스트',clear:'1장 엔딩','diary-end':'일기 마지막 페이지','diary-quest':'일기 퀘스트','diary-choice':'일기 선택',
   'diary-rewrite':'나비효과','diary-lens':'미래 렌즈','depth-log':'퀘스트 목록','depth-day':'하루 일정',
-  'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'카드 내밀기','depth-papers':'서류 고르기',
+  'depth-decor':'내 방 꾸미기','depth-internet':'인터넷','depth-present':'이 카드로 바로잡기','depth-papers':'서류 고르기',
   'c2-accident':'사고 카드 고르기','c2-ending':'2장 엔딩',finances:'나 확인하기','edit-profile':'내 정보 수정',preset:'외모 꾸미기',
   'housing-cut':'통학 오프닝','housing-first':'사는 곳 첫 퀘스트','housing-rental-choice':'통학 중간 점검',
   'housing-last-train':'막차 놓친 날','housing-checkout':'기숙사 퇴사',

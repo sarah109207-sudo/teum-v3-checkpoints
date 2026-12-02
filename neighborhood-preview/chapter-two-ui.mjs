@@ -64,7 +64,7 @@ export function chapterTwoOverlay(state,panel,ui) {
           `<button type="button" class="soft" disabled>${esc(choice.label)}<small>${signed?'계약서를 받았어요':i===2?'계약서가 필요해요':''}</small></button>`;
       }).join('');
       return `${head(openingTitle,contract.title)}<div class="c2-reversal"><div class="c2-quote">${portraitSlot(contract.twist.rumor_by)}<div><b>유리의 한마디</b><p>${esc(contract.twist.rumor)}</p></div></div>
-        ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):button('카드 내밀기','depth-offer-card','boss')}</div>
+        ${signed?action('받은 계약서와 현실 카드 보기','card',contract.card):button('이 카드로 바로잡기','depth-offer-card','boss')}</div>
         <div class="c2-options">${options}</div>${signed?next('내 계약서만 챙긴다','contract','continue'):''}`;
     }
     case 'c2-contract-feedback':
@@ -79,9 +79,9 @@ export function chapterTwoOverlay(state,panel,ui) {
         <div class="c2-deposit"><span>첫 입금</span><strong>${won(amount.paid)}</strong></div>
         <div class="c2-slip-lines">${lines.map(([label,money,key])=>`<button type="button" data-action="c2-slip" data-value="${key}" aria-pressed="${data.found.includes(key)}"><span>${label}</span><b>${money}</b></button>`).join('')}</div>
         <small>게임 예시 · 정해진 날은 모두 출근했어요.</small>
-        </div>${note(panel.chapter===2?(data.wageFixed?'이미 고친 시급은 정상이에요. 빠진 주휴수당을 확인해요.':'시급과 주휴수당 줄을 확인해요.'):panel.message??(data.found.length?'잡아낸 줄 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
+        </div>${note(panel.chapter===2?(data.wageFixed?'이미 고친 시급은 정상이에요. 빠진 주휴수당을 확인해요.':'시급과 주휴수당 줄을 확인해요.'):panel.message??(data.found.length?'내가 고른 말 '+data.found.length+' / 2':'이상한 줄을 두 개 찾아 눌러 보세요.'))}
         ${panel.chapter===2?(data.found.includes('holiday')&&(data.wageFixed||data.found.includes('hourly'))?footer(button('사장님께 확인하기','settlement-next','',true)):''):
-          data.found.length===2?footer(button('카드 내밀기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
+          data.found.length===2?footer(button('이 카드로 바로잡기','depth-offer-card','wage'),...(state.depth?.diary?.enabled?[]:[action('차액 확인하기','review-slip','',true)])):''}`;
     }
     case 'c2-evidence':
       return `${head('근무 기록 모으기','계약서 대신 남은 기록')}${note('“그런 말 한 적 없어요.”')}

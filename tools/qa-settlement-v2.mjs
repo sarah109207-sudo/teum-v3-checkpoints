@@ -106,7 +106,7 @@ async function reviewRevisedFrames() {
   const frames=[
     {phase:'mentor',site:'cornerShop',place:'street',file:'04-mentor',heading:settlementMentorName},
     {phase:'registry-result',site:'home',place:'home',file:'05-registry-loan',heading:'등기사항전부증명서'},
-    {phase:'rebut1-key',site:'home',place:'home',file:'06-rebuttal',heading:'반박 성공'},
+    {phase:'rebut1-key',site:'home',place:'home',file:'06-rebuttal',heading:'집주인 설득 성공'},
     {phase:'done',site:'office',place:'street',file:'10-free-board',heading:'자유 퀘스트 게시판'},
   ];
   for(const frame of frames) {
@@ -159,7 +159,7 @@ async function reviewSettlementFinish() {
       await page.goto(new URL('?test=1',app.url).href);
       await seed('rebut2-key','home');
       await press('next');
-      await page.getByRole('heading',{name:'특약을 넣을까?'}).waitFor();
+      await page.getByRole('heading',{name:'계약서에 약속을 덧붙일까?(특약)'}).waitFor();
       if(value==='yes') {
         await page.locator('.dialogue-portrait[data-speaker=yuri][data-source="character-sheet"]').waitFor();
         await snap('11-special-clause');

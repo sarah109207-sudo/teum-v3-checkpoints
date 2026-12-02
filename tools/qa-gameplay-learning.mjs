@@ -100,7 +100,7 @@ try {
   await guide.touchscreen.tap(15,490);
   await step(guide,4).waitFor({state:'hidden'});
   assert.equal((await reread(guide,key)).depth.settlement.phase,'rebut-landlord');
-  await guide.getByText('반박 성공',{exact:true}).waitFor();
+  await guide.getByText('집주인 설득 성공',{exact:true}).waitFor();
   await rebut(guide,'next').tap();
   await guide.locator('.rebuttal[data-round="rebut-agent"]').waitFor();
   assert(await guide.locator('#rebuttal-coach').isHidden());

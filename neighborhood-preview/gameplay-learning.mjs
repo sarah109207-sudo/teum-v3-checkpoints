@@ -37,12 +37,12 @@ export function advancePractice(state,action) {
 // The practice uses fictional evidence. It never writes to the player's diary or balance.
 function practiceContent(state) {
   const {step,selected,wrong}=state;
-  const heading='<header><div><small>30초 실습</small><h2>미래 폰 문자 반박</h2></div><button type="button" data-practice="skip">건너뛰기</button></header>';
+  const heading='<header><div><small>30초 실습</small><h2>미래 폰 문자에서 허점 찾기</h2></div><button type="button" data-practice="skip">건너뛰기</button></header>';
   if(step==='clue')return heading+`<p class="practice-message">미래 문자 · “네 우산은 분실물함에 없어.”</p>
-    <p>문자를 반박할 단서를 골라요.</p><div class="practice-clues">${clues.map(([id,label])=>
+    <p>문자 내용을 바로잡을 단서를 골라요.</p><div class="practice-clues">${clues.map(([id,label])=>
       `<button type="button" data-practice="${id}" aria-pressed="${selected===id}">${label}</button>`).join('')}</div>
     ${wrong?'<p role="status">문자 속 장소와 물건이 함께 나온 단서를 찾아봐요.</p>':''}
-    <button class="primary" type="button" data-practice="present"${selected?'':' disabled'}>이 단서 내밀기</button>`;
+    <button class="primary" type="button" data-practice="present"${selected?'':' disabled'}>이 카드로 바로잡기</button>`;
   const changed=step==='done';
   return heading+`<div class="practice-diary" aria-live="polite"><small>미래 일기 · 실습</small>
     ${changed?'<del>우산을 못 찾았다.</del><strong>분실물함에서 우산을 찾았다.</strong>':
