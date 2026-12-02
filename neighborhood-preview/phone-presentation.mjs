@@ -63,11 +63,12 @@ export function phoneLock({title,clock,date,battery,profile,notices,footer},esc)
       <small aria-hidden="true">↑ 밀어서 열기</small>${footer}</div></div>`;
 }
 
-export function phoneThread({title,from,thread,portrait='',date,sent,extra='',footer,reply=false},esc) {
+export function phoneThread({title,from,thread,portrait='',date,context,sent,extra='',footer,reply=false},esc) {
   return `<div class="phone-message-view handset-view">${phoneStatus(title,'',esc)}
     <header><div>${phoneIcon()}<h2 id="panel-title">${esc(from)}</h2></div></header>
     <div class="phone-thread-scroll">
       ${date?`<p class="handset-thread-date">${esc(date)}</p>`:''}
+      ${context?`<p class="handset-thread-context">${esc(context)}</p>`:''}
       ${sent?`<div class="phone-bubble phone-sent"><p>${esc(sent)}</p></div>`:''}
       <div class="handset-thread-incoming"><aside>${portrait||phoneIcon()}</aside><div><small>${esc(from)}</small>${thread}</div></div>
       ${extra}</div>

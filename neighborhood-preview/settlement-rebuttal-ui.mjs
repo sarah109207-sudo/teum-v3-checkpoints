@@ -22,7 +22,7 @@ const screenCrack=`<svg class="rebut-flash" viewBox="0 0 100 200" preserveAspect
 export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const {phase,rebuttal:progress}=item;
   const round=panel.round??rebuttalRounds[phase],mode=round?progress.mode:phase;
-  const cards=panel.cards??rebuttalCards,trustLabel=round?.trustLabel??'유리의 신뢰';
+  const cards=panel.cards??rebuttalCards,trustLabel=round?.trustLabel??(panel.chapter===2||panel.chapter===3?'유리의 신뢰':'내 판단');
   const trustName=round?.trustName??'유리';
   const correct=mode==='result'&&progress.verdict==='correct';
   const wrong=mode==='result'&&['statement','card'].includes(progress.verdict);

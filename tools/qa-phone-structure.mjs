@@ -80,7 +80,7 @@ try {
   }
   await snap('02-home');
   await act('future-tab','calendar').tap();
-  await sheet.getByText('유리 계약까지',{exact:true}).waitFor();
+  await sheet.getByText('내 계약까지',{exact:true}).waitFor();
   await act('close').last().tap();
   await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   await home.locator('[data-action="future-tab"][data-value="messages"]').tap();

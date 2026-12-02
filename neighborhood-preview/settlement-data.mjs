@@ -41,7 +41,10 @@ export const roadSpotsForLeg={
 };
 export const roadOfferMs=4500;
 export const roadAnswerMs=1500;
-export const address=opening.message.lines[1].split('📍')[1];
+export const address=opening.message.address;
+const homeVariants=source.s0_opening.housing_variants;
+export const contractReason=housing=>(homeVariants[housing]??homeVariants.rent).reason;
+export const contractCountdown=opening.countdown.text;
 export const freeQuestIds=['d2_loan','d3_career','d4_transport','d5_culture'];
 export const freeTitles=Object.fromEntries(freeQuestIds.map((id,index)=>[id,source.moved_to_free_quests[index]]));
 export const cardIds={move_in_report:'jeonip',fixed_date:'fixed_date'};
@@ -69,10 +72,10 @@ export const fixedDateCard={
 };
 
 export function firstMessage(housing) {
-  const lines=[...opening.message.lines];
-  const variants=source.s0_opening.housing_variants;
-  if(housing==='dorm')lines[0]=variants.dorm.split('"')[1];
-  if(housing==='commute')lines.push('서창리 정류장에서 가까워. 오는 길에 와.');
+  const lines=opening.message.lines.map(line=>line.replace('{address}',address));
+  const variant=homeVariants[housing];
+  if(variant?.first_message)lines[0]=variant.first_message;
+  if(variant?.last_message)lines.push(variant.last_message);
   return lines;
 }
 
@@ -82,4 +85,4 @@ export const registryRows=[
   ['issued','발급란','발급 확인 · 열람용'],
 ];
 
-export const partialEnding='유리가 먼저 서명했다. 그래도 주소를 옮기고 확정일자를 챙겼다. 이미 앞선 권리는 남아 있다.';
+export const partialEnding=source.s3_contract.partial_ending;

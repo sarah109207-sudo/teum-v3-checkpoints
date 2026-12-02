@@ -3,7 +3,7 @@ import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { diaryStage,activateDiary,restoreDiaryPage } from './diary-state.mjs';
 import { finishDiaryQuest } from './diary-progression.mjs';
-import { approval,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementMentorName,settlementScript,settlementSpots } from './settlement-data.mjs';
+import { approval,contractReason,ending,firstMessage,freeQuestIds,leaseReportCardId,roadSpotsForLeg,settlementMentorName,settlementScript,settlementSpots } from './settlement-data.mjs';
 import { createSettlementFlow,settlementDialoguePage,settlementEndingPage,settlementEndingText,settlementLines } from './settlement-flow.mjs';
 import { acceptFreeQuest,answeredTipCorrectly,arriveAtContract,awardSettlementStability,collectRoadSpot,countdownText,elapseSettlement,queueRoadSpots,
   settlementAppLock,settlementOf,settlementPatch,settlementRank,settlementStability,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
@@ -42,8 +42,11 @@ test('only one board quest is open at a time and a completed quest cannot be ret
   assert.equal(settlementOf(acceptFreeQuest(finished,career)).free,career);
 });
 
-test('only the authored first message differs between homes',()=>{
+test('each home has its own contract reason and rejoins the same conversation',()=>{
   const [rent,dorm,commute]=['rent','dorm','commute'].map(firstMessage);
+  assert.match(contractReason('rent'),/첫 자취방/);
+  assert.match(contractReason('dorm'),/2학기 생활관 선발에서 떨어져서/);
+  assert.match(contractReason('commute'),/통학이 너무 멀어서/);
   assert.deepEqual(dorm.slice(1),rent.slice(1));
   assert.deepEqual(commute.slice(0,-1),rent);
   assert.match(dorm[0],/생활관/);
@@ -279,6 +282,6 @@ test('wrong statement and wrong evidence cost one heart each, then existing part
   assert.equal(get().phase,'office-travel-choice');
   flow.action('office-travel','walk');
   assert.equal(get().phase,'walk-office');
-  assert.match(settlementEndingText(get()),/먼저 서명했다/);
+  assert.match(settlementEndingText(get()),/내가 서둘러 서명했다/);
   assert.equal(settlementRank({depth:{settlement:get()}}),'B');
 });

@@ -77,6 +77,8 @@
 .phone-thread-scroll { overflow-y:auto; padding:12px 0; }
 .phone-thread-scroll .handset-thread-date { width:fit-content; margin:0 auto 14px; padding:4px 10px; border-radius:8px;
   color:#4e5c72; background:#e8edf5; font-size:.75rem; }
+.phone-thread-scroll .handset-thread-context { margin:0 0 14px; padding:10px 13px; border-radius:12px;
+  color:#364858; background:#edf0e8; font-size:.91rem; line-height:1.45; word-break:keep-all; }
 .handset-thread-incoming { display:grid; grid-template-columns:34px minmax(0,1fr); gap:7px; }
 .handset-thread-incoming aside .dialogue-portrait,.handset-thread-incoming aside .phone-app-icon { width:34px; height:34px;
   margin:0; border-radius:10px; overflow:hidden; }

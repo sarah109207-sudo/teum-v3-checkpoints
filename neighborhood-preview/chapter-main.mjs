@@ -73,7 +73,7 @@ import { walkingOrigin } from './guidance-origin.mjs';
 import { guidanceGrid,guidancePlan,warmGuidance } from './guidance-client.mjs';
 import { modestDevice,renderBudget,takeWebGL } from './render-budget.mjs';
 import { policyDate } from './policy-clock.mjs';
-import { backupCode,backupText,isPreviousSave } from './save-format.mjs';
+import { backupCode,backupText,isPreviousSave,needsSettlementRestart } from './save-format.mjs';
 import { playerAccessibility } from './accessibility.mjs';
 import { paintRideControls,ridePresentation } from './ride-presentation.mjs';
 import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan,updateDiaryAfterChapterTwo } from './diary-progression.mjs';
@@ -85,7 +85,7 @@ import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settl
   settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { changedFutureNotice,settlementOverlay } from './settlement-ui.mjs';
-import { canonicalRoadId,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
+import { canonicalRoadId,contractCountdown,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits } from './real-open.mjs';
 import { dueTemptation,enterFreeTime,freeChapter,immunityTitle,noteFreeActivity,resolveTemptation } from './free-time.mjs';
 import { calculateWages,savedWageInputs,wageCalculatorKey } from './wage-calculator.mjs';
@@ -224,7 +224,7 @@ const permanentStreet=[{x:points.yuri.at[0],z:points.yuri.at[2]}];
 
 let game, renderer, player, busTrip, pendingMount, busYielding=false;
 let needsSaveRecovery=false;
-let oldProductionSave=false;
+let saveUpgradePending=false;
 let running=false,runDistance=0,bikePushing=false;
 let safeTrip=null, scooterPushing=false, safeThisFrame=false, guidanceTime=0, crossingOffer=[], guidanceConnection=null, blockedCrossings=new Set();
 let busExitTarget=null;
@@ -360,8 +360,8 @@ function addPlayer(profile) {
 
 try {
   const raw=localStorage.getItem(key);
-  oldProductionSave=key==='teum.chapter1.v1'&&isPreviousSave(raw);
-  if(raw!==null&&!oldProductionSave) {
+  saveUpgradePending=needsSettlementRestart(raw)||(key==='teum.chapter1.v1'&&isPreviousSave(raw));
+  if(raw!==null&&!saveUpgradePending) {
     game=readSave(raw);
     needsSaveRecovery=!game;
     if(game) {
@@ -1076,7 +1076,7 @@ function hud() {
   syncMovementHud();
   settlementClock.hidden=!settlementActive(game)||rebuttalLayout(settlementOf(game))||['black','lock'].includes(settlementOf(game)?.phase);
   root.dataset.settlementPhase=settlementOf(game)?.phase??'';
-  settlementClock.firstElementChild.textContent=settlementOf(game)?.late?'계약 시각 지남':settlementOf(game)?.late===false?'제시간에 도착':'유리 계약까지';
+  settlementClock.firstElementChild.textContent=settlementOf(game)?.late?'계약 시각 지남':settlementOf(game)?.late===false?'제시간에 도착':contractCountdown;
   root.toggleAttribute('data-settlement',settlementActive(game));
   if(settlementActive(game)) {
     thoughtBox.hidden=true;
@@ -1176,10 +1176,10 @@ function hud() {
     $('#actions').insertAdjacentHTML('beforeend',button('유리에게 소문 묻기','depth-talk'));
   if(indoor&&game?.chapterTwo&&place===points.career.place)$('#actions').insertAdjacentHTML('beforeend',button('경력개발센터 직원에게 말 걸기','c2-career'));
   if (game&&!diaryEnabled(game)&&indoor&&place==='office'&&['accepted','completed'].includes(game.status.q1)&&!game.story.deposit) {
-    $('#actions').insertAdjacentHTML('beforeend',button('유리의 방 계약','deposit'));
+    $('#actions').insertAdjacentHTML('beforeend',button('내 방 계약','deposit'));
   }
   if (game&&!diaryEnabled(game)&&!indoor&&!rideType()&&game.status.q1!=='found'&&!game.story.deposit&&where(destinationFor('yuri'),position.x,position.z)<2.1) {
-    $('#actions').insertAdjacentHTML('beforeend',button('유리의 방 계약','deposit'));
+    $('#actions').insertAdjacentHTML('beforeend',button('내 방 계약','deposit'));
   }
   const [leadKind,leadId,leadStep]=guide.split(':');
   const rumor=localDiaryRumor();
@@ -4341,12 +4341,13 @@ sheet.addEventListener('submit',event=>{
 });
 
 function loadBackup(form) {
-  const imported=readSave(backupText(form.elements.backup.value));
+  const raw=backupText(form.elements.backup.value);
+  const imported=readSave(raw);
   const error=form.querySelector('.save-import-error');
   if(!imported) {
     error.hidden=false;error.textContent='백업 코드를 읽을 수 없어요. 코드 전체를 확인해 주세요.';return;
   }
-  try {localStorage.setItem(key,writeSave(imported));}
+  try {localStorage.setItem(key,needsSettlementRestart(raw)?raw:writeSave(imported));}
   catch {error.hidden=false;error.textContent='이 기기에 저장할 수 없어요.';return;}
   location.reload();
 }
@@ -4365,7 +4366,7 @@ function resetSave() {
   setPanel(null);
   hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
   livePhoneBanners.reset();
-  game=null;needsSaveRecovery=false;oldProductionSave=false;view='inside';outsideView='overhead';place='home';
+  game=null;needsSaveRecovery=false;saveUpgradePending=false;view='inside';outsideView='overhead';place='home';
   townTilt=shoulderTilt=null;roomTilt=defaultPitch;orbitVelocity=tiltVelocity=0;lastLookPress=null;
   phoneNotice=null;lastMessageSignature=null;exitTransition.stop();roomActionArrival=null;
   impactSpeech.hidden=true;delete root.dataset.impact;
@@ -5208,7 +5209,7 @@ if(renderer){
   }
   requestAnimationFrame(firstFrame);
 }
-if(!game)setPanel(oldProductionSave?{kind:'save-upgrade',mandatory:true}:
+if(!game)setPanel(saveUpgradePending?{kind:'save-upgrade',mandatory:true}:
   needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
 else if(renderer) {
   if(!settlementOf(game)&&chapterOneLocked(game)&&!__TEUM_PORTRAIT_AUDIT__) {

@@ -4,7 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
-import { ending,firstMessage,leaseReportCardId,legalURL,settlementMentorName,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
+import { contractReason,ending,firstMessage,leaseReportCardId,legalURL,settlementMentorName,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
@@ -30,6 +30,8 @@ const voiceOut=new URL('story-voice/',out);
 const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
 const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
+const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1';
+const meOut=new URL('../reviews/me-focus/',import.meta.url);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
@@ -43,6 +45,7 @@ if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
 if(roadReviewEnabled||realFramesEnabled)await mkdir(roadOut,{recursive:true});
 if(voiceReviewEnabled)await mkdir(voiceOut,{recursive:true});
 if(teamReview)await mkdir(teamOut,{recursive:true});
+if(meReview)await mkdir(meOut,{recursive:true});
 
 async function reviewRealOpenFrames() {
   for(const route of ['rent','dorm']) {
@@ -240,7 +243,7 @@ async function play(route) {
     if(raw){localStorage.setItem(key,raw);sessionStorage.removeItem(key+'-late');}
   },saveKey);
   const snap=async(name,force=false)=>{
-    if(!meterReview&&!roadReview&&!voiceReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
+    if(!meReview&&!meterReview&&!roadReview&&!voiceReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
       await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   const meterSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',meterOut)),scale:'css'});
@@ -248,6 +251,7 @@ async function play(route) {
   const voiceSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',voiceOut)),scale:'css'});
   const productionSnap=name=>productionReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',productionOut)),scale:'css'});
   const teamSnap=name=>teamReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',teamOut)),scale:'css',animations:'disabled'});
+  const meSnap=name=>meReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',meOut)),scale:'css',animations:'disabled'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   const stage=(phase,timeout)=>page.waitForFunction(phases=>phases.includes(document.querySelector('#preview').dataset.settlementPhase),
     [phase].flat(),{timeout});
@@ -313,6 +317,7 @@ async function play(route) {
     const time=await now();
     let paused=0;
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
+    if(route==='dorm'&&phase==='walk-mentor')await leave.waitFor();
     if(await leave.isVisible())await leave.tap();
     if(phase==='walk-mentor') {
       const opened=await now();
@@ -320,6 +325,7 @@ async function play(route) {
       await coach.waitFor();
       await productionSnap('02-town-coach');
       await coach.tap();
+      if(capture)await meSnap('03-contract-clock');
       paused+=await now()-opened;
       if(await current()===phase)await page.locator('#follow-route').tap();
       await Promise.race([stage(next,45000),runtimeError]);
@@ -372,9 +378,14 @@ async function play(route) {
     await page.locator('#identity button[type=submit]').tap();
     await stage('lock');await snap('01-lock');
     await teamSnap('01-lockscreen');
-    assert.equal(await page.getByText('출금 완료 · 잔액 4,210원',{exact:true}).count(),1);
+    const notices=page.locator('.settlement-notices article');
+    assert.deepEqual(await notices.locator('b').allTextContents(),['틈새은행','캘린더','집주인']);
+    assert.deepEqual(await notices.locator('.phone-notice-text').allTextContents(),
+      ['대출 잔액이 남아 있어요','휴학 신청 마감 · 오늘','보증금은 경매 끝나야 줄 수 있어요']);
+    if(capture)await meSnap('01-lock');
     await press('next');await stage('diary');await snap('02-diary-timer');
     assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
+    await page.getByText('내가 보증금을 잃은 날. 500만 원을 한 푼도 못 받았다.',{exact:true}).waitFor();
     await press('next');await stage('message');
     if(teamReview) {
       const thread=page.locator('.phone-message-view');
@@ -384,6 +395,9 @@ async function play(route) {
       assert(await messages.first().isVisible());
     }
     for(const line of firstMessage(route))await page.getByText(line,{exact:true}).waitFor();
+    assert.equal(await page.locator('.handset-thread-context').textContent(),contractReason(route));
+    assert(await page.locator('.handset-thread-context').isVisible());
+    await meSnap('02-reason-'+route);
     await teamSnap('02-message');
     await snap('03-yuri-reply');
     await press('reply',route==='dorm'?'stop':'go');
@@ -396,6 +410,8 @@ async function play(route) {
       await stage('walk-mentor');
     } else await dialogue('walk-mentor');
     if(route==='dorm')assert.equal(await page.locator('#preview').getAttribute('data-room'),'true');
+    const timer=page.locator('#settlement-clock');
+    assert.equal(await timer.locator('span').textContent(),'내 계약까지');
     const checkpoint=await state();
     assert.equal(checkpoint.housingStory.origin,route);
     assert.equal(checkpoint.place,route==='dorm'?'kusDorm':'street');
@@ -519,6 +535,8 @@ async function play(route) {
         await page.locator('#rebuttal-coach[data-coach-step="4"] [data-rebut-coach-dismiss]').tap();
       }
       await verifyRule('rebut-landlord');
+      assert.equal(await page.locator('.rebut-hearts').getAttribute('aria-label'),'내 판단 3점');
+      if(capture)await meSnap('04-rebuttal');
       if(voiceReview) {
         await page.getByText(rebuttalRounds['rebut-landlord'].npc_react.text,{exact:true}).waitFor();
         await page.locator('.rebut-reaction [data-speaker="landlord"]').waitFor();
@@ -575,7 +593,7 @@ async function play(route) {
       }
       await dialogue('receipt');
     }
-    await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 유리 보증금 지킴').waitFor();
+    await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 내 보증금 지킴').waitFor();
     assert(await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).isVisible());
     if(meterReview){
       await page.getByText('미래 렌즈가 열렸어요',{exact:true}).waitFor();
@@ -593,6 +611,8 @@ async function play(route) {
     await press('next');await stage('ending');
     await heading('다시 쓰이는 일기').waitFor();
     await page.locator('#overlays').getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
+    await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+    if(capture)await meSnap('05-ending-diary');
     if(teamReview) {
       const notice=page.locator('#future-phone-notice[data-rewrite]:not([hidden])');
       await notice.waitFor();
@@ -613,6 +633,9 @@ async function play(route) {
       await heading(name).waitFor();
       if(name==='새 메시지'){
         await page.getByText('미래가 바뀌었네. 근데 넌 왜 졸업사진에 없어?',{exact:true}).waitFor();
+        await page.getByText('유리(계약 같이 가 줌)',{exact:true}).waitFor();
+        if(!late)await page.locator('.settlement-photo').getByText('내 자리',{exact:true}).waitFor();
+        if(capture)await meSnap('06-ending-photo');
         await snap('09-graduation-unknown');
       }
       if(name==='남겨진 기록'&&voiceReview) {

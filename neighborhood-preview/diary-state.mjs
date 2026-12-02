@@ -61,10 +61,10 @@ export function markDiaryChapter(state,chapter,day=depthOf(state).day+1) {
   return diaryPatch(state,{chapterDays:{...chapterDays,[chapter]:day}});
 }
 const routeNames={job:'취업',grad:'대학원',undecided:'아직 모름'};
-const writers={d1_yuri_deposit:'유리',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
+const writers={d1_yuri_deposit:'미래의 나',d2_loan:'미래의 나',d3_career:'정 교수님',d4_transport:'태오',
   d6_taeo_wage:'태오',d7_accident:'유리',d8_vacation:'민지'};
 const resultMessages={
-  d1_yuri_deposit:'보증금 받았어. 그날 같이 가 줘서 고마워.',
+  d1_yuri_deposit:'보증금 돌려받았다. 서명하기 전에 확인하길 잘했다.',
   d2_loan:'그 겨울의 나, 마감 전에 눌렀더라.',
   d3_career:'그때 면담에서 한 얘기가 시작이었네요.',
   d4_transport:'교통비 환급 들어왔어? 나도 확인해야지.',

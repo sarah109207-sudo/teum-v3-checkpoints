@@ -70,6 +70,12 @@ function saveRecord(text) {
 const previousVersion=version=>Number.isInteger(version)&&version>=1&&version<saveVersion;
 export const isPreviousSave=text=>previousVersion(saveRecord(text)?.version);
 
+export function needsSettlementRestart(text) {
+  const state=saveRecord(text);
+  return !!state?.depth?.settlement&&!state.depth.settlement.contractOwner&&
+    !state.chapterTwo&&!state.chapterThree&&!!parseSaveDocument(text);
+}
+
 export function parseSaveDocument(text) {
   try {
     const raw=saveRecord(text);

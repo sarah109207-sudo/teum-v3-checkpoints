@@ -51,7 +51,7 @@ try {
   await note.getByText('내일 아침 충전돼요',{exact:true}).waitFor();
   assert.equal(await note.getByRole('button').count(),1);
   await screenshot(phone,'02-depleted-suggestion-390.png');
-  await note.getByRole('button',{name:'유리 계약일에 같이 가기'}).tap();
+  await note.getByRole('button',{name:'내 방 계약 확인하기'}).tap();
   await phone.locator('#overlays[data-kind="diary-quest"]').getByRole('button',{name:'소문이 시작된 곳으로'}).waitFor();
   await phone.reload();
   await futurePhone(phone);

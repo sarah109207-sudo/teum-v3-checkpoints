@@ -22,7 +22,7 @@ const rebuttalSteps=[
   ['.rebut-testimony','어? 이 말 이상하지 않아? 수상한 말을 눌러 봐.'],
   ['.rebut-deck [data-value="move_in_report"]','이 말을 깰 증거를 슬롯에 넣어.'],
   ['[data-action="settlement-rebuttal-submit"]','이 카드로 바로잡기'],
-  ['.rebut-hearts','틀리면 하트가 줄어. 이번 첫 판은 안 줄었어.'],
+  ['.rebut-hearts','틀리면 내 하트가 줄어. 첫 연습에선 그대로야.'],
 ];
 
 export function rebuttalCoach(root,seen,impactMs) {

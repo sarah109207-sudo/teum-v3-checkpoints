@@ -16,6 +16,7 @@ import { firstHousingTitle } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { countdownText,settlementAppLock,settlementFree,settlementOf,settlementTimed } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
+import { contractCountdown } from './settlement-data.mjs';
 import { phoneHistory,phoneIcon,phoneStatus } from './phone-presentation.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
@@ -77,7 +78,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         <button class="handset-calendar" type="button" data-action="future-tab" data-value="calendar">
           <span>${phoneIcon('calendar')} <b>캘린더</b></span>
           <span class="handset-plan"><small>게임 속 오늘 · ${diaryDate(state).replaceAll('-','.')}</small>
-            ${contract?`<strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><span>유리 계약까지 남은 시간</span>`:
+            ${contract?`<strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><span>${esc(contractCountdown)} 남은 시간</span>`:
               plan?`<strong>${deadlineLabel(daysUntil(state,plan))}</strong><span>${esc(diaryLabel(state,plan))}</span>`:
                 `<strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong><span>미래 기록 날짜</span>`}</span>
         </button>
@@ -110,8 +111,7 @@ export function diaryPhone(state,panel,{esc,button}) {
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
           ${open?`<h3>${esc(diaryLabel(state,row))}</h3>`:''}
           ${panel.restored===row.id?`<p class="spine-overprint" aria-hidden="true"><span>복구 전</span> ${esc(row.locked_preview)}</p>`:''}
-          ${open&&row.id==='d1_yuri_deposit'&&!page.result?`<div class="c2-quote">${portraitSlot('yuri')}<p class="spine-page-copy">${esc(diaryText(state,row))}</p></div>`:
-            `<p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>`}
+          <p class="spine-page-copy">${esc(open?diaryText(state,row):row.locked_preview)}</p>
           ${firstLesson?button('첫 페이지 복구','diary-restore',row.id,true):open?button(page.result?'결과 보기':'퀘스트 보기','diary-quest',row.id,!page.result):
             button('일기 복구','diary-restore',row.id)}
           ${open&&dday!==null?button('D-day 보기','future-tab','calendar'):''}</article>`;
@@ -124,7 +124,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       const entries=visibleDiary(state).filter(row=>row.dday_game&&diaryPage(state,row.id).open);
       content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
         <div class="spine-app-list">${settlementTimed(state)?`<article class="spine-calendar-entry">
-          <strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><b>유리 계약까지</b></article>`:''}
+          <strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><b>${esc(contractCountdown)}</b></article>`:''}
           ${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
           <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
           <b>${esc(diaryLabel(state,row))}</b>${row.id==='d2_loan'?'<small>현실 1차 접수 마감 · 2027.01.07 18:00</small>':''}</div></article>`).join('')||'<p class="spine-empty">복구한 일기의 날짜가 여기 나타나요.</p>'}</div>`;

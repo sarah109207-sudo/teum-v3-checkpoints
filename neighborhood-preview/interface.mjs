@@ -438,8 +438,8 @@ export function overlayContent(state, panel, map) {
     ${footer(button('1차 신청했어요','depth-national','applied'),button('신청 놓쳤어요','depth-national','missed'))}`;
   if (kind==='department') return `${head('행정관 앞','내 단과대가 어디였지?')}<div class="map-options">
     ${departments.map(([id,label])=>button(id==='모름'?'모름 · 행정관에서 묻기':label,'department',id)).join('')}</div>`;
-  if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
-    <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
+  if (kind==='deposit') return `${head('내 방 계약','보증금 미니 퀘스트')}<p>이사할 방을 봤다. 계약 전에 뭘 챙겨야 하지?</p>
+    <div class="transport-picks">${button('전입신고와 확정일자 확인하기','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity(!!panel.test,panel.playerLook);
   if (kind === 'app-info') return panel.render({head});
   if (kind === 'save-upgrade') return `${head('기기 저장','게임이 새로 바뀌었어요',false)}<p>처음부터 시작할게요.</p>

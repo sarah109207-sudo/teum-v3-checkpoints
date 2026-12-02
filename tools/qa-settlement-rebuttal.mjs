@@ -242,7 +242,7 @@ async function recover() {
     await chooseCard('fixed_date');
     await act('submit');
     assert.equal((await saved()).depth.settlement.rebuttal.trust,1);
-    await cutIn.getByText('나 그냥 서명할까…',{exact:true}).waitFor();
+    await cutIn.getByText('너 그냥 서명할래…?',{exact:true}).waitFor();
     const shown=await now();
     await cutIn.waitFor({state:'detached',timeout:3500});
     assert((await now())-shown>=2150);

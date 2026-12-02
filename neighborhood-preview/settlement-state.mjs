@@ -148,7 +148,7 @@ const startingSeconds=hours*3600+minutes*60+seconds;
 export const settlementClockRate=12;
 export function startSettlement(state) {
   return settlementOf(state)?state:settlementPatch(state,{
-    phase:'black',line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
+    contractOwner:'player',phase:'black',line:0,shot:0,choice:null,remaining:startingSeconds,late:null,free:null,clause:false,
     mentorSeen:false,yuriSeen:false,roadSpots:[],roadInbox:[],stabilityAwards:[],
   });
 }
@@ -180,6 +180,7 @@ export function acceptFreeQuest(state,id) {
 
 export function settlementSaveShape(item) {
   return item&&validFreeTime(item)&&settlementPhases.has(item.phase)&&Number.isInteger(item.line)&&item.line>=0&&item.line<80&&
+    (item.contractOwner===undefined||item.contractOwner==='player')&&
     (item.officeClues===undefined?item.phase!=='inspect-office':Array.isArray(item.officeClues)&&
       new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)))&&
     (item.officeSolved===undefined||typeof item.officeSolved==='boolean')&&

@@ -4,7 +4,7 @@ import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScript } from './settlement-data.mjs';
 import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
   settlementStability,settlementWalking } from './settlement-state.mjs';
-import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal,zeroTrustLine } from './settlement-rebuttal.mjs';
+import { canPresent,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
 import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } from './office-investigation.mjs';
 
@@ -12,7 +12,7 @@ export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
 
 export const destinations={
-  'walk-yuri':{name:'유리',label:'해든빌 앞 골목',hint:'유리가 있는 골목으로 가자.',y:1.9},
+  'walk-yuri':{name:'유리',label:'해든빌 앞 골목',hint:'내 방 계약 전에 유리를 만나자.',y:1.9},
   'walk-mentor':{name:'해든빌 가는 길',label:'서창리 골목',hint:'해든빌 쪽으로 걸어가자.',y:1.9},
   'walk-contract':{name:'해든빌 203호',label:'해든빌 203호',hint:'서명하기 전에 등기부부터 확인하자.',y:1.35},
   'walk-office':{name:'민원 창구',label:settlementScript.s4_center.place,hint:'행정복지센터에 서류를 가져가자.',y:1.6},
@@ -55,12 +55,11 @@ export function settlementLines(item) {
   switch(beat) {
     case 'reply':return opening.choice.options.find(option=>option.id===item.choice).reply.map(text=>({who:'유리',text}));
     case 'yuri':return splitDialogue(settlementScript.s1_yuri.lines);
-    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines.map(row=>
-      row.who==='유리'?{...row,who:'나'}:row));
+    case 'mentor':return splitDialogue(settlementScript.s2_kkultip.lines);
     case 'taeo':return settlementScript.s2_kkultip.taeo_cameo.lines;
     case 'registry-intro':return contract.registry.lines;
     case 'registry-result':return [contract.registry.result_line];
-    case 'late':return [{who:'유리',face:'당황',text:item.rebuttal?.trust===0?zeroTrustLine:'나 먼저 서명했어. 시간이 다 돼서…'}];
+    case 'late':return [{who:'나',text:settlementScript.s3_contract.late_line}];
     case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
     case 'sign':return contract.sign.lines;
     case 'office':{

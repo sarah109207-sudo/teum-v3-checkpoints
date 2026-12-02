@@ -64,7 +64,7 @@ export function officeNotebook(clues,solved,misses,explanation,sources,button,es
       ${sequences.map(([id,label])=>button(label,'settlement-office-answer',id)).join('')}
       ${misses?`<p class="office-notebook-hint" role="status">${misses===1?'계약서 여백에서 당일과 다음 날을 다시 봐요.':'근저당 접수는 당일이에요. 전입신고 효력은 언제 생겼는지 비교해 봐요.'}</p>`:''}</fieldset>`:
     '<p class="office-notebook-hint">남은 기록을 찾으면 두 날짜를 맞춰 볼 수 있어요.</p>';
-  return `<div class="office-notebook"><header><small>유리의 계약</small><h2 id="panel-title">조사 수첩</h2></header>
+  return `<div class="office-notebook"><header><small>내 계약</small><h2 id="panel-title">조사 수첩</h2></header>
     <div class="office-notebook-body"><ol>${rows}</ol>${puzzle}</div>
     <footer>${button('방으로 돌아가기','settlement-office-return')}${solved?button('이야기 이어가기','settlement-office-continue','',true):''}</footer></div>`;
 }
