@@ -9,6 +9,7 @@ import { busFare, busWaitMinutes } from './transit-map.mjs';
 import { policyDate,seoulTimestamp } from './policy-clock.mjs';
 import { secondStory } from './chapter-two-script.mjs';
 import { hasSejongRegistration } from './housing-story.mjs';
+import { aidStory,isAidChapter } from './aid-data.mjs';
 
 export const chapterTwo=narrative;
 const [job,contract,payslip,commute,party]=narrative.quests;
@@ -237,6 +238,12 @@ export function chapterTwoObjective(state) {
 export function applyChapterTwoFuture(state,base) {
   const data=state.chapterTwo;
   if(!data)return base;
+  if(isAidChapter(state)) {
+    const notices=aidStory.choices[data.choice]?.notices??[];
+    return {...base,notifications:[...base.notifications,...notices.map((notice,index)=>({
+      ...notice,id:'aid-'+index,meter:notice.kind==='calendar'?'school':'money',
+    }))]};
+  }
   if(data.version===2) {
     const notices=[...base.notifications];
     const {shots}=secondStory.s5_ending;
@@ -316,7 +323,7 @@ export function chapterTwoVerdict(state,id) {
 
 export function advanceChapterStreet(state,seconds,nearPatrol=false) {
   const data=state.chapterTwo;
-  if(!data||data.version===2||['opening','accident','mystery','vote-result','ending','complete'].includes(data.phase)||!Number.isFinite(seconds)||seconds<=0)return state;
+  if(!data||data.version===2||isAidChapter(state)||['opening','accident','mystery','vote-result','ending','complete'].includes(data.phase)||!Number.isFinite(seconds)||seconds<=0)return state;
   const {street,day}=data;
   if(street.seen.length===streetEvents.length&&!street.pending)return state;
   const secondsWalked=street.seconds+seconds;

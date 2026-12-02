@@ -24,6 +24,9 @@ import { hanmadiName } from './hanmadi.mjs';
 import { hanmadiScreen } from './hanmadi-ui.mjs';
 import { freeChapter,immunityTitle } from './free-time.mjs';
 import { wageCalculatorTitle } from './wage-calculator.mjs';
+import { isAidChapter } from './aid-data.mjs';
+import { aidDiaryMarkup } from './aid-ui.mjs';
+import { aidFutureContent } from './aid-choice-ui.mjs';
 
 export const diaryLabel=(state,row)=>row.id===firstHousingDiary?firstHousingTitle[state.housingStory?.origin]??row.quest:row.quest;
 
@@ -100,13 +103,16 @@ export function diaryPhone(state,panel,{esc,button}) {
   const back=panel.back?.kind?.startsWith('settlement-')?button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
   const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
+  const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
+  if(semester&&['bank','calendar','messages'].includes(screen))return appBar+aidFutureContent(semester,screen,esc)+
+    (screen==='bank'?`<div class="spine-wage-link">${button(wageCalculatorTitle,'wage-open')}</div>`:'');
   let content;
   switch(screen) {
     case 'diary': {
       const visible=visibleDiary(state);
       const firstLesson=currentLesson(state)?.id==='phone';
       const current=panel.entry?visible.filter(row=>row.id===panel.entry):firstLesson?visible.slice(0,1):visible;
-      content=`<div class="spine-diary-list">${current.map((row)=>{
+      content=`${semester&&!panel.entry?aidDiaryMarkup(semester,esc):''}<div class="spine-diary-list">${current.map((row)=>{
         const page=diaryPage(state,row.id),open=!!page.open||panel.practicePreview===row.id, dday=daysUntil(state,row);
         return `<article class="spine-diary-row" data-entry="${row.id}" data-locked="${!open}" data-restored="${panel.restored===row.id}">
           <div class="spine-page-label"><small>${row.main?'★ 메인':'☆ 자율'}</small>${open&&dday!==null?`<small>${deadlineLabel(dday)}</small>`:''}</div>
@@ -168,7 +174,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `${appBar}${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc)}${content}
+  return `${appBar}${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc,panel.useAidStory)}${content}
     ${settlementFree(state)&&screen==='home'?button('자유 퀘스트 게시판','settlement-board'):''}`;
 }
 

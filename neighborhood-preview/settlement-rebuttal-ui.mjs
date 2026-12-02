@@ -50,7 +50,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       `<p class="rebut-direction">${esc(hint.direction)}</p>`)+
     (clueRow?`<p class="rebut-clue-guide">「${esc(clueRow.text)}」에서 [더 물어보기]로 단서를 챙겨요.</p>`:'')+'</aside>':'';
   const rule=(source,judgment=false)=>round?.src?`<footer class="settlement-source rebut-source">
-    <a href="${esc(round.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(source)}</a><time>${esc(round.asof)}</time>${round.src.length>1&&panel.chapter===3?
+    <a href="${esc(round.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(source)}</a><time datetime="${esc(round.asof)}">${esc(round.asof)}${round.stageLabel?' 확인':''}</time>${round.src.length>1&&(panel.chapter===3||round.stageLabel)?
     `<details class="rebut-explain"><summary>공식 출처 더보기</summary>${round.src.slice(1).map(([name,url])=>
       `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`).join('')}</details>`:''}</footer>`:`<footer class="settlement-source rebut-source"><a href="${legalURL}" target="_blank" rel="noopener noreferrer">${esc(judgment?source.split(' · ')[0]:source)}</a>
     ${judgment?`<a href="${caseURL}" target="_blank" rel="noopener noreferrer">대법원 판결</a>`:''}<time>${rebuttalScript.asof}</time></footer>`;

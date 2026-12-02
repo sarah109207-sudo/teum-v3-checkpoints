@@ -46,7 +46,7 @@ try {
         await pick(id);await act('press');
         for(let i=0;i<count;i++)await act('press-next');
       };
-      const url=new URL('?test=1'+(mode==='first'?'':'&chapter=2'+(mode==='none'?'&no_flyer=1':'')),app.url).href;
+      const url=new URL('?test=1&chapter2_version=2'+(mode==='first'?'':'&chapter=2'+(mode==='none'?'&no_flyer=1':'')),app.url).href;
       if(mode==='first') {
         const seed=settlementPatch(startSettlement(activateDiary(startChapter({
           seed:35,date:'2026-11-29',profile:{name:'김하나',housing:'월세'}

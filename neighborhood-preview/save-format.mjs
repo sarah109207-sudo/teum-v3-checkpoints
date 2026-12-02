@@ -2,6 +2,8 @@ import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs
 import { validThirdV2 } from './chapter-three-v2.mjs';
 import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
+import { isAidChapter } from './aid-data.mjs';
+import { validAidChapter } from './aid-state.mjs';
 
 export const saveVersion=4;
 const backupPrefix='TEUM:';
@@ -53,6 +55,7 @@ function validShape(state) {
     (third.phase==='subway'&&!['sillim','yeouido'].includes(third.nextArea))))return false;
   if(third?.version===2&&!validThirdV2(third))return false;
   const second=state.chapterTwo;
+  if(isAidChapter(state))return validAidChapter(second);
   if(second?.version===2)return validSecondV2(second);
   return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
     smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),

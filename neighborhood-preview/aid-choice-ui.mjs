@@ -6,7 +6,7 @@ const won=value=>value.toLocaleString('ko-KR')+'원';
 const amount=(label,value)=>`<div><dt>${label}</dt><dd>${won(value)}</dd></div>`;
 const figures=({debt,cash})=>`<dl class="aid-figures">${amount('학기 중 가상 빚',debt)}${amount('학기 말 현금',cash)}</dl>`;
 
-export function aidChoiceScreen(data,{head,button,esc}) {
+export function aidChoiceScreen(data,{head,button,esc},compareOpen=false) {
   const {band}=data;
   const {year,extraWorkHours,notes}=aidBudgetData;
   const grant=aidBands.get(band).grant;
@@ -30,7 +30,7 @@ export function aidChoiceScreen(data,{head,button,esc}) {
       return `<article><small>${id==='apply'?(grant===null?'지원금 반영 전 예시':'선정됐을 때의 예시'):'장학금 없이 알바를 늘린 예시'}</small>
         ${figures(budget)}${button(choice.label,'aid-choose',id,id==='apply')}</article>`;
     }).join('')}</div>
-    <details class="aid-scenarios"><summary>학기 장부 세 가지 비교</summary>
+    <details class="aid-scenarios"${compareOpen?' open':''}><summary>학기 장부 세 가지 비교</summary>
       <table><thead><tr><th scope="col">가정</th><th scope="col">빚</th><th scope="col">현금</th></tr></thead><tbody>
         ${scenarios.map(([label,{debt,cash,grant}])=>`<tr><th scope="row">${esc(label)}</th>
           <td>${grant===null?'확인 전':won(debt)}</td><td>${grant===null?'확인 전':won(cash)}</td></tr>`).join('')}</tbody></table>

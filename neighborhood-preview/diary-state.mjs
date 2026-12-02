@@ -6,6 +6,7 @@ import { diaryScenes, extraDiary, extraSearch } from './diary-stories.mjs';
 import { firstHousingDiary, housingKind } from './housing-story.mjs';
 import { ending,freeQuestIds,partialEnding } from './settlement-data.mjs';
 import { settlementFree,settlementOf } from './settlement-state.mjs';
+import { isAidChapter } from './aid-data.mjs';
 
 export const diarySource=source;
 export const diaryEntries=[...source.diary,...extraDiary,...seoul.diary].sort((a,b)=>a.chapter-b.chapter||diaryNumber(a.id)-diaryNumber(b.id));
@@ -43,6 +44,7 @@ const removedSeoulPages=new Set(['d11_seoul_money','d12_first_savings']);
 export const hiddenEndingPages=diaryEntries.filter(row=>!removedSeoulPages.has(row.id));
 export const allHiddenPagesRestored=state=>hiddenEndingPages.every(row=>diaryPage(state,row.id).open===true);
 export function diaryAvailable(state,id) {
+  if(isAidChapter(state)&&diaryEntry(id)?.chapter===2)return false;
   if(state.chapterThree?.version===2&&removedSeoulPages.has(id))return false;
   const item=settlementOf(state);
   return !item||!freeQuestIds.includes(id)||settlementFree(state)&&(item.free===id||!!diaryPage(state,id).result);

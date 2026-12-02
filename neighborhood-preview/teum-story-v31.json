@@ -44,6 +44,7 @@
     "교육·직업": [
       "scholar",
       "national_scholarship",
+      "v31_scholarship",
       "kus_dream",
       "kus_mirae",
       "kus_special",
@@ -68,6 +69,7 @@
     ],
     "금융": [
       "youth_future_savings",
+      "v31_student_loan",
       "tempt_lend_account",
       "tempt_no_doc_loan"
     ],

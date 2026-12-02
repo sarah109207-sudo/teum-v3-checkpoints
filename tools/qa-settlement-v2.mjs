@@ -21,6 +21,7 @@ const remote=process.env.TEUM_SETTLEMENT_URL;
 const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
+if(playUrl.searchParams.get('test')==='1')playUrl.searchParams.set('chapter2_version','2');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});

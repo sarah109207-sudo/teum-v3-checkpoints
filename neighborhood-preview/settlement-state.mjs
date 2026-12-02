@@ -6,6 +6,7 @@ import { secondAwards } from './chapter-two-script.mjs';
 import { applyTemptationMeters,temptationMeterDelta,validFreeTime } from './free-time.mjs';
 import { officeEvidence } from './office-investigation.mjs';
 import { originalFuture } from './story-v31.mjs';
+import { isAidChapter } from './aid-data.mjs';
 
 const starts=['black','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
@@ -109,6 +110,7 @@ export function settlementAppLock(state,app) {
   if(!at||!settlementOf(state)||state.chapterThree&&state.chapterThree.version!==2)return null;
   if(settlementStability(state)>=at)return null;
   if(!state.chapterTwo)return at;
+  if(isAidChapter(state))return at;
   if(state.chapterTwo.version!==2)return null;
   let stability=settlementStability({...state,chapterTwo:undefined,chapterThree:undefined});
   if(stability>=at)return null;
