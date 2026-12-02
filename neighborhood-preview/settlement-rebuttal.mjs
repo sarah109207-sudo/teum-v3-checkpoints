@@ -31,6 +31,7 @@ export function rebuttalHint(phase,progress,round) {
   const attempts=progress.roundMistakes??0;
   const direct=attempts>=2||progress.trust===1;
   if(!attempts&&!direct)return null;
+  if(round.statements.every(row=>row.truth===true))return {direction:round.hint_if_stuck,direct:false};
   const required=round.answer.cards;
   const available=availableEvidence(progress,round);
   const clueStatement=Object.entries(round.press).find(([,rows])=>

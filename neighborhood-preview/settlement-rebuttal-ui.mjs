@@ -46,7 +46,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     (progress.rightCardsWrongStatement?'<p class="rebut-match" role="status">카드는 맞았어요! 형광펜 친 문장을 골라 보세요</p>':'')+
     (matched?'<p class="rebut-match" role="status">1장은 맞았어요! 나머지 1장만 바꿔 보세요</p>':'')+
     (hintedStatement?`<div class="rebut-direct" role="status"><p><b>미래 폰 힌트</b> ${esc(hintedCards.map(cardTitle).join(' + '))}</p>
-      <p>「${esc(hintedStatement.text)}」</p></div>`:
+      ${round.strikeOnCorrect?'':`<p>「${esc(hintedStatement.text)}」</p>`}</div>`:
       `<p class="rebut-direction">${esc(hint.direction)}</p>`)+
     (clueRow?`<p class="rebut-clue-guide">「${esc(clueRow.text)}」에서 [더 물어보기]로 단서를 챙겨요.</p>`:'')+'</aside>':'';
   const rule=(source,judgment=false)=>round?.src?`<footer class="settlement-source rebut-source">
@@ -54,7 +54,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     `<details class="rebut-explain"><summary>공식 출처 더보기</summary>${round.src.slice(1).map(([name,url])=>
       `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`).join('')}</details>`:''}</footer>`:`<footer class="settlement-source rebut-source"><a href="${legalURL}" target="_blank" rel="noopener noreferrer">${esc(judgment?source.split(' · ')[0]:source)}</a>
     ${judgment?`<a href="${caseURL}" target="_blank" rel="noopener noreferrer">대법원 판결</a>`:''}<time>${rebuttalScript.asof}</time></footer>`;
-  const speech=row=>`<div class="rebut-speech"><b>${esc(row.who)}</b><p>${esc(row.text)}</p></div>`;
+  const speech=(row,struck=false)=>`<div class="rebut-speech"><b>${esc(row.who)}</b><p>${struck?
+    `<del class="aid-rebut-strike">${esc(row.text)}</del>`:esc(row.text)}</p></div>`;
   const slot=(index)=>{
     const id=progress.hand[index];
     if(id&&id===matched)return `<span data-slot="${index+1}" class="rebut-slot filled" data-matched><small>확인된 카드</small><b>${esc(cardTitle(id))}</b></span>`;
@@ -66,7 +67,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   if(mode==='testimony') {
     body=hintMarkup+`<div class="rebut-testimony">${round.statements.map(row=>`<article>
       ${noClue?`<p class="rebut-statement">${esc(row.text)}</p>`:
-        `<button type="button" class="rebut-statement" data-action="settlement-rebuttal-statement" data-value="${row.id}" aria-expanded="${selected?.id===row.id}"${matchesStatement(round,row.id)?' data-weak':''}><span>${esc(row.text)}</span></button>`}
+        `<button type="button" class="rebut-statement" data-action="settlement-rebuttal-statement" data-value="${row.id}" aria-expanded="${selected?.id===row.id}"${matchesStatement(round,row.id)&&(!round.stageLabel||hint)?' data-weak':''}><span>${esc(row.text)}</span></button>`}
       ${selected?.id===row.id?footer(round.press[row.id]?.length?action('더 물어보기','press'):'',
         canAcknowledge(round)?action('인정','acknowledge'):'',action(cardAction,'open-deck','',true)):''}
       </article>`).join('')}</div>
@@ -80,7 +81,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     const deck=rebuttalDeck(progress,round,hintedCards);
     const countText=needed===1?'증거 1장을 골라 말을 바로잡아 보세요':'증거 2장을 겹쳐 말을 바로잡아 보세요';
     const remaining=needed-pickedCount;
-    body=`<blockquote aria-label="내가 고른 말">${esc(selected.text)}</blockquote>${hintMarkup}
+    body=`${round.stageLabel?speech({who:round.npc,text:selected.text}):`<blockquote aria-label="내가 고른 말">${esc(selected.text)}</blockquote>`}${hintMarkup}
       <p class="rebut-slot-instruction" aria-live="polite">${countText} <strong>(${Math.min(pickedCount,needed)}/${needed})</strong></p>
       <div class="rebut-slots" data-slots="${needed}" aria-label="고를 카드 ${needed}칸">${Array.from({length:needed},(_,i)=>slot(i)).join('')}</div>
       <div class="rebut-deck" aria-label="내 카드">
@@ -96,14 +97,15 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
           `<button type="button" class="primary" data-action="settlement-rebuttal-submit" disabled>${remaining<0?'낼 카드 1장만 골라 주세요':remaining+'장 더 골라 주세요'}</button>`)}`;
   } else if(mode==='result') {
     const reply=acknowledgement?selected?.acknowledgement_react??null:rebuttalReaction(phase,progress.verdict,round);
-    const detail=correct&&!acknowledgement&&round.big_line&&!round.needs_source?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
+    const detail=correct&&round.big_line&&!round.needs_source&&(!acknowledgement||round.allowAcknowledgement)?`<strong class="rebut-big-line">${esc(round.big_line)}</strong>
       ${round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:''}${rule(round.source)}`:'';
     const label=acknowledgement?(correct?'맞는 말을 인정했어요':'이 말은 다시 확인해야 해요'):
       correct?(phase==='rebut-pressure'?'특약 제안':rebuttalSuccessLabel(phase,round.npc)):partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
     const buttonText=correct?(phase==='rebut-pressure'?clauseAction:'다음'):progress.trust===0?
       (panel.round?trustName==='나'?'결과 확인':trustName+'에게 듣기':'유리에게 듣기'):
       (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'다른 말 고르기';
-    body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>${reply?speech(reply):''}
+    body=`<div class="rebut-result" role="status"><b class="rebut-result-title">${label}</b>
+      ${correct&&round.strikeOnCorrect?speech({who:round.npc,text:selected.text},true):''}${reply?speech(reply):''}
       ${detail}${correct&&!acknowledgement&&round.break_line?`<details class="rebut-explain"><summary>내가 내민 근거</summary>${speech(round.break_line)}</details>`:''}</div>${hintMarkup}
       ${footer(action(buttonText,'next','',true))}`;
   } else if(mode==='clause') {
@@ -127,10 +129,10 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const paneState=index=>correct||phase.startsWith('clause')?'broken':priorPane(index);
   const title=round?.title??(mode==='clause'?'계약서에 약속을 덧붙일까?(특약)':clauseTitle);
   const person=round?.npc??'중개인';
-  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${hint?' data-has-hint':''}>
+  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${round?.stageLabel?' data-aid-rebuttal':''}${hint?' data-has-hint':''}>
     ${motion==='correct'?screenCrack+'<div class="rebut-hit-banner" hidden></div>':''}
     <div class="rebut-top">
-      <span class="rebut-stage">${rebuttalStageLabel(phase)}</span>
+      <span class="rebut-stage">${esc(round?.stageLabel??rebuttalStageLabel(phase))}</span>
       <div class="rebut-gauge" hidden><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
         `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>
       <div class="rebut-trust"><b hidden>${esc(trustLabel)}</b><div class="rebut-hearts" aria-label="${esc(trustLabel)} ${progress.trust}점">${[0,1,2].map(index=>
