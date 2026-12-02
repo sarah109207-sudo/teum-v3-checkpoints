@@ -66,7 +66,7 @@ export function diaryPhone(state,panel,{esc,button}) {
     const contract=settlementTimed(state);
     const dock=(label,action,value,kind)=>`<button type="button" data-action="${action}" data-value="${value}">${phoneIcon(kind)}<span>${label}</span></button>`;
     return `<section class="spine-app-home handset-home handset-view">
-      ${phoneStatus('3년 뒤 내 폰',batteryBadge(diary),esc)}
+      ${phoneStatus('3년 뒤 내 폰',batteryBadge(diary),esc,true)}
       <header class="handset-home-header"><div class="spine-profile" aria-label="내 프로필">
         <h2 id="panel-title" class="sr-only">${futurePhoneName}</h2>${futurePhoneIdentity(state,esc)}
         <p>${esc(futurePhoneProfile(state).status)}</p></div>
@@ -77,7 +77,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         <button class="handset-calendar" type="button" data-action="future-tab" data-value="calendar">
           <span>${phoneIcon('calendar')} <b>캘린더</b></span>
           <span class="handset-plan"><small>게임 속 오늘 · ${diaryDate(state).replaceAll('-','.')}</small>
-            ${contract?`<strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><span>유리 계약까지</span>`:
+            ${contract?`<strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><span>유리 계약까지 남은 시간</span>`:
               plan?`<strong>${deadlineLabel(daysUntil(state,plan))}</strong><span>${esc(diaryLabel(state,plan))}</span>`:
                 `<strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong><span>미래 기록 날짜</span>`}</span>
         </button>

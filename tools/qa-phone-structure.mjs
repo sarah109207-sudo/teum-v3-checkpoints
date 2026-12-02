@@ -63,9 +63,21 @@ try {
   assert.equal(await home.locator('.spine-app').count(),7);
   assert.deepEqual(await home.locator('button .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
     ['diary','bank','search','gallery','calendar','lens','hanmadi','message','lock','handset','settings']);
-  assert.equal(await home.evaluate(node=>getComputedStyle(node).backgroundImage),'none');
+  for(const [element,asset] of [[home,'/phone/neighborhood.webp'],[home.locator('.handset-calendar'),'/phone/hourglass.svg']]) {
+    assert(await element.evaluate(async(node,asset)=>{
+      if(!getComputedStyle(node).backgroundImage.includes(asset))return false;
+      const image=new Image();
+      image.src=asset;
+      await image.decode();
+      return image.naturalWidth>0;
+    },asset));
+  }
   assert.equal(await home.locator('.handset-plan [data-settlement-clock]').count(),1);
-  assert(await noOverflow(home));
+  for(const width of [360,430,390]) {
+    await page.setViewportSize({width,height:844});
+    assert(await noOverflow(home),`Home fits width ${width}`);
+    assert(await noOverflow(home.locator('.handset-dock')),`Dock fits width ${width}`);
+  }
   await snap('02-home');
   await act('future-tab','calendar').tap();
   await sheet.getByText('유리 계약까지',{exact:true}).waitFor();
@@ -74,5 +86,5 @@ try {
   await home.locator('[data-action="future-tab"][data-value="messages"]').tap();
   await sheet.locator('.phone-history').waitFor();
   assert.deepEqual(errors,[]);
-  console.log('390px: lock swipe, progressive texts, sent reply, home, live calendar and message history passed.');
+  console.log('390px: lock swipe, progressive texts, sent reply, live calendar and message history passed. Home and dock fit 360/390/430px.');
 } finally {await chrome.close();app.close();}
