@@ -145,7 +145,8 @@ fpsReadout.hidden=!fpsEnabled;
 let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,120);
-const street = osmStreetScene(), interiors = new Map();
+const heroDetail=params.get('detail')!=='0';
+const street = osmStreetScene(heroDetail?contractEntry:null), interiors = new Map();
 const drawGroundGuide=groundGuide(street);
 let arrowRoute=null,arrowLessonMeters=0;
 let auditWalkMultiplier=1;
@@ -3580,6 +3581,7 @@ function tick(t) {
   const elevation=Math.atan2(dy,Math.hypot(dx,dz));
   if(view!=='inside') {
     const sight=panel?.kind==='diary-lens'?'lens':rideType()==='bus'?'bus':view;
+    street.userData.haedeunEvening(!!game&&depthOf(game).time>=3);
     const visible=street.userData.occlusion(camera,position,sight,t,player.height,elevation);
     if(visible) {
       root.dataset.occludedBuildings=String(visible.occluded);

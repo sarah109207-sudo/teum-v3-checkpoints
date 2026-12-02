@@ -9,6 +9,7 @@ import { createWorldGeometry, geometryBatch, mainPlaces, tileKey, tileSize, sect
 import worldAssets from 'teum-world-assets';
 import { decodeSector, bakedMesh } from './world-mesh-format.mjs';
 import { registerFlowerbed } from './terrain.mjs';
+import { createHaedeun,haedeunId,haedeunRadius } from './hero-building.mjs';
 
 const materials={
   land:clay('#b6bf9b'), cream:clay('#e3d1b8'), stucco:clay('#c9b3a1'), glass:clay('#78938d'),
@@ -131,7 +132,7 @@ function crossingModel(scene) {
   standaloneSign(scene,railSign,'철도 보행육교');
 }
 
-export function osmStreetScene() {
+export function osmStreetScene(haedeunEntrance=null) {
   const scene=new T.Scene();
   scene.background=new T.Color('#e5eee7');scene.fog=new T.Fog('#e9ede0',34,62);
   scene.add(new T.HemisphereLight('#fffaf0','#a7a385',1.75));
@@ -150,6 +151,9 @@ export function osmStreetScene() {
   const faded=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.19,depthWrite:false});
   faded.forceSinglePass=true;
   const exteriorMaterials=[mat,cut,hidden,faded],sectionMaterials=[mat,hidden];
+  let haedeun=null;
+  scene.userData.haedeunEvening=on=>haedeun?.setEvening(on);
+  scene.userData.haedeunVisible=()=>haedeun?.group.visible===true;
   const contactMaterial=new T.MeshBasicMaterial({color:'#655440',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
   contactMaterial.forceSinglePass=true;
 
@@ -351,12 +355,14 @@ export function osmStreetScene() {
       if(tile.section)tile.section.mesh.position.y=cutPlane.constant-.001;
     }
     if(tile.section)tile.section.mesh.visible=section;
-    const key=ids.length?obscuringMode+':'+ids.join('/'):'';
+    const hero=tile.haedeun&&haedeun.group.visible;
+    const key=(ids.length?obscuringMode+':'+ids.join('/'):'')+(hero?' haedeun':'');
     if(key===tile.occlusionKey&&!tile.needsGroups)return;
     tile.occlusionKey=key;tile.needsGroups=false;
     const blockedMaterial={cut:1,bus:2,fade:3}[obscuringMode];
     const materialFor=id=>obscured.has(id)?blockedMaterial:0;
-    for(const layer of [tile.shell,tile.windows,tile.features])setBuildingGroups(layer,materialFor);
+    setBuildingGroups(tile.shell,materialFor);
+    for(const layer of [tile.windows,tile.features])setBuildingGroups(layer,id=>hero&&id===haedeunId?2:materialFor(id));
     if(section)setBuildingGroups(tile.section,id=>obscured.has(id)?0:1);
     for(const [id,sign] of tile.signs)sign.visible=!obscured.has(id);
   }
@@ -379,6 +385,7 @@ export function osmStreetScene() {
         &&protectedPoints.some(p=>blocksView(b,eye,p)))next.add(b.id);
     }
     if(next.size!==obscured.size||[...next].some(id=>!obscured.has(id)))obscured=next;
+    if(haedeun)haedeun.group.visible=!obscured.has(haedeunId)&&Math.hypot(position.x-haedeunEntrance.x,position.z-haedeunEntrance.z)<haedeunRadius;
     for(const tile of tiles.values())if(tile.mesh?.visible)applyOcclusion(tile,obscured);
     return {occluded:obscured.size,cut:obscuringMode==='cut'?obscured.size:0,faded:obscuringMode==='fade'?obscured.size:0,
       cutHeight:cutPlane.constant,drawn,detailed:detailedCount};
@@ -426,6 +433,11 @@ export function osmStreetScene() {
             tile.windows=baked(tile,drawFarWindows);
             tile.ground=null;
           } else {tile.buildings=[];}
+          if(haedeunEntrance&&tile.buildings.some(b=>b.id===haedeunId)) {
+            haedeun??=createHaedeun(osm.buildings.find(row=>row[0]===haedeunId),haedeunEntrance);
+            haedeun.group.visible=false;
+            tile.haedeun=true;tile.mesh.add(haedeun.group);
+          }
           tile.needsGroups=true;applyOcclusion(tile,obscured);
         }
         if(visible&&near&&!tile.builtDecor&&(!tile.packed||tile.detail)) {
