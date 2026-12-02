@@ -1,6 +1,6 @@
 import timeline from './intro-timeline.json';
-import { introFrame } from './intro-clock.mjs';
-import { phoneNotice } from './phone-presentation.mjs';
+import { captionWidth, introFrame } from './intro-clock.mjs';
+import { phoneIcon, phoneNotice } from './phone-presentation.mjs';
 
 const seenKey = 'teum.intro-seen.v1';
 const poster = '/intro/intro-poster.webp';
@@ -37,6 +37,12 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
           <ol class="intro-notices" aria-label="미래 폰 알림"></ol>
         </div>
         <p class="intro-caption" hidden></p>
+        <div class="intro-message" hidden aria-label="미래 폰 문자">
+          ${phoneIcon('message')}<p>${esc(timeline.message.text)}</p>
+        </div>
+        <div class="intro-diary" hidden style="--diary-left:${timeline.diary.page.left * 100}%; --diary-right:${(1 - timeline.diary.page.right) * 100}%; --diary-y:${timeline.diary.page.baseline * 100}%">
+          <p>${esc(timeline.diary.text)}</p>
+        </div>
         <div class="intro-title" hidden><strong>${esc(timeline.title.text)}</strong><span>${esc(timeline.title.sub)}</span></div>
         <div class="intro-controls">
           <button class="intro-skip" type="button" hidden>건너뛰기</button>
@@ -55,6 +61,8 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
     const lock = find('.intro-lock');
     const notices = find('.intro-notices');
     const caption = find('.intro-caption');
+    const message = find('.intro-message');
+    const diary = find('.intro-diary');
     const title = find('.intro-title');
     const next = find('.intro-continue');
     const previousFocus = document.activeElement;
@@ -79,8 +87,14 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
         item.innerHTML = phoneNotice(state.notices[previousNotices++], esc);
         notices.append(item);
       }
-      if (caption.textContent !== state.caption) caption.textContent = state.caption;
+      if (caption.textContent !== state.caption) {
+        caption.textContent = state.caption;
+        caption.style.setProperty('--caption-width', Math.max(1, captionWidth(state.caption)));
+      }
       caption.hidden = !state.caption;
+      message.hidden = !state.message;
+      diary.hidden = !state.diary;
+      diary.toggleAttribute('data-struck', state.struck);
       title.hidden = !state.title;
     }
 
@@ -110,7 +124,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
       current.dataset.stage = 'fallback';
       video.hidden = true;
       fallback.hidden = false;
-      lock.hidden = caption.hidden = title.hidden = true;
+      lock.hidden = caption.hidden = title.hidden = message.hidden = diary.hidden = true;
       play.focus();
     }
 

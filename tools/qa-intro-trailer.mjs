@@ -11,7 +11,7 @@ import { serveBuild } from './local-build-server.mjs';
 const timeline=JSON.parse(await readFile(new URL('../neighborhood-preview/intro-timeline.json',import.meta.url),'utf8'));
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const app=await serveBuild(process.argv[2]??'dist');
-const captures=new URL('../reviews/trailer-intro/',import.meta.url);
+const captures=new URL('../reviews/trailer-revised/',import.meta.url);
 const errors=[];
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:[
   '--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl',
@@ -54,34 +54,59 @@ try {
   await page.waitForFunction(()=>document.querySelector('.intro-trailer video').currentTime>.15);
   assert.equal(await video.evaluate(node=>node.muted),false);
   await skip.waitFor();
-  assert(Math.abs(await video.evaluate(node=>node.duration)-25)<.05);
+  assert(Math.abs(await video.evaluate(node=>node.duration)-timeline.duration)<.05);
   await page.getByRole('button',{name:'소리 끄기',exact:true}).tap();
   assert(await video.evaluate(node=>node.muted));
   await page.getByRole('button',{name:'소리 켜기',exact:true}).tap();
   assert.equal(await video.evaluate(node=>node.muted),false);
+  const caption=shell.locator('.intro-caption'),diary=shell.locator('.intro-diary');
+  const singleLine=locator=>locator.evaluate(node=>node.getBoundingClientRect().width+1>=node.scrollWidth);
+  for(const [time,appCount] of [[3.3,1],[4.3,2],[5.3,3]]){
+    await seek(video,time);
+    assert.deepEqual(await shell.locator('.intro-notices b').allTextContents(),timeline.lock.notices.slice(0,appCount).map(item=>item.app));
+  }
   for(const [time,label,name] of [
-    [2,'2029년.','02-2029'],
-    [8.52,'몰라서 잃은 것들.','03-notices'],
-    [10.35,'3년 전으로.','04-rewind'],
-    [14.45,'그 미래가 오늘 밤, 내 폰에 도착했다.','05-phone'],
-    [17.05,'이번엔, 알고 지킨다.','06-gameplay'],
+    [1.9,timeline.captions[0].text,'02-2029'],
+    [6.55,timeline.captions[1].text,'03-notices'],
+    [9.4,timeline.captions[2].text,'04-rewind'],
+    [18.1,timeline.captions[3].text,'07-purpose'],
   ]){
     await seek(video,time);
-    const caption=shell.locator('.intro-caption');
     assert.equal(await caption.textContent(),label);
-    assert(await caption.evaluate(node=>node.getBoundingClientRect().width>=node.scrollWidth));
+    assert(await singleLine(caption));
     if(name==='03-notices'){
-      assert.deepEqual(await shell.locator('.intro-notices b').allTextContents(),timeline.lock.notices.map(x=>x.app));
+      assert.deepEqual(await shell.locator('.intro-notices .phone-notice-text').allTextContents(),timeline.lock.notices.map(item=>item.text));
+      await shell.locator('.intro-notices').evaluate(root=>Promise.all(root.getAnimations({subtree:true}).map(animation=>animation.finished)));
     }
     await snap(page,name);
   }
-  await seek(video,24.5);
+  await seek(video,13.45);
+  const message=shell.locator('.intro-message');
+  await message.waitFor();
+  assert.equal(await message.locator('p').textContent(),timeline.message.text);
+  assert(await caption.isHidden());
+  assert(await singleLine(message));
+  await snap(page,'05-message');
+  await seek(video,15.35);
+  await diary.waitFor();
+  await page.evaluate(()=>document.fonts.ready.then(()=>true));
+  assert(await caption.isHidden());
+  assert.equal(await diary.locator('p').textContent(),timeline.diary.text);
+  assert(await singleLine(diary.locator('p')));
+  await snap(page,'06a-diary');
+  await seek(video,16.88);
+  assert.equal(await diary.getAttribute('data-struck'),'');
+  await snap(page,'06b-diary-strike');
+  await seek(video,19.25);
+  assert(await shell.locator('.intro-title').isVisible());
+  await snap(page,'08-title-crack');
+  await seek(video,timeline.duration-.5);
   await video.evaluate(node=>node.play());
   const next=page.getByRole('button',{name:timeline.title.continue,exact:true});
   await next.waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem('teum.intro-seen.v1')),'1');
   assert(await page.getByText(timeline.title.sub,{exact:true}).isVisible());
-  await snap(page,'07-title');
+  await snap(page,'09-start-button');
   await next.tap();
   await shell.waitFor({state:'detached'});
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
@@ -120,7 +145,7 @@ try {
   const play=blocked.getByRole('button',{name:'재생',exact:true});
   await play.waitFor();
   await fallback.shell.locator('.intro-fallback img').evaluate(image=>image.decode());
-  await snap(blocked,'08-playback-blocked');
+  await snap(blocked,'10-playback-blocked');
   await play.tap();
   await blocked.waitForFunction(()=>document.querySelector('.intro-trailer video').currentTime>.1);
   await fallback.skip.waitFor();
@@ -136,9 +161,9 @@ try {
   await seek(still.video,10.35);
   assert(await still.shell.locator('.intro-caption').isVisible());
   assert.equal(await still.video.evaluate(node=>getComputedStyle(node).opacity),'0');
-  await snap(reduced,'09-reduced-motion');
+  await snap(reduced,'11-reduced-motion');
   assert.deepEqual(errors,[]);
-  console.log('390px Chrome passed: timed captions and four notices, audio/mute, skip, normal finish, one-time flag, settings replay, blocked video recovery, and reduced motion.');
+  console.log('390px Chrome passed: caption timing and fit, three notices, message, diary and strike, title, audio/mute, skip, one-time playback, settings replay, blocked video recovery and reduced motion.');
 }finally{
   await browser.close();
   app.close();

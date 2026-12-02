@@ -1,29 +1,35 @@
 {
-  "duration": 25,
+  "duration": 22,
   "skipAfter": 1,
   "gate": "화면을 눌러 시작 · 소리를 켜면 더 좋아요",
   "captions": [
-    {"start": 0, "end": 4, "text": "2029년."},
-    {"start": 8, "end": 9, "text": "몰라서 잃은 것들."},
-    {"start": 9, "end": 12, "text": "3년 전으로."},
-    {"start": 12, "end": 16, "text": "그 미래가 오늘 밤, 내 폰에 도착했다."},
-    {"start": 16, "end": 21, "text": "이번엔, 알고 지킨다."}
+    {"start": 0, "end": 3, "text": "2029년. 3년 뒤의 나."},
+    {"start": 6, "end": 8, "text": "몰라서 놓친 정책이, 내 3년을 바꿨다."},
+    {"start": 8, "end": 11, "text": "그 폰이 오늘 밤, 나에게 도착했다."},
+    {"start": 17, "end": 19, "text": "집, 일, 건강… 몰라서 놓치는 틈을 찾아 막는다."}
   ],
   "lock": {
-    "start": 4,
-    "end": 9,
+    "start": 3,
+    "end": 8,
     "clock": "03:12",
     "notices": [
-      {"at": 4, "app": "틈새은행", "text": "대출 연체", "kind": "bank"},
-      {"at": 5, "app": "집주인", "text": "보증금은 경매 끝나야 줄 수 있어요", "kind": "message"},
-      {"at": 6, "app": "학사지원", "text": "휴학 신청 완료", "kind": "calendar"},
-      {"at": 7, "app": "사진", "text": "졸업사진.", "kind": "gallery"}
+      {"at": 3, "app": "틈새은행", "text": "보증금 반환 소송 안내", "kind": "bank"},
+      {"at": 4, "app": "병원", "text": "미납 진료비 수납 안내", "kind": "message"},
+      {"at": 5, "app": "학교", "text": "휴학 처리 완료", "kind": "calendar"}
     ]
   },
+  "message": {"start": 11, "end": 15, "text": "이번엔 나중에 하지 마."},
+  "diary": {
+    "start": 15,
+    "end": 17,
+    "text": "나중에 하지. 그랬지.",
+    "page": {"left": 0.52, "right": 0.90, "baseline": 0.518},
+    "strike": {"start": 15.55, "end": 16.72}
+  },
   "title": {
-    "start": 21,
+    "start": 19,
     "text": "틈",
-    "sub": "몰라서 놓치는 틈을 막는 한 학기",
-    "continue": "이번 학기, 다시 써 보기"
+    "sub": "청년 정책 추리 게임",
+    "continue": "시작하기"
   }
 }
