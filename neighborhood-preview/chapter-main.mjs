@@ -23,7 +23,7 @@ import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { advanceSecondV2,completeSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,startSecondV2 } from './chapter-two-v2.mjs';
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { aidStory,isAidChapter } from './aid-data.mjs';
-import { advanceWallChapter,isWallChapter,startWallChapter,wallReady } from './wall-state.mjs';
+import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallReady,wallStory } from './wall-state.mjs';
 import { wallScreen } from './wall-ui.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
@@ -3856,6 +3856,26 @@ function closePanel() {
   else setPanel(panel.retry?.card ?? panel.back ?? null);
 }
 
+let portalSwipe;
+sheet.addEventListener('pointerdown',event=>{
+  const area=event.target.closest('[data-wall-dismiss]');
+  if(area&&event.isPrimary)portalSwipe={area,id:event.pointerId,x:event.clientX,y:event.clientY};
+});
+sheet.addEventListener('pointercancel',()=>{portalSwipe=null;});
+sheet.addEventListener('pointerup',event=>{
+  const start=portalSwipe;portalSwipe=null;
+  if(start?.id===event.pointerId&&start.area.isConnected&&
+    (Math.abs(start.x-event.clientX)>=38||start.y-event.clientY>=34)) {
+    event.preventDefault();start.area.querySelector('button')?.click();
+  }
+});
+sheet.addEventListener('submit',event=>{
+  if(event.target.id!=='wall-custom-note'||panel?.kind!=='wall-story')return;
+  event.preventDefault();
+  const value=sanitizeWallNote(new FormData(event.target).get('note'));
+  if(value)wallAction('post',value);
+  else event.target.querySelector('.wall-note-error').hidden=false;
+});
 sheet.addEventListener('click',event=>{
   const office=event.target.closest('[data-hotspot-edit] .office-art');
   if(office) {
@@ -5123,6 +5143,7 @@ function startSecondChapter() {
 }
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
+  prelude:useAidStory&&wallStory.enabled,
   officeArtwork:availableOfficeArtwork,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,

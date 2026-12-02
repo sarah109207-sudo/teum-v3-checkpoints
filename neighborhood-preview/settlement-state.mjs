@@ -8,7 +8,7 @@ import { officeEvidence } from './office-investigation.mjs';
 import { originalFuture } from './story-v31.mjs';
 import { isAidChapter } from './aid-data.mjs';
 
-const starts=['black','lock','diary','present','message'];
+const starts=['black','portal','lock','diary','present','message'];
 const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','inspect-office','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
   'rebut1-wrong','rebut1-response','rebut1-key','rebut2-trap','rebut2-pick','rebut2-wrong','rebut2-response','rebut2-key',

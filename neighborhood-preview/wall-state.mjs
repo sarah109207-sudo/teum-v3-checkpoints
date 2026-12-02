@@ -8,12 +8,12 @@ import { addCard } from './depth-state.mjs';
 export const wallStory=story;
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
 export const wallReady=state=>story.enabled&&isAidChapter(state)&&state.chapterTwo.phase==='complete';
-const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions'];
+const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions','portal','write','posted','receipt'];
 const patch=(state,fields)=>({...state,chapterThree:{...state.chapterThree,...fields}});
 
 export function startWallChapter(state) {
   if(!wallReady(state)||state.chapterThree)return state;
-  return patch(markDiaryChapter(addCard(state,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null,appeal:false});
+  return patch(markDiaryChapter(addCard(state,'youth-rent'),3),{version:story.version,phase:'wall',scene:'job',bounced:null,appeal:false,choice:null,note:null});
 }
 
 export function advanceWallChapter(state,action,value) {
@@ -29,7 +29,23 @@ export function advanceWallChapter(state,action,value) {
   if(action==='next'&&data.scene==='rent-wall')return patch(state,{scene:'reasons'});
   if(action==='next'&&data.scene==='reasons')return patch(state,{scene:'actions'});
   if(action==='appeal'&&data.scene==='actions'&&!data.appeal)return patch(state,{appeal:true});
+  if(action==='next'&&data.scene==='actions')return patch(state,{scene:'portal'});
+  if(action==='close-portal'&&data.scene==='portal')return patch(state,{scene:'receipt',choice:'close'});
+  if(action==='write'&&data.scene==='portal')return patch(state,{scene:'write'});
+  if(action==='back'&&data.scene==='write')return patch(state,{scene:'portal'});
+  if(action==='post'&&data.scene==='write') {
+    const note=sanitizeWallNote(value);
+    if(note)return patch(state,{scene:'posted',choice:'post',note});
+  }
+  if(action==='next'&&data.scene==='posted')return patch(state,{scene:'receipt'});
   return state;
+}
+
+export function sanitizeWallNote(text) {
+  const cleaned=String(text??'').normalize('NFKC')
+    .replace(/[\p{L}\p{N}._%+-]+@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu,'')
+    .replace(/\p{Nd}(?:[\s.()+\-]*\p{Nd})+/gu,'').replace(/\s+/gu,' ').trim();
+  return Array.from(cleaned).slice(0,60).join('');
 }
 
 export function keptFromEarlierChapters(state) {
@@ -45,6 +61,9 @@ export function keptFromEarlierChapters(state) {
 
 export function validWallChapter(data,state) {
   const sceneIndex=scenes.indexOf(data.scene);
-  return wallReady(state)&&data.phase==='wall'&&sceneIndex>=0&&typeof data.appeal==='boolean'&&
+  const choice=sceneIndex>=scenes.indexOf('posted')?
+    data.choice==='post'&&typeof data.note==='string'&&!!data.note&&sanitizeWallNote(data.note)===data.note||
+      data.scene!=='posted'&&data.choice==='close'&&data.note===null:data.choice===null&&data.note===null;
+  return wallReady(state)&&data.phase==='wall'&&sceneIndex>=0&&typeof data.appeal==='boolean'&&choice&&
     (sceneIndex<2?data.bounced===null:typeof data.bounced==='string'&&state.cards.includes(data.bounced));
 }

@@ -19,13 +19,13 @@ export const destinations={
   'walk-office':{name:'민원 창구',label:settlementScript.s4_center.place,hint:'행정복지센터에 서류를 가져가자.',y:1.6},
 };
 
-const openingStages=new Set(['black','lock','diary','present','message','reply']);
+const openingStages=new Set(['black','portal','lock','diary','present','message','reply']);
 const commuteTimes={'commute-train':1500,'commute-bus':1000};
 const legacyRebuttal={
   'rebut1-trap':'rebut-landlord','rebut1-pick':'rebut-landlord','rebut1-wrong':'rebut-landlord',
   'rebut2-trap':'rebut-agent','rebut2-pick':'rebut-agent','rebut2-wrong':'rebut-agent',
 };
-const nextPhase={black:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
+const nextPhase={black:'lock',portal:'lock',lock:'diary',diary:'present',present:'message','commute-train':'commute-bus',
   'commute-bus':'walk-mentor','office-journey':'office','registry-intro':'registry',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
@@ -326,6 +326,7 @@ export function createSettlementFlow(api) {
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
     if(phase==='receipt'){move('ending');return;}
+    if(phase==='black'&&api.prelude){move('portal');return;}
     if(nextPhase[phase])move(nextPhase[phase]);
   }
 

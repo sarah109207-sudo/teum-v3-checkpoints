@@ -1,5 +1,5 @@
 import { cardsFor } from './chapter.mjs';
-import { phoneThread } from './phone-presentation.mjs';
+import { phoneLock,phoneThread } from './phone-presentation.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
 
@@ -12,6 +12,11 @@ const bounce=(title,esc)=>`<div class="wall-rejection" role="status"><span class
 
 const external=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
 const won=value=>value.toLocaleString('ko-KR')+'원';
+
+export function wallPortal(foot,esc,final=false) {
+  return phoneLock({title:final?'다시 돌아온 알림':'계약 전날 밤',date:final?'학기 마지막 날':'학교 포털',
+    notices:[wallStory.portal],footer:foot},esc).replace('data-phone-unlock','data-wall-dismiss');
+}
 
 export function wallAppealMarkup(state,esc) {
   if(!isWallChapter(state)||!state.chapterThree.appeal)return '';
@@ -62,8 +67,24 @@ export function wallScreen(state,{esc,head,button,footer}) {
           ${wallSource(actions.appealSource,esc)}</article>
         <article class="wall-paper"><h3>다른 제도 찾아보기</h3>${external(actions.workStudy,esc)}</article>
         <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${wallSource(rent.source,esc)}</article>
-        <article class="wall-paper"><h3>지켜 낸 것</h3>${earlierMarkup(state)}</article>`;
+        <article class="wall-paper"><h3>지켜 낸 것</h3>${earlierMarkup(state)}</article>`+next('돌아온 알림 보기');
     }
+    case 'portal':return wallPortal(footer(button('어쩔 수 없지, 창을 닫는다','wall-close-portal'),
+      button('벽에 한 줄 남기기','wall-write','',true)),esc,true);
+    case 'write':return header('벽에 한 줄 남기기')+
+      `<section class="wall-note"><h3>틈 한마디</h3><p>${esc(wallStory.wall.prompt)}</p>
+        ${wallStory.wall.sides.map((side,index)=>`<details${index===0?' open':''}><summary>${esc(side.label)}</summary>
+          ${side.presets.map(line=>button(line,'wall-post',line)).join('')}</details>`).join('')}
+        <form id="wall-custom-note" autocomplete="off">
+          <label for="wall-note">내 말로 쓰기 · 60자</label>
+          <textarea id="wall-note" name="note" maxlength="60" required aria-describedby="wall-note-guidance"></textarea>
+          <small id="wall-note-guidance">이름이나 연락처는 적지 마세요. 이어진 숫자는 지워져요. 이 한 줄은 이 기기에만 남아요.</small>
+          <p class="wall-note-error" role="status" hidden>숫자나 연락처를 뺀 한 줄을 적어 주세요.</p>
+          <button class="primary" type="submit">이 한 줄 남기기</button>
+        </form></section>`+footer(button('알림으로 돌아가기','wall-back'));
+    case 'posted':return header('벽에 남긴 한 줄')+`<article class="wall-paper"><h3>나</h3><p>${esc(data.note)}</p></article>
+      ${conversation('yuri','유리',wallStory.wall.yuri,esc)}<p class="wall-paper">다음 사람 자리</p>`+next('학기 마무리 보기');
+    case 'receipt':return header('학기 마무리');
     default:return '';
   }
 }

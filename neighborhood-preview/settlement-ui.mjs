@@ -1,3 +1,4 @@
+import { wallPortal } from './wall-ui.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { address,approval,cardIds,contract,contractReason,ending,firstMessage,freeQuestIds,freeTitles,leaseReportLawURL,legalURL,opening,
   partialEnding,registryRows,roadSpotChoices,settlementMentorName,settlementScript,settlementSpots } from './settlement-data.mjs';
@@ -311,6 +312,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
 
   switch(phase) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
+    case 'portal':return wallPortal(more('알림 지우기'),esc);
     case 'lock':return phoneLock({title:'오후',clock:'3:12',date:'2029년 2월 18일 일요일',battery:'3%',
       profile:futurePhoneIdentity(state,esc),notices:opening.lockscreen.notifications,footer:more('일기 열기')},esc);
     case 'diary':return `${title('3년 뒤 내 폰 · 일기',diary.date)}
