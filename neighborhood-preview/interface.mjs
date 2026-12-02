@@ -31,6 +31,7 @@ import { housingOverlay } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { settlementFlyerCatalog,settlementFutureCard,settlementRoadInbox } from './settlement-ui.mjs';
+import { isAidChapter } from './aid-data.mjs';
 import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
 import { wageCalculator } from './wage-calculator.mjs';
 import { fieldsCollected,policyFields } from './story-v31.mjs';
@@ -282,7 +283,7 @@ export function myCards(state) {
   const available=cardsFor(state);
   const fields=fieldsCollected(state,available);
   const owned=Object.entries(available).filter(([id])=>state.cards.includes(id));
-  const locked=Object.entries(lockedSeoulCards).filter(([id])=>!available[id]);
+  const locked=isAidChapter(state)?[]:Object.entries(lockedSeoulCards).filter(([id])=>!available[id]);
   return `<div class="phone-list">
     <section class="policy-fields"><b>7개 분야 중 ${fields.size}개</b><ul>${policyFields.map(field=>
       `<li data-collected="${fields.has(field)}">${esc(field)}<span class="sr-only">${fields.has(field)?' · 보유':' · 미발견'}</span></li>`).join('')}</ul></section>

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { createPlayerVisual } from './player-model.mjs';
-import { portraitStage } from './dialogue-portrait.mjs';
+import { portraitSlot,portraitStage } from './dialogue-portrait.mjs';
 import { chapterInterior, contact } from './scenes.mjs';
 import { osmStreetScene } from './osm-scene.mjs';
 import { followRoute, initializeWalker, moveWalkers, routeMeasure } from './street-motion.mjs';
@@ -1655,7 +1655,7 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='wall-story'?
-    wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen}):
+    wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
@@ -3866,7 +3866,7 @@ sheet.addEventListener('pointerup',event=>{
   const start=portalSwipe;portalSwipe=null;
   if(start?.id===event.pointerId&&start.area.isConnected&&
     (Math.abs(start.x-event.clientX)>=38||start.y-event.clientY>=34)) {
-    event.preventDefault();start.area.querySelector('button')?.click();
+    event.preventDefault();start.area.closest('.handset-view')?.querySelector('.phone-bottom button')?.click();
   }
 });
 sheet.addEventListener('submit',event=>{

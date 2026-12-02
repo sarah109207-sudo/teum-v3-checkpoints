@@ -44,7 +44,7 @@ const removedSeoulPages=new Set(['d11_seoul_money','d12_first_savings']);
 export const hiddenEndingPages=diaryEntries.filter(row=>!removedSeoulPages.has(row.id));
 export const allHiddenPagesRestored=state=>hiddenEndingPages.every(row=>diaryPage(state,row.id).open===true);
 export function diaryAvailable(state,id) {
-  if(isAidChapter(state)&&diaryEntry(id)?.chapter===2)return false;
+  if(isAidChapter(state)&&[2,3].includes(diaryEntry(id)?.chapter))return false;
   if(state.chapterThree?.version===2&&removedSeoulPages.has(id))return false;
   const item=settlementOf(state);
   return !item||!freeQuestIds.includes(id)||settlementFree(state)&&(item.free===id||!!diaryPage(state,id).result);

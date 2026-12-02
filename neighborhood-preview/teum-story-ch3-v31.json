@@ -19,9 +19,9 @@
     "speaker": "주민센터 담당자",
     "lines": ["혼자 사시는 건 확인됐어요.", "그런데 만 30세 미만 미혼이면 본인 소득이 기준 중위소득 50%(1인 월 약 128만 원) 이상이어야 부모님 가구와 따로 봐요.", "그래서 부모님 소득이 합산됐어요."],
     "numbers": [["주 14시간 반","월 약 65만 원"],["이 사례의 분리 기준","1인 월 약 128만 원"],["기준을 넘기려면","주휴 포함 주 약 24시간"]],
-    "context": "게임 속 사례와 계산이에요. 개인별 적용 기준은 공식 안내에서 확인할 수 있어요.",
+    "context": "게임 속 사례와 계산이에요. 실제로는 따로 생계를 꾸리는지 지자체가 확인해요.",
     "reaction": "카드가 돌아왔다. 이 기준은 카드로 바꿀 수 없었다.",
-    "source": ["청년월세 지원사업 · 국토교통부","https://eiec.kdi.re.kr/policy/materialView.do?num=278145"]
+    "source": ["청년월세 지원 기준 · 복지로","https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?lt=&wlfareInfoId=WLF00004661"]
   },
   "reasons": [
     {"id":"boss","name":"사장님","line":"가게가 버텨야 학생도 일하잖아요."},
@@ -35,7 +35,8 @@
     "appealWindow": "통지받은 날부터 30일 이내",
     "appealSource": ["청년월세 지원사업 공고 · 부평구", "https://www.icbp.go.kr/main/bbs/bbsMsgDetail.do?bcd=notice&msg_seq=37564"],
     "workStudy": ["국가근로장학금 공식 안내 · 한국장학재단", "https://www.kosaf.go.kr/ko/scholar.do?pg=scholarship05_04_01p"],
-    "history": "이 제도도 처음엔 한시 사업이었다. 2026년에 계속사업으로 전환됐다."
+    "history": "이 제도도 처음엔 한시 사업이었다. 2026년에 계속사업으로 전환됐다.",
+    "historySource": ["청년월세 지원사업 보도자료 · 국토교통부","https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95091798&lcmspage=13"]
   },
   "portal": {"app":"학교 포털","text":"국가장학금 2차 신청 안내","kind":"calendar"},
   "wall": {

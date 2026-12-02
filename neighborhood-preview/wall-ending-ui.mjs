@@ -1,13 +1,12 @@
 import { aidPolicy } from './aid-data.mjs';
-import { portraitSlot } from './dialogue-portrait.mjs';
 import { journalLines } from './story-v31.mjs';
 import { keptFromEarlierChapters,wallEnding,wallStory } from './wall-state.mjs';
 
 const won=value=>value.toLocaleString('ko-KR')+'원';
 const link=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
 
-function graduation(photo,esc) {
-  const graduate=id=>`<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id)}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i></div>`;
+function graduation(photo,{esc,portrait}) {
+  const graduate=id=>`<div class="graduation-yuri" data-graduate="${id}">${portrait(id)}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i></div>`;
   return `<figure class="settlement-photo wall-photo" data-position="${esc(photo)}">
     <div class="settlement-photo-scene">${graduate('yuri')}${photo==='가운데'?graduate('me'):'<div class="graduation-space"><span>내 자리</span></div>'}
       ${graduate('taeo')}${photo==='가장자리'?graduate('me'):''}</div>
@@ -39,7 +38,7 @@ export function wallEndingSection(state,ui) {
             <div><dt>막힌 것 · 청년월세</dt><dd>부적합</dd></div></dl>
           <small>게임 속 학기 기록이에요. 알바 시간은 장학금 선정 가정으로 계산했어요.</small>
           ${data.note?`<p><b>내 한 줄</b> ${esc(data.note)}</p>`:''}</article>
-        ${graduation(photo,esc)}
+        ${graduation(photo,ui)}
         <article class="wall-paper wall-ending-future"><h3>3년 뒤 내 폰</h3>
           ${ending==='recorded'?'<p data-sync="off">동기화 해제</p>':ending==='kept'?
             `<p>학기 장부 · 가상 빚 ${won(debt)}</p><p>후배에게 같은 ‘부적합’ 문자가 왔다.</p>`:
@@ -58,7 +57,7 @@ export function wallEndingSection(state,ui) {
         ${wallStory.participation.map(source=>link(source,esc)).join('')}</section>`+next('만든 사람들 이야기');
     case 'makers':{
       const sources=[wallStory.job.source,wallStory.rent.source,wallStory.actions.appealSource,
-        wallStory.actions.workStudy,...Object.values(aidPolicy.sources)];
+        wallStory.actions.workStudy,wallStory.actions.historySource,...Object.values(aidPolicy.sources)];
       return header('만든 사람들 이야기')+
         `<article class="wall-paper">${wallStory.makers.map(line=>`<p>${esc(line)}</p>`).join('')}</article>
           <article class="wall-paper"><h3>정책 출처</h3>${sources.map(source=>link(source,esc)).join('')}

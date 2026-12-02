@@ -1,14 +1,13 @@
 import { wallEndingSection } from './wall-ending-ui.mjs';
 import { cardsFor } from './chapter.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
-import { portraitSlot } from './dialogue-portrait.mjs';
 import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
 
 function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
 }
 
-const conversation=(id,name,line,esc)=>`<article class="wall-dialogue">${portraitSlot(id)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
+const conversation=(id,name,line,{esc,portrait})=>`<article class="wall-dialogue">${portrait(id)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
 const bounce=(title,esc)=>`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">${esc(title)}</span></div>`;
 
 const external=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
@@ -16,7 +15,7 @@ const won=value=>value.toLocaleString('ko-KR')+'원';
 
 export function wallPortal(foot,esc,final=false) {
   return phoneLock({title:final?'다시 돌아온 알림':'계약 전날 밤',date:final?'학기 마지막 날':'학교 포털',
-    notices:[wallStory.portal],footer:foot},esc).replace('data-phone-unlock','data-wall-dismiss');
+    notices:[wallStory.portal],footer:foot,swipe:false},esc).replace('aria-label="잠금화면 알림"','aria-label="잠금화면 알림" data-wall-dismiss');
 }
 
 export function wallAppealMarkup(state,esc) {
@@ -42,16 +41,16 @@ export function wallScreen(state,ui) {
   const next=label=>footer(button(label,'wall-next','',true));
   const {job,rent}=wallStory;
   switch(data.scene) {
-    case 'job':return header('허점 찾기')+conversation('boss',job.speaker,job.line,esc)+
+    case 'job':return header('허점 찾기')+conversation('boss',job.speaker,job.line,ui)+
       footer(button('내 카드 열기','wall-choose-card','',true));
-    case 'job-cards':return header('허점 찾기')+conversation('boss',job.speaker,job.line,esc)+
+    case 'job-cards':return header('허점 찾기')+conversation('boss',job.speaker,job.line,ui)+
       `<section class="wall-card-list" aria-label="내 카드">${state.cards.filter(id=>catalog[id]).map(id=>
         button(catalog[id].t,'wall-bounce',id)).join('')}</section>`;
     case 'job-wall':return header('현실의 벽')+bounce(catalog[data.bounced]?.t??'내 카드',esc)+
       `<article class="wall-paper"><h3>${esc(job.verdict)}</h3><p>${esc(job.rule)}</p>${wallSource(job.source,esc)}</article>`+next('9월 문자 보기');
     case 'rent-message':return phoneThread({title:'메시지',from:rent.notice.app,date:rent.month,
       thread:`<div class="phone-bubble"><p>${esc(rent.notice.text)}</p></div>`,footer:next('주민센터에 물어보기')},esc);
-    case 'rent-brief':return header('청년월세 결과')+conversation('clerk',rent.speaker,rent.lines.join(' '),esc)+
+    case 'rent-brief':return header('청년월세 결과')+conversation('clerk',rent.speaker,rent.lines.join(' '),ui)+
       `<section class="wall-paper"><h3>시간을 더 늘리면</h3><dl class="wall-numbers">${rent.numbers.map(([label,amount])=>
         `<div><dt>${esc(label)}</dt><dd>${esc(amount)}</dd></div>`).join('')}</dl><small>${esc(rent.context)}</small>
         ${wallSource(rent.source,esc)}</section>`+footer(button("‘청년월세’ 카드로 바로잡기",'wall-bounce','youth-rent',true));
@@ -59,7 +58,7 @@ export function wallScreen(state,ui) {
       `<article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`+next('양쪽 이유 듣기');
     case 'reasons':return header('양쪽 이유 듣기')+`<section class="wall-reasons">${[0,2].map((offset,index)=>
       `<section aria-label="${index?'청년월세':'일하는 시간'}"><h3>${index?'청년월세':'일하는 시간'}</h3>
-        ${wallStory.reasons.slice(offset,offset+2).map(({id,name,line})=>conversation(id,name,line,esc)).join('')}</section>`).join('')}</section>`+next('그래도 할 수 있는 것');
+        ${wallStory.reasons.slice(offset,offset+2).map(({id,name,line})=>conversation(id,name,line,ui)).join('')}</section>`).join('')}</section>`+next('그래도 할 수 있는 것');
     case 'actions':{
       const {actions}=wallStory;
       return header('그래도 할 수 있는 것')+
@@ -68,7 +67,7 @@ export function wallScreen(state,ui) {
           ${button(data.appeal?'미래 캘린더 보기':'이의신청 준비하기','wall-appeal')}
           ${wallSource(actions.appealSource,esc)}</article>
         <article class="wall-paper"><h3>다른 제도 찾아보기</h3>${external(actions.workStudy,esc)}</article>
-        <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${wallSource(rent.source,esc)}</article>
+        <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${wallSource(actions.historySource,esc)}</article>
         <article class="wall-paper"><h3>지켜 낸 것</h3>${earlierMarkup(state)}</article>`+next('돌아온 알림 보기');
     }
     case 'portal':return wallPortal(footer(button('어쩔 수 없지, 창을 닫는다','wall-close-portal'),
@@ -85,7 +84,7 @@ export function wallScreen(state,ui) {
           <button class="primary" type="submit">이 한 줄 남기기</button>
         </form></section>`+footer(button('알림으로 돌아가기','wall-back'));
     case 'posted':return header('벽에 남긴 한 줄')+`<article class="wall-paper"><h3>나</h3><p>${esc(data.note)}</p></article>
-      ${conversation('yuri','유리',wallStory.wall.yuri,esc)}<p class="wall-paper">다음 사람 자리</p>`+next('학기 마무리 보기');
+      ${conversation('yuri','유리',wallStory.wall.yuri,ui)}<p class="wall-paper">다음 사람 자리</p>`+next('학기 마무리 보기');
     default:return wallEndingSection(state,ui);
   }
 }

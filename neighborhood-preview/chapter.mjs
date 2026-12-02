@@ -33,7 +33,7 @@ export const lockedSeoulCards=withPolicyFields(seoulCards);
 export const cardsFor=state=>withPolicyFields({...(state.chapterTwo?allCards:cards),
   ...(isAidChapter(state)?aidCards:{}),
   ...(state.chapterTwo?.version===2?secondCards:{}),
-  ...(state.chapterThree?seoulCards:{}),
+  ...(state.chapterThree&&!isAidChapter(state)?seoulCards:{}),
   ...(state.chapterThree?.version===2?thirdCards:{}),
   ...Object.fromEntries(Object.entries(temptationCards).filter(([id])=>state.cards.includes(id))),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
