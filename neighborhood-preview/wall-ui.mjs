@@ -32,7 +32,10 @@ export function wallScreen(state,{esc,head,button,footer}) {
         `<div><dt>${esc(label)}</dt><dd>${esc(amount)}</dd></div>`).join('')}</dl><small>${esc(rent.context)}</small>
         ${wallSource(rent.source,esc)}</section>`+footer(button("‘청년월세’ 카드로 바로잡기",'wall-bounce','youth-rent',true));
     case 'rent-wall':return header('현실의 벽')+bounce(catalog['youth-rent'].t,esc)+
-      `<article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`;
+      `<article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`+next('양쪽 이유 듣기');
+    case 'reasons':return header('양쪽 이유 듣기')+`<section class="wall-reasons">${[0,2].map((offset,index)=>
+      `<section aria-label="${index?'청년월세':'일하는 시간'}"><h3>${index?'청년월세':'일하는 시간'}</h3>
+        ${wallStory.reasons.slice(offset,offset+2).map(({id,name,line})=>conversation(id,name,line,esc)).join('')}</section>`).join('')}</section>`;
     default:return '';
   }
 }

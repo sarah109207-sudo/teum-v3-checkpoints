@@ -6,7 +6,7 @@ import { addCard } from './depth-state.mjs';
 export const wallStory=story;
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
 export const wallReady=state=>story.enabled&&isAidChapter(state)&&state.chapterTwo.phase==='complete';
-const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall'];
+const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons'];
 const patch=(state,fields)=>({...state,chapterThree:{...state.chapterThree,...fields}});
 
 export function startWallChapter(state) {
@@ -24,6 +24,7 @@ export function advanceWallChapter(state,action,value) {
   if(action==='next'&&data.scene==='rent-message')return patch(state,{scene:'rent-brief'});
   if(action==='bounce'&&data.scene==='rent-brief'&&value==='youth-rent'&&state.cards.includes(value))
     return patch(state,{scene:'rent-wall',bounced:value});
+  if(action==='next'&&data.scene==='rent-wall')return patch(state,{scene:'reasons'});
   return state;
 }
 
