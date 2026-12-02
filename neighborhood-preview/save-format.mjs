@@ -4,6 +4,7 @@ import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
 import { isAidChapter } from './aid-data.mjs';
 import { validAidChapter } from './aid-state.mjs';
+import { isWallChapter,validWallChapter } from './wall-state.mjs';
 
 export const saveVersion=4;
 const backupPrefix='TEUM:';
@@ -47,7 +48,8 @@ function validShape(state) {
       (diary?.capacity!=null&&(diary.capacity<3||diary.capacity>5||diary.charge>diary.capacity)))return false;
   if(diary?.rows&&Object.values(diary.rows).some(row=>!record(row)||!validOptional(row,{clues:strings})))return false;
   const third=state.chapterThree;
-  if(third&&(!state.chapterTwo||!seoulPhases.has(third.phase)||!['sillim','yeouido'].includes(third.area)||
+  if(isWallChapter(state)&&(!validWallChapter(third,state)||!positiveDay(diary?.chapterDays?.[3])))return false;
+  if(third&&!isWallChapter(state)&&(!state.chapterTwo||!seoulPhases.has(third.phase)||!['sillim','yeouido'].includes(third.area)||
     !record(third.positions)||!Object.values(third.positions).every(point)||!record(third.documents)||
     !Object.values(third.documents).every(strings)||!strings(third.intern)||!record(third.baseline)||
     !positiveDay(diary?.chapterDays?.[3])||

@@ -35,7 +35,7 @@ export function aidScreen(state,ui,compareOpen=false) {
     case 'ending':return `${title('미래 일기')}<div class="aid-ending-message">${portraitSlot('mentor')}
       <div class="phone-bubble"><b>${esc(aidStory.cafe.from)}</b><p>${esc(aidStory.finalLine)}</p></div></div>
       ${aidDiaryMarkup(data,esc)}<p class="aid-graduation">${esc(aidStory.graduation[data.choice])}</p>
-      ${footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next','',true))}`;
+      ${footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next'),button('3장 시작하기','aid-next','wall',true))}`;
     default:return '';
   }
 }

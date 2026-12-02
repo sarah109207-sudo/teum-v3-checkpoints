@@ -23,6 +23,8 @@ import { chapterTwoObjective, chooseDiaryCommute } from './chapter-two.mjs';
 import { advanceSecondV2,completeSecondV2,isSecondV2,secondPreview,secondView,secondViewRound,startSecondV2 } from './chapter-two-v2.mjs';
 import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-script.mjs';
 import { aidStory,isAidChapter } from './aid-data.mjs';
+import { advanceWallChapter,isWallChapter,startWallChapter,wallReady } from './wall-state.mjs';
+import { wallScreen } from './wall-ui.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
 import { aidScreen } from './aid-ui.mjs';
@@ -378,7 +380,7 @@ try {
     }
   }
 } catch { /* Storage can be disabled. */ }
-if(game?.chapterThree&&!isThirdV2(game))game=startThirdV2(game,futureStory(game).meters);
+if(game?.chapterThree&&!isThirdV2(game)&&!isWallChapter(game))game=startThirdV2(game,futureStory(game).meters);
 if (game) {
   placeLandlord();
   initializePatrols();
@@ -1626,7 +1628,7 @@ function setPanel(next) {
     for(const field of root.querySelectorAll('#world,.heading,#map-button,.camera-tools,#markers,#joystick,#run,#look-actions,#thought,#room-actions,.bottom,#coach'))
       field.inert=checkingOut;
   }
-  root.toggleAttribute('data-seoul',!!game?.chapterThree);
+  root.toggleAttribute('data-seoul',!!game?.chapterThree&&!isWallChapter(game));
   root.toggleAttribute('data-seoul-cut',!!panel?.cinematic&&settlementOf(game)?.phase!=='office-journey');
   if(friendTest) {
     recordChapterOne();
@@ -1652,7 +1654,9 @@ function setPanel(next) {
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
-  const content=panel?panel.kind==='aid-story'?
+  const content=panel?panel.kind==='wall-story'?
+    wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
+    panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
     settlementOverlay(game,{...panel,useAidStory,edit:params.get('hotspot_edit')==='1'},
@@ -3701,7 +3705,7 @@ function openTrackedGoal(){
   if(freeChapter(game)){settlementFlow.action('board');return;}
   if(!game)return;
   if(isAidChapter(game)) {
-    if(game.chapterTwo.phase==='complete')setPanel({kind:'phone',tab:'future',section:'diary'});
+    if(wallReady(game))startWall();
     else startSecondChapter();
     return;
   }
@@ -3825,7 +3829,7 @@ root.addEventListener('click',event=>{
 
 function closePanel() {
   if(panel.kind==='save-upgrade')return;
-  if(panel.kind==='aid-story')return;
+  if(['aid-story','wall-story'].includes(panel.kind))return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
@@ -3885,6 +3889,8 @@ sheet.addEventListener('click',event=>{
     }
     else if(!gameplayHelp.rebuttal.handle(action,value,settlementFlow.action))settlementFlow.action(action,value);
   }
+  else if(name.startsWith('wall-')&&panel.kind==='wall-story')wallAction(name.slice(5),value);
+  else if(name==='wall-start'&&wallReady(game))startWall();
   else if(name.startsWith('aid-')&&panel.kind==='aid-story')aidAction(name.slice(4),value);
   else if(name.startsWith('housing-'))housingAction(name.slice(8),value);
   else if(name==='third-start')startThirdChapter();
@@ -5061,12 +5067,32 @@ function aidAction(action,value,options={}) {
   game=next;
   if(next.chapterTwo.phase==='complete') {
     stopSafeTrip();guide='';setPanel(null);leave(true);save({quietFeedback:true});hud();updateGuide();
-    feedback.announce('2장 학비·생활비를 마쳤어요.','story');
+    if(value==='wall')startWall();
+    else feedback.announce('2장 학비·생활비를 마쳤어요.','story');
     return;
   }
   const hit=action==='rebuttal-submit'&&next.chapterTwo.rebuttal.mode==='result';
   showAidScene({...options,effect:hit?next.chapterTwo.rebuttal.verdict:undefined});
   save({quietFeedback:true});
+}
+
+function showWall() {
+  stopSafeTrip();guide='';
+  setPanel({kind:'wall-story',chapter:3,mandatory:true});
+  hud();
+}
+
+function startWall() {
+  if(!wallReady(game))return;
+  if(!isWallChapter(game))game=startWallChapter(game);
+  if(!isWallChapter(game))return;
+  save({quietFeedback:true});showWall();
+}
+
+function wallAction(action,value) {
+  const next=advanceWallChapter(game,action,value);
+  if(next===game)return;
+  game=next;save({quietFeedback:true});showWall();
 }
 
 function startSecondChapter() {
@@ -5274,6 +5300,7 @@ else if(renderer) {
   if(view!=='inside')showMapIntro();
   if(settlementActive(game))settlementFlow.resume();
   else if(depthOf(game).townWelcomePending&&diaryFragment(game,1))setPanel({kind:'diary-end',recovered:true});
+  else if(isWallChapter(game))showWall();
   else if(game.chapterThree){
     if(!isThirdV2(game))startThirdChapter();else {
       if(testThird)save({quietFeedback:true});

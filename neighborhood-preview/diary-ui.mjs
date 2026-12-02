@@ -25,6 +25,7 @@ import { hanmadiScreen } from './hanmadi-ui.mjs';
 import { freeChapter,immunityTitle } from './free-time.mjs';
 import { wageCalculatorTitle } from './wage-calculator.mjs';
 import { isAidChapter } from './aid-data.mjs';
+import { wallReady } from './wall-state.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
 
@@ -88,6 +89,7 @@ export function diaryPhone(state,panel,{esc,button}) {
         <div class="spine-app-grid">${['lens','hanmadi'].map(appButton).join('')}</div>
         ${settlementOf(state)?`<div class="spine-phone-links">${button('내 카드','open-my-cards')}</div>`:''}
         ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
+        ${wallReady(state)&&!state.chapterThree?button('3장 시작하기','wall-start','',true):''}
         ${depleted}
         ${freeChapter(state)?`<div class="spine-phone-links">${button('자유 퀘스트 게시판','settlement-board')}</div>`:''}
       </div>
