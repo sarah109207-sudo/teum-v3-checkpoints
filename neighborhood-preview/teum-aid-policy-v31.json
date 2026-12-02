@@ -1,0 +1,88 @@
+{
+  "asof": "2026-12-02",
+  "sources": {
+    "notice": [
+      "한국장학재단 · 2026년 2학기 1차 신청 공고",
+      "https://www.kosaf.go.kr/ko/notice.do?mode=view&seqNo=20890"
+    ],
+    "criteria": [
+      "한국장학재단 · 국가장학금 Ⅰ유형 지원 대상 및 심사 기준",
+      "https://www.kosaf.go.kr/ko/scholar.do?naviParam=JH020205&pg=scholarship05_12_01_01"
+    ],
+    "consent": [
+      "한국장학재단 · 국가장학금 가구원 동의 FAQ",
+      "https://www.kosaf.go.kr/ko/scholarnf.do?page=8&pg=scholarship05_12_08p"
+    ],
+    "interest": [
+      "한국장학재단 · 학자금대출 금리 안내",
+      "https://www.kosaf.go.kr/ko/tuition.do?naviParam=HD%2C01%2C02%2C01%2C05&pg=tuition13"
+    ],
+    "types": [
+      "한국장학재단 · 취업 후 상환 학자금대출 안내",
+      "https://www.kosaf.go.kr/ko/tuition.do?pg=tuition04_01_01"
+    ],
+    "amount": [
+      "교육부 · 2026년 국가장학금 지원 단가",
+      "https://www.moe.go.kr/boardCnts/viewRenew.do?boardID=294&boardSeq=105272&lev=0"
+    ]
+  },
+  "evidence": {
+    "grades": {
+      "title": "성적 기준 조항",
+      "rule": "성적은 직전 학기 기준이에요. 신입생·편입생·재입학생은 첫 학기에 성적 기준을 적용하지 않아요.",
+      "src": [
+        "criteria"
+      ]
+    },
+    "window": {
+      "title": "신청 차수 조항",
+      "rule": "재학생은 1차 신청이 원칙이에요. 2차 신청은 재학 중 두 차례까지만 구제 절차가 자동으로 적용돼요.",
+      "src": [
+        "notice",
+        "criteria"
+      ]
+    },
+    "interest": {
+      "title": "학자금대출 안내",
+      "rule": "2026학년도 한국장학재단 학자금대출은 일반 상환과 취업 후 상환 모두 연 1.7%예요. 생활비 대출은 별도예요.",
+      "src": [
+        "interest",
+        "types"
+      ]
+    },
+    "consent": {
+      "title": "가구원 동의 조항",
+      "rule": "국가장학금 신청에는 가구원 정보 제공 동의가 필요해요.",
+      "src": [
+        "consent",
+        "notice"
+      ]
+    }
+  },
+  "survey": {
+    "title": "국가장학금 1차 신청 공고",
+    "context": "캠퍼스 · 게임 속 공고문",
+    "rows": [
+      {
+        "id": "semester",
+        "text": "학기 · 2학기"
+      },
+      {
+        "id": "grades",
+        "part": "성적",
+        "evidence": true
+      },
+      {
+        "id": "window",
+        "part": "신청 차수",
+        "evidence": true
+      },
+      {
+        "id": "consent",
+        "part": "가구원 동의",
+        "evidence": true
+      }
+    ],
+    "hint": "성적·신청 차수·가구원 동의 조항을 눌러 봐요."
+  }
+}
