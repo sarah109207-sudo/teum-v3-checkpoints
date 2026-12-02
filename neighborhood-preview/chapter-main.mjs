@@ -5130,6 +5130,20 @@ if(__TEUM_PORTRAIT_AUDIT__)window.portraitAudit={
       mode:orbitMode(),requestedPitch:roomOpen?roomTilt:orbitTilt(view),
       yawVelocity:orbitVelocity,tiltVelocity,heading:player.root.rotation.y};
   },
+  villaCamera({turn,zoom:scale,pitch}) {
+    yaw=turn;zoom=zoomShown=scale;
+    townTilt=pitch===undefined?null:T.MathUtils.degToRad(pitch);
+    angleSnap=true;
+  },
+  villaFrame() {
+    const canvas=renderer.domElement,rect=canvas.getBoundingClientRect();
+    const gl=renderer.getContext(),gpu=gl.getExtension('WEBGL_debug_renderer_info');
+    return {detail:street.userData.haedeunVisible(),approach:haedeunApproach,settled:resolutionSettled,
+      position:position.toArray(),eye:camera.position.toArray(),fov:camera.fov,yaw,
+      ratio:renderer.getPixelRatio(),css:[rect.width,rect.height],buffer:[canvas.width,canvas.height],
+      dpr:devicePixelRatio,antialias:gl.getContextAttributes().antialias,gpu:gpu?gl.getParameter(gpu.UNMASKED_RENDERER_WEBGL):null,
+      ...renderer.info.render,textures:renderer.info.memory.textures};
+  },
   faceDepth:()=>import('./face-depth-review.mjs').then(module=>module.reviewFaceDepth()),
   enter,
   leave,
