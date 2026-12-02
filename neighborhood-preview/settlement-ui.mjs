@@ -17,7 +17,7 @@ import { investigationPaper } from './paper-investigation.mjs';
 import { officeArt,officeInvestigation } from './office-investigation.mjs';
 import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
-import { allHiddenPagesRestored } from './diary-state.mjs';
+import { allHiddenPagesRestored,diaryDate } from './diary-state.mjs';
 import { wageCalculator,wageCalculatorTitle } from './wage-calculator.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
@@ -99,7 +99,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const p=text=>`<p>${esc(text)}</p>`;
   const label=(text)=>`<p class="settlement-label">${esc(text)}</p>`;
   const arrival=(id,from,lines)=>incomingMessage(id,from,[lines].flat().map(p),esc);
-  const thread=(id,from,lines,title,footer,extra)=>phoneThread({title,from,thread:arrival(id,from,lines),footer,extra},esc);
+  const thread=(id,from,lines,title,footer,extra,options={})=>phoneThread({
+    title,from,thread:arrival(id,from,lines),portrait:portraitSlot(from),footer,extra,...options,
+  },esc);
   const diary=opening.diary;
   const time=`<strong data-settlement-clock>${countdownText(item?.remaining??0)}</strong>`;
   const portrait=(who,face)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who])}</div>`;
@@ -303,10 +305,12 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       <div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>${more('지금으로 돌아가기')}`;
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
     case 'message':return thread('1/opening',opening.message.from,firstMessage(state.housingStory.origin),'지금 받은 메시지',
-      footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))));
+      footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
+      {date:diaryDate(state).replaceAll('-','.'),reply:true});
     case 'reply':{
       const {rows}=settlementDialoguePage(item);
-      return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),'메시지',more());
+      return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),'메시지',more(),undefined,
+        {sent:opening.choice.options.find(option=>option.id===item.choice)?.text});
     }
     case 'commute-train':case 'commute-bus':return `<h2 class="settlement-travel-title" id="panel-title">${phase==='commute-train'?'통학길 · 기차':'서창리 정류장 · 하차'}</h2>`;
     case 'office-travel-choice':return `${title('해든빌 앞 골목','행정복지센터에 갈까?')}

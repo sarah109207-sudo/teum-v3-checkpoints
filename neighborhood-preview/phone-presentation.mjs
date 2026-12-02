@@ -1,31 +1,94 @@
 const icons={
-  message:'M4 5h16v11H9l-5 4z M8 9h8m-8 3h5',
-  bank:'M4 8h16v10H4z M4 11h16m-12 4h3',
-  home:'m3 11 9-7 9 7m-15-2v11h12V9',
-  diary:'M6 4h12v16H6z M9 8h6m-6 4h6m-6 4h4',
+  house:`<path class="icon-main" d="M7 21 21 8a4 4 0 0 1 6 0l14 13v16a3 3 0 0 1-3 3h-9V29H19v11h-9a3 3 0 0 1-3-3Z"/>`,
+  message:`<path class="icon-main" d="M8 13a5 5 0 0 1 5-5h20a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H20l-8 6v-6a5 5 0 0 1-4-5Z"/>
+    <path class="icon-cut" d="M15 17h16v2H15zm0 6h10v2H15z"/>`,
+  bank:`<rect class="icon-base" x="3" y="3" width="42" height="42" rx="11"/>
+    <rect class="icon-sun" x="12" y="12" width="25" height="13" rx="2.4" transform="rotate(-23 24 18)"/>
+    <rect class="icon-paper" x="14" y="17" width="27" height="12" rx="2.2" transform="rotate(-10 24 20)"/>
+    <rect class="icon-main" x="10" y="21" width="33" height="18" rx="4"/><path class="icon-detail" d="M33 26h10v8H33a4 4 0 0 1 0-8Z"/>
+    <circle class="icon-sun" cx="35" cy="30" r="2.3"/>`,
+  'bank-notice':`<path class="icon-detail" d="m12 14 17-5a3 3 0 0 1 4 2l2 7H12z"/>
+    <rect class="icon-main" x="8" y="15" width="32" height="22" rx="5"/><path class="icon-cut" d="M30 22h10v8H30a4 4 0 0 1 0-8Z"/>
+    <circle class="icon-main" cx="31" cy="26" r="1.4"/>`,
+  handset:`<rect class="icon-main" x="13" y="7" width="22" height="34" rx="6"/><rect class="icon-cut" x="17" y="12" width="14" height="20" rx="2"/>
+    <rect class="icon-cut" x="21" y="35" width="6" height="2" rx="1"/>`,
+  diary:`<rect class="icon-detail" x="7" y="7" width="32" height="35" rx="6"/><rect class="icon-paper" x="11" y="33" width="25" height="7" rx="3.5"/>
+    <rect class="icon-main" x="12" y="6" width="28" height="30" rx="5"/>
+    <path class="icon-paper" d="M21 14h12v2H21zm0 6h12v2H21zm0 6h8v2h-8z"/>
+    <path class="icon-sun" d="M13 38h6v7l-3-2-3 2z"/>`,
+  search:`<path class="icon-handle" d="m27 29 12 12"/><circle class="icon-detail" cx="20" cy="20" r="11.7"/>
+    <circle class="icon-stroke" cx="20" cy="20" r="12.4"/><circle class="icon-paper" cx="16.1" cy="16" r="3.3"/>`,
+  gallery:`<rect class="icon-detail" x="16" y="6" width="26" height="32" rx="4" transform="rotate(12 29 20)"/>
+    <g transform="rotate(-8 20 26)"><rect class="icon-paper" x="6" y="12" width="31" height="30" rx="4"/>
+    <rect class="icon-main" x="9" y="15" width="25" height="24" rx="3"/>
+    <circle class="icon-sun" cx="26" cy="21" r="3.1"/><path class="icon-paper" d="m10 36 9-10 5 5 3-2 6 7Z"/></g>`,
+  lens:`<path class="icon-main" d="M12 16h5l3-4h8l3 4h5a4 4 0 0 1 4 4v13a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4Z"/>
+    <circle class="icon-paper" cx="24" cy="26" r="8.8"/><circle class="icon-detail" cx="24" cy="26" r="5.6"/>
+    <circle class="icon-paper" cx="22.5" cy="24" r="1.5"/>`,
+  hanmadi:`<rect class="icon-base" x="4" y="4" width="40" height="40" rx="13"/>
+    <path class="icon-paper" d="M12 17a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v12a4 4 0 0 1-4 4H22l-7 5v-5a4 4 0 0 1-3-4Z"/>
+    <path class="icon-detail" d="M18 20h12v2H18zm0 6h8v2h-8z"/>`,
+  settings:`<path class="icon-main" d="m21 8-1 5-2 1-5-2-4 6 4 4v3l-4 4 4 6 5-2 2 1 1 5h7l1-5 2-1 5 2 4-6-4-4v-3l4-4-4-6-5 2-2-1-1-5z"/>
+    <circle class="icon-cut" cx="24.5" cy="23.5" r="6.6"/>`,
+  calendar:`<rect class="icon-main" x="7" y="10" width="34" height="33" rx="6"/><rect class="icon-paper" x="10" y="19" width="28" height="20" rx="3"/>
+    <path class="icon-handle" d="M16 6v7m16-7v7"/>
+    <path class="icon-detail" d="M13 23h5v5h-5zm8 0h5v5h-5zm8 0h5v5h-5zm-16 7h5v5h-5zm8 0h5v5h-5zm8 0h5v5h-5z"/>`,
+  lock:`<path class="icon-stroke" d="M17 22v-5a7 7 0 0 1 14 0v5"/><rect class="icon-main" x="12" y="21" width="24" height="18" rx="5"/>
+    <path class="icon-cut" d="M22 27h4v6h-4z"/>`,
 };
 
-export function phoneIcon(kind='message') {
-  return `<span class="phone-app-icon" data-icon="${kind}" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${icons[kind]}"/></svg></span>`;
+export function phoneIcon(kind='message',drawing=kind) {
+  return `<span class="phone-app-icon" data-icon="${kind}" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false">${icons[drawing]}</svg></span>`;
 }
 
-export function phoneNotice({app,text,old,kind='message'},esc) {
-  return `${phoneIcon(kind)}<div class="phone-notice-copy"><b>${esc(app)}</b>${old?
+export function phoneNotice({app,text,old,kind},esc) {
+  const appIcon=kind??(String(app).includes('은행')?'bank':'message');
+  return `${phoneIcon(appIcon,appIcon==='bank'?'bank-notice':appIcon)}<div class="phone-notice-copy"><b>${esc(app)}</b>${old?
     `<del class="phone-notice-old">${esc(old)}</del>`:''}<p class="phone-notice-text">${esc(text)}</p></div>`;
 }
 
-export function phoneLock({title,clock,date,battery,profile,notices,footer},esc) {
-  const kinds=['bank','home','message'];
-  return `<div class="settlement-lock phone-lock-view"><div class="settlement-lock-bar"><b>3년 뒤 내 폰</b><span>${esc(battery??'')}</span></div>
-    <header>${date?`<p>${esc(date)}</p>`:''}<h2 id="panel-title"${clock?' class="phone-clock"':''}>${esc(clock??title)}</h2>
-    ${clock?`<span>${esc(title)}</span>`:''}${profile}</header>
-    <div class="settlement-notices">${notices.map((notice,i)=>`<article style="--notice-index:${i}">${phoneNotice({...notice,kind:kinds[i]??'message'},esc)}</article>`).join('')}</div>
-    <div class="phone-bottom">${footer}</div></div>`;
+export function phoneStatus(label,battery,esc,home=false) {
+  const name=`<span class="handset-mark" aria-hidden="true">틈</span><b>${esc(label)}</b>`;
+  return `<div class="handset-status">${home?`<span class="handset-home-name">${phoneIcon('house')}${name}</span>`:name}
+    ${battery?`<div class="handset-battery">${battery}</div>`:''}</div>`;
 }
 
-export function phoneThread({title,from,thread,extra='',footer},esc) {
-  return `<div class="phone-message-view"><header><small>${esc(title)}</small><div>${phoneIcon()}<h2 id="panel-title">${esc(from)}</h2></div></header>
-    <div class="phone-thread-scroll">${thread}${extra}</div><div class="phone-bottom">${footer}</div></div>`;
+export function phoneLock({title,clock,date,battery,profile,notices,footer},esc) {
+  const batteryStatus=battery?`<span class="handset-battery-icon" aria-hidden="true"></span>${esc(battery)}`:'';
+  return `<div class="settlement-lock phone-lock-view handset-view">${phoneStatus('3년 뒤 내 폰',batteryStatus,esc)}
+    <header>${date?`<p>${esc(date)}</p>`:''}<h2 id="panel-title"${clock?' class="phone-clock"':''}>${esc(clock??title)}</h2>
+    ${clock?`<span>${esc(title)}</span>`:''}${battery?'<span class="handset-low-power">저전력 모드</span>':''}${profile}</header>
+    <div class="settlement-notices" aria-label="잠금화면 알림">${notices.map((notice,i)=>`<article style="--notice-index:${i}">${phoneNotice(notice,esc)}</article>`).join('')}</div>
+    <div class="phone-bottom handset-unlock" data-phone-unlock>
+      <small aria-hidden="true">↑ 밀어서 열기</small>${footer}</div></div>`;
+}
+
+export function phoneThread({title,from,thread,portrait='',date,sent,extra='',footer,reply=false},esc) {
+  return `<div class="phone-message-view handset-view">${phoneStatus(title,'',esc)}
+    <header><div>${phoneIcon()}<h2 id="panel-title">${esc(from)}</h2></div></header>
+    <div class="phone-thread-scroll">
+      ${date?`<p class="handset-thread-date">${esc(date)}</p>`:''}
+      ${sent?`<div class="phone-bubble phone-sent"><p>${esc(sent)}</p></div>`:''}
+      <div class="handset-thread-incoming"><aside>${portrait||phoneIcon()}</aside><div><small>${esc(from)}</small>${thread}</div></div>
+      ${extra}</div>
+    <div class="phone-bottom handset-message-actions">${reply?'<p>답장을 골라 보내요</p>':''}${footer}</div></div>`;
+}
+
+export function bindPhoneUnlockGesture(sheet) {
+  let drag;
+  sheet.addEventListener('pointerdown',event=>{
+    const area=event.target.closest('[data-phone-unlock]');
+    if(!area||!event.isPrimary)return;
+    drag={area,id:event.pointerId,y:event.clientY};
+  });
+  sheet.addEventListener('pointercancel',()=>{drag=null;});
+  sheet.addEventListener('pointerup',event=>{
+    const start=drag;drag=null;
+    if(start?.id===event.pointerId&&start.area.isConnected&&start.y-event.clientY>=34) {
+      event.preventDefault();
+      start.area.querySelector('button')?.click();
+    }
+  });
 }
 
 export function phoneHistory(rows,esc) {

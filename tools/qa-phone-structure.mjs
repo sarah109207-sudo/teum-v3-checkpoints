@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {serveBuild} from './local-build-server.mjs';
+
+const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
+const chrome=await chromium.launch({executablePath:process.env.TEUM_CHROME,
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const app=await serveBuild(process.argv[2]??'dist');
+const out=new URL(`../reviews/${process.env.TEUM_PHONE_REVIEW??'phone-structure'}/`,import.meta.url);
+try {
+  await mkdir(out,{recursive:true});
+  const page=await chrome.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  const sheet=page.locator('#overlays'),root=page.locator('#preview');
+  const act=(name,value)=>sheet.locator(`[data-action="${name}"]${value?`[data-value="${value}"]`:''}`);
+  const stage=name=>page.waitForFunction(name=>document.querySelector('#preview').dataset.settlementPhase===name,name);
+  const noOverflow=element=>element.evaluate(node=>{
+    const bounds=node.getBoundingClientRect();
+    return node.clientWidth>=node.scrollWidth&&bounds.left>=0&&bounds.right<=window.innerWidth&&bounds.bottom<=window.innerHeight;
+  });
+  const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
+  await page.goto(app.url+'?test=1');
+  await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
+  await page.locator('#identity button[type=submit]').tap();
+  await stage('lock');
+  const lock=sheet.locator('.phone-lock-view');
+  assert.equal(await lock.locator('.phone-clock').textContent(),'3:12');
+  assert.equal(await lock.locator('.settlement-notices article').count(),3);
+  assert.deepEqual(await lock.locator('.settlement-notices .phone-app-icon').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
+    ['bank','message','message']);
+  assert(await noOverflow(lock));
+  await snap('01-lock');
+  const swipe=await lock.locator('[data-phone-unlock] small').boundingBox();
+  await page.mouse.move(swipe.x+swipe.width/2,swipe.y+swipe.height/2);
+  await page.mouse.down();await page.mouse.move(swipe.x+swipe.width/2,swipe.y-70,{steps:5});await page.mouse.up();
+  await stage('diary');
+  await act('settlement-next').tap();
+  await stage('message');
+  const message=sheet.locator('.phone-message-view');
+  await message.locator('header').tap();
+  assert(await message.locator('[data-message-line]').first().isVisible());
+  await message.locator('[data-message-arrival][aria-busy=true]').waitFor({state:'hidden'});
+  assert(await noOverflow(message));
+  await snap('03-message');
+  const reply=act('settlement-reply','go'),sent=await reply.textContent();
+  await reply.tap();
+  await stage('reply');
+  assert.equal(await message.locator('.phone-sent p').textContent(),sent);
+  while(await root.getAttribute('data-settlement-phase')==='reply') {
+    await message.locator('[data-message-arrival][aria-busy=true]').waitFor({state:'hidden'});
+    await act('settlement-next').tap();
+  }
+  await stage('walk-mentor');
+  await page.locator('#town-coach').tap();
+  await page.locator('#phone').tap();
+  await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
+  const home=sheet.locator('.handset-home');
+  await home.waitFor();
+  await home.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
+  assert.equal(await home.locator('.spine-app').count(),7);
+  assert.deepEqual(await home.locator('button .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
+    ['diary','bank','search','gallery','calendar','lens','hanmadi','message','lock','handset','settings']);
+  for(const [element,asset] of [[home,'/phone/neighborhood.webp'],[home.locator('.handset-calendar'),'/phone/hourglass.svg']]) {
+    assert(await element.evaluate(async(node,asset)=>{
+      if(!getComputedStyle(node).backgroundImage.includes(asset))return false;
+      const image=new Image();
+      image.src=asset;
+      await image.decode();
+      return image.naturalWidth>0;
+    },asset));
+  }
+  assert.equal(await home.locator('.handset-plan [data-settlement-clock]').count(),1);
+  for(const width of [360,430,390]) {
+    await page.setViewportSize({width,height:844});
+    assert(await noOverflow(home),`Home fits width ${width}`);
+    assert(await noOverflow(home.locator('.handset-dock')),`Dock fits width ${width}`);
+  }
+  await snap('02-home');
+  await act('future-tab','calendar').tap();
+  await sheet.getByText('유리 계약까지',{exact:true}).waitFor();
+  await act('close').last().tap();
+  await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
+  await home.locator('[data-action="future-tab"][data-value="messages"]').tap();
+  await sheet.locator('.phone-history').waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('390px: lock swipe, progressive texts, sent reply, live calendar and message history passed. Home and dock fit 360/390/430px.');
+} finally {await chrome.close();app.close();}

@@ -27,7 +27,7 @@ import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-scri
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
-import { phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
+import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
 import { availableOfficeArtwork,officeArt,officeCoordinates } from './office-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
@@ -98,6 +98,7 @@ import { gameplayLearning } from './gameplay-learning.mjs';
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
 const arrivals=messageArrivals(sheet);
+bindPhoneUnlockGesture(sheet);
 const settlementClock=$('#settlement-clock'),settlementPin=$('#settlement-pin');
 const mentorCaption=$('#settlement-mentor-label');
 mentorCaption.textContent=settlementMentorName;
@@ -137,8 +138,8 @@ const fpsKey='teum.dev.fps';
 const playerLookKey=testMode?'teum.player.look.test':'teum.player.look';
 let fpsEnabled=false;
 try {fpsEnabled=showDeveloperTools&&localStorage.getItem(fpsKey)==='1';} catch { /* Storage can be disabled. */ }
-let playerLook='projection';
-try {if(localStorage.getItem(playerLookKey)==='existing')playerLook='existing';} catch { /* Storage can be disabled. */ }
+let playerLook='existing';
+try {if(localStorage.getItem(playerLookKey)==='projection')playerLook='projection';} catch { /* Storage can be disabled. */ }
 const fpsReadout=$('#fps-readout');
 fpsReadout.hidden=!fpsEnabled;
 let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
@@ -4307,7 +4308,7 @@ sheet.addEventListener('submit',event=>{
   if(event.target.id==='edit-preset') {
     event.preventDefault();
     game={...game,personal:normalizeProfile({...game.personal,preset:event.target.elements.preset.value})};
-    chooseProjectedLook();addPlayer(game.personal);save();setPanel(panel.back);return;
+    addPlayer(game.personal);save();setPanel(panel.back);return;
   }
   if(event.target.id!=='identity')return;
   event.preventDefault();
@@ -4317,17 +4318,12 @@ sheet.addEventListener('submit',event=>{
   if(game.personal.face!=='모름'||game.personal.playerOutfit!=='모름'){
     playerLook='existing';
     try {localStorage.setItem(playerLookKey,playerLook);}catch { /* Apply the look for this tab. */ }
-  } else if(game.personal.preset)chooseProjectedLook();
+  }
   setSettlementStart();
   initializePatrols();placeLandlord();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();
   settlementFlow.resume();
 });
-
-function chooseProjectedLook() {
-  playerLook='projection';
-  try {localStorage.setItem(playerLookKey,playerLook);} catch { /* Use the selected look until this tab closes. */ }
-}
 
 function loadBackup(form) {
   const imported=readSave(backupText(form.elements.backup.value));

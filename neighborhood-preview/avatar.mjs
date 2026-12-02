@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { block, clay, group, loft, object, oval, surface, tube } from './model.mjs';
+import { block, clay, group, isSharedGeometry, loft, object, oval, surface, tube } from './model.mjs';
 import { addGarment, addHeadwear } from './npc-wardrobe.mjs';
 
 const materials = {
@@ -101,7 +101,9 @@ function sculptHair(head, m, style) {
 }
 
 function face(parent, m, appearance) {
-  const head = group(parent, 0, .864, .018);
+  const neck = appearance.playerPose ? group(parent,0,.627,.031) : null;
+  if(neck)neck.name='ClayNeckPivot';
+  const head = neck ? group(neck,0,.237,-.013) : group(parent,0,.864,.018);
   const shape = { round:[1.115,1.025,1.070], slim:[.970,1.060,1.010], long:[.981,1.146,1.020] };
   head.scale.set(...(shape[appearance.shape] || [1.045,1.06,1.055]));
   loft(head, m.skin, [
@@ -146,7 +148,7 @@ function face(parent, m, appearance) {
   if (appearance.face === 'freckles') for (const side of [-1,1]) for (let i=0;i<3;i++) {
     oval(head,m.brow,[.005,.004,.003],[side*(.117 + i*.013), -.033 - i*.012,.208 - i*.010]);
   }
-  return { head, eyes };
+  return { head, neck, eyes };
 }
 
 function arm(parent, side, m) {
@@ -219,7 +221,7 @@ export function createAvatar(parent, appearance = {}) {
   oval(body, m.skin, [.092,.109,.077], [0,.560,.006]);
   if (appearance.garment==='cardigan') loft(body,m.knit,[[.026,.029,.020,.136],[.342,.047,.036,.136],[.466,.090,.045,.113],[.505,.077,.020,.091]]);
   const bag=appearance.garment ? addGarment(body,m,appearance) : playerJacket(body,m);
-  const { head, eyes } = face(body, m, appearance);
+  const { head, neck, eyes } = face(body, m, appearance);
   const helmet=appearance.rideReady ? group(head) : null;
   if (helmet) {
     const shell=clay('#d7dbcb'),trim=clay('#496a73');
@@ -261,7 +263,7 @@ export function createAvatar(parent, appearance = {}) {
     return { x:(left+right+2)/4, width:(Math.min(right,1)-Math.max(left,-1))/2, height:(Math.min(top,1)-Math.max(bottom,-1))/2 };
   }
 
-  function animate(delta, elapsed, moving, speaking = false, riding = null, {look=0,mood='neutral'} = {}) {
+  function animate(delta, elapsed, moving, speaking = false, riding = null, {look=0,lift=0,mood='neutral'} = {}) {
     if (helmet) helmet.visible=!!riding?.helmet;
     motion = T.MathUtils.damp(motion, moving&&!riding ? 1 : 0, 10, delta);
     gait += delta * 9.7 * motion;
@@ -269,8 +271,16 @@ export function createAvatar(parent, appearance = {}) {
     body.position.y = .776 + Math.sin(elapsed * 2.5) * .006 * (1 - motion) + Math.abs(wave) * .022 * motion;
     body.rotation.z = wave * .026 * motion;
     body.rotation.x = .063 * motion;
-    head.rotation.y = Math.sin(gait * .5) * .060 * motion+look;
-    head.rotation.x = -.035 - .040 * motion + (speaking ? Math.sin(elapsed * 11) * .033 : 0);
+    const nod=speaking?Math.sin(elapsed*11)*.033:0;
+    if(neck) {
+      const pitch=-Math.min(Math.max(lift,0)*.24,.09)+nod*.35;
+      const turn=look*(1-.75*motion)+Math.sin(gait*.5)*.025*motion;
+      neck.rotation.set(T.MathUtils.damp(neck.rotation.x,pitch,12,delta),
+        T.MathUtils.damp(neck.rotation.y,turn,10,delta),0,'YXZ');
+    } else {
+      head.rotation.y=Math.sin(gait*.5)*.060*motion+look;
+      head.rotation.x=-.035-.040*motion+nod;
+    }
     if (bag) bag.rotation.x = -.15 + wave * .15 * motion;
     arms.forEach(({ shoulder, elbow }, i) => {
       const side = i === 0 ? -1 : 1;
@@ -293,5 +303,11 @@ export function createAvatar(parent, appearance = {}) {
     for (const eye of eyes) eye.scale.y = blink > 4.08 ? Math.max(.085, Math.abs(blink - 4.165) / .085) : mood==='surprise' ? 1.22 : mood==='smile' ? .54 : 1;
   }
 
-  return { root, animate, projectedBounds };
+  return { root, animate, projectedBounds, dispose() {
+    root.traverse(mesh=>{
+      if(mesh.isMesh&&!isSharedGeometry(mesh.geometry))mesh.geometry.dispose();
+    });
+    for(const [key,material] of Object.entries(m))if(material!==materials[key])material.dispose();
+    root.removeFromParent();
+  } };
 }

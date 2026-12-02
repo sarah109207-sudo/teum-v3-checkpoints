@@ -108,6 +108,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .identity .preset-tile:has(input:checked) { border-color:#527567; box-shadow:0 0 0 1px #527567; background:#edf1e4; }
 .identity .preset-tile:has(input:focus-visible) { outline:2px solid #527567; outline-offset:1px; }
 .preset-thumb { display:block; aspect-ratio:1; border-radius:7px; background:#e9dfce var(--preset-atlas) no-repeat; }
+[data-preset-style="clay"] .preset-thumb { background-image:url("/characters/clay-presets.webp"); background-size:600% 200%; }
 .preset-tile b { text-align:center; font-size:0.6875rem; line-height:1.15; word-break:keep-all; padding:2px 0; }
 .friend-survey { display:grid; gap:9px; margin-top:12px; padding:12px; border:1px solid #e3d0bb; border-radius:14px; background:#faf4e9; }
 .friend-survey fieldset { min-width:0; margin:0; border:0; padding:0; }
