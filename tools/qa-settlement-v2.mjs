@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import { mkdir } from 'node:fs/promises';
@@ -363,6 +364,7 @@ async function play(route) {
     }
   }
   try {
+    await markIntroSeen(page);
     const response=await page.goto(playUrl.href);
     if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
@@ -863,6 +865,7 @@ async function reviewOnboarding() {
   const step=action=>page.locator(`#overlays [data-action="settlement-${action}"]`).first().tap();
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   try {
+    await markIntroSeen(page);
     await page.goto(new URL('?test=1',app.url).href);
     await page.locator('#app-loading').waitFor({state:'hidden'});
     const identity=page.locator('#identity'),more=identity.locator('details');

@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -37,6 +38,7 @@ try {
   await mkdir(out,{recursive:true});
   const fresh=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   fresh.on('pageerror',error=>issues.push(error.message));
+  await markIntroSeen(fresh);
   await fresh.goto(app.url+'?test=1');
   const picker=fresh.locator('#identity .preset-picker');
   await picker.waitFor();

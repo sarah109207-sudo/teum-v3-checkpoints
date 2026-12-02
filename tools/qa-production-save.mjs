@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,7 @@ try {
   },{key,legacy,accessibility,sound});
   const url=new URL(host.url);
   if(formerContract)url.searchParams.set('test','1');
+  await markIntroSeen(page);
   const response=await page.goto(url.href);
   assert.equal(response.status(),200);
   await page.locator('#app-loading').waitFor({state:'hidden'});

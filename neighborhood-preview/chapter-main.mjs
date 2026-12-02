@@ -28,6 +28,7 @@ import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
+import { createIntroTrailer } from './intro-trailer.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
 import { availableOfficeArtwork,officeArt,officeCoordinates } from './office-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
@@ -111,6 +112,8 @@ const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joysti
 const reduced=playerAccessibility(document.documentElement,safeStorage());
 const livePhoneBanners=phoneBanners($('#future-phone-notice'),reduced,esc);
 const audio=createGameAudio(safeStorage());
+const introTrailer=createIntroTrailer({storage:safeStorage(),motion:reduced,sound:audio.settings,
+  onOpen:()=>audio.backgrounded(true),onClose:()=>audio.backgrounded(document.hidden)});
 audio.backgrounded(document.hidden);
 const soundToggle=$('#sound-toggle');
 const quietPanels=new Set(['dialogue','phone','c3-phone','sound-settings']);
@@ -3392,6 +3395,10 @@ function finishLoadingFrame() {
 function tick(t) {
   const elapsed=t/1000, frame=lastTime?t-lastTime:17, delta=Math.min(.36,frame/1000);
   lastTime=t;
+  if(introTrailer.opened&&loadingScreen.hidden){
+    requestAnimationFrame(tick);
+    return;
+  }
   if(settlementActive(game)&&!document.hidden)settlementFlow.tick(Math.min(frame/1000,.35));
   recordChapterOne();
   feedback.animate(t);
@@ -3874,6 +3881,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='paper-put-down')putDownPaper();
   else if (name==='close') closePanel();
   else if(name==='sound-settings')setPanel({kind:'sound-settings',back:panel});
+  else if(name==='intro-replay'&&panel.kind==='player-settings')introTrailer.open({replay:true});
   else if(name==='sound-toggle'&&panel.kind==='sound-settings') {audio.toggle();syncSoundControls();}
   else if(name==='movement-hud'&&panel.kind==='player-settings') {
     showMovementHud=!showMovementHud;
@@ -4549,13 +4557,13 @@ window.addEventListener('keyup',event=>{
 window.addEventListener('blur',()=>seoulFlow.clearsKeys());
 window.addEventListener('blur',()=>keyboard.clear());
 window.addEventListener('pagehide',()=>{friendTest?.chapterOne(null);enforcement=null;audio.backgrounded(true);save();});
-window.addEventListener('pageshow',()=>audio.backgrounded(document.hidden));
+window.addEventListener('pageshow',()=>audio.backgrounded(document.hidden||introTrailer.opened));
 document.addEventListener('visibilitychange',()=>{
   fpsOrigin=0;fpsFrames=0;
   busTrip?.presentation.pause();seoulFlow.pauseRide();
   if(document.hidden)enforcement=null;
   recordChapterOne();
-  audio.backgrounded(document.hidden);
+  audio.backgrounded(document.hidden||introTrailer.opened);
 });
 if(friendTest) {
   const reportError=message=>{
@@ -5209,8 +5217,11 @@ if(renderer){
   }
   requestAnimationFrame(firstFrame);
 }
-if(!game)setPanel(saveUpgradePending?{kind:'save-upgrade',mandatory:true}:
-  needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
+if(!game) {
+  setPanel(saveUpgradePending?{kind:'save-upgrade',mandatory:true}:
+    needsSaveRecovery?{kind:'save-recovery',mandatory:true}:{kind:'identity'});
+  if(!saveUpgradePending&&!needsSaveRecovery)introTrailer.open();
+}
 else if(renderer) {
   if(!settlementOf(game)&&chapterOneLocked(game)&&!__TEUM_PORTRAIT_AUDIT__) {
     game=startSettlement(activateDiary(game));

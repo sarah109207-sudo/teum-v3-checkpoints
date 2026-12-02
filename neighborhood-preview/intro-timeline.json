@@ -1,0 +1,29 @@
+{
+  "duration": 25,
+  "skipAfter": 1,
+  "gate": "화면을 눌러 시작 · 소리를 켜면 더 좋아요",
+  "captions": [
+    {"start": 0, "end": 4, "text": "2029년."},
+    {"start": 8, "end": 9, "text": "몰라서 잃은 것들."},
+    {"start": 9, "end": 12, "text": "3년 전으로."},
+    {"start": 12, "end": 16, "text": "그 미래가 오늘 밤, 내 폰에 도착했다."},
+    {"start": 16, "end": 21, "text": "이번엔, 알고 지킨다."}
+  ],
+  "lock": {
+    "start": 4,
+    "end": 9,
+    "clock": "03:12",
+    "notices": [
+      {"at": 4, "app": "틈새은행", "text": "대출 연체", "kind": "bank"},
+      {"at": 5, "app": "집주인", "text": "보증금은 경매 끝나야 줄 수 있어요", "kind": "message"},
+      {"at": 6, "app": "학사지원", "text": "휴학 신청 완료", "kind": "calendar"},
+      {"at": 7, "app": "사진", "text": "졸업사진.", "kind": "gallery"}
+    ]
+  },
+  "title": {
+    "start": 21,
+    "text": "틈",
+    "sub": "몰라서 놓치는 틈을 막는 한 학기",
+    "continue": "이번 학기, 다시 써 보기"
+  }
+}

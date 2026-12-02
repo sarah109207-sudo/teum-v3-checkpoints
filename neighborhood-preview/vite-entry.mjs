@@ -3,6 +3,7 @@ import './style.css';
 import './team-phone.css';
 import './team-paper.css';
 import './office-investigation.css';
+import './intro-trailer.css';
 import heroMap from './character-assets/projection/wrap-web.webp?url';
 import mobileMap from './character-assets/projection/wrap-mobile.webp?url';
 import worldAssets from 'teum-world-assets';

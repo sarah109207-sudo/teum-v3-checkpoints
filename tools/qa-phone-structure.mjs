@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -22,6 +23,7 @@ try {
     return node.clientWidth>=node.scrollWidth&&bounds.left>=0&&bounds.right<=window.innerWidth&&bounds.bottom<=window.innerHeight;
   });
   const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
+  await markIntroSeen(page);
   await page.goto(app.url+'?test=1');
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
   await page.locator('#identity button[type=submit]').tap();

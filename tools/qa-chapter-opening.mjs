@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -49,6 +50,7 @@ async function open() {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
   page.setDefaultTimeout(22000);
   page.on('pageerror',error=>errors.push(error.message));
+  await markIntroSeen(page);
   await page.goto(url);
   await page.locator('#app-loading').waitFor({state:'hidden'});
   await wait(page,'identity');

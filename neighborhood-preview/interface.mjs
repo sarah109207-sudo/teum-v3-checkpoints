@@ -466,6 +466,7 @@ export function overlayContent(state, panel, map) {
     ${canOpenRealBenefits(state)?button(realOpenLink,'real-open'):''}
     ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
+    ${button('시작 영상 다시 보기','intro-replay')}
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
