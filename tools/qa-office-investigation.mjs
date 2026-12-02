@@ -8,10 +8,11 @@ import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { contractEntry } from '../neighborhood-preview/settlement-route.mjs';
 import { contract,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
+import { officeArt } from '../neighborhood-preview/office-investigation.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
 const dist=process.argv[2]??'dist';
-const testArtwork=!(await stat(join(dist,'scenes','office.png')).catch(error=>{
+const testArtwork=!(await stat(join(dist,officeArt.slice(1))).catch(error=>{
   if(error.code!=='ENOENT')throw error;
 }));
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -39,8 +40,8 @@ try {
     const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,
       isMobile:true,hasTouch:true,serviceWorkers:'block',reducedMotion:'reduce'});
     page.setDefaultTimeout(90000);
-    if(missing)await page.route('**/scenes/office.png',route=>route.fulfill({status:404}));
-    else if(testArtwork)await page.route('**/scenes/office.png',route=>route.fulfill({contentType:'image/svg+xml',body:fixture}));
+    if(missing)await page.route('**'+officeArt,route=>route.fulfill({status:404}));
+    else if(testArtwork)await page.route('**'+officeArt,route=>route.fulfill({contentType:'image/svg+xml',body:fixture}));
     await page.addInitScript(({key,raw})=>{
       if(!localStorage.getItem(key))localStorage.setItem(key,raw);
     },{key,raw:writeSave(late?settlementPatch(checkpoint,{remaining:0}):checkpoint)});
@@ -72,6 +73,7 @@ try {
         boxes.slice(index+1).every(other=>hit.right<=other.left||hit.left>=other.right||hit.bottom<=other.top||hit.top>=other.bottom));
   });
   assert(layout,'390px markers fit above scene actions, with original image ratio');
+  const firstImageFrame=await office.locator('.office-art').boundingBox();
   await snap('01-office');
   await act('office-inspect','registry');
   await act('next');
@@ -83,6 +85,8 @@ try {
   await paper.getByText('단서 획득!',{exact:true}).waitFor();
   await act('next');
   assert.equal(await office.locator('.office-hotspot[data-found=true]').count(),1);
+  await office.locator('.office-art[style*="--office-ratio"]').waitFor();
+  assert.deepEqual(await office.locator('.office-art').boundingBox(),firstImageFrame);
   await snap('02-sparkles');
 
   for(const [id,heading,authored] of [
@@ -131,5 +135,5 @@ try {
   await missing.locator('#preview[data-settlement-phase=registry-intro]').waitFor();
   await missing.locator('[data-action=settlement-next]').tap();
   await missing.locator('.paper-investigation').waitFor();
-  console.log(`4 Chrome checks passed at 390px: enter, all 3 papers, return/reload and rebuttal; coordinate editor; late arrival; missing artwork. Artwork: ${testArtwork?'instrumented fixture':'office.png'}.`);
+  console.log(`4 Chrome checks passed at 390px: enter, all 3 papers, return/reload and rebuttal; coordinate editor; late arrival; missing artwork. Artwork: ${testArtwork?'instrumented fixture':officeArt}.`);
 } finally { await browser?.close();app.close(); }

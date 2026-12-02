@@ -3,7 +3,7 @@ import hotspots from './office-hotspots.json' with {type:'json'};
 export const officeEvidence=hotspots.map(({id})=>id);
 export const officePaperIds=officeEvidence.filter(id=>id!=='registry');
 export const officeComplete=clues=>officeEvidence.every(id=>clues?.includes(id));
-export const officeArt='/scenes/office.png';
+export const officeArt='/scenes/office-interior.png';
 
 let artwork;
 export function availableOfficeArtwork() {
@@ -32,7 +32,7 @@ export function officeInvestigation(art,clues,edit,esc) {
   return `<div class="office-investigation"${edit?' data-hotspot-edit':''}>
     <header><h2 id="panel-title">부동산 실내 조사</h2><small>단서 ${count} / ${officeEvidence.length}</small></header>
     <div class="office-illustration"><div class="office-art">
-      <img src="${esc(art)}" alt="블라인드 아래 책상과 모니터, 계약서가 놓인 침대" draggable="false">${spots}
+      <img src="${esc(art)}" alt="블라인드가 있는 부동산 실내. 책상에 문서 두 장이 놓여 있고 벽 게시판에 전단지가 붙어 있어요." draggable="false">${spots}
       ${edit?'<output class="office-coordinates" aria-live="polite">그림을 탭하면 좌표가 나와요</output>':''}
     </div></div>
     <footer>
