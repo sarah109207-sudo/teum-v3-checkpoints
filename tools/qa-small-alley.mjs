@@ -1,10 +1,65 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { alleyStart } from '../neighborhood-preview/small-alley.mjs';
 
 export const smallMapReview=process.env.TEUM_SMALL_MAP_REVIEW==='1';
 export const smallMapFrames=process.env.TEUM_SMALL_MAP_FRAMES==='1';
-export const smallMapOut=new URL('../reviews/small-map/',import.meta.url);
+export const tightAlleyReview=process.env.TEUM_SMALL_MAP_TIGHT==='1';
+export const smallMapOut=new URL(tightAlleyReview?'../reviews/small-map-2/':'../reviews/small-map/',import.meta.url);
+
+export async function observeAlleyRenderer(page) {
+  await page.addInitScript(()=>{
+    window.alleyRendererViolations=[];
+    const watch=()=>{
+      const root=document.querySelector('#preview');
+      if(root?.hasAttribute('data-episode-world')&&root.dataset.mapRenderer==='legacy')
+        window.alleyRendererViolations.push(document.querySelector('#overlays')?.dataset.kind||'outside');
+      requestAnimationFrame(watch);
+    };
+    requestAnimationFrame(watch);
+  });
+}
+
+export async function assertNoLegacyMap(page) {
+  assert.deepEqual(await page.evaluate(()=>window.alleyRendererViolations),[]);
+}
+
+export async function chapterAlley(page,episode,chapter,{origin,frame}={}) {
+  const map=page.locator(`.small-alley[data-episode="${episode}"][data-chapter="${chapter}"]`);
+  const start=alleyStart(episode,chapter,origin);
+  const position=start.door.map(n=>n.toFixed(2)).join(',');
+  await map.and(page.locator(`[data-position="${position}"]`)).waitFor();
+  assert.equal(await map.getAttribute('data-start'),start.id);
+  assert.equal(await page.locator('#preview').getAttribute('data-map-renderer'),'alley');
+  assert.equal(await map.locator('.alley-place').count(),episode==='housing'?5:4);
+  if(frame)await alleyCapture(page,frame);
+}
+
+export async function checkAlleyEnds(page,episode) {
+  const map=page.locator('.small-alley');
+  const settings=page.locator('[data-action="alley-stick-setting"]');
+  const close=page.locator('#overlays').getByRole('button',{name:'닫기',exact:true});
+  await map.getByRole('button',{name:'설정',exact:true}).tap();
+  if(await settings.getAttribute('aria-pressed')==='false')await settings.tap();
+  await close.tap();
+  await map.locator('[data-alley-stick]').waitFor();
+  await page.keyboard.down('d');
+  await page.waitForFunction(()=>Number(document.querySelector('.small-alley')?.dataset.position?.split(',')[0])>=-.8);
+  await page.keyboard.up('d');
+  for(const [key,end] of [['s','last'],['w','first']]) {
+    const position=Number(await map.getAttribute('data-'+end)).toFixed(2);
+    await page.keyboard.down(key);
+    await page.waitForFunction(z=>document.querySelector('.small-alley')?.dataset.position?.split(',')[1]===z,position);
+    await map.getByText('이번 장에선 여기까지',{exact:true}).waitFor();
+    await page.keyboard.up(key);
+    assert.equal((await map.getAttribute('data-position')).split(',')[1],position);
+    await alleyCapture(page,episode+'-boundary-'+end);
+  }
+  await map.getByRole('button',{name:'설정',exact:true}).tap();
+  await settings.tap();
+  await close.tap();
+}
 
 export async function alleyCapture(page,name) {
   if(!smallMapFrames)return;
@@ -45,6 +100,21 @@ export async function checkSmallMap(page,route) {
       bounds.top>=node.closest('.small-alley').querySelector('.alley-top').getBoundingClientRect().bottom;
   })),'Projected place labels fit below the header');
   await alleyCapture(page,route==='rent'?'01-housing-alley':route==='dorm'?'07-dorm-start':'08-commute-start');
+  if(tightAlleyReview){
+    await chapterAlley(page,'housing',1,{origin:route,frame:'housing-1-'+route});
+    if(smallMapFrames&&route==='rent') {
+      const pin=map.locator('[data-value="office"]');
+      const before=await pin.getAttribute('style');
+      await page.mouse.move(188,403);
+      await page.mouse.down();
+      await page.mouse.move(265,580,{steps:6});
+      await page.mouse.up();
+      await page.mouse.wheel(0,550);
+      assert.equal(await pin.getAttribute('style'),before,'Dragging and wheel keep the alley camera fixed');
+      await checkAlleyEnds(page,'housing');
+    }
+    return;
+  }
   if(!smallMapFrames||route!=='rent')return;
   await map.locator('[data-value="cafe"]').tap();
   await map.getByRole('status').filter({hasText:'4월, 청년월세 조건을 알아볼 때 들러요.'}).waitFor();

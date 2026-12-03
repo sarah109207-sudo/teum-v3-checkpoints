@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import {playHousingRent} from './qa-housing-rent-steps.mjs';
 import {housingCapture,housingStoryReview,playHousingStory} from './qa-housing-story.mjs';
-import {alleyCapture,checkSmallMap,enterAlleyPlace,smallMapFrames,smallMapOut,smallMapReview} from './qa-small-alley.mjs';
+import {alleyCapture,assertNoLegacyMap,checkSmallMap,enterAlleyPlace,observeAlleyRenderer,smallMapFrames,smallMapOut,smallMapReview,tightAlleyReview} from './qa-small-alley.mjs';
 import {storyScreenReview,storyScreenReviewEnabled} from './qa-story-screen-layout.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -246,6 +246,7 @@ async function reviewSettlementFinish() {
 
 async function play(route) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  if(tightAlleyReview)await observeAlleyRenderer(page);
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
   const meterReview=meterReviewEnabled&&capture;
   const roadReview=roadReviewEnabled&&!late;
@@ -745,11 +746,13 @@ async function play(route) {
       }
       const firstSeconds=Number((((await now())-started)/1000).toFixed(2));
       if(smallMapReview&&process.env.TEUM_SMALL_MAP_ONLY_ONE==='1') {
+        if(tightAlleyReview)await assertNoLegacyMap(page);
         assert.deepEqual(issues,[]);
         return {route,moveIn:housingRentReview,firstSeconds};
       }
       await press('start-two');
       await playHousingStory(page,{read:state,choice:housingRentReview});
+      if(tightAlleyReview)await assertNoLegacyMap(page);
       assert.deepEqual(issues,[]);
       return {route,moveIn:housingRentReview,result:(await state()).housingRent.result,firstSeconds};
     }

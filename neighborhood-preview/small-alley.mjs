@@ -1,5 +1,7 @@
 export const alleyDoorMs=720;
 export const alleyBoundaryMessage='이번 장에선 여기까지';
+export const alleyApronHalfLength=.64;
+export const alleyWalkHalfWidth=1.92;
 
 const place=(id,name,x,z,tint,art)=>({id,name,building:[x,z],door:[Math.sign(x)*2.15,z],tint,art});
 export const alleyPlaces={
@@ -19,7 +21,7 @@ export const alleyPlaces={
 };
 
 const allowed={
-  housing:{1:['villa','office','center'],2:['villa','center','cafe'],3:['center','cafe']},
+  housing:{1:['villa','office','center'],2:['villa','center','cafe'],3:['villa','center','cafe']},
   health:{1:['room','bench','clinic']},
 };
 const futureLock={
@@ -28,7 +30,15 @@ const futureLock={
 };
 export const alleyLockReason=(episode,chapter,id)=>allowed[episode]?.[chapter]?.includes(id)?null:
   futureLock[episode+'/'+id]??'이번 장에서 들를 일이 없어요.';
-export const alleyStart=origin=>({rent:[-.72,6.35],dorm:[-.8,-6.15],commute:[.85,7.45],health:[.1,5.7]})[origin??'rent'];
+export function alleyStart(episode,chapter,origin) {
+  const id=episode==='health'?'room':chapter===1&&origin==='dorm'?'gate':'villa';
+  return alleyPlaces[episode].find(site=>site.id===id);
+}
+
+export function alleyBounds(places) {
+  const fronts=places.map(site=>site.door[1]);
+  return {first:Math.min(...fronts)-alleyApronHalfLength,last:Math.max(...fronts)+alleyApronHalfLength};
+}
 export const alleyDistance=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 export function alleyRoute(from,to) {
@@ -53,13 +63,12 @@ export function alleyWalk(point,route,travel) {
 }
 
 // The walking strip and recessed door aprons are the only walkable ground.
-export function alleyManual(point,dx,dz,places) {
-  const walkable=(x,z)=>z>=-9.55&&z<=7.75&&(Math.abs(x)<=1.58||
-    Math.abs(x)<=2.35&&places.some(site=>Math.sign(site.door[0])===Math.sign(x)&&Math.abs(site.door[1]-z)<=.69));
-  const [x,z]=point,next=[x,z];
-  if(walkable(x+dx,z))next[0]+=dx;
-  if(walkable(next[0],z+dz))next[1]+=dz;
-  return {position:next,limited:!walkable(x+dx,z+dz)};
+export function alleyManual(point,dx,dz,places,bounds=alleyBounds(places)) {
+  const walkable=(x,z)=>z>=bounds.first&&z<=bounds.last&&(Math.abs(x)<=alleyWalkHalfWidth||
+    Math.abs(x)<=2.35&&places.some(site=>Math.sign(site.door[0])===Math.sign(x)&&Math.abs(site.door[1]-z)<=alleyApronHalfLength));
+  const [x,z]=point,limitZ=Math.max(bounds.first,Math.min(bounds.last,z+dz));
+  const nextX=walkable(x+dx,z)?x+dx:x;
+  return {position:[nextX,walkable(nextX,limitZ)?limitZ:z],limited:!walkable(x+dx,z+dz)};
 }
 
 export const housingAlleyTarget={ 'walk-yuri':'villa','walk-contract':'office','walk-office':'center' };

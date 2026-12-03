@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { housingRentStory } from '../neighborhood-preview/housing-rent-state.mjs';
 import { verifyPanelFit } from './qa-integration-steps.mjs';
-import { enterAlleyPlace,smallMapReview } from './qa-small-alley.mjs';
+import { assertNoLegacyMap,chapterAlley,enterAlleyPlace,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
 
 export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
 
@@ -32,6 +32,7 @@ export async function playHousingStory(page,{read,choice}) {
   await sheet.getByText(housingRentStory.second.message,{exact:true}).waitFor();
   if(kept)await snap('03-start-two');
   await go('next');
+  if(tightAlleyReview)await chapterAlley(page,'housing',2,{frame:'housing-2-start'});
   if(smallMapReview)await enterAlleyPlace(page,'cafe');
 
   const openDoc=async (group,id)=>{
@@ -78,11 +79,14 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'2':'0');
   await go('next');await heading('현실의 벽').waitFor();
   if(kept)await snap('07-start-three');
-  await go('next');await page.reload();
+  await go('next');
+  if(tightAlleyReview)await assertNoLegacyMap(page);
+  await page.reload();
   if(kept) {
     await sheet.getByText('부적합',{exact:true}).waitFor();
     assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
     await go('next');
+    if(tightAlleyReview)await chapterAlley(page,'housing',3,{frame:'housing-3-start'});
     if(smallMapReview)await enterAlleyPlace(page,'center');
     await sheet.getByText('월 약 65만 원',{exact:true}).waitFor();
     await sheet.getByText('1인 월 약 128만 원',{exact:true}).waitFor();
@@ -106,6 +110,10 @@ export async function playHousingStory(page,{read,choice}) {
     await page.getByRole('button',{name:'닫기',exact:true}).tap();
     await heading('그래도 할 수 있는 것').waitFor();
   } else {
+    if(tightAlleyReview){
+      await chapterAlley(page,'housing',3,{frame:'housing-3-deferred-start'});
+      await enterAlleyPlace(page,'villa');
+    }
     await sheet.getByText(housingRentStory.third.missed,{exact:true}).waitFor();
     assert.equal(await sheet.getByText('부적합',{exact:true}).count(),0);
     await go('next');await heading('그래도 할 수 있는 것').waitFor();
@@ -135,5 +143,10 @@ export async function playHousingStory(page,{read,choice}) {
   await sheet.locator('.handset-home').waitFor();
   await press('episode-open','participation');
   await sheet.getByText('실제 받는 도움도 봐 주세요.',{exact:true}).waitFor();
+  if(tightAlleyReview){
+    await page.locator('[data-action="future-phone-close"]').tap();
+    await page.locator('.small-alley[data-chapter="3"]').waitFor();
+    await assertNoLegacyMap(page);
+  }
   console.log(`390px fresh housing chapters 1–3 completed (${choice} → ${result}, ${score}/3)`);
 }

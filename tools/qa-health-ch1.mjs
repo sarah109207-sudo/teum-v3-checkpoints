@@ -6,7 +6,7 @@ import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
-import { alleyCapture,enterAlleyPlace,smallMapOut,smallMapReview } from './qa-small-alley.mjs';
+import { alleyCapture,assertNoLegacyMap,chapterAlley,checkAlleyEnds,enterAlleyPlace,observeAlleyRenderer,smallMapOut,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
@@ -19,6 +19,7 @@ const errors=[];
 async function play(result,{mascot=false,editor=false}={}) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
     reducedMotion:'reduce',serviceWorkers:'block'});
+  if(tightAlleyReview)await observeAlleyRenderer(page);
   page.setDefaultTimeout(26000);
   page.on('pageerror',error=>errors.push(error.message));
   const sheet=page.locator('#overlays');
@@ -125,7 +126,15 @@ async function play(result,{mascot=false,editor=false}={}) {
       await map.waitFor();
       assert.equal(await map.getAttribute('data-episode'),'health');
       assert.equal(await map.locator('.alley-place').count(),4);
-      if(capture)await alleyCapture(page,'09-health-alley');
+      if(tightAlleyReview){
+        await chapterAlley(page,'health',1,{frame:capture?'health-1-start':undefined});
+        if(capture){
+          await assertNoLegacyMap(page);
+          await page.reload();
+          await chapterAlley(page,'health',1);
+          await checkAlleyEnds(page,'health');
+        }
+      } else if(capture)await alleyCapture(page,'09-health-alley');
       await enterAlleyPlace(page,'room');
     }
     await sheet.locator('.health-room-art').waitFor();
@@ -249,6 +258,11 @@ async function play(result,{mascot=false,editor=false}={}) {
     }
     await next();
     assert.equal(await sheet.getByText('준비 중',{exact:true}).count(),2);
+    if(tightAlleyReview){
+      await sheet.locator('[data-action="future-phone-close"]').tap();
+      await page.locator('.small-alley[data-episode="health"]').waitFor();
+      await assertNoLegacyMap(page);
+    }
     console.log(`390px health prologue and chapter one passed: ${result} (${guide})`);
   } finally {
     await page.close();
@@ -258,7 +272,8 @@ async function play(result,{mascot=false,editor=false}={}) {
 try {
   await mkdir(out,{recursive:true});
   if(storyScreenReviewEnabled)await mkdir(storyScreenReview,{recursive:true});
-  if(smallMapReview)await play('kept');
+  if(tightAlleyReview)for(const result of ['kept','partial','missed'])await play(result);
+  else if(smallMapReview)await play('kept');
   else {
     for(const result of ['kept','partial','missed'])await play(result);
     await play('kept',{mascot:true});

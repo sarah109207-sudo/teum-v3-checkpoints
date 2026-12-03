@@ -1,4 +1,7 @@
 #preview[data-small-alley] > :not(#world,#overlays) { visibility:hidden; pointer-events:none; }
+#preview[data-episode-world] > :not(#world,#overlays,#scene-coach,#rebuttal-coach,#future-phone-notice,#friend-shortcut) {
+  visibility:hidden; pointer-events:none;
+}
 #preview[data-small-alley] #overlays[data-kind=episode-alley] {
   padding:0; background:transparent; place-items:stretch;
 }
@@ -23,7 +26,7 @@
 .alley-map { position:absolute; inset:0; }
 .alley-place {
   position:absolute; top:50%; left:50%; translate:-50% -50%; display:grid; place-items:center;
-  min-width:72px; max-width:138px; min-height:44px; padding:5px 8px; border:1px solid #fff2d5;
+  width:max-content; min-width:72px; max-width:138px; min-height:44px; padding:5px 8px; border:1px solid #fff2d5;
   border-radius:12px; color:#203e35; background:#fff4ddf7; box-shadow:0 3px 12px #3b312b45;
   line-height:1.22; text-align:center; word-break:keep-all;
 }

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { block,clay,group,object,oval } from './model.mjs';
 import { createWorldClay } from './world-clay-cast.mjs';
-import { alleyDistance,alleyRoute } from './small-alley.mjs';
+import { alleyBounds,alleyDistance,alleyRoute } from './small-alley.mjs';
 
 const cream=clay('#e5d4b7'),trim=clay('#f5e2c4'),windowGlass=clay('#52757a'),foundation=clay('#b6a78e');
 const soil=clay('#c2c69f'),road=clay('#c4ac90'),path=clay('#edd8b6'),plant=clay('#819361');
@@ -73,48 +73,53 @@ function facade(scene,site) {
 
 export function createAlleyScene(places,profile,origin) {
   const scene=new T.Scene();
-  scene.background=new T.Color('#e2d8bd');
+  scene.background=new T.Color('#e2d6bc');
   scene.add(new T.HemisphereLight('#fff3dc','#b3bcc0',2.00));
   const sunlight=new T.DirectionalLight('#ffe0ac',2.05);
   sunlight.position.set(5,11,8);
   scene.add(sunlight);
-  block(scene,soil,[15,.21,26],[0,-.12,-.9],.28);
-  block(scene,road,[3.15,.07,19.5],[0,.01,-.95],.10);
-  for(let index=0;index<19;index++)for(const side of [-1,1])
-    block(scene,path,[.53,.08,.98],[side*1.69,.045,8-index],.045);
+  const {first,last}=alleyBounds(places);
+  const middle=(first+last)/2,length=last-first;
+  block(scene,road,[3.15,.08,length],[0,.01,middle],.07);
+  const tiles=Math.ceil(length),tile=length/tiles;
+  for(let index=0;index<tiles;index++)for(const side of [-1,1])
+    block(scene,path,[.53,.08,tile-.018],[side*1.69,.045,first+(index+.5)*tile],.026);
+  for(const [end,direction] of [[first,-1],[last,1]]) {
+    block(scene,foundation,[3.94,.28,.17],[0,.14,end+direction*.085],.04);
+    for(const x of [-1.36,1.36]) {
+      block(scene,foundation,[.86,.43,.42],[x,.21,end+direction*.2],.05);
+      for(const offset of [-.21,.21])oval(scene,plant,[.23,.24,.21],[x+offset,.49,end+direction*.2]);
+    }
+  }
   const doors=Object.fromEntries(places.map(site=>{
     const [x,z]=site.door;
+    block(scene,soil,[3.62,.12,3.12],[Math.sign(x)*3.81,-.043,z],.11);
     block(scene,path,[1.28,.085,1.25],[x,.047,z],.06);
+    const treeX=Math.sign(x)*5.17,treeZ=z+(z>middle?-1.1:1.1);
+    block(scene,bark,[.19,.92,.18],[treeX,.48,treeZ],.038);
+    oval(scene,treeLeaf,[.39,.58,.42],[treeX,1.08,treeZ]);
     return [site.id,facade(scene,site)];
   }));
-  for(const [x,z] of [[-5.8,5.9],[5.1,4],[5.6,-7.8],[-5.4,-10.1],[-5.8,-.2],[4.6,7.1],[-4.4,8.1]]) {
-    block(scene,bark,[.22,1.56,.20],[x,.76,z],.05);
-    for(const [ox,oz,dy] of [[0,0,0],[.37,-.18,.09],[-.28,.29,-.2]])oval(scene,treeLeaf,[.53,.74,.61],[x+ox,1.8+dy,z+oz]);
-  }
-  for(const [x,z] of [[-2.35,5.3],[2.35,2.7],[-2.35,-.65],[2.35,-6.75]]) {
+  for(const [x,z] of [[-2.08,last-1.65],[2.08,middle],[-2.08,first+1.65]]) {
     block(scene,metal,[.11,2.1,.11],[x,1.05,z],.04);
     block(scene,trim,[.32,.12,.35],[x,2.10,z],.05);
     oval(scene,lamp,[.12,.045,.13],[x,2.025,z]);
   }
   if(origin==='commute') {
-    const shelter=group(scene,2.48,0,7.27);
+    const shelter=group(scene,2.68,0,last-1.02);
     block(shelter,foundation,[1.05,.14,1.9],[0,.07,0],.06);
     block(shelter,windowGlass,[.08,1.42,1.69],[.40,.82,0],.035);
     for(const z of [-.8,.8])block(shelter,metal,[.08,1.8,.08],[-.4,.92,z],.025);
     block(shelter,paint,[1.1,.13,1.92],[0,1.83,0],.06);
     block(shelter,cream,[.45,.10,1.3],[.17,.45,0],.03);
-  } else if(origin==='dorm') {
-    const pathFromDorm=group(scene,-2.66,0,-6.12);
-    block(pathFromDorm,path,[2.65,.10,1.18],[0,.015,0],.045);
-    for(const z of [-.60,.60]) {
-      block(pathFromDorm,cream,[.20,1.03,.20],[-1.15,.51,z],.035);
-      block(pathFromDorm,paint,[1.55,.10,.09],[-.43,.56,z],.025);
-    }
   }
   const player=createWorldClay(scene,'me',{profile,shadow:false});
   const foot=oval(scene,shade,[.43,.01,.30],[0,.068,0]);
   const camera=new T.OrthographicCamera(),projected=new T.Vector3();
-  camera.position.set(1.1,22,12);camera.lookAt(0,0,-.15);
+  camera.position.set(.65,18,middle+7.5);camera.lookAt(0,0,middle);
+  camera.updateMatrixWorld();
+  const cameraY=z=>projected.set(0,0,z).applyMatrix4(camera.matrixWorldInverse).y;
+  const yTop=cameraY(first),yBottom=cameraY(last),spanY=yTop-yBottom;
   const arrows=Array.from({length:33},()=>object(scene,arrowGeometry,arrowPaint));
   const strips=Array.from({length:3},()=>object(scene,routeStrip,glowPaint));
   const quaternion=new T.Quaternion(),rotation=new T.Euler();
@@ -124,10 +129,16 @@ export function createAlleyScene(places,profile,origin) {
     projected.set(x,y,z).project(camera);
     return [(projected.x+1)*width/2,(1-projected.y)*height/2];
   };
+  let viewportWidth,viewportHeight;
   function draw(renderer,{position,heading,walking,goal,door,opening,width,height,delta,elapsed}) {
-    const span=Math.max(7.2,width/height*12.8);
-    Object.assign(camera,{left:-span,right:span,top:span*height/width,bottom:-span*height/width,near:.1,far:65});
-    camera.updateProjectionMatrix();
+    if(width!==viewportWidth||height!==viewportHeight) {
+      viewportWidth=width;viewportHeight=height;
+      const halfWidth=Math.max(5.72,3.6*width/height);
+      const visibleY=Math.max(spanY/.63,halfWidth*2*height/width*.64);
+      const centerY=(yTop+yBottom)/2+visibleY*.043;
+      Object.assign(camera,{left:-halfWidth,right:halfWidth,top:centerY+visibleY/2,bottom:centerY-visibleY/2,near:.1,far:65});
+      camera.updateProjectionMatrix();
+    }
     player.root.position.set(position[0],.075,position[1]);
     player.root.rotation.y=heading;
     player.animate(delta,elapsed,walking);

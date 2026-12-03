@@ -29,6 +29,7 @@ export const housingRentRounds=story.second.rounds.map((round,index)=>{
 
 const scenes=['chapter-two','investigate','document','round','check','choose','second-end','chapter-three','notice',
   'brief','work','work-calendar','bounce','reasons','actions','write','posted','missed','ending','benefits','participate','done'];
+export const housingRentChapter=scene=>scenes.indexOf(scene)>=scenes.indexOf('chapter-three')?3:2;
 const finalScenes=['ending','benefits','participate','done'];
 const rentDeferral={lockedCards:[],extraBusTrips:0,notice:''};
 const patch=(state,data)=>({...state,housingRent:{...state.housingRent,...data}});

@@ -1,15 +1,25 @@
-import { alleyBoundaryMessage,alleyDistance,alleyDoorMs,alleyLockReason,alleyManual,alleyPlaces,alleyRoute,alleyStart,alleyWalk } from './small-alley.mjs';
+import { alleyBoundaryMessage,alleyBounds,alleyDistance,alleyDoorMs,alleyLockReason,alleyManual,alleyPlaces,alleyRoute,alleyStart,alleyWalk } from './small-alley.mjs';
 import { createAlleyScene } from './small-alley-scene.mjs';
 
-export function smallAlleyController({sheet,settings,profile,changePanel,announce,haltMotion}) {
-  let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup,moveKeys=new Set();
-  let drag=null,physical=[0,0],limitAt=-Infinity;
-  function enterPlan(plan) {
-    if(actors?.episode!==plan.episode||actors?.preset!==profile()?.preset) {
+export function smallAlleyController({sheet,settings,profile,changePanel,haltMotion}) {
+  const moveKeys=new Set();
+  let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup;
+  let drag=null,physical=[0,0],limitAt=-Infinity,backdropPainted=false;
+  function prepare({episode,chapter,origin}) {
+    if(actors?.episode!==episode||actors?.preset!==profile()?.preset||actors?.origin!==origin) {
       actors?.art.dispose();
-      actors={episode:plan.episode,preset:profile()?.preset,position:[...alleyStart(plan.episode==='health'?'health':plan.origin)],
-        art:createAlleyScene(alleyPlaces[plan.episode],profile(),plan.origin)};
+      actors={episode,origin,preset:profile()?.preset,bounds:alleyBounds(alleyPlaces[episode]),
+        art:createAlleyScene(alleyPlaces[episode],profile(),origin)};
     }
+    if(actors.chapter!==chapter) {
+      actors.chapter=chapter;
+      actors.start=alleyStart(episode,chapter,origin);
+      actors.position=[...actors.start.door];
+      heading=Math.sign(actors.position[0])*-Math.PI/2;
+    }
+  }
+  function enterPlan(plan) {
+    prepare(plan);
     active=plan;travel=[];selected=null;arrived=null;door=null;lastMarkup=null;resetInput();
     changePanel({kind:'episode-alley',mandatory:true});
   }
@@ -20,7 +30,6 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
   const notify=text=>{
     const line=sheet.querySelector('[data-alley-notice]');
     if(line)line.textContent=text;
-    announce?.(text);
   };
   function place(id) {
     if(!active||door)return;
@@ -29,6 +38,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
     if(!available(id)){notify(alleyLockReason(active.episode,active.chapter,id));return;}
     selected=site;arrived=null;
     travel=alleyRoute(actors.position,site.door);
+    notify('');
     resetInput();
   }
   function enter() {
@@ -72,7 +82,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
     button.hidden=!arrived||!!door||!!travel.length;
     const line=scene.querySelector('[data-alley-status]');
     const message=door?door.site.name+' 문을 여는 중…':travel.length?selected.name+'까지 걷는 중':
-      arrived?arrived.name+' 문 앞에 도착했어요.':'가고 싶은 장소를 눌러요.';
+      arrived?arrived.name+' 문 앞이에요.':'가고 싶은 장소를 눌러요.';
     if(line.textContent!==message)line.textContent=message;
   }
   function render(renderer,width,height,time,delta) {
@@ -83,7 +93,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
     if(!door&&(dx||dz)) {
       selected=null;travel=[];
       const distance=Math.max(1,Math.hypot(dx,dz));
-      const step=alleyManual(prev,dx/distance*2.9*delta,dz/distance*2.9*delta,spots());
+      const step=alleyManual(prev,dx/distance*2.9*delta,dz/distance*2.9*delta,spots(),actors.bounds);
       actors.position=step.position;
       if(step.limited&&time>=limitAt){limitAt=time+1400;notify(alleyBoundaryMessage);}
     } else if(travel.length) {
@@ -102,8 +112,11 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
       lastMarkup=map;
       for(const node of map.querySelectorAll('[data-action="alley-place"]')) {
         const site=spots().find(item=>item.id===node.dataset.value);
-        const [x,y]=actors.art.project(site.building[0],2.75,site.building[1],width,height);
-        node.style.left=x+'px';node.style.top=y+'px';
+        const [x,y]=actors.art.project(site.building[0],1.55,site.building[1],width,height);
+        const halfW=node.offsetWidth/2,halfH=node.offsetHeight/2;
+        const first=map.querySelector('.alley-top').getBoundingClientRect().bottom-map.getBoundingClientRect().top+halfH+9;
+        node.style.left=Math.min(width-halfW-8,Math.max(halfW+8,x))+'px';
+        node.style.top=Math.min(height-121-halfH,Math.max(first,y))+'px';
       }
     }
     if(map&&door)map.style.setProperty('--door-progress',progress);
@@ -116,9 +129,11 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
   }
   function markup(esc) {
     const named=active.episode==='housing'?'계약 골목':'검진 골목';
-    return `<div class="small-alley" data-episode="${active.episode}" data-goal="${active.target}" data-alley-state="idle">
-      <header class="alley-top"><div><small>${active.chapter}장 · ${active.target==='villa'&&active.origin==='dorm'?'기숙사에서 출발':
-        active.target==='villa'&&active.origin==='commute'?'버스에서 내려 출발':'걸어서 둘러보기'}</small><h2 id="panel-title">${named}</h2>
+    const start=active.episode==='housing'&&active.chapter===1&&active.origin==='commute'?'통학 · ':active.episode==='housing'&&active.chapter===1&&active.origin==='dorm'?'기숙사 · ':'';
+    return `<div class="small-alley" data-episode="${active.episode}" data-chapter="${active.chapter}"
+      data-start="${actors.start.id}" data-first="${actors.bounds.first}" data-last="${actors.bounds.last}"
+      data-goal="${active.target??''}" data-alley-state="idle">
+      <header class="alley-top"><div><small>${active.chapter}장 · ${start}${esc(actors.start.name)} 앞 출발</small><h2 id="panel-title">${named}</h2>
         <b>오늘 할 일</b><ol>${active.tasks.map(line=>`<li>${esc(line)}</li>`).join('')}</ol></div>
         <div class="alley-tools">
           <button type="button" data-action="alley-phone" aria-label="미래 폰" title="미래 폰"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M11 18h2"/></svg></button>
@@ -143,9 +158,17 @@ export function smallAlleyController({sheet,settings,profile,changePanel,announc
   }
   function ground(x,y,width,height) {
     const point=actors.art.ground(x,y,width,height);
-    if(point&&alleyManual(point,0,0,spots()).limited)notify(alleyBoundaryMessage);
+    if(point&&alleyManual(point,0,0,spots(),actors.bounds).limited)notify(alleyBoundaryMessage);
   }
-  return {enterPlan,place,enter,key,stick,render,markup,resetInput,ground,
-    sizeChanged(){lastMarkup=null;},get active(){return active;},get position(){return actors?.position;},
+  function backdrop(renderer,width,height,time,area) {
+    if(backdropPainted)return;
+    prepare(area);
+    actors.art.draw(renderer,{position:actors.position,heading,walking:false,goal:null,door:null,opening:0,
+      width,height,delta:0,elapsed:time/1000});
+    backdropPainted=true;
+  }
+  return {enterPlan,place,enter,key,stick,render,backdrop,markup,resetInput,ground,
+    invalidateBackdrop(){backdropPainted=false;},
+    sizeChanged(){lastMarkup=null;backdropPainted=false;},get active(){return active;},get position(){return actors?.position;},
     get arriving(){return arrived?.id;},clear(){actors?.art.dispose();active=actors=null;resetInput();}};
 }
