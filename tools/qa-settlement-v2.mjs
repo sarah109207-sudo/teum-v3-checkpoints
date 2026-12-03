@@ -3,6 +3,7 @@ import {enterHousingFromFirstHome,playV31Finale,playTrailerFromStart,verifyPanel
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import {playHousingRent} from './qa-housing-rent-steps.mjs';
+import {housingCapture,housingStoryReview,playHousingStory} from './qa-housing-story.mjs';
 import {storyScreenReview,storyScreenReviewEnabled} from './qa-story-screen-layout.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -26,6 +27,7 @@ const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
 const housingRentReview=process.env.TEUM_HOUSING_RENT_REVIEW;
 const housingBaseline=process.env.TEUM_HOUSING_BASELINE==='1';
+const housingRevised=!!housingRentReview&&!housingBaseline;
 const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1'||!!housingRentReview;
 const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
 if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
@@ -35,6 +37,7 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const out=housingBaseline?new URL('../reviews/housing-story/before/',import.meta.url):
+  housingRevised?new URL('run/',housingStoryReview):
   storyScreenReviewEnabled?new URL('housing-run/',storyScreenReview):
   new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
 const meterOut=new URL('future-stability/',out);
@@ -45,7 +48,7 @@ const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=housingBaseline||storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+const meOut=housingBaseline||housingRevised||storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
   v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
@@ -419,13 +422,30 @@ async function play(route) {
     await stage('lock');await snap('01-lock');
     await teamSnap('01-lockscreen');
     const notices=page.locator('.settlement-notices article');
-    assert.deepEqual(await notices.locator('b').allTextContents(),['틈새은행','캘린더','집주인']);
+    assert.deepEqual(await notices.locator('b').allTextContents(),housingRevised?['캘린더','청년월세 지원','학사지원']:['틈새은행','캘린더','집주인']);
     assert.deepEqual(await notices.locator('.phone-notice-text').allTextContents(),
-      ['대출 잔액이 남아 있어요','휴학 신청 마감 · 오늘','보증금은 경매 끝나야 줄 수 있어요']);
+      housingRevised?['보증금 반환 소송 상담 예약','청년월세: 신청 안 함','휴학 신청 완료']:
+        ['대출 잔액이 남아 있어요','휴학 신청 마감 · 오늘','보증금은 경매 끝나야 줄 수 있어요']);
+    if(housingRevised&&housingRentReview==='now') {
+      await housingCapture(page,'01-lock-notices');
+      await page.locator('#overlays [data-action="future-tab"][data-value="home"]').tap();
+      const focusedPhone=page.locator('.housing-phone-home');
+      await focusedPhone.waitFor();
+      assert.equal(await page.locator('#overlays button:visible').count(),3);
+      assert.equal(await page.locator('#overlays [data-value="lens"],#overlays [data-action="road-catalog"]').count(),0);
+      await focusedPhone.getByRole('button',{name:'이야기 이어가기'}).tap();
+      await stage('lock');
+    }
     if(capture)await meSnap('01-lock');
     if(integrationReview)await verifyPanelFit(page.locator('.panel.settlement-intro'));
     await press('next');await stage('diary');await snap('02-diary-timer');
-    assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
+    if(housingRevised) {
+      const card=page.locator('[data-housing-start]');
+      await card.getByText('내일 그 방, 그냥 계약하지 마.',{exact:true}).waitFor();
+      await card.getByText('계약 전에 확인할 것 찾기.',{exact:true}).waitFor();
+      if(housingRentReview==='now')await housingCapture(page,'02-start-one');
+      await page.locator('.housing-opening-diary summary').tap();
+    } else assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
     await page.getByText('내가 보증금을 잃은 날. 500만 원을 한 푼도 못 받았다.',{exact:true}).waitFor();
     await press('next');await stage('message');
     if(teamReview) {
@@ -664,6 +684,27 @@ async function play(route) {
         await classify('spot_center_flyer');
       }
       await dialogue('receipt');
+    }
+    if(housingRevised) {
+      await heading('전입신고, 언제 할까?').waitFor();
+      await press('move-in',housingRentReview);
+      await heading('다시 쓰이는 일기').waitFor();
+      const kept=housingRentReview==='now';
+      assert.equal((await state()).depth.settlement.moveIn,housingRentReview);
+      assert.equal(await page.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'1':'0');
+      await page.getByText(kept?'틀린 말은 증거로 깰 수 있었다.':'그때 나는 증거를 안 찾았다.',{exact:true}).waitFor();
+      await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+      if(kept) {
+        await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).waitFor();
+        await page.getByRole('button',{name:'청년월세 카드 보기'}).tap();
+        await heading('청년월세 지원 (국토교통부)').waitFor();
+        assert.equal(await page.locator('#overlays .verdict').count(),0);
+        await page.locator('#overlays [data-action=close]').tap();
+      }
+      await press('start-two');
+      await playHousingStory(page,{read:state,choice:housingRentReview});
+      assert.deepEqual(issues,[]);
+      return {route,moveIn:housingRentReview,result:(await state()).housingRent.result};
     }
     await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 내 보증금 지킴').waitFor();
     assert(await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).isVisible());

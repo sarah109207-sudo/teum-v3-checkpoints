@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { housingRentStory } from '../neighborhood-preview/housing-rent-state.mjs';
+import { verifyPanelFit } from './qa-integration-steps.mjs';
+
+export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
+
+export async function housingCapture(page,name) {
+  await mkdir(housingStoryReview,{recursive:true});
+  await page.screenshot({path:fileURLToPath(new URL(name+'.png',housingStoryReview)),scale:'css',animations:'disabled'});
+}
+
+export async function playHousingStory(page,{read,choice}) {
+  const sheet=page.locator('#overlays');
+  const heading=name=>sheet.getByRole('heading',{name,exact:true});
+  const press=(name,value)=>sheet.locator(`[data-action="${name}"]${value?`[data-value="${value}"]`:''}`).first().tap();
+  const go=(name,value)=>press('housing-rent-'+name,value);
+  const rebut=(name,value)=>press('settlement-rebuttal-'+name,value);
+  const snap=async name=>{
+    await verifyPanelFit(sheet.locator('.panel'));
+    assert.equal(await sheet.locator('.housing-task').count(),1);
+    assert.doesNotMatch(await sheet.textContent(),/태오|민지/);
+    await housingCapture(page,name);
+  };
+  const kept=choice==='now';
+  await heading('청년월세, 받을 수 있을까?').waitFor();
+  assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
+  await sheet.getByText('월세 출금, 잔액 바닥 · 360,000원',{exact:true}).waitFor();
+  await sheet.getByText(housingRentStory.second.message,{exact:true}).waitFor();
+  if(kept)await snap('03-start-two');
+  await go('next');
+
+  const openDoc=async (group,id)=>{
+    const detail=sheet.locator(`[data-housing-group="${group}"]`);
+    if(await detail.getAttribute('open')===null)await detail.locator('summary').tap();
+    await go('document',id);
+  };
+  await openDoc(2,'rent_miss');
+  await sheet.getByText('이건 그냥 컵이야.',{exact:true}).waitFor();
+  assert.equal((await read()).housingRent.clues.length,0);
+  await go('back');
+  for(const [group,id] of [[0,'rent_income'],[0,'rent_public'],[1,'rent_limit'],[1,'rent_residence']]) {
+    await openDoc(group,id);
+    if(group===0)assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
+    await go('mark',id);
+    await sheet.locator('[data-paper-clue][aria-pressed=true]').waitFor();
+    if(kept&&id==='rent_income')await snap('05-cafe-income');
+    await go('back');
+  }
+  assert.deepEqual((await read()).housingRent.clues,['rent_income','rent_public','rent_limit','rent_residence']);
+  await go('next');
+  for(const [index,id] of ['rent_public','rent_limit'].entries()) {
+    await rebut('statement','s1');await rebut('open-deck');await rebut('card',id);await rebut('submit');
+    await sheet.locator('.rebut-result').waitFor();
+    await sheet.getByText('2026년 기준',{exact:false}).first().waitFor();
+    assert((await sheet.locator('.rebut-source a').count())>0);
+    assert.equal((await read()).housingRent.round,index);
+    if(kept&&index===0)await snap('04-now-task');
+    await rebut('next');
+  }
+  await sheet.getByText('맞는 말이면 [인정]을 눌러요.',{exact:true}).waitFor();
+  await rebut('statement','s1');await rebut('acknowledge');
+  await sheet.getByText('맞는 말을 인정했어요',{exact:true}).waitFor();
+  await rebut('next');await heading('내 조건 체크').waitFor();
+  const conditions=sheet.locator('[data-housing-condition]');
+  assert.equal(await conditions.count(),4);
+  assert.deepEqual(await conditions.locator('b').allTextContents(),['✓','✓',kept?'✓':'✗','?']);
+  if(!kept)await conditions.getByText('신청 전에 전입신고부터',{exact:false}).waitFor();
+  await snap(kept?'06-my-conditions':'06b-move-in-deferred');
+  await go('next');await heading('나중에 하지').waitFor();
+  await go('choose',choice);
+  assert.equal((await read()).housingRent.choice,choice);
+  await heading('4월의 미래 기록').waitFor();
+  assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'2':'0');
+  await go('next');await heading('현실의 벽').waitFor();
+  if(kept)await snap('07-start-three');
+  await go('next');await page.reload();
+  if(kept) {
+    await sheet.getByText('부적합',{exact:true}).waitFor();
+    assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
+    await go('next');
+    await sheet.getByText('월 약 65만 원',{exact:true}).waitFor();
+    await sheet.getByText('1인 월 약 128만 원',{exact:true}).waitFor();
+    await snap('08-income-comparison');
+    await go('next');await heading('알바를 늘리면요?').waitFor();
+    await sheet.getByText(housingRentStory.third.moreWork,{exact:true}).waitFor();
+    await snap('09-more-work');
+    await go('next');await heading('원래 미래 알바 캘린더').waitFor();
+    await sheet.getByText('휴학 신청 완료',{exact:true}).waitFor();
+    await snap('10-future-calendar');
+    await go('bounce','youth-rent');
+    await heading('현실의 벽').waitFor();
+    assert.equal((await read()).housingRent.rebuttal.trust,3);
+    await go('next');await heading('양쪽 이유 듣기').waitFor();
+    assert.equal(await sheet.locator('.wall-reasons .wall-dialogue').count(),4);
+    await go('next');await heading('그래도 할 수 있는 것').waitFor();
+    await go('appeal');
+    await sheet.locator('[data-wall-appeal]').waitFor();
+    await page.getByRole('button',{name:'닫기',exact:true}).tap();
+    await heading('그래도 할 수 있는 것').waitFor();
+  } else {
+    await sheet.getByText(housingRentStory.third.missed,{exact:true}).waitFor();
+    assert.equal(await sheet.getByText('부적합',{exact:true}).count(),0);
+    await go('next');await heading('그래도 할 수 있는 것').waitFor();
+    assert.equal(await sheet.locator('[data-action="housing-rent-appeal"]').count(),0);
+  }
+  await go('next');await heading('벽에 한 줄 남기기').waitFor();
+  await sheet.getByText('내 말로 쓰기',{exact:true}).tap();
+  assert(await sheet.locator('button:visible').count()<=3);
+  await sheet.locator('#housing-rent-note input').fill('실제 받는 도움도 봐 주세요.');
+  await sheet.locator('#housing-rent-note button').tap();
+  await heading('벽에 남긴 한 줄').waitFor();
+  await sheet.getByText('나도. 서류에 안 나오는 사정도 들어줬으면 좋겠어.',{exact:true}).waitFor();
+  assert.equal((await read()).episodes.notes.at(-1).text,'실제 받는 도움도 봐 주세요.');
+  await go('next');
+  const result=kept?'kept':'partial',score=kept?'3':'1';
+  await heading('미래 폰 알림 결과').waitFor();
+  assert.equal((await read()).housingRent.result,result);
+  assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),score);
+  assert.equal(await sheet.locator('[data-result-cut]').getAttribute('data-episode-photo'),score);
+  assert.equal(await sheet.locator('[data-alert][data-resolved]').count(),Number(score));
+  await snap(kept?'11-ending-notices':'11b-ending-deferred');
+  await go('next');await heading('지금 열린 것').waitFor();
+  assert.equal(await sheet.locator('a[href*="bokjiro.go.kr"]').count(),1);
+  await go('next');await heading('의견 내러 가기').waitFor();
+  assert.equal(await sheet.locator('a[target="_blank"]').count(),3);
+  await go('next');
+  await sheet.locator('.handset-home').waitFor();
+  await press('episode-open','participation');
+  await sheet.getByText('실제 받는 도움도 봐 주세요.',{exact:true}).waitFor();
+  console.log(`390px fresh housing chapters 1–3 completed (${choice} → ${result}, ${score}/3)`);
+}
