@@ -4,6 +4,7 @@ import { healthRoomReady } from './health-state.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { phoneIcon,phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
+import { storyScreenFrame } from './story-screen.mjs';
 
 export function healthScreen(progress,panel,{esc,button,footer,playerName='나'}) {
   const {prologue,mascot,futureGuide}=healthStory;
@@ -81,9 +82,10 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나'}
       const result=healthStory.outcomes[progress.outcome];
       const cut=progress.outcome==='kept'?`<div class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:result.visual},esc)}</div>`:
         progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`;
-      return header('1장 · 건강검진',resultLabels[progress.outcome])+`<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>
-        <article class="health-paper health-rewrite"><del>${esc(prologue.journal[0])}</del><p>${esc(result.line)}</p></article>
-        <footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`;
+      return storyScreenFrame(header('1장 · 건강검진',resultLabels[progress.outcome]),
+        `<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>
+        <article class="health-paper health-rewrite"><del>${esc(prologue.journal[0])}</del><p>${esc(result.line)}</p></article>`,
+        `<footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`);
     }
     case 'handoff':{
       const {date,app,text}=healthStory.handoff;

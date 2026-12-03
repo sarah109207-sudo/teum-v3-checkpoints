@@ -1,6 +1,7 @@
 import { housingRentPreserved,housingRentStory } from './housing-rent-state.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { phoneThread } from './phone-presentation.mjs';
+import { storyScreenFrame } from './story-screen.mjs';
 import { wallStory } from './wall-state.mjs';
 
 export const housingExternal=([title,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`;
@@ -12,30 +13,31 @@ export function rentWallScreen(state,{esc,head,button,footer}) {
   const {rent,actions,wall}=wallStory;
   const next=label=>footer(button(label,'housing-rent-next','',true));
   const heading=title=>head('3장 · '+third.month,title,false);
+  const stage=(title,content,actions)=>storyScreenFrame(heading(title),content,actions);
   const speak=({id,name,line})=>`<article class="wall-dialogue">${portraitSlot(id)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
   const income=state.personal.monthlyIncome==null?third.unknownIncome:BigInt(state.personal.monthlyIncome).toLocaleString('ko-KR')+'원';
   switch(data.scene){
     case 'notice':return phoneThread({id:'housing-rent/notice',from:rent.notice.app,date:third.month,
       lines:`<p>${esc(rent.notice.text)}</p>`,footer:next('주민센터에 물어보기')},esc);
-    case 'brief':return heading('청년월세 결과')+speak({id:'clerk',name:rent.speaker,line:rent.lines.join(' ')})+
+    case 'brief':return stage('청년월세 결과',speak({id:'clerk',name:rent.speaker,line:rent.lines.join(' ')})+
       `<section class="wall-paper"><h3>게임 속 소득 비교</h3><dl class="wall-numbers">
         <div><dt>${esc(third.hoursLabel)}</dt><dd>${esc(income)}</dd></div>
         <div><dt>${esc(rent.numbers[1][0])}</dt><dd>${esc(rent.numbers[1][1])}</dd></div></dl>
-        <p>${esc(third.comparison)}</p><small>${esc(rent.context)}</small>${source(rent.source,esc)}</section>`+
-      footer(button('청년월세 카드 내밀기','housing-rent-bounce','youth-rent',true));
-    case 'bounce':return heading(third.title)+`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">청년월세</span></div>
-      <article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`+next('양쪽 이유 듣기');
-    case 'reasons':return heading('양쪽 이유 듣기')+`<section class="wall-reasons">${wallStory.reasons.slice(2).map(speak).join('')}</section>`+next('그래도 할 수 있는 것');
-    case 'actions':return heading('그래도 할 수 있는 것')+
+        <p>${esc(third.comparison)}</p><small>${esc(rent.context)}</small>${source(rent.source,esc)}</section>`,
+      footer(button('청년월세 카드 내밀기','housing-rent-bounce','youth-rent',true)));
+    case 'bounce':return stage(third.title,`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">청년월세</span></div>
+      <article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`,next('양쪽 이유 듣기'));
+    case 'reasons':return stage('양쪽 이유 듣기',`<section class="wall-reasons">${wallStory.reasons.slice(2).map(speak).join('')}</section>`,next('그래도 할 수 있는 것'));
+    case 'actions':return stage('그래도 할 수 있는 것',
       `<article class="wall-paper"><h3>이의신청</h3><p>${esc(actions.appeal)}</p>${button(data.appeal?'미래 캘린더 보기':'이의신청 준비하기','housing-rent-appeal')}${source(actions.appealSource,esc)}</article>
       <article class="wall-paper"><h3>다른 제도 찾아보기</h3>${housingExternal(actions.workStudy,esc)}</article>
       <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${source(actions.historySource,esc)}</article>
-      <article class="wall-paper"><h3>지켜 낸 것</h3>${housingRentPreserved(state).map(line=>`<p>${esc(line)}</p>`).join('')}</article>`+next('벽에 한 줄 남기기');
-    case 'write':return heading('벽에 한 줄 남기기')+`<section class="wall-note"><p>${esc(wall.prompt)}</p>
+      <article class="wall-paper"><h3>지켜 낸 것</h3>${housingRentPreserved(state).map(line=>`<p>${esc(line)}</p>`).join('')}</article>`,next('벽에 한 줄 남기기'));
+    case 'write':return stage('벽에 한 줄 남기기',`<section class="wall-note"><p>${esc(wall.prompt)}</p>
       ${wall.sides.map((side,index)=>`<details${index===0?' open':''}><summary>${esc(side.label)}</summary>
         ${side.presets.map(line=>button(line,'housing-rent-post',line)).join('')}</details>`).join('')}
       <form id="housing-rent-note" autocomplete="off"><label>내 말로 쓰기<input name="note" maxlength="60" placeholder="이름과 연락처는 빼 주세요"></label>
-        <button type="submit" class="primary">내 한 줄 남기기</button><p role="status" hidden>한 줄을 적어 주세요.</p></form></section>`+next('창을 닫는다');
+        <button type="submit" class="primary">내 한 줄 남기기</button><p role="status" hidden>한 줄을 적어 주세요.</p></form></section>`,next('창을 닫는다'));
     case 'missed':return phoneThread({id:'housing-rent/missed',from:'나',subtitle:'미래의 나',date:third.month,
       lines:`<p>${esc(third.missed)}</p>`,footer:next('바뀐 일기 보기')},esc);
     default:return '';

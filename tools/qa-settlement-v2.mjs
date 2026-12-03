@@ -3,6 +3,7 @@ import {enterHousingFromFirstHome,playV31Finale,playTrailerFromStart,verifyPanel
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import {playHousingRent} from './qa-housing-rent-steps.mjs';
+import {storyScreenReview,storyScreenReviewEnabled} from './qa-story-screen-layout.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -32,7 +33,8 @@ if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_versi
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
+const out=storyScreenReviewEnabled?new URL('housing-run/',storyScreenReview):
+  new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
@@ -41,7 +43,7 @@ const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+const meOut=storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
   v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';

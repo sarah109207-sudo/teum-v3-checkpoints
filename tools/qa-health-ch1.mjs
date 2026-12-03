@@ -5,12 +5,14 @@ import { fileURLToPath } from 'node:url';
 import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
+import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
-const out=new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
+const out=storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
+  new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
 
 async function play(result,{mascot=false,editor=false}={}) {
@@ -214,6 +216,10 @@ async function play(result,{mascot=false,editor=false}={}) {
     }
     await sheet.locator(`[data-result-cut="${result}"]`).waitFor();
     assert.match(await sheet.locator('.health-rewrite del').textContent(),/나중에 하지/);
+    if(storyScreenReviewEnabled) {
+      await assertStoryScreen(page,'health');
+      if(capture)await captureStoryScreen(page,'08-health-ending');
+    }
     if(!mascot&&!phoneReview)await snap('result-'+result);
     await press('open-my-cards');
     await expectText('국가건강검진');
@@ -224,6 +230,10 @@ async function play(result,{mascot=false,editor=false}={}) {
     await press('close');
     await next();
     await expectText('피부양자 자격 상실 · 지역가입자 보험료 고지');
+    if(storyScreenReviewEnabled) {
+      await assertStoryScreen(page,'health',{phone:true});
+      if(capture)await captureStoryScreen(page,'09-health-message');
+    }
     await next();
     assert.equal(await sheet.getByText('준비 중',{exact:true}).count(),2);
     console.log(`390px health prologue and chapter one passed: ${result} (${guide})`);
@@ -234,6 +244,7 @@ async function play(result,{mascot=false,editor=false}={}) {
 
 try {
   await mkdir(out,{recursive:true});
+  if(storyScreenReviewEnabled)await mkdir(storyScreenReview,{recursive:true});
   for(const result of ['kept','partial','missed'])await play(result);
   await play('kept',{mascot:true});
   await play('kept',{editor:true});

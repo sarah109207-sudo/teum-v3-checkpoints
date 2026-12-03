@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { storyScreenEpisode } from './story-screen.mjs';
+
+test('housing notices, wall scenes and endings use the world-blocking story screen',()=>{
+  const panel={kind:'housing-rent-story'};
+  for(const scene of ['notice','brief','bounce','reasons','actions','write','missed','ending','benefits','participate']) {
+    assert.equal(storyScreenEpisode(panel,{housingRent:{scene}}),'housing',scene);
+  }
+  for(const scene of ['investigate','document','round','choose','done']) {
+    assert.equal(storyScreenEpisode(panel,{housingRent:{scene}}),null,scene);
+  }
+});
+
+test('result screens hold the world lock behind an opened phone and release it on return',()=>{
+  const health={kind:'health-episode'};
+  const card={kind:'card',back:{kind:'phone',back:health}};
+  assert.equal(storyScreenEpisode(card,{health:{phase:'outcome'}}),'health');
+  assert.equal(storyScreenEpisode(health,{health:{phase:'handoff'}}),'health');
+  assert.equal(storyScreenEpisode(health,{health:{phase:'room'}}),null);
+  assert.equal(storyScreenEpisode({kind:'wall-story'},{chapterThree:{scene:'receipt'}}),'semester');
+  assert.equal(storyScreenEpisode(null,{health:{phase:'outcome'}}),null);
+});

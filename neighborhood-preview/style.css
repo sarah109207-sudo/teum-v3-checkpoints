@@ -701,7 +701,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .motion-option { display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; }
 .motion-option span { font-weight:800; }
 .info-sections { display:grid; gap:10px; }
-.info-sections section { padding:10px; border:1px solid #d7c7b6; border-radius:12px; background:#fff7e9; }
+.info-sections section { padding:10px; border:1px solid #d7c7b6; border-radius:12px; background:#fff7e9; color:#25312b; }
 .info-sections h3 { margin:0 0 4px; color:#344f46; }
 .info-sections a { display:flex; align-items:center; min-height:44px; width:fit-content; color:#225249; padding-inline:6px; }
 

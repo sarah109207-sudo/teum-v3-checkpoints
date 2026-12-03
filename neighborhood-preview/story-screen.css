@@ -1,0 +1,70 @@
+#preview[data-story-screen] > :not(#world, #overlays) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#preview[data-story-screen] #world {
+  filter: blur(7px) brightness(.56);
+  pointer-events: none;
+}
+
+#preview[data-story-screen]:not([data-phone-mode]) #overlays[data-kind] {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  background: #0d19196e;
+}
+
+#preview[data-story-screen]:not([data-phone-mode]) #overlays[data-kind] > .panel {
+  width: min(100%, 460px);
+  height: auto;
+  max-height: 100%;
+  border: 1px solid #ddd3bc;
+  border-radius: 18px;
+  background: #faf4e6;
+  color: #253d34;
+  box-shadow: 0 14px 38px #07191645;
+  overscroll-behavior: contain;
+}
+
+#preview[data-story-screen]:not([data-phone-mode]) #overlays[data-kind] > .panel:has(.story-screen-frame) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.story-screen-frame {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.story-screen-frame > :is(.panel-head,.health-heading) {
+  flex: none;
+  margin: 0;
+  padding: 14px 16px 10px;
+}
+
+.story-screen-scroll {
+  min-height: 0;
+  padding: 0 16px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+
+.story-screen-scroll:focus-visible { outline: 2px solid #417062; outline-offset: -3px; }
+.story-screen-scroll > :first-child { margin-top: 0; }
+.story-screen-scroll > :last-child { margin-bottom: 0; }
+
+.story-screen-actions {
+  flex: none;
+  padding: 10px 16px;
+  border-top: 1px solid #ded4bf;
+}
+
+.story-screen-actions :is(.panel-buttons,.health-actions) { margin: 0; }
+.health-content:has(> .story-screen-frame) { gap: 0; padding: 0; overflow: hidden; }

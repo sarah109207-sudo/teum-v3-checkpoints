@@ -12,6 +12,7 @@ import './aid.css';
 import './tutorial-coach.css';
 import './future-phone.css';
 import './health.css';
+import './story-screen.css';
 import heroMap from './character-assets/projection/wrap-web.webp?url';
 import mobileMap from './character-assets/projection/wrap-mobile.webp?url';
 import worldAssets from 'teum-world-assets';

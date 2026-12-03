@@ -272,3 +272,12 @@
   background: var(--phone-raised);
   font: inherit;
 }
+
+#preview[data-phone-mode=future] .info-sections section {
+  border-color: var(--phone-line);
+  background: var(--phone-surface);
+  color: var(--phone-text);
+}
+
+#preview[data-phone-mode=future] .info-sections h3 { color: var(--phone-text); }
+#preview[data-phone-mode] .info-sections a { text-decoration: underline; text-underline-offset: 3px; }

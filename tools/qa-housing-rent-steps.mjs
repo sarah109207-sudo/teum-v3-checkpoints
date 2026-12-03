@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled,verifyInfoContrast } from './qa-story-screen-layout.mjs';
 
 export async function playHousingRent(page,{read,snapshot,choice}) {
   const sheet=page.locator('#overlays');
+  const review=storyScreenReviewEnabled&&choice==='now';
+  if(review)await mkdir(storyScreenReview,{recursive:true});
+  const storyFrame=async(name,options)=>{
+    if(!review)return;
+    await assertStoryScreen(page,'housing',options);
+    if(name)await captureStoryScreen(page,name);
+  };
   const capture=async name=>{
     assert.doesNotMatch(await sheet.textContent(),/태오|민지/);
     await snapshot(name);
@@ -53,15 +62,26 @@ export async function playHousingRent(page,{read,snapshot,choice}) {
     await sheet.getByText('부적합',{exact:true}).waitFor();
     assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
     await capture('04-rejection-notice');
+    await storyFrame('01-result-message',{phone:true});
+    if(review) {
+      await tap('future-phone-close');
+      assert.equal(await page.locator('#preview').getAttribute('data-story-screen'),null);
+      assert.equal(await page.locator('#world').evaluate(node=>node.inert),false);
+      await page.locator('#phone').tap();
+      await sheet.getByText('부적합',{exact:true}).waitFor();
+    }
     await click('next');
     await sheet.getByText('내 알바 월 소득',{exact:true}).waitFor();
     await click('bounce','youth-rent');
     await heading('현실의 벽').waitFor();
     assert.equal((await read()).housingRent.rebuttal.trust,3);
     await capture('05-card-bounces');
+    await storyFrame('02-wall');
     await click('next');await heading('양쪽 이유 듣기').waitFor();
     await capture('06-both-sides');
+    await storyFrame('03-both-sides');
     await click('next');await heading('그래도 할 수 있는 것').waitFor();
+    await storyFrame('04-actions',{canScroll:true});
     await click('appeal');
     await sheet.locator('[data-wall-appeal]').waitFor();
     await page.getByRole('button',{name:'닫기',exact:true}).tap();
@@ -69,6 +89,7 @@ export async function playHousingRent(page,{read,snapshot,choice}) {
     await click('next');
     await heading('벽에 한 줄 남기기').waitFor();
     await capture('07-write-a-line');
+    await storyFrame('05-write-a-line');
     await sheet.locator('#housing-rent-note input').fill('실제 받는 도움도 봐 주세요.');
     await sheet.locator('#housing-rent-note button').tap();
     assert.equal((await read()).episodes.notes.at(-1).text,'실제 받는 도움도 봐 주세요.');
@@ -83,12 +104,20 @@ export async function playHousingRent(page,{read,snapshot,choice}) {
   assert.equal((await read()).housingRent.result,result);
   assert(await sheet.locator('.diary-rewrite-paper del').isVisible());
   await capture('09-ending-'+result);
+  await storyFrame('06-ending');
   await click('next');await heading('지금 열린 것').waitFor();
   assert.equal(await sheet.locator('a[href*="bokjiro.go.kr"]').count(),1);
   await click('next');await heading('의견 내러 가기').waitFor();
   assert.equal(await sheet.locator('a[target="_blank"]').count(),3);
   await click('next');
   await sheet.locator('.handset-home').waitFor();
+  if(review) {
+    await tap('player-settings');
+    await tap('app-info');
+    console.log('390px dark info contrast',await verifyInfoContrast(page));
+    await captureStoryScreen(page,'07-about');
+    await tap('close');await tap('close');
+  }
   await tap('episode-open','participation');
   if(choice==='now')await sheet.getByText('실제 받는 도움도 봐 주세요.',{exact:true}).waitFor();
   console.log(`390px fresh housing chapters 1–3 completed (${choice} → ${result})`);

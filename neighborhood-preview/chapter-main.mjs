@@ -25,6 +25,7 @@ import { secondDeck,secondRules,secondStory,storeName } from './chapter-two-scri
 import { aidStory,isAidChapter } from './aid-data.mjs';
 import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallEnding,wallReady,wallStory } from './wall-state.mjs';
 import { wallScreen } from './wall-ui.mjs';
+import { storyScreenEpisode } from './story-screen.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
 import { aidScreen } from './aid-ui.mjs';
@@ -1649,6 +1650,8 @@ function setPanel(next) {
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
+  const storyScreen=storyScreenEpisode(next,game),wasStoryScreen=root.hasAttribute('data-story-screen');
+  const blocksWorld=fullPhone||!!storyScreen;
   const newNotice=isPhone?phoneNotice:null;
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
   if(newNotice)phoneNotice=null;
@@ -1656,15 +1659,20 @@ function setPanel(next) {
   if(pausedInvestigation&&settlementOf(game)?.phase!==pausedInvestigation)pausedInvestigation=null;
   paperReopen.hidden=!!panel||!pausedInvestigation;
   if(!paperReopen.hidden)paperReopen.textContent=pausedInvestigation==='clause-key'?'특약 다시 보기':'등기부 다시 보기';
-  audio.duck(fullPhone||quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
+  audio.duck(blocksWorld||quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
   const checkingOut=panel?.kind==='housing-checkout'||panel?.back?.kind==='housing-checkout';
-  if(fullPhone!==wasFullPhone||checkingOut!==root.hasAttribute('data-checkout-open')) {
+  if(fullPhone!==wasFullPhone||!!storyScreen!==wasStoryScreen||checkingOut!==root.hasAttribute('data-checkout-open')) {
     root.toggleAttribute('data-checkout-open',checkingOut);
     const checkoutControls='#world,.heading,.mini,#markers,#joystick,#run,#look-actions,#thought,#room-actions,.bottom,#coach';
     for(const field of root.children) {
-      if(field===sheet||field.id==='scene-coach'||field.id==='rebuttal-coach')continue;
-      field.inert=fullPhone||checkingOut&&field.matches(checkoutControls);
+      if(field===sheet)continue;
+      const coach=field.id==='scene-coach'||field.id==='rebuttal-coach';
+      field.inert=!!storyScreen||!coach&&(fullPhone||checkingOut&&field.matches(checkoutControls));
     }
+  }
+  if(storyScreen)root.dataset.storyScreen=storyScreen;
+  else delete root.dataset.storyScreen;
+  if(fullPhone!==wasFullPhone) {
     clearInterval(futurePhoneClockTimer);
     if(fullPhone)futurePhoneClockTimer=setInterval(()=>refreshFuturePhoneClock(sheet),15000);
   }
@@ -1685,7 +1693,7 @@ function setPanel(next) {
     stopSafeTrip();
     if (pendingMount) {pendingMount=null;hud();}
   }
-  if(fullPhone&&!wasFullPhone) {
+  if(blocksWorld&&!wasFullPhone&&!wasStoryScreen) {
     for(const id of cameraTouches.keys())if(surface.hasPointerCapture(id))surface.releasePointerCapture(id);
     cameraTouches.clear();gesture=null;pinch=null;orbitVelocity=0;tiltVelocity=0;
   }
@@ -4704,7 +4712,8 @@ window.addEventListener('keydown',event=>{
     if(id==='escape'&&phoneMode(panel,authoredPhoneMode)&&!gameplayHelp.scene.visible())closeFuturePhone();
     else if(id==='escape'&&panel.kind!=='identity'&&panel.kind!=='key')closePanel();
     if(id==='tab') {
-      const focusable=[...sheet.querySelectorAll('button,select,input,summary,a')].filter(item=>item.getClientRects().length);
+      const focusable=[...sheet.querySelectorAll('button,select,input,textarea,summary,a,.story-screen-scroll')]
+        .filter(item=>!item.disabled&&item.getClientRects().length);
       const edge=event.shiftKey?focusable[0]:focusable.at(-1);
       if (document.activeElement===edge) {event.preventDefault();(event.shiftKey?focusable.at(-1):focusable[0])?.focus();}
     }
