@@ -1,0 +1,35 @@
+.health-contact {
+  flex: none;
+  padding: 6px 10px max(8px, env(safe-area-inset-bottom));
+  border-top: 1px solid #ddd7c7;
+  background: #faf4e6;
+  color: #3d5149;
+  text-align: center;
+  font-size: .71rem;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+.episode-chapters { display: grid; gap: 8px; padding: 0; list-style: none; }
+.episode-chapters li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 10px 12px; border: 1px solid #dcd8c8; border-radius: 10px; background: #fffdf7;
+}
+.episode-chapters li small { flex: none; color: #526359; }
+.health-episode .future-phone-content { display: flex; flex-direction: column; gap: 14px; }
+.health-episode .handset-view { grid-template-rows: auto minmax(0, 1fr) auto; padding: 14px; border-radius: 18px; }
+.health-episode .handset-view > .handset-status { display: none; }
+.health-episode .phone-message-view > header { min-height: 45px; }
+.health-episode .phone-lock-view > header { margin-block: 5vh 2vh; }
+.health-heading { padding: 5px 0; }
+.health-heading small { color: #516459; font-weight: 650; }
+.health-heading h2 { margin: 5px 0 0; font-size: clamp(1.45rem, 7vw, 2.1rem); color: #29443a; }
+.health-actions { display: flex; gap: 8px; margin-top: auto; }
+.health-actions button { flex: 1; min-height: 44px; word-break: keep-all; }
+.health-photo { margin: 0; min-height: 0; }
+.health-photo img { display: block; width: 100%; max-height: 54dvh; object-fit: cover; object-position: center; border-radius: 12px; }
+.health-paper { padding: 15px; border: 1px solid #d4c5a3; border-radius: 10px; background: #fff9eb; }
+.health-paper p { margin: 0; padding: 10px 0; line-height: 1.55; word-break: keep-all; }
+.health-paper p + p { border-top: 1px solid #e4dcca; }
+.health-notice { display: grid; grid-template-columns: 35px 1fr; gap: 10px; padding: 12px; border-radius: 14px; background: #e4eadf; }
+.health-notice p { margin: 4px 0 0; }
+.health-mascot-large { display: block; align-self: center; width: min(69%, 245px); max-height: 39dvh; object-fit: contain; }

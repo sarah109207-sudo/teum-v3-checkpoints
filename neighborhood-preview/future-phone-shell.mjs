@@ -13,13 +13,13 @@ export function futurePhoneOrigin(panel) {
   return panel??null;
 }
 
-export function futurePhoneStatus({charge,capacity}) {
+export function futurePhoneStatus({charge,capacity,displayCharge}) {
   const fullness=charge/capacity*100;
   return `<header class="future-phone-status" data-future-phone-grip>
     <time data-future-phone-time aria-label="현재 시각">${clock()}</time>
     <b id="future-phone-title">3년 뒤 내 폰 <i aria-hidden="true"></i></b>
-    <span class="future-phone-battery" aria-label="배터리 ${capacity}칸 중 ${charge}칸">
-      <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${charge}/${capacity}</span>
+    <span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
+      <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${displayCharge??(`${charge}/${capacity}`)}</span>
     </span>
     <button type="button" data-action="future-phone-close">닫기</button>
   </header>`;

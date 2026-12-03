@@ -33,6 +33,9 @@ import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,th
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { bindFuturePhoneDismiss,futurePhoneOrigin,futurePhoneStatus,isFuturePhonePanel,refreshFuturePhoneClock } from './future-phone-shell.mjs';
+import { healthEpisodeSection,healthPrologueInFuture,healthStory,withinHealthPhone } from './health-data.mjs';
+import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
+import { healthScreen } from './health-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine } from './paper-investigation.mjs';
@@ -1675,7 +1678,9 @@ function setPanel(next) {
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
-  const content=panel?panel.kind==='wall-story'?
+  const content=panel?panel.kind==='health-episode'?
+    healthScreen(game.health,{esc,button:settlementButton}):
+    panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
@@ -1685,7 +1690,11 @@ function setPanel(next) {
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':!fullPhone&&enteringPhone?' phone-enter':'';
-  const body=fullPhone?`${futurePhoneStatus(diaryOf(game))}${notice}<div class="future-phone-content">${content}</div>`:
+  const inHealth=fullPhone&&withinHealthPhone(panel);
+  const battery=panel?.kind==='health-episode'&&healthPrologueInFuture(game.health.phase)?healthStory.prologue.battery:null;
+  const status=fullPhone?futurePhoneStatus(battery===null?diaryOf(game):{charge:battery,capacity:100,displayCharge:battery+'%'}):'';
+  const contact=inHealth?`<footer class="health-contact">${esc(healthStory.contact)}</footer>`:'';
+  const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>${contact}`:
     isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${notice}<div class="phone-case-screen">${content}</div>`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
@@ -3979,6 +3988,14 @@ sheet.addEventListener('click',event=>{
   else if(name==='second-explore'&&panel.chapter===2)exploreAfterSecond();
   else if(name==='next-chapter'&&panel.kind==='phone')nextChapterFromPhone();
   else if(name==='episode-open'&&panel.kind==='phone'&&panel.tab==='future')openEpisodeApp(value);
+  else if(name==='health-start'&&panel.section===healthEpisodeSection) {
+    game=startHealthEpisode(game);save({quietFeedback:true});
+    setPanel({kind:'health-episode',back:panel});
+  }
+  else if(name==='health-next'&&panel.kind==='health-episode') {
+    const next=advanceHealthEpisode(game,'next');
+    if(next!==game){game=next;save({quietFeedback:true});setPanel(panel);}
+  }
   else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
   else if(name==='wage-open')openWageCalculator();
   else if(name==='wage-close'&&panel.wageOpen)closeWageCalculator();
