@@ -1,0 +1,84 @@
+const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const clock=()=>clockFormat.format(new Date());
+
+export function isFuturePhonePanel(panel) {
+  if(!panel)return false;
+  if(panel.kind==='c3-phone')return true;
+  if(panel.kind==='phone')return panel.tab==='future'||panel.tab==='dex'&&isFuturePhonePanel(panel.back);
+  return isFuturePhonePanel(panel.back);
+}
+
+export function futurePhoneOrigin(panel) {
+  while(isFuturePhonePanel(panel))panel=panel.back;
+  return panel??null;
+}
+
+export function futurePhoneStatus({charge,capacity}) {
+  const fullness=charge/capacity*100;
+  return `<header class="future-phone-status" data-future-phone-grip>
+    <time data-future-phone-time aria-label="현재 시각">${clock()}</time>
+    <b id="future-phone-title">3년 뒤 내 폰 <i aria-hidden="true"></i></b>
+    <span class="future-phone-battery" aria-label="배터리 ${capacity}칸 중 ${charge}칸">
+      <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${charge}/${capacity}</span>
+    </span>
+    <button type="button" data-action="future-phone-close">닫기</button>
+  </header>`;
+}
+
+export function refreshFuturePhoneClock(root) {
+  const time=root.querySelector('[data-future-phone-time]');
+  if(time)time.textContent=clock();
+}
+
+export function isPhoneDismissSwipe(dx,dy) {
+  return dy>=66&&dy>Math.abs(dx)*1.25;
+}
+
+export function bindFuturePhoneDismiss(sheet,close) {
+  const delta=(start,end)=>[end.clientX-start.x,end.clientY-start.y];
+  const point=(event,area)=>({x:event.clientX,y:event.clientY,id:event.pointerId??event.identifier,area});
+  let drag,touch;
+
+  sheet.addEventListener('pointerdown',event=>{
+    const grip=event.target.closest('[data-future-phone-grip]');
+    if(!grip||!event.isPrimary||event.button!==0||event.target.closest('button'))return;
+    drag=point(event,grip);
+    grip.setPointerCapture(event.pointerId);
+  });
+  sheet.addEventListener('pointerup',event=>{
+    if(drag?.id!==event.pointerId)return;
+    const start=drag;drag=null;
+    if(start.area.isConnected&&isPhoneDismissSwipe(...delta(start,event))) {
+      event.preventDefault();close();
+    }
+  });
+  sheet.addEventListener('pointercancel',()=>{drag=null;});
+
+  // Downward pulls from the top can close the phone while regular list scrolling stays native.
+  sheet.addEventListener('touchstart',event=>{
+    touch=null;
+    const screen=event.target.closest('.future-phone-content');
+    if(event.touches.length!==1||!screen||event.target.closest('input,textarea,select,[data-phone-unlock]'))return;
+    for(let node=event.target;node&&node!==screen.parentElement;node=node.parentElement) {
+      if(node.scrollTop>1)return;
+    }
+    touch=point(event.touches[0],screen);
+  },{passive:true});
+  sheet.addEventListener('touchmove',event=>{
+    if(!touch)return;
+    const finger=Array.from(event.touches).find(item=>item.identifier===touch.id);
+    if(!finger||event.touches.length!==1){touch=null;return;}
+    const [dx,dy]=delta(touch,finger);
+    if(Math.abs(dx)>16&&Math.abs(dx)>dy||dy< -9){touch=null;return;}
+    if(dy>9&&event.cancelable)event.preventDefault();
+  },{passive:false});
+  sheet.addEventListener('touchend',event=>{
+    const start=touch;touch=null;
+    const finger=start&&Array.from(event.changedTouches).find(item=>item.identifier===start.id);
+    if(finger&&start.area.isConnected&&isPhoneDismissSwipe(...delta(start,finger))) {
+      if(event.cancelable)event.preventDefault();
+      close();
+    }
+  },{passive:false});
+  sheet.addEventListener('touchcancel',()=>{touch=null;});
+}

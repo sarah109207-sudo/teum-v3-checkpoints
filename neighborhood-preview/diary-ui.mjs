@@ -17,7 +17,7 @@ import { chapterOneLocked } from './chapter-one.mjs';
 import { countdownText,settlementAppLock,settlementFree,settlementOf,settlementTimed } from './settlement-state.mjs';
 import { settlementPhoneBonus } from './settlement-ui.mjs';
 import { contractCountdown } from './settlement-data.mjs';
-import { phoneHistory,phoneIcon,phoneStatus } from './phone-presentation.mjs';
+import { phoneHistory,phoneIcon } from './phone-presentation.mjs';
 import { diarySearchCost } from './diary-state.mjs';
 import { futurePhoneIdentity,futurePhoneProfile } from './future-phone-profile.mjs';
 import { hanmadiName } from './hanmadi.mjs';
@@ -41,11 +41,6 @@ const apps={
 const won=value=>new Intl.NumberFormat('ko-KR').format(value)+'원';
 
 import { portraitSlot } from './dialogue-portrait.mjs';
-
-export function batteryBadge({charge,capacity}) {
-  const slots=Array.from({length:capacity},(_,i)=>`<i data-filled="${i<charge}"></i>`).join('');
-  return `<div class="spine-battery"><b>배터리</b><span aria-hidden="true">${slots}</span><strong>${charge} / ${capacity}</strong></div>`;
-}
 
 export function depletedBattery(state,except,button) {
   if(diaryOf(state).charge!==0)return '';
@@ -75,11 +70,10 @@ export function diaryPhone(state,panel,{esc,button}) {
     const contract=settlementTimed(state);
     const dock=(label,action,value,kind)=>`<button type="button" data-action="${action}" data-value="${value}">${phoneIcon(kind)}<span>${label}</span></button>`;
     return `<section class="spine-app-home handset-home handset-view">
-      ${phoneStatus('3년 뒤 내 폰',batteryBadge(diary),esc,true)}
       <header class="handset-home-header"><div class="spine-profile" aria-label="내 프로필">
         <h2 id="panel-title" class="sr-only">${futurePhoneName}</h2>${futurePhoneIdentity(state,esc)}
         <p>${esc(futurePhoneProfile(state).status)}</p></div>
-        <button class="close handset-close" type="button" data-action="close" aria-label="닫기">×</button></header>
+      </header>
       <div class="handset-home-scroll">
         <section class="handset-app-section policy-app-section" aria-labelledby="policy-app-title">
           <h3 id="policy-app-title">정책 분야</h3>${episodeApps(esc)}
@@ -114,7 +108,7 @@ export function diaryPhone(state,panel,{esc,button}) {
   const lockedAt=settlementAppLock(state,screen);
   const back=(panel.back?.kind?.startsWith('settlement-')||['aid-story','wall-story'].includes(panel.back?.kind))?
     button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
-  const appBar=`<div class="spine-app-bar">${back}<b>${title}</b>${batteryBadge(diary)}</div>`;
+  const appBar=`<div class="spine-app-bar">${back}<b>${title}</b></div>`;
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
   if(semester&&['bank','calendar','messages'].includes(screen))return appBar+(screen==='calendar'?wallAppealMarkup(state,esc):'')+aidFutureContent(semester,screen,esc)+

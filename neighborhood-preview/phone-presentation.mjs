@@ -56,9 +56,9 @@ export function phoneNotice({app,text,old,kind},esc) {
     `<del class="phone-notice-old">${esc(old)}</del>`:''}<p class="phone-notice-text">${esc(text)}</p></div>`;
 }
 
-export function phoneStatus(label,battery,esc,home=false) {
+export function phoneStatus(label,battery,esc) {
   const name=`<span class="handset-mark" aria-hidden="true">틈</span><b>${esc(label)}</b>`;
-  return `<div class="handset-status">${home?`<span class="handset-home-name">${phoneIcon('house')}${name}</span>`:name}
+  return `<div class="handset-status">${name}
     ${battery?`<div class="handset-battery">${battery}</div>`:''}</div>`;
 }
 

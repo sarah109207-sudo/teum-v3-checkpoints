@@ -25,6 +25,23 @@ try {
     return node.clientWidth>=node.scrollWidth&&bounds.left>=0&&bounds.right<=window.innerWidth&&bounds.bottom<=window.innerHeight;
   });
   const snap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
+  const status=sheet.locator('.future-phone-status');
+  const shell=sheet.locator('.panel');
+  const gameHud=['#joystick','#go-direct','.heading','.mini','#sound-toggle'];
+  async function assertFullPhone() {
+    assert(await root.evaluate(element=>element.hasAttribute('data-future-phone')));
+    await shell.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
+    assert.deepEqual(await shell.boundingBox(),{x:0,y:0,width:390,height:844});
+    assert.equal(await shell.evaluate(element=>getComputedStyle(element).borderTopWidth),'0px');
+    assert.match(await status.locator('time').textContent(),/^\d{2}:\d{2}$/);
+    assert.match(await status.locator('.future-phone-battery').textContent(),/\d\/\d/);
+    assert(await status.getByRole('button',{name:'닫기',exact:true}).isVisible());
+    assert.deepEqual(await root.evaluate((element,selectors)=>selectors.map(selector=>{
+      const node=element.querySelector(selector);
+      return !!node.closest('[inert]')&&getComputedStyle(node).visibility==='hidden';
+    }),gameHud),gameHud.map(()=>true));
+    assert.equal(await page.locator('#world').evaluate(element=>getComputedStyle(element).filter),'blur(7px)');
+  }
   await markIntroSeen(page);
   await page.goto(app.url+'?test=1');
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
@@ -69,11 +86,27 @@ try {
   }
   await stage('walk-mentor');
   await page.locator('#town-coach').tap();
+  const stick=page.locator('#joystick');
+  const beforeStick=await stick.boundingBox();
+  assert(beforeStick,'The joystick has an interactive position in the town');
   await page.locator('#phone').tap();
   await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   const home=sheet.locator('.handset-home');
   await home.waitFor();
-  await home.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
+  await assertFullPhone();
+  const meters=await root.getAttribute('data-meters');
+  const start={x:beforeStick.x+beforeStick.width/2,y:beforeStick.y+beforeStick.height/2};
+  await page.mouse.move(start.x,start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x,start.y-34,{steps:5});
+  await page.mouse.up();
+  await stick.dispatchEvent('pointerdown',{pointerId:42,clientX:start.x,clientY:start.y});
+  await stick.dispatchEvent('pointermove',{pointerId:42,clientX:start.x,clientY:start.y-34});
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(160);
+  await page.keyboard.up('ArrowUp');
+  assert.equal(await root.getAttribute('data-meters'),meters);
+  assert.equal(await stick.locator('i').evaluate(element=>element.style.transform),'');
   assert.deepEqual(await home.locator('.episode-app b').allTextContents(),['주거','복지','교육·직업','일자리','금융','문화','참여']);
   assert.equal(await home.locator('.episode-app[data-locked=true]').count(),4);
   assert.equal(await home.locator('.policy-app-section h3').textContent(),'정책 분야');
@@ -103,6 +136,7 @@ try {
     }),`Calendar fits between app rows at ${width}px`);
   }
   await snap('04-phone-home');
+  await snap('01-home');
   await act('player-settings').tap();
   await act('play-guide').tap();
   await sheet.getByRole('heading',{name:'플레이 방법',exact:true}).waitFor();
@@ -117,7 +151,23 @@ try {
     await act('episode-open',id).tap();
     await sheet.getByRole('heading',{name:title,exact:true}).waitFor();
     assert(await noOverflow(sheet.locator('[data-episode-app]')));
-    if(id==='welfare')await snap('04-locked-app');
+    await assertFullPhone();
+    if(id==='welfare'){
+      await snap('04-locked-app');
+      await snap('02-locked-app');
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:130,y:450}]});
+      for(const y of [470,503,545])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:130,y}]});
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      await sheet.locator('.panel').waitFor({state:'hidden'});
+      assert(await stick.isVisible());
+      assert.equal(await page.locator('#world').evaluate(element=>getComputedStyle(element).filter),'none');
+      assert.equal(await page.locator('#world').evaluate(element=>element.inert),false);
+      await snap('03-world-return');
+      await page.locator('#phone').tap();
+      await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
+      continue;
+    }
     await act('future-tab','home').tap();
   }
   await act('episode-open','housing').tap();
@@ -125,12 +175,26 @@ try {
   await sheet.locator('.panel').waitFor({state:'hidden'});
   await page.locator('#phone').tap();
   await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
+  await act('future-tab','bank').tap();
+  await assertFullPhone();
+  await sheet.locator('.spine-app-bar').getByText('은행',{exact:true}).waitFor();
+  await assertFullPhone();
+  await status.getByRole('button',{name:'닫기',exact:true}).tap();
+  await stick.waitFor();
+  await page.locator('#phone').tap();
+  await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
+  await act('future-tab','diary').tap();
+  await sheet.locator('.spine-app-bar').getByText('일기',{exact:true}).waitFor();
+  await assertFullPhone();
+  await act('close').last().tap();
+  await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   await act('future-tab','calendar').tap();
   await sheet.getByText('내 계약까지',{exact:true}).waitFor();
   await act('close').last().tap();
   await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
   await home.locator('[data-action="future-tab"][data-value="messages"]').tap();
   await sheet.locator('.phone-history').waitFor();
+  await assertFullPhone();
   await act('phone-tab','messages').tap();
   await act('player-settings').tap();
   await act('save-reset').tap();
@@ -140,16 +204,18 @@ try {
   await stage('portal');
   assert(await page.locator('#scene-coach').isHidden());
 
-  const skipped=await chrome.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  const skipped=await chrome.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block'});
   skipped.on('pageerror',error=>errors.push(error.message));
   await markIntroSeen(skipped);
   await skipped.goto(app.url+'?test=1');
   await skipped.locator('#identity button[type=submit]').tap();
+  await skipped.locator('.future-phone-rise').waitFor();
+  assert.equal(await skipped.locator('.future-phone-rise').evaluate(element=>getComputedStyle(element).animationName),'none');
   await skipped.locator('#scene-coach [data-scene-skip]').tap();
   await skipped.getByRole('button',{name:'주거',exact:true}).tap();
   await skipped.getByText('국가장학금 2차 신청 안내',{exact:true}).waitFor();
   assert(await skipped.locator('#scene-coach').isHidden());
   await skipped.close();
   assert.deepEqual(errors,[]);
-  console.log('390px: lock swipe, progressive texts, sent reply, live calendar, message history and all seven category apps passed. Home and dock fit 360/390/430px.');
+  console.log('390px: full phone, blurred world, blocked joystick and keyboard, touch-swipe return, reduced motion, lock, messages, calendar, bank and all category apps passed. Home and dock fit 360/390/430px.');
 } finally {await chrome.close();app.close();}

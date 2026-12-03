@@ -1,0 +1,122 @@
+#preview[data-future-phone] > :not(#world, #overlays, #scene-coach, #rebuttal-coach) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+#preview[data-future-phone] #world {
+  filter: blur(7px);
+  pointer-events: none;
+}
+
+#preview[data-future-phone] #overlays[data-kind] {
+  align-items: stretch;
+  justify-items: stretch;
+  padding: 0;
+  background: #16282135;
+}
+
+#preview[data-future-phone] #overlays[data-kind] > .panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: hidden;
+  color: #293e35;
+  background: #faf4e6;
+}
+
+.future-phone-rise { animation: future-phone-rise .27s cubic-bezier(.2,.78,.28,1) both; }
+@keyframes future-phone-rise { from { transform: translateY(100%); } to { transform: none; } }
+[data-reduced-motion=true] .future-phone-rise { animation: none; }
+@media (prefers-reduced-motion: reduce) { .future-phone-rise { animation: none; } }
+
+.future-phone-status {
+  z-index: 3;
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  min-height: calc(53px + env(safe-area-inset-top));
+  padding: calc(4px + env(safe-area-inset-top)) 12px 4px;
+  border-bottom: 1px solid #dcd8c8;
+  background: #f9f2e3;
+  color: #29443a;
+  font: 650 .81rem/1.1 system-ui, "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: none;
+}
+
+.future-phone-status time { font-weight: 800; }
+.future-phone-status b { display: flex; align-items: center; gap: 5px; justify-content: center; }
+.future-phone-status b i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.future-phone-battery { display: flex; align-items: center; gap: 5px; }
+.future-phone-battery i {
+  position: relative;
+  display: inline-block;
+  width: 22px;
+  height: 11px;
+  padding: 1px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #3c6857 var(--charge), transparent var(--charge)) content-box;
+}
+.future-phone-battery i::after {
+  position: absolute;
+  top: 3px;
+  right: -3px;
+  width: 1px;
+  height: 3px;
+  background: currentColor;
+  content: "";
+}
+.future-phone-status button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 10px;
+  background: #e9e3d4;
+  color: #29443a;
+  font-weight: 750;
+}
+.future-phone-status button:focus-visible { outline-color: #426b5a; outline-offset: -2px; }
+
+.future-phone-content {
+  flex: 1;
+  min-height: 0;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+.future-phone-content:has(> .handset-home) { padding: 0; overflow: hidden; }
+.future-phone-content .handset-home {
+  grid-template-rows: auto minmax(0,1fr) auto;
+  padding-bottom: max(11px, env(safe-area-inset-bottom));
+}
+.future-phone-content .handset-home-header { min-height: 56px; }
+.future-phone-content .handset-home-scroll { overscroll-behavior-y: contain; }
+.future-phone-content .handset-extra-apps .phone-app-icon {
+  width: clamp(40px, 12vw, 56px);
+  height: clamp(40px, 12vw, 56px);
+}
+.future-phone-content .episode-app-screen { min-height: 100%; }
+#preview[data-future-phone] .phone-incoming { inset: calc(58px + env(safe-area-inset-top)) 10px auto; }
