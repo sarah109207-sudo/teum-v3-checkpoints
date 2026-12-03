@@ -166,7 +166,7 @@
 #preview[data-phone-mode] .future-phone-content .handset-extra-apps .spine-app { background: none; border-color: transparent; }
 
 #preview[data-phone-mode] .future-phone-content :is(.settlement-notices article,.settlement-paper,.original-future-lessons,.health-paper,.health-notice,
-  .phone-list article,.phone-history article,.card-dex button,.card-dex article,.episode-app-body>p,.episode-notes li,.episode-lock-label,
+  .phone-list article,.phone-history article,.card-dex button,.card-dex article,.episode-app-body>p,.episode-notes li,.episode-lock-label,.episode-chapters li,
   .spine-diary-row,.spine-app-list article,.spine-bank,.spine-empty,.spine-last-page,.future-paper,.future-lock,.future-notice,.spine-charge-note,
   .spine-photo-index span,.hanmadi-hero,.hanmadi-picked,.hanmadi-other,.hanmadi-fact,.diary-rewrite-paper,.spine-search-reply,.phone-bubble:not(.phone-sent)) {
   background: var(--phone-surface);
@@ -179,7 +179,8 @@
 #preview[data-phone-mode] .future-phone-content :is(.panel-head h2,.episode-app-screen h2,.phone-message-view h2,.settlement-notices :is(b,p)) { color: var(--phone-text); }
 #preview[data-phone-mode] .future-phone-content :is(.panel-head p,.settlement-label,.health-heading small,.phone-lock-view>header :is(p,span),.future-date,
   .spine-diary-row small,.spine-calendar-today,.spine-quest-date,.spine-app-list :is(small,time),.spine-restored-album small,.diary-yuri-note>small,
-  .diary-paper-signature,.hanmadi-topic small,.hanmadi-fact time,.hanmadi-note,.handset-thread-incoming small) { color: var(--phone-muted); }
+  .diary-paper-signature,.hanmadi-topic small,.hanmadi-fact time,.hanmadi-note,.handset-thread-incoming small,.episode-chapters small) { color: var(--phone-muted); }
+#preview[data-phone-mode] .future-phone-content .health-heading h2 { color: var(--phone-text); }
 #preview[data-phone-mode] .future-phone-content :is(.spine-bank>b,.spine-calendar-entry>strong,.handset-low-power) { color: var(--phone-accent); background: none; }
 #preview[data-phone-mode] .future-phone-content .phone-lock-view .handset-low-power { color: var(--phone-accent); }
 #preview[data-phone-mode] .future-phone-content :is(.diary-paper-before del,.settlement-strike,.health-rewrite del) { color: var(--phone-muted); }

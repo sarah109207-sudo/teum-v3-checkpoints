@@ -34,7 +34,7 @@ import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,sendPhoneReply } from './phone-presentation.mjs';
 import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
-import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
+import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
@@ -1708,14 +1708,15 @@ function setPanel(next) {
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
-  const inHealth=fullPhone&&withinHealthPhone(panel);
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
   const futureHealth=healthPrologueInFuture(healthPhase),housingLock=panel?.kind==='settlement-intro'&&officePhase==='lock';
   const battery=housingLock?3:healthStory.prologue.battery;
   const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
     {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,storyClock:housingLock?'3:12':undefined}):'';
-  const contact=inHealth?`<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
-  const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>${contact}`:content;
+  const contact=['room','result-room','bench','outcome'].includes(healthPhase)?
+    `<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
+  const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>`:
+    healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
   if(fullPhone) {
