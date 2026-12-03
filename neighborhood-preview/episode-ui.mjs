@@ -1,4 +1,4 @@
-import { categoryById,episodeCategories } from './episode-data.mjs';
+import { categoryById,episodeCategories,healthEpisode } from './episode-data.mjs';
 import { episodeClarity,episodeExpense,episodeNotes,episodeNotice } from './episode-state.mjs';
 import { phoneIcon } from './phone-presentation.mjs';
 
@@ -16,13 +16,15 @@ export function episodeApps(esc) {
 
 export function episodeAppScreen(state,id,catalog,{esc,button}) {
   const category=categoryById[id];
-  if(!category||category.episode)return '';
+  if(!category||category.episode&&category.episode!==healthEpisode.id)return '';
   const {screen,icon,label}=category;
   const notes=episodeNotes(state);
   const unlocked=state.episodes?.hiddenSupport??[];
   const cards=screen==='collection'?unlocked.filter(key=>state.cards.includes(key)&&catalog[key]):[];
-  const title=screen==='notes'?'내가 남긴 한 줄':screen==='collection'?'숨은 지원금 도감':category.preview;
-  const body=screen==='notes'?
+  const health=category.episode===healthEpisode.id;
+  const title=health?healthEpisode.title:screen==='notes'?'내가 남긴 한 줄':screen==='collection'?'숨은 지원금 도감':category.preview;
+  const body=health?'<p>'+esc(category.intro)+'</p><ol class="episode-chapters">'+healthEpisode.chapters.map((chapter,index)=>
+    `<li><b>${index+1}장 · ${esc(chapter.title)}</b><small>${chapter.available?'1장 열림':'준비 중'}</small></li>`).join('')+'</ol>':screen==='notes'?
     notes.length?`<ol class="episode-notes">${notes.toReversed().map(note=>`<li>${esc(note.text)}</li>`).join('')}</ol>`:
       '<p class="episode-empty">벽에 남긴 한 줄이 여기에 쌓여요.</p>':
     screen==='collection'?(cards.length?cards.map(id=>button(catalog[id].t,'view-card',id)).join(''):

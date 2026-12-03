@@ -108,7 +108,7 @@ try {
   assert.equal(await root.getAttribute('data-meters'),meters);
   assert.equal(await stick.locator('i').evaluate(element=>element.style.transform),'');
   assert.deepEqual(await home.locator('.episode-app b').allTextContents(),['주거','복지','교육·직업','일자리','금융','문화','참여']);
-  assert.equal(await home.locator('.episode-app[data-locked=true]').count(),4);
+  assert.equal(await home.locator('.episode-app[data-locked=true]').count(),3);
   assert.equal(await home.locator('.policy-app-section h3').textContent(),'정책 분야');
   assert.equal(await home.locator('.my-phone-section h3').textContent(),'내 폰');
   assert(await home.getByRole('button',{name:'미래 변화',exact:true}).isVisible());

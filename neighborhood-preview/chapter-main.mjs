@@ -5125,7 +5125,7 @@ function nextChapterFromPhone() {
 function openEpisodeApp(id) {
   const category=categoryById[id];
   if(!category)return;
-  if(!category.episode) {
+  if(!category.episode||id==='welfare') {
     setPanel({...panel,section:'category-'+id});
     return;
   }

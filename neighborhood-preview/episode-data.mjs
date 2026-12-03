@@ -6,6 +6,7 @@ export const categoryById=Object.fromEntries(episodeCategories.map(row=>[row.id,
 export const episodes=data.episodes;
 export const resultLabels=data.results;
 export const housingEpisode=episodes['first-room'];
+export const healthEpisode=episodes.health;
 export const episodeChapter=(id,index)=>episodes[id]?.chapters[index];
 export const chapterJournal=(id,index)=>story.journalLines[episodeChapter(id,index)?.journal];
 export const [factChapter,conditionChapter,wallChapter]=housingEpisode.chapters;

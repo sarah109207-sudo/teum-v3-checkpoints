@@ -1,7 +1,7 @@
 {
   "categories": [
     {"id":"housing","label":"주거","icon":"house","episode":"first-room"},
-    {"id":"welfare","label":"복지","icon":"heart","preview":"건강편","intro":"아플 때 치료비를 어디서부터 확인할지 살펴봐요."},
+    {"id":"welfare","label":"복지","icon":"heart","episode":"health","intro":"검진 결과지에서 놓친 한 줄을 찾아요."},
     {"id":"education","label":"교육·직업","icon":"education","preview":"장학금편","intro":"장학금 신청을 앞두고 공고와 내 조건을 확인해요."},
     {"id":"work","label":"일자리","icon":"briefcase","preview":"첫 알바편","intro":"첫 알바의 계약서와 근무 시간을 살펴봐요."},
     {"id":"finance","label":"금융","icon":"bank","preview":"첫 대출편","intro":"학자금 대출과 비상금 대출 안내를 비교해요."},
@@ -9,6 +9,27 @@
     {"id":"participation","label":"참여","icon":"hanmadi","screen":"notes"}
   ],
   "episodes": {
+    "health":{
+      "id":"health",
+      "category":"welfare",
+      "title":"건강편",
+      "chapters":[
+        {
+          "id":"checkup","kind":"fact","title":"건강검진","available":true,
+          "scenes":[{"id":"lock"},{"id":"message"},{"id":"journal"},{"id":"photo"},{"id":"notice"},{"id":"mascot"},{"id":"room"},{"id":"bench"},{"id":"checkup"},{"id":"result-room"},{"id":"decide"},{"id":"farewell"},{"id":"outcome"},{"id":"handoff"}],
+          "clues":[{"id":"clue_health_target","scene":"room","via":"view","required":true},{"id":"clue_health_status","scene":"room","via":"paper","required":true},{"id":"clue_health_birth","scene":"room","via":"paper"},{"id":"clue_health_leaflet","scene":"room","via":"view"},{"id":"clue_health_report","scene":"result-room","via":"paper","required":true}],
+          "rebuttals":[{"id":"health-eligibility","stage":1},{"id":"health-cost","stage":2},{"id":"health-interval","stage":2},{"id":"health-report","stage":3}],
+          "choices":[{"id":"checkup-booking","source":"2-3.7"}],
+          "defer":{
+            "prompt":"추가 검사 예약할까요?",
+            "now":"지금 예약하기","later":"나중에",
+            "effect":{"lockedCards":[],"extraBusTrips":0,"notice":"","healthChapterThree":{"followUpDeferred":true,"discovery":"later","hospitalStay":"longer","estimatedBill":"higher"}}
+          }
+        },
+        {"id":"insurance","kind":"condition","title":"건강보험","available":false},
+        {"id":"care-cost","kind":"wall","title":"국가의 금전적 지원","available":false}
+      ]
+    },
     "first-room": {
       "id":"first-room",
       "category":"housing",
