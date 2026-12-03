@@ -18,7 +18,7 @@ const fresh=()=>startSettlement(activateDiary(startChapter({seed:42,date:'2026-1
 const {id}=housingEpisode;
 
 test('the future phone lists seven categories with playable housing, health and three locked previews',()=>{
-  assert.deepEqual(episodeCategories.map(row=>row.label),['주거','복지','교육·직업','일자리','금융','문화','참여']);
+  assert.deepEqual(episodeCategories.map(row=>row.label),['주거','건강','교육·직업','일자리','금융','문화','참여']);
   assert.deepEqual(episodeCategories.filter(row=>row.preview).map(row=>row.id),['education','work','finance']);
   assert.equal(episodeCategories[0].episode,id);
   const ui={esc:String,button:String};
@@ -26,8 +26,9 @@ test('the future phone lists seven categories with playable housing, health and 
   assert.equal([...apps.matchAll(/data-action="episode-open"/g)].length,7);
   assert.equal([...apps.matchAll(/data-locked="true"/g)].length,3);
   assert.equal(episodeCategories.find(row=>row.id==='welfare').episode,'health');
+  assert.match(apps,/data-value="welfare"\s+data-locked="false" aria-label="건강"/);
   const health=episodeAppScreen(fresh(),'welfare',{},ui);
-  assert.match(health,/건강편.*1장 · 건강검진/s);
+  assert.match(health,/<span>건강<\/span>.*건강편.*1장 · 건강검진/s);
   assert.equal([...health.matchAll(/준비 중/g)].length,2);
   assert.match(episodeAppScreen(fresh(),'culture',{},ui),/숨은 지원금 도감/);
   assert.match(episodeAppScreen(fresh(),'participation',{},ui),/내가 남긴 한 줄/);

@@ -1,7 +1,7 @@
 {
   "categories": [
     {"id":"housing","label":"주거","icon":"house","episode":"first-room"},
-    {"id":"welfare","label":"복지","icon":"heart","episode":"health","intro":"검진 결과지에서 놓친 한 줄을 찾아요."},
+    {"id":"welfare","label":"건강","icon":"heart","episode":"health","intro":"검진 결과지에서 놓친 한 줄을 찾아요."},
     {"id":"education","label":"교육·직업","icon":"education","preview":"장학금편","intro":"장학금 신청을 앞두고 공고와 내 조건을 확인해요."},
     {"id":"work","label":"일자리","icon":"briefcase","preview":"첫 알바편","intro":"첫 알바의 계약서와 근무 시간을 살펴봐요."},
     {"id":"finance","label":"금융","icon":"bank","preview":"첫 대출편","intro":"학자금 대출과 비상금 대출 안내를 비교해요."},

@@ -107,7 +107,7 @@ try {
   await page.keyboard.up('ArrowUp');
   assert.equal(await root.getAttribute('data-meters'),meters);
   assert.equal(await stick.locator('i').evaluate(element=>element.style.transform),'');
-  assert.deepEqual(await home.locator('.episode-app b').allTextContents(),['주거','복지','교육·직업','일자리','금융','문화','참여']);
+  assert.deepEqual(await home.locator('.episode-app b').allTextContents(),['주거','건강','교육·직업','일자리','금융','문화','참여']);
   assert.equal(await home.locator('.episode-app[data-locked=true]').count(),3);
   assert.equal(await home.locator('.policy-app-section h3').textContent(),'정책 분야');
   assert.equal(await home.locator('.my-phone-section h3').textContent(),'내 폰');
@@ -150,6 +150,7 @@ try {
     ['culture','숨은 지원금 도감'],['participation','내가 남긴 한 줄']]) {
     await act('episode-open',id).tap();
     await sheet.getByRole('heading',{name:title,exact:true}).waitFor();
+    if(id==='welfare')assert.equal(await sheet.locator('.episode-app-top span').textContent(),'건강');
     assert(await noOverflow(sheet.locator('[data-episode-app]')));
     await assertFullPhone();
     if(id==='welfare'){
