@@ -29,7 +29,7 @@ const key='teum.chapter1.test.v1';
 const start=startSettlement(activateDiary(startChapter({seed:35,date:'2026-12-02',profile:{housing:'월세'}})));
 const checkpoint=settlementPatch({...start,place:'street',position:[contractEntry.x,contractEntry.z],
   story:{...start.story,openingSeen:true,charged:true}},{phase:'walk-contract',remaining:5800,choice:'go'});
-const review=new URL('../reviews/office-investigation/',import.meta.url);
+const review=new URL(`../reviews/${process.env.TEUM_OFFICE_REVIEW??'office-investigation'}/`,import.meta.url);
 const frames=testArtwork?'fixture-':'';
 
 try {
@@ -141,6 +141,9 @@ try {
   await editor.close();
 
   const late=await open({late:true});
+  const originalFuture=late.locator('#preview[data-settlement-phase=original-future]');
+  await originalFuture.getByText('실패에서 배움',{exact:true}).first().waitFor();
+  await originalFuture.getByRole('button',{name:'지금으로 돌아가기',exact:true}).tap();
   await late.locator('#preview[data-settlement-phase=late] #overlays[data-office-art]').waitFor();
   assert.equal(await late.locator('.office-hotspot').count(),0);
   await late.close();
