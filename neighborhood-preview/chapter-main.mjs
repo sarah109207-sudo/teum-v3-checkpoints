@@ -31,7 +31,8 @@ import { aidScreen } from './aid-ui.mjs';
 import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
-import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
+import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,sendPhoneReply } from './phone-presentation.mjs';
+import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
@@ -1694,7 +1695,8 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='health-episode'?
-    healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},{esc,button:settlementButton,footer:settlementFooter}):
+    healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},
+      {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name}):
     panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
@@ -5212,6 +5214,8 @@ function healthAction(name,value) {
   else if(name==='health-notebook')show({notebook:!panel.notebook});
   else if(name==='health-next') {
     if(phase==='handoff')setPanel(panel.back);
+    else if(phase==='interruption')sendPhoneReply(sheet,sheet.querySelector('[data-phone-replies] [data-action="health-next"]').textContent,
+      reduced.matches,()=>advance('next'));
     else advance('next');
   } else if(name==='health-book')advance('book',value);
   else {

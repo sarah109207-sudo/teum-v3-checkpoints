@@ -51,8 +51,8 @@ export function wallScreen(state,ui) {
         button(catalog[id].t,'wall-bounce',id)).join('')}</section>`;
     case 'job-wall':return header('현실의 벽')+bounce(catalog[data.bounced]?.t??'내 카드',esc)+
       `<article class="wall-paper"><h3>${esc(job.verdict)}</h3><p>${esc(job.rule)}</p>${wallSource(job.source,esc)}</article>`+next('9월 문자 보기');
-    case 'rent-message':return phoneThread({title:'메시지',from:rent.notice.app,date:rent.month,
-      thread:`<div class="phone-bubble"><p>${esc(rent.notice.text)}</p></div>`,footer:next('주민센터에 물어보기')},esc);
+    case 'rent-message':return phoneThread({id:'wall/rent-notice',from:rent.notice.app,date:rent.month,
+      lines:`<p>${esc(rent.notice.text)}</p>`,footer:next('주민센터에 물어보기')},esc);
     case 'rent-brief':return header('청년월세 결과')+conversation('clerk',rent.speaker,rent.lines.join(' '),ui)+
       `<section class="wall-paper"><h3>시간을 더 늘리면</h3><dl class="wall-numbers">${rent.numbers.map(([label,amount])=>
         `<div><dt>${esc(label)}</dt><dd>${esc(amount)}</dd></div>`).join('')}</dl><small>${esc(rent.context)}</small>

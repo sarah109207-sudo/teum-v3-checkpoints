@@ -18,8 +18,8 @@ export function aidOfferThread(data,{esc,button,footer}) {
   const {cafe}=aidStory;
   const read=data.clues.includes('interest');
   const evidence=aidEvidence.interest;
-  return phoneThread({title:'캠퍼스 앞 카페',from:cafe.from,portrait:portraitSlot('mentor'),
-    thread:`<div class="phone-bubble"><b>${esc(cafe.offer)}</b><p>${esc(cafe.line)}</p></div>`,
+  return phoneThread({id:'aid/loan-offer',from:cafe.from,portrait:portraitSlot('mentor'),
+    lines:`<b>${esc(cafe.offer)}</b><p>${esc(cafe.line)}</p>`,
     extra:`<div class="aid-message-investigate">${read?`<article class="paper"><small>단서 획득</small>
       <h3>${esc(evidence.title)}</h3><p>${esc(evidence.rule)}</p>
       ${aidSources(evidence,esc)}</article>`:''}</div>`,

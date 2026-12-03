@@ -1,3 +1,6 @@
+import { phoneTime } from './future-phone-shell.mjs';
+import { incomingMessage } from './settlement-effects.mjs';
+
 const icons={
   house:`<path class="icon-main" d="M7 21 21 8a4 4 0 0 1 6 0l14 13v16a3 3 0 0 1-3 3h-9V29H19v11h-9a3 3 0 0 1-3-3Z"/>`,
   heart:`<path class="icon-main" d="M24 41 8 25a10 10 0 0 1 16-12 10 10 0 0 1 16 12Z"/>
@@ -44,6 +47,7 @@ const icons={
     <path class="icon-detail" d="M13 23h5v5h-5zm8 0h5v5h-5zm8 0h5v5h-5zm-16 7h5v5h-5zm8 0h5v5h-5zm8 0h5v5h-5z"/>`,
   lock:`<path class="icon-stroke" d="M17 22v-5a7 7 0 0 1 14 0v5"/><rect class="icon-main" x="12" y="21" width="24" height="18" rx="5"/>
     <path class="icon-cut" d="M22 27h4v6h-4z"/>`,
+  silhouette:`<circle cx="24" cy="17" r="7" fill="currentColor"/><path d="M10 39v-3a14 14 0 0 1 28 0v3z" fill="currentColor"/>`,
 };
 
 export function phoneIcon(kind='message',drawing=kind) {
@@ -65,16 +69,42 @@ export function phoneLock({title,clock,date,battery,profile='',notices,footer,sw
       ${swipe?'<small aria-hidden="true">↑ 밀어서 열기</small>':''}${footer}</div></div>`;
 }
 
-export function phoneThread({from,thread,portrait='',date,context,sent,extra='',footer,reply=false},esc) {
+const avatar=portrait=>`<span class="handset-avatar">${portrait||phoneIcon('silhouette')}</span>`;
+
+export function phoneThread({id,from,lines,portrait,date,context,sent,extra='',footer,reply=false,subtitle},esc) {
+  const time=phoneTime();
   return `<div class="phone-message-view handset-view">
-    <header><div>${phoneIcon()}<h2 id="panel-title">${esc(from)}</h2></div></header>
+    <header><div>${avatar(portrait)}<div><h2 id="panel-title">${esc(from)}</h2>${subtitle?`<small>${esc(subtitle)}</small>`:''}</div></div></header>
     <div class="phone-thread-scroll">
       ${date?`<p class="handset-thread-date">${esc(date)}</p>`:''}
       ${context?`<p class="handset-thread-context">${esc(context)}</p>`:''}
-      ${sent?`<div class="phone-bubble phone-sent"><p>${esc(sent)}</p></div>`:''}
-      <div class="handset-thread-incoming"><aside>${portrait||phoneIcon()}</aside><div><small>${esc(from)}</small>${thread}</div></div>
+      ${sent?`<div class="handset-outgoing"><div class="phone-bubble phone-sent"><p>${esc(sent)}</p></div><time>${time}</time></div>`:''}
+      <div class="handset-thread-incoming">${incomingMessage(id,from,lines,esc,time)}</div>
       ${extra}</div>
-    <div class="phone-bottom handset-message-actions">${reply?'<p>답장을 골라 보내요</p>':''}${footer}</div></div>`;
+    <div class="phone-bottom handset-message-actions"${reply?' data-phone-replies':''}>${footer}
+      <div class="handset-composer" aria-hidden="true"><span>메시지</span><i>↑</i></div></div></div>`;
+}
+
+export function sendPhoneReply(sheet,text,reduced,advance) {
+  const screen=sheet.querySelector('.phone-message-view');
+  if(!screen||screen.hasAttribute('data-phone-reply-sent'))return;
+  screen.setAttribute('data-phone-reply-sent','');
+  for(const button of screen.querySelectorAll('[data-phone-replies] button'))button.disabled=true;
+  const scroll=screen.querySelector('.phone-thread-scroll');
+  const outgoing=sheet.ownerDocument.createElement('div');
+  outgoing.className='handset-outgoing';
+  outgoing.innerHTML='<div class="phone-bubble phone-sent"><p></p></div><time></time>';
+  outgoing.querySelector('p').textContent=text;
+  outgoing.querySelector('time').textContent=phoneTime();
+  scroll.append(outgoing);
+  scroll.scrollTop=scroll.scrollHeight;
+  setTimeout(()=>{
+    if(!screen.isConnected)return;
+    if(reduced){advance();return;}
+    const animation=screen.closest('.panel').animate([{transform:'none'},{transform:'translateY(100%)'}],
+      {duration:240,easing:'cubic-bezier(.4,0,.8,1)',fill:'forwards'});
+    animation.finished.then(()=>{if(screen.isConnected)advance();},()=>{});
+  },330);
 }
 
 export function bindPhoneUnlockGesture(sheet) {

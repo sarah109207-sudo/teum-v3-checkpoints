@@ -5,7 +5,7 @@ import { investigationPaper } from './paper-investigation.mjs';
 import { phoneIcon,phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 
-export function healthScreen(progress,panel,{esc,button,footer}) {
+export function healthScreen(progress,panel,{esc,button,footer,playerName='나'}) {
   const {prologue,mascot,futureGuide}=healthStory;
   const useMascot=panel.guide==='mascot';
   const next=label=>`<footer class="health-actions">${button(label,'health-next','',true)}</footer>`;
@@ -19,11 +19,14 @@ export function healthScreen(progress,panel,{esc,button,footer}) {
   switch(progress.phase){
     case 'lock':return phoneLock({title:'3년 뒤 내 폰',date:prologue.date,battery:prologue.battery+'%',notices:prologue.notices,
       footer:next('문자 열기')},esc);
-    case 'message':return phoneThread({title:'메시지',from:prologue.from,date:prologue.date,thread:bubble(prologue.message),footer:next('일기 보기')},esc);
+    case 'message':return phoneThread({id:'health/future-intro',from:prologue.from,date:prologue.date,
+      lines:`<p>${esc(prologue.message)}</p>`,footer:next('일기 보기')},esc);
     case 'journal':return header(prologue.date,'미래 일기')+`<article class="health-paper">${prologue.journal.map(line=>`<p>${esc(line)}</p>`).join('')}</article>`+next('졸업사진 보기');
     case 'photo':return header('1/3장','졸업사진')+`<figure class="health-photo"><img src="${esc(prologue.photo)}" alt="졸업생들 사이에 비어 있는 내 자리"></figure>`+next('지금 내 폰으로');
-    case 'notice':return header('2026년 봄','지금 내 폰')+`<article class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:prologue.currentNotice},esc)}</article>`+next('안내문 넘기기');
-    case 'interruption':return header('2026년 봄','문자')+futureMessage(prologue.interruption)+next(useMascot?'계속':'내 방 살펴보기');
+    case 'notice':return phoneThread({id:'health/checkup-notice',from:'국민건강보험공단',date:'2026년 봄',
+      lines:`<p>${esc(prologue.currentNotice)}</p>`,footer:next('안내문 넘기기')},esc);
+    case 'interruption':return phoneThread({id:'health/future-reply',from:playerName,subtitle:futureGuide.name,date:'2026년 봄',
+      lines:`<p>${esc(prologue.interruption)}</p>`,reply:true,footer:next('알겠어, 방부터 볼게')},esc);
     case 'mascot':return header('1장 · 건강검진',mascot.name)+`<img class="health-mascot-large" src="/health/mascot.webp" alt="">`+bubble(mascotLine('intro'))+next('내 방 살펴보기');
     case 'room':
     case 'result-room':{
@@ -84,8 +87,8 @@ export function healthScreen(progress,panel,{esc,button,footer}) {
     }
     case 'handoff':{
       const {date,app,text}=healthStory.handoff;
-      return header(date,'다음 소식')+`<article class="health-notice">${phoneNotice({app,text,kind:'message'},esc)}</article>
-        <p>2장 · 건강보험 · 준비 중</p><p>3장 · 국가의 금전적 지원 · 준비 중</p>`+next('건강 앱으로');
+      return phoneThread({id:'health/next-notice',from:app,date,lines:`<p>${esc(text)}</p>`,
+        extra:'<p>2장 · 건강보험 · 준비 중</p><p>3장 · 국가의 금전적 지원 · 준비 중</p>',footer:next('건강 앱으로')},esc);
     }
     default:return '';
   }

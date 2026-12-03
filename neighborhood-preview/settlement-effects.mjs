@@ -16,11 +16,12 @@ export function rebuttalSuccessLabel(phase,npc) {
   return stages[phase]===1?`${npc} 1단계 통과`:`${npc} 설득 성공`;
 }
 
-export function incomingMessage(id,from,content,esc) {
+export function incomingMessage(id,from,content,esc,time) {
   const lines=Array.isArray(content)?content:[content];
   if(!from)return lines.join('');
   return `<div data-message-arrival="${esc(id)}"><div data-message-body>${lines.map(line=>
-    `<div class="phone-bubble" data-message-line>${line}</div>`).join('')}</div><button type="button" class="settlement-typing" hidden aria-label="${esc(from)} 메시지 지금 보기">
+    time?`<div data-message-line><div class="phone-bubble">${line}</div><time>${esc(time)}</time></div>`:
+      `<div class="phone-bubble" data-message-line>${line}</div>`).join('')}</div><button type="button" class="settlement-typing" hidden aria-label="${esc(from)} 메시지 지금 보기">
     <span class="sr-only">입력 중…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></button></div>`;
 }
 
@@ -51,7 +52,7 @@ export function messageArrivals(sheet) {
   }
 
   sheet.addEventListener('click',event=>{
-    if(!waiting)return;
+    if(!waiting||event.target.closest('[data-action="future-phone-close"]'))return;
     reveal();
     event.preventDefault();
     event.stopImmediatePropagation();

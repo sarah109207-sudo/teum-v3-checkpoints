@@ -1,5 +1,5 @@
 const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-const clock=()=>clockFormat.format(new Date());
+export const phoneTime=()=>clockFormat.format(new Date());
 
 export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,secondScene,thirdScene}={}) {
   if(panel.kind==='health-episode') {
@@ -36,7 +36,7 @@ export function phoneOrigin(panel,storyMode) {
 export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode='future'}) {
   const fullness=charge/capacity*100;
   return `<header class="future-phone-status" data-future-phone-grip>
-    <time${storyClock?'':' data-future-phone-time'} aria-label="폰 시각">${storyClock??clock()}</time>
+    <time${storyClock?'':' data-future-phone-time'} aria-label="폰 시각">${storyClock??phoneTime()}</time>
     <b id="future-phone-title">${mode==='present'?'지금 내 폰':'3년 뒤 내 폰'}</b>
     <div class="future-phone-tools"><span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
       <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${displayCharge??(`${charge}/${capacity}`)}</span>
@@ -46,7 +46,7 @@ export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode
 
 export function refreshFuturePhoneClock(root) {
   const time=root.querySelector('[data-future-phone-time]');
-  if(time)time.textContent=clock();
+  if(time)time.textContent=phoneTime();
 }
 
 export function isPhoneDismissSwipe(dx,dy) {

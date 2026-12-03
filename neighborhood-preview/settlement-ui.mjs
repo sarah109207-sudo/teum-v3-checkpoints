@@ -111,8 +111,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     <div class="phone-bubble">${p(text)}</div></div>`;
   const label=(text)=>`<p class="settlement-label">${esc(text)}</p>`;
   const arrival=(id,from,lines)=>incomingMessage(id,from,[lines].flat().map(p),esc);
-  const thread=(id,from,lines,title,footer,extra,options={})=>phoneThread({
-    title,from,thread:arrival(id,from,lines),portrait:portraitSlot(from),footer,extra,...options,
+  const thread=(id,from,lines,footer,extra,options={})=>phoneThread({
+    id,from,lines:[lines].flat().map(p),portrait:portraitSlot(from),footer,extra,...options,
   },esc);
   const diary=opening.diary;
   const time=`<strong data-settlement-clock>${countdownText(item?.remaining??0)}</strong>`;
@@ -177,7 +177,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     const body=text=>Array.isArray(text)?text.map(p).join(''):p(text);
     switch(scene.type) {
       case 'message':case 'unknown_sender':
-        return thread('3/'+scene.id,scene.from??'발신자 불명',scene.lines??scene.text,heading,forward());
+        return thread('3/'+scene.id,scene.from??'발신자 불명',scene.lines??scene.text,forward());
       case 'choice':
         return title(place,scene.id==='path'?thirdStory.s4_path.q:scene.id==='mentor/choice'?'선배에게 답장':scene.id.startsWith('house/')?'민지의 결정':'민지에게 답장')+
           (scene.lines?.map(row=>speech(row)).join('')??'')+
@@ -264,7 +264,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         notices:scene.notifications.filter(row=>!row.needs_source),footer:forward()},esc);
       case 'message':case 'unknown_sender':
         return thread('2/'+scene.id,scene.from??'발신자 불명',scene.lines??scene.text,
-          scene.id.startsWith('ending/')?heading:'지금 받은 메시지',forward(),scene.breadcrumb?label(scene.breadcrumb):'');
+          forward(),scene.breadcrumb?label(scene.breadcrumb):'');
       case 'diary':return title('3년 뒤 내 폰 · 일기',scene.stamp)+article(scene.stamp,body(scene.lines))+forward();
       case 'choice':return title(heading,scene.id==='commute/choice'?'어떻게 출근할까?':scene.id==='mentor/choice'?'현금 알바 제안':'태오에게 답장')+
         footer(...scene.options.map((option,index)=>action(option.text,'choose',option.id,index===0)),
@@ -324,12 +324,12 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       ${article('내 계약',diary.lines.map(p).join('')+label(address)+label(diary.stamp))}
       <div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>${more('지금으로 돌아가기')}`;
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
-    case 'message':return thread('1/opening',opening.message.from,firstMessage(),'지금 받은 메시지',
+    case 'message':return thread('1/opening',opening.message.from,firstMessage(),
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
       {date:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true});
     case 'reply':{
       const {rows}=settlementDialoguePage(item);
-      return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),'메시지',more(),undefined,
+      return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),more(),undefined,
         {sent:opening.choice.options.find(option=>option.id===item.choice)?.text});
     }
     case 'commute-train':case 'commute-bus':return `<h2 class="settlement-travel-title" id="panel-title">${phase==='commute-train'?'통학길 · 기차':'서창리 정류장 · 하차'}</h2>`;
