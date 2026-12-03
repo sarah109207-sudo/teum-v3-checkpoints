@@ -30,9 +30,13 @@
   border-radius: 0;
   box-shadow: none;
   overflow: hidden;
-  color: #293e35;
-  background: #faf4e6;
+  color-scheme: light;
+  color: var(--phone-text);
+  background: var(--phone-canvas);
+  font-family: system-ui, "Malgun Gothic", sans-serif;
 }
+
+#preview[data-phone-mode=future] #overlays[data-kind] > .panel { color-scheme: dark; }
 
 .future-phone-rise { animation: future-phone-rise .27s cubic-bezier(.2,.78,.28,1) both; }
 @keyframes future-phone-rise { from { transform: translateY(100%); } to { transform: none; } }
@@ -43,14 +47,14 @@
   z-index: 3;
   flex: none;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   min-height: calc(53px + env(safe-area-inset-top));
   padding: calc(4px + env(safe-area-inset-top)) 12px 4px;
-  border-bottom: 1px solid #dcd8c8;
-  background: #f9f2e3;
-  color: #29443a;
+  border-bottom: 1px solid var(--phone-line);
+  background: var(--phone-canvas);
+  color: var(--phone-text);
   font: 650 .81rem/1.1 system-ui, "Malgun Gothic", sans-serif;
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -58,17 +62,9 @@
 }
 
 .future-phone-status time { font-weight: 800; }
-.future-phone-status b { display: flex; align-items: center; gap: 5px; justify-content: center; }
-.future-phone-status b i {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  rotate: 45deg;
-}
-.future-phone-battery { display: flex; align-items: center; gap: 5px; }
+.future-phone-status b { white-space: nowrap; }
+.future-phone-tools { display: flex; justify-self: end; align-items: center; gap: 8px; }
+.future-phone-battery { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .future-phone-battery i {
   position: relative;
   display: inline-block;
@@ -77,7 +73,7 @@
   padding: 1px;
   border: 1px solid currentColor;
   border-radius: 3px;
-  background: linear-gradient(90deg, #3c6857 var(--charge), transparent var(--charge)) content-box;
+  background: linear-gradient(90deg, currentColor var(--charge), transparent var(--charge)) content-box;
 }
 .future-phone-battery i::after {
   position: absolute;
@@ -94,11 +90,11 @@
   padding: 0 7px;
   border: 0;
   border-radius: 10px;
-  background: #e9e3d4;
-  color: #29443a;
+  background: var(--phone-raised);
+  color: var(--phone-text);
   font-weight: 750;
 }
-.future-phone-status button:focus-visible { outline-color: #426b5a; outline-offset: -2px; }
+.future-phone-status button:focus-visible { outline-color: var(--phone-accent); outline-offset: -2px; }
 
 .future-phone-content {
   flex: 1;
@@ -126,3 +122,83 @@
 }
 .future-phone-content .episode-app-screen { min-height: 100%; }
 #preview[data-phone-mode] .phone-incoming { inset: calc(58px + env(safe-area-inset-top)) 10px auto; }
+#preview[data-phone-mode] {
+  --phone-canvas: #fff;
+  --phone-surface: #f4f4f5;
+  --phone-raised: #e9e9eb;
+  --phone-text: #19191b;
+  --phone-muted: #57575e;
+  --phone-line: #dedee2;
+  --phone-accent: #6445b0;
+  --phone-action: #252529;
+  --phone-on-action: #fff;
+}
+
+#preview[data-phone-mode=future] {
+  --phone-canvas: #101012;
+  --phone-surface: #1c1c20;
+  --phone-raised: #29292f;
+  --phone-text: #f6f6f7;
+  --phone-muted: #b6b6be;
+  --phone-line: #37373d;
+  --phone-accent: #d2baff;
+  --phone-action: #f0eff3;
+  --phone-on-action: #161619;
+}
+
+
+#preview[data-phone-mode] .future-phone-content :is(.handset-home,.phone-lock-view,.phone-message-view,.episode-app-screen,.hanmadi-screen) {
+  color: var(--phone-text);
+  background: var(--phone-canvas);
+}
+
+#preview[data-phone-mode] .future-phone-content :is(.handset-app-section,.episode-apps,.handset-dock,.handset-calendar) {
+  color: var(--phone-text);
+  background: var(--phone-surface);
+  border-color: var(--phone-line);
+  box-shadow: none;
+}
+
+#preview[data-phone-mode] .future-phone-content :is(.handset-app-section h3,.handset-calendar span,.handset-dock b,.spine-app b) { color: var(--phone-text); }
+#preview[data-phone-mode] .future-phone-content :is(.spine-profile p,.spine-app small,.handset-plan small) { color: var(--phone-muted); }
+#preview[data-phone-mode] .future-phone-content .handset-plan strong { color: var(--phone-accent); }
+#preview[data-phone-mode] .future-phone-content .handset-dock b { background: none; }
+#preview[data-phone-mode] .future-phone-content .handset-extra-apps .spine-app { background: none; border-color: transparent; }
+
+#preview[data-phone-mode] .future-phone-content :is(.settlement-notices article,.settlement-paper,.original-future-lessons,.health-paper,.health-notice,
+  .phone-list article,.phone-history article,.card-dex button,.card-dex article,.episode-app-body>p,.episode-notes li,.episode-lock-label,
+  .spine-diary-row,.spine-app-list article,.spine-bank,.spine-empty,.spine-last-page,.future-paper,.future-lock,.future-notice,.spine-charge-note,
+  .spine-photo-index span,.hanmadi-hero,.hanmadi-picked,.hanmadi-other,.hanmadi-fact,.diary-rewrite-paper,.spine-search-reply,.phone-bubble:not(.phone-sent)) {
+  background: var(--phone-surface);
+  color: var(--phone-text);
+  border-color: var(--phone-line);
+  box-shadow: none;
+}
+
+#preview[data-phone-mode] .future-phone-content :is(.panel-head,.episode-app-top,.handset-message-actions,.phone-message-view>header) { border-color: var(--phone-line); }
+#preview[data-phone-mode] .future-phone-content :is(.panel-head h2,.episode-app-screen h2,.phone-message-view h2,.settlement-notices :is(b,p)) { color: var(--phone-text); }
+#preview[data-phone-mode] .future-phone-content :is(.panel-head p,.settlement-label,.health-heading small,.phone-lock-view>header :is(p,span),.future-date,
+  .spine-diary-row small,.spine-calendar-today,.spine-quest-date,.spine-app-list :is(small,time),.spine-restored-album small,.diary-yuri-note>small,
+  .diary-paper-signature,.hanmadi-topic small,.hanmadi-fact time,.hanmadi-note,.handset-thread-incoming small) { color: var(--phone-muted); }
+#preview[data-phone-mode] .future-phone-content :is(.spine-bank>b,.spine-calendar-entry>strong,.handset-low-power) { color: var(--phone-accent); background: none; }
+#preview[data-phone-mode] .future-phone-content .phone-lock-view .handset-low-power { color: var(--phone-accent); }
+#preview[data-phone-mode] .future-phone-content :is(.diary-paper-before del,.settlement-strike,.health-rewrite del) { color: var(--phone-muted); }
+#preview[data-phone-mode] .future-phone-content .diary-paper-date { color: var(--phone-text); background: var(--phone-raised); }
+#preview[data-phone-mode] .future-phone-content :is(.handset-thread-date,.handset-thread-context) { background: var(--phone-raised); color: var(--phone-text); }
+#preview[data-phone-mode] .future-phone-content a { color: var(--phone-accent); }
+
+#preview[data-phone-mode] .future-phone-content :is(.soft,.close,.phone-tabs button,.spine-app-bar>button) {
+  color: var(--phone-text);
+  background: var(--phone-raised);
+  border-color: var(--phone-line);
+  box-shadow: none;
+}
+
+#preview[data-phone-mode] .future-phone-content .primary {
+  color: var(--phone-on-action);
+  background: var(--phone-action);
+  border-color: var(--phone-action);
+  box-shadow: none;
+}
+
+#preview[data-phone-mode] .phone-incoming { color: var(--phone-text); background: var(--phone-raised); border-color: var(--phone-line); }

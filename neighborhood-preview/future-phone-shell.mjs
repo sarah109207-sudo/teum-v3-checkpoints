@@ -38,10 +38,9 @@ export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode
   return `<header class="future-phone-status" data-future-phone-grip>
     <time${storyClock?'':' data-future-phone-time'} aria-label="폰 시각">${storyClock??clock()}</time>
     <b id="future-phone-title">${mode==='present'?'지금 내 폰':'3년 뒤 내 폰'}</b>
-    <span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
+    <div class="future-phone-tools"><span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
       <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${displayCharge??(`${charge}/${capacity}`)}</span>
-    </span>
-    <button type="button" data-action="future-phone-close">닫기</button>
+    </span><button type="button" data-action="future-phone-close">닫기</button></div>
   </header>`;
 }
 
