@@ -26,7 +26,7 @@
   background:linear-gradient(#142b3b70,#142b3bbd),var(--office-art) center / cover no-repeat;
   filter:blur(20px);
 }
-.office-art { position:relative; width:min(100cqw,calc(100cqh * var(--office-ratio,.6666667))); aspect-ratio:var(--office-ratio,.6666667); }
+.office-art { position:relative; width:min(100cqw,calc(100cqh * var(--office-ratio,.5625))); aspect-ratio:var(--office-ratio,.5625); }
 .office-art img { display:block; width:100%; height:100%; object-fit:contain; box-shadow:0 10px 25px #0b192756; }
 .office-art .office-hotspot {
   position:absolute; left:var(--spot-x); top:var(--spot-y); translate:-50% -50%;
