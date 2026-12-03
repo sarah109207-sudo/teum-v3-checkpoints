@@ -1,0 +1,99 @@
+import { coachAnchor,paintSpotlight,positionCoach } from './coach-spotlight.mjs';
+
+const phoneSteps=[
+  ['.handset-home .spine-profile','3년 뒤의 내 폰이야.'],
+  ['.policy-app-section','앱 하나가 정책 분야 하나야. 오늘은 주거부터.'],
+  ['.my-phone-section','미래가 바뀌면 여기서 확인해.'],
+  ['.episode-app[data-value="housing"]','주거를 눌러 시작해.'],
+];
+const hints={
+  'investigate-spot':['.office-hotspot[data-found=false]','눌러 봐'],
+  'investigate-paper':['.paper-investigation .paper-lines','수상한 줄을 눌러 봐'],
+  'investigate-saved':['.paper-inspect-note','단서는 ‘내 카드’에 모여'],
+  'diary-change':['.diary-rewrite-page .diary-paper-now','바로잡으면 미래가 바뀌어'],
+  'acknowledge':['[data-action="settlement-rebuttal-acknowledge"]','맞는 말까지 반박하면 하트가 줄어.'],
+  'defer':['[data-action="settlement-defer-next"],[data-action="aid-next"][data-value="later"]','미루면 다음 장이 더 어려워져.'],
+};
+const investigationIds=['investigate-spot','investigate-paper','investigate-saved'];
+const passiveIds=['investigate-saved','diary-change'];
+
+export function sceneCoach(root,seen) {
+  const layer=root.querySelector('#scene-coach');
+  const svg=layer.querySelector(':scope > svg'),hand=layer.querySelector('.coach-hand');
+  const bubble=layer.querySelector('[data-scene-next]'),skip=layer.querySelector('[data-scene-skip]');
+  let active=null,phoneStep=0,layoutFrame;
+
+  function paint(scroll=false) {
+    if(!active)return;
+    const [selector,line]=active==='future-home'?phoneSteps[phoneStep]:hints[active];
+    if(scroll)root.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const point=coachAnchor(root,selector);
+    if(!point){layer.hidden=true;return;}
+    layer.hidden=false;
+    layer.dataset.sceneCoach=active;
+    layer.dataset.sceneStep=active==='future-home'?phoneStep+1:1;
+    bubble.textContent=line;
+    positionCoach(root,point,bubble,hand,skip);
+    paintSpotlight(svg,root,'scene-coach-mask',[point]);
+  }
+
+  function close() {
+    if(!active)return;
+    active=null;
+    layer.hidden=true;
+    svg.replaceChildren();
+    delete layer.dataset.sceneCoach;
+    delete layer.dataset.sceneStep;
+    if(layer.contains(document.activeElement))root.querySelector('#overlays .panel')?.focus({preventScroll:true});
+  }
+
+  function advance() {
+    if(active==='future-home'&&phoneStep<phoneSteps.length-1){phoneStep++;paint(true);return;}
+    if(active==='future-home') {
+      root.querySelector(phoneSteps.at(-1)[0])?.focus({preventScroll:true});
+      return;
+    }
+    close();
+  }
+
+  function dismiss() {
+    if(investigationIds.includes(active))investigationIds.forEach(id=>seen.claim(id));
+    close();
+  }
+  bubble.addEventListener('click',advance);
+  skip.addEventListener('click',dismiss);
+  root.addEventListener('click',event=>{
+    if(!active||layer.hidden||layer.contains(event.target))return;
+    const [selector]=active==='future-home'?phoneSteps[phoneStep]:hints[active];
+    const hits=event.target.closest(selector)&&!passiveIds.includes(active);
+    if(hits&&(active!=='future-home'||phoneStep===phoneSteps.length-1))return;
+    if(active!=='future-home'&&event.target.closest('#overlays [data-action]')){close();return;}
+    event.preventDefault();event.stopImmediatePropagation();advance();
+  },true);
+  root.addEventListener('scroll',()=>{
+    cancelAnimationFrame(layoutFrame);layoutFrame=requestAnimationFrame(()=>paint());
+  },true);
+  new ResizeObserver(()=>paint()).observe(root);
+
+  return {
+    unseenHome:()=>!seen.seen('future-home'),
+    visible:()=>!layer.hidden,
+    dismiss,
+    layout:()=>paint(),
+    sync({home=false,phase,kind,chapter,solved,rewritten}) {
+      const paper=kind==='settlement-office-paper'||!chapter&&kind==='settlement-scene'&&['registry','registry-result'].includes(phase);
+      const id=home?'future-home':kind==='settlement-office'?'investigate-spot':
+        paper?(solved?'investigate-saved':'investigate-paper'):
+        !chapter&&rewritten&&phase==='ending'&&kind==='settlement-scene'&&root.querySelector(hints['diary-change'][0])?'diary-change':
+        chapter===2&&kind==='settlement-rebuttal'&&root.querySelector(hints.acknowledge[0])?'acknowledge':
+        ['settlement-scene','aid-story'].includes(kind)&&root.querySelector(hints.defer[0])?'defer':null;
+      if(active&&active!==id)close();
+      if(!id)return;
+      if(active===id){paint();return;}
+      const selector=id==='future-home'?phoneSteps[0][0]:hints[id][0];
+      if(!root.querySelector(selector)||!seen.claim(id))return;
+      active=id;phoneStep=0;paint(true);
+      if(!layer.hidden)bubble.focus({preventScroll:true});
+    },
+  };
+}

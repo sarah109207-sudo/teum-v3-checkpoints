@@ -151,7 +151,7 @@ export function createSettlementFlow(api) {
       const active=api.panel();
       const advance=()=>{
         if(api.panel()!==active)return;
-        if(document.hidden){timer=setTimeout(advance,500);return;}
+        if(document.hidden||api.coachActive?.()){timer=setTimeout(advance,500);return;}
         action('next');
       };
       timer=setTimeout(advance,duration);

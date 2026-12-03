@@ -58,7 +58,17 @@
       <button type="button" id="paper-reopen" hidden></button>
       <section id="rebuttal-practice" aria-label="미래 폰 문자에서 허점 찾기 실습" hidden></section>
       <button id="first-ui-tip" type="button" hidden><span></span><i aria-hidden="true">×</i></button>
-      <button id="town-coach" type="button" aria-label="동네 조작 안내 닫기" hidden><svg aria-hidden="true"></svg><span class="town-coach-labels"></span><small>아무 데나 탭하면 닫혀요</small></button>
+      <div id="town-coach" tabindex="-1" aria-label="동네 조작 안내" hidden>
+        <svg aria-hidden="true"></svg>
+        <button type="button" class="coach-skip">건너뛰기</button>
+        <button type="button" class="town-coach-labels">조이스틱으로 걷거나 바로 이동해.<br>폰엔 단서, 위에는 미래 점수가 있어.</button>
+      </div>
+      <div id="scene-coach" hidden>
+        <svg aria-hidden="true"></svg>
+        <button type="button" class="coach-skip" data-scene-skip>건너뛰기</button>
+        <span class="coach-hand" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M7 3c-2 0-3 1-3 3v6c0 2 1 4 3 5l5 3v5a2 2 0 0 0 4 0V14h2a2 2 0 0 0 3-1h1a2 2 0 0 0 2-2V8c0-2-1-3-3-3z"/></svg></span>
+        <button type="button" data-scene-next aria-live="polite"></button>
+      </div>
       <div id="rebuttal-coach" hidden>
         <svg aria-hidden="true"></svg>
         <button type="button" data-rebut-coach-dismiss aria-label="하트 안내 닫기" hidden></button>

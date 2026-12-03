@@ -1,4 +1,5 @@
 import { rebuttalCoach,townCoach } from './coach-spotlight.mjs';
+import { sceneCoach } from './scene-coach.mjs';
 
 export function seenGameplayHelp(storage,key) {
   const seen=new Set();
@@ -55,6 +56,7 @@ export function gameplayLearning(root,storage,key,impactMs) {
   const seen=seenGameplayHelp(storage,key);
   const town=townCoach(root,seen);
   const rebuttal=rebuttalCoach(root,seen,impactMs);
+  const scene=sceneCoach(root,seen);
   let state;
   const hidePractice=()=>{practice.hidden=true;practice.replaceChildren();state=null;};
   function paintPractice() {practice.innerHTML=practiceContent(state);}
@@ -80,7 +82,7 @@ export function gameplayLearning(root,storage,key,impactMs) {
     if(event.key==='Escape'&&state){event.preventDefault();hidePractice();}
     else if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','w','a','s','d'].includes(event.key))dismissOutside(event);
   },true);
-  return {showPractice,armTown:town.arm,townVisible:town.visible,rebuttal,sync(world,outdoors) {
+  return {showPractice,armTown:town.arm,townVisible:town.visible,rebuttal,scene,sync(world,outdoors) {
     town.sync(world&&outdoors&&!state);
     if(state&&!world)hidePractice();
   }};

@@ -81,9 +81,14 @@ export function diaryPhone(state,panel,{esc,button}) {
         <p>${esc(futurePhoneProfile(state).status)}</p></div>
         <button class="close handset-close" type="button" data-action="close" aria-label="닫기">×</button></header>
       <div class="handset-home-scroll">
-        ${episodeApps(esc)}
+        <section class="handset-app-section policy-app-section" aria-labelledby="policy-app-title">
+          <h3 id="policy-app-title">정책 분야</h3>${episodeApps(esc)}
+        </section>
         ${freeChapter(state)?`<div class="spine-next-chapter">${button('다음 장 시작','next-chapter','',true)}</div>`:''}
-        <div class="spine-app-grid">${['diary','bank','search','gallery'].map(appButton).join('')}</div>
+        <section class="handset-app-section my-phone-section" aria-labelledby="my-phone-title">
+          <h3 id="my-phone-title">내 폰</h3>
+          <div class="spine-app-grid">${['diary','bank','search','gallery'].map(appButton).join('')}</div>
+        </section>
         <button class="handset-calendar" type="button" data-action="future-tab" data-value="calendar">
           <span>${phoneIcon('calendar')} <b>캘린더</b></span>
           <span class="handset-plan"><small>게임 속 오늘 · ${diaryDate(state).replaceAll('-','.')}</small>
@@ -91,7 +96,7 @@ export function diaryPhone(state,panel,{esc,button}) {
               plan?`<strong>${deadlineLabel(daysUntil(state,plan))}</strong><span>${esc(diaryLabel(state,plan))}</span>`:
                 `<strong>${threeYearsLater(diaryDate(state)).replaceAll('-','.')}</strong><span>미래 기록 날짜</span>`}</span>
         </button>
-        <div class="spine-app-grid">${['lens','hanmadi'].map(appButton).join('')}</div>
+        <div class="spine-app-grid handset-extra-apps">${['lens','hanmadi'].map(appButton).join('')}</div>
         ${settlementOf(state)?`<div class="spine-phone-links">${button('내 카드','open-my-cards')}</div>`:''}
         ${state.titles.includes(immunityTitle)?`<p class="spine-achievement">숨은 업적 · ${immunityTitle}</p>`:''}
         ${wallReady(state)&&!state.chapterThree?button('3장 시작하기','wall-start','',true):''}
@@ -100,7 +105,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       </div>
       <nav class="handset-dock" aria-label="폰 바로가기">
         ${appButton('messages')}
-        ${dock('미래 4칸','future-tab','lock','lock')}
+        ${dock('미래 변화','future-tab','lock','lock')}
         ${dock('지금 폰','phone-tab','messages','handset')}
         ${dock('설정','player-settings','','settings')}
       </nav></section>`;

@@ -3,6 +3,35 @@ import timeline from '../neighborhood-preview/intro-timeline.json' with {type:'j
 import {aidRoundAt} from '../neighborhood-preview/aid-rebuttal.mjs';
 import {wallStory} from '../neighborhood-preview/wall-state.mjs';
 
+export async function verifySceneCoach(page,id,index=1) {
+  const guide=page.locator(`#scene-coach[data-scene-coach="${id}"][data-scene-step="${index}"]`);
+  await guide.waitFor();
+  assert.equal(await guide.locator('svg g[stroke] rect').count(),1);
+  assert(await guide.evaluate(node=>{
+    const bubble=node.querySelector('[data-scene-next]'),hand=node.querySelector('.coach-hand');
+    const [rect,pointer]=[bubble,hand].map(item=>item.getBoundingClientRect());
+    const style=getComputedStyle(bubble);
+    const textHeight=bubble.scrollHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+    return textHeight<=parseFloat(style.lineHeight)*2+1&&
+      [rect,pointer].every(box=>box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight)&&
+      (rect.bottom<=pointer.top||pointer.bottom<=rect.top||rect.right<=pointer.left||pointer.right<=rect.left);
+  }),`The ${id}/${index} guide has two clear lines and a separate pointer`);
+  return guide;
+}
+
+export async function enterHousingFromFirstHome(page,snapshot) {
+  for(const [index,line] of ['3년 뒤의 내 폰이야.','앱 하나가 정책 분야 하나야. 오늘은 주거부터.','미래가 바뀌면 여기서 확인해.'].entries()) {
+    const guide=await verifySceneCoach(page,'future-home',index+1);
+    const bubble=guide.locator('[data-scene-next]');
+    assert.equal(await bubble.textContent(),line);
+    await snapshot?.(`01-phone-${index+1}`);
+    await bubble.tap();
+  }
+  await verifySceneCoach(page,'future-home',4);
+  await page.getByRole('button',{name:'주거',exact:true}).tap();
+  await page.locator('#scene-coach').waitFor({state:'hidden'});
+}
+
 export async function playTrailerFromStart(page,snapshot) {
   const gate=page.getByRole('button',{name:timeline.gate,exact:true});
   const video=page.locator('.intro-trailer video');
@@ -45,7 +74,13 @@ export async function playV31Finale(page,{read,snapshot}) {
   await tap('aid-next');await tap('aid-mark','interest');await tap('aid-next');
   for(const [index,id] of ['grades','window','interest'].entries()){
     const round=aidRoundAt(index);
-    await rebut('statement',round.statements[0].id);await rebut('open-deck');
+    await rebut('statement',round.statements[0].id);
+    if(index===0) {
+      const guide=await verifySceneCoach(page,'acknowledge');
+      assert.equal(await guide.locator('[data-scene-next]').textContent(),'맞는 말까지 반박하면 하트가 줄어.');
+      await guide.locator('[data-scene-next]').tap();
+    } else assert(await page.locator('#scene-coach').isHidden());
+    await rebut('open-deck');
     await rebut('card','clue_'+id);await rebut('submit');
     await sheet.getByText(round.big_line,{exact:true}).waitFor();
     assert.equal(await sheet.locator('.rebut-source a').first().getAttribute('href'),round.src[0][1]);

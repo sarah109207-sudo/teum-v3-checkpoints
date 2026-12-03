@@ -1,5 +1,5 @@
 import {markIntroSeen} from './intro-fixture.mjs';
-import {playV31Finale,playTrailerFromStart,verifyPanelFit} from './qa-integration-steps.mjs';
+import {enterHousingFromFirstHome,playV31Finale,playTrailerFromStart,verifyPanelFit,verifySceneCoach} from './qa-integration-steps.mjs';
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
 import { mkdir } from 'node:fs/promises';
@@ -23,6 +23,7 @@ const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist'
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
 const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1';
+const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
 if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
 if(integrationReview)playUrl.searchParams.set('detail','1');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
@@ -396,6 +397,7 @@ async function play(route) {
     const started=await now();
     await page.locator('#identity button[type=submit]').tap();
     if(integrationReview) {
+      await enterHousingFromFirstHome(page,tutorialReview?meSnap:undefined);
       await stage('portal');
       await page.getByText('국가장학금 2차 신청 안내',{exact:true}).waitFor();
       await press('next');
@@ -511,10 +513,18 @@ async function play(route) {
       };
       const propertyOffice=await current()==='inspect-office';
       if(integrationReview)assert(propertyOffice,'bundled office artwork opens the 2D inspection');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-spot');
+        await meSnap('02-find-1-spot');
+      }
       if(propertyOffice)await press('office-inspect','registry');
       await dialogue('registry');
       const registry=page.locator('.paper-investigation');
       const registryNote=registry.locator('.paper-inspect-note');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-paper');
+        await meSnap('02-find-2-paper');
+      }
       await teamSnap('04-registry-before');
       if(capture){
         const prior=(await state()).depth.settlement;
@@ -529,8 +539,14 @@ async function play(route) {
         if(propertyOffice){await press('office-inspect','registry');await dialogue('registry');}
         else await page.locator('#paper-reopen').tap();
         await registry.waitFor();
+        if(tutorialReview)assert(await page.locator('#scene-coach').isHidden());
       }
       await press('registry','loan');await stage('registry-result');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-saved');
+        await meSnap('02-find-3-saved');
+        await page.locator('#scene-coach [data-scene-next]').tap();
+      }
       await teamSnap('05-registry-after');
       await snap('05-registry-loan');
       const savedClue=(await state()).depth.settlement;
@@ -654,6 +670,13 @@ async function play(route) {
     await heading('다시 쓰이는 일기').waitFor();
     await page.locator('#overlays').getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
     await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+    if(tutorialReview) {
+      const guide=await verifySceneCoach(page,'diary-change');
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('.diary-paper-lesson')).opacity==='1');
+      await page.locator('#future-phone-notice').waitFor({state:'hidden'});
+      await meSnap('03-future-rewrite');
+      await guide.locator('[data-scene-next]').tap();
+    }
     if(v31Review) {
       assert.equal((await state()).cards.filter(id=>id==='youth-rent').length,1);
       await page.getByText('틀린 말은 증거로 깰 수 있었다. 그때 나는 증거를 안 찾았다.',{exact:true}).waitFor();
@@ -666,6 +689,7 @@ async function play(route) {
         assert.equal(await page.locator('#overlays .verdict').count(),0);
         await page.locator('#overlays [data-action=close]').tap();
         await heading('다시 쓰이는 일기').waitFor();
+        if(tutorialReview)assert(await page.locator('#scene-coach').isHidden());
       }
     }
     if(capture)await meSnap('05-ending-diary');
@@ -701,6 +725,11 @@ async function play(route) {
         await card.getByText(message.text,{exact:true}).waitFor();
         await voiceSnap('03-mentor-message');
       }
+    }
+    if(tutorialReview){
+      const guide=await verifySceneCoach(page,'defer');
+      assert.equal(await guide.locator('[data-scene-next]').textContent(),'미루면 다음 장이 더 어려워져.');
+      await guide.locator('[data-scene-next]').tap();
     }
     await page.locator('[data-action=share-ending]').tap();
     const share=page.locator('.panel.ending-share');

@@ -12,7 +12,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const host=await serveBuild(process.argv[2]??'dist');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=new URL('../reviews/settlement-v2/rebuttal-onboarding/',import.meta.url);
+const out=new URL(`../reviews/${process.env.TEUM_GAMEPLAY_REVIEW??'settlement-v2/rebuttal-onboarding'}/`,import.meta.url);
 await mkdir(out,{recursive:true});
 const key='teum.chapter1.test.v1',seenKey='teum.gameplay-help.test.v1',url=new URL('?test=1',host.url).href;
 const base=startSettlement(activateDiary(startChapter({seed:35,date:'2026-12-01',profile:{housing:'월세'}})));
@@ -48,15 +48,11 @@ try {
   const coach=page.locator('#town-coach');
   await coach.waitFor();
   assert(await page.locator('#rebuttal-practice').isHidden());
-  assert.deepEqual(await coach.locator('[data-coach-anchor]').allTextContents(),
-    ['끌어서 걷기','눌러서 바로 이동','단서·카드 보관함','바뀐 미래 점수']);
-  assert.equal(await coach.locator('svg g[stroke] ellipse').count(),4);
-  const labels=await coach.locator('[data-coach-anchor]').all();
-  for(const label of labels)assert(await inFrame(label));
-  const boxes=await Promise.all(labels.map(label=>label.boundingBox()));
-  for(const [i,a] of boxes.entries())for(const b of boxes.slice(i+1)){
-    assert(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y);
-  }
+  const townCopy=coach.locator('.town-coach-labels');
+  assert.match(await townCopy.textContent(),/조이스틱.*바로 이동.*폰엔 단서.*미래 점수/s);
+  assert.equal(await coach.locator('svg g[stroke] rect').count(),1);
+  assert(await inFrame(townCopy));
+  assert(await inFrame(coach.getByRole('button',{name:'건너뛰기'})));
   await shot(page,'01-town-coach');
   await page.touchscreen.tap(12,380);
   await coach.waitFor({state:'hidden'});

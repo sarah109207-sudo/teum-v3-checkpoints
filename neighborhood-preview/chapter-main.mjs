@@ -1669,7 +1669,7 @@ function setPanel(next) {
     settlementOverlay(game,{...panel,useAidStory,edit:params.get('hotspot_edit')==='1'},
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
-  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
+  sheet.innerHTML=panel ? `<section class="panel ${panel.kind}${enteringPhone&&!panel.entryHome?' phone-enter':''}" role="dialog" aria-modal="true" aria-labelledby="panel-title" tabindex="-1">${isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:''}<div class="phone-case-screen">${content}</div>`:content}</section>` : '';
   syncSoundControls();
   if(newNotice) {
     clearTimeout(phoneNoticeTimer);
@@ -1696,6 +1696,11 @@ function setPanel(next) {
   paintCoach();
   const settlement=settlementOf(game);
   gameplayHelp.rebuttal.sync(panel?.kind==='settlement-rebuttal'&&!panel.chapter&&settlement?.phase==='rebut-landlord',settlement?.rebuttal);
+  if(useAidStory&&params.get('hotspot_edit')!=='1')gameplayHelp.scene.sync({
+    home:panel?.entryHome&&panel.section==='home',phase:settlement?.phase,kind:panel?.kind,chapter:panel?.chapter,
+    solved:!!sheet.querySelector('.paper-investigation [data-paper-clue][aria-pressed=true]'),
+    rewritten:settlement?.late===false,
+  });
   if(!next&&['settlement-intro','settlement-travel'].includes(previous)&&settlementOf(game)?.phase==='walk-mentor'){
     gameplayHelp.armTown();
     gameplayHelp.showPractice();
@@ -3840,8 +3845,9 @@ root.addEventListener('click',event=>{
 
 function closePanel() {
   if(panel.kind==='save-upgrade')return;
-  if(['aid-story','wall-story'].includes(panel.kind))return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
+  if(gameplayHelp.scene.visible()){gameplayHelp.scene.dismiss();return;}
+  if(['aid-story','wall-story'].includes(panel.kind))return;
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
   if(panel.kind==='settlement-office'){settlementFlow.action('office-exit');return;}
@@ -3854,6 +3860,7 @@ function closePanel() {
   if(panel.kind==='real-open-intro'){openRealBenefits(false);return;}
   if(panel.chapter===3&&isThirdV2(game)&&thirdView(game).type==='handoff'){thirdAction('handoff-done');return;}
   if(panel.kind==='settlement-info'){settlementFlow.resume();return;}
+  if(panel.kind==='phone'&&!panel.back&&settlementOf(game)?.phase==='black'){settlementFlow.resume();return;}
   if(panel.kind==='settlement-board'){setPanel(null);return;}
   if(panel.kind==='housing-checkout')return;
   if (panel.kind.startsWith('c3-')) return;
@@ -3938,6 +3945,7 @@ sheet.addEventListener('click',event=>{
   else if (name==='close') closePanel();
   else if(name==='sound-settings')setPanel({kind:'sound-settings',back:panel});
   else if(name==='intro-replay'&&panel.kind==='player-settings')introTrailer.open({replay:true});
+  else if(name==='play-guide'&&panel.kind==='player-settings')setPanel({kind:'play-guide',back:panel});
   else if(name==='sound-toggle'&&panel.kind==='sound-settings') {audio.toggle();syncSoundControls();}
   else if(name==='movement-hud'&&panel.kind==='player-settings') {
     showMovementHud=!showMovementHud;
@@ -4387,7 +4395,8 @@ sheet.addEventListener('submit',event=>{
   setSettlementStart();
   initializePatrols();placeLandlord();
   stampMorning();addPlayer(game.personal);save();hud();updateGuide();
-  settlementFlow.resume();
+  if(useAidStory&&gameplayHelp.scene.unseenHome())setPanel({kind:'phone',tab:'future',section:'home',entryHome:true});
+  else settlementFlow.resume();
 });
 
 function loadBackup(form) {
@@ -5197,6 +5206,7 @@ function startSecondChapter() {
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   prelude:useAidStory&&wallStory.enabled,
+  coachActive:()=>gameplayHelp.scene.visible(),
   officeArtwork:availableOfficeArtwork,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
   scene:manageSettlementScene,

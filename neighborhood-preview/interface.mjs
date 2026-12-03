@@ -36,6 +36,7 @@ import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from '.
 import { wageCalculator } from './wage-calculator.mjs';
 import { fieldsCollected,policyFields } from './story-v31.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
+import { playGuide } from './play-guide.mjs';
 import { aidCards } from './aid-data.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
@@ -465,11 +466,13 @@ export function overlayContent(state, panel, map) {
       ${Object.entries(soundChannels).map(([id,label])=>`<label class="sound-level" for="sound-${id}"><span>${label}</span><output for="sound-${id}">${sound[id]}%</output><input type="range" id="sound-${id}" data-sound-volume="${id}" min="0" max="100" value="${sound[id]}" aria-label="${label}" aria-valuetext="${sound[id]}%"></label>`).join('')}
       </div>`;
   }
+  if (kind === 'play-guide') return playGuide({head});
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
     ${canOpenRealBenefits(state)?button(realOpenLink,'real-open'):''}
     ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
     ${button('시작 영상 다시 보기','intro-replay')}
+    ${button('플레이 방법','play-guide')}
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">

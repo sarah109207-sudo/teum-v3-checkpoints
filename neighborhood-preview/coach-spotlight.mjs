@@ -18,6 +18,24 @@ export function paintSpotlight(svg,root,id,holes) {
     <g fill="none" stroke="#fffdf2" stroke-width="2" stroke-dasharray="3 4">${shapes}</g>`;
 }
 
+export function positionCoach(root,anchor,bubble,hand,skip) {
+  const {width,height}=root.getBoundingClientRect();
+  const topLimit=skip.getBoundingClientRect().bottom-root.getBoundingClientRect().top+8;
+  const handSize=hand.offsetHeight,gap=9;
+  const needed=bubble.offsetHeight+handSize+2*gap;
+  const above=anchor.y-topLimit,below=height-anchor.y-anchor.height-10;
+  const putAbove=above>=needed||above>below;
+  const clamp=(value,min,max)=>Math.min(Math.max(min,max),Math.max(min,value));
+  const middle=anchor.x+anchor.width/2;
+  const handY=putAbove?anchor.y-handSize-gap:anchor.y+anchor.height+gap;
+  const bubbleY=putAbove?handY-gap-bubble.offsetHeight:handY+handSize+gap;
+  hand.style.left=clamp(middle-handSize/2,8,width-handSize-8)+'px';
+  hand.style.top=clamp(handY,topLimit,height-handSize-9)+'px';
+  hand.toggleAttribute('data-points-up',!putAbove);
+  bubble.style.left=clamp(middle-bubble.offsetWidth/2,12,width-bubble.offsetWidth-12)+'px';
+  bubble.style.top=clamp(bubbleY,topLimit,height-bubble.offsetHeight-9)+'px';
+}
+
 const rebuttalSteps=[
   ['.rebut-testimony','어? 이 말 이상하지 않아? 수상한 말을 눌러 봐.'],
   ['.rebut-deck [data-value="move_in_report"]','이 말을 깰 증거를 슬롯에 넣어.'],
@@ -100,29 +118,12 @@ export function rebuttalCoach(root,seen,impactMs) {
   };
 }
 
-const townTargets=[
-  ['stick','#joystick','끌어서 걷기'],
-  ['direct','#go-direct','눌러서 바로 이동'],
-  ['phone','#phone','단서·카드 보관함'],
-  ['stability','#status-rail [data-stat="stability"]','바뀐 미래 점수'],
-];
 export function townCoach(root,seen) {
   const layer=root.querySelector('#town-coach');
-  const labels=layer.querySelector('.town-coach-labels');
   const svg=layer.querySelector('svg');
-  const anchors=()=>townTargets.map(([,selector])=>coachAnchor(root,selector));
+  const anchor=()=>coachAnchor(root,'#go-direct');
   let focus;
-  function position(points) {
-    const frame=root.getBoundingClientRect();
-    paintSpotlight(svg,root,'town-coach-mask',points.map(point=>({...point,ellipse:true})));
-    const y=Math.min(...points.slice(0,3).map(point=>point.y))-20;
-    for(const [i,label] of [...labels.children].entries()) {
-      const point=points[i];
-      const x=i===3?Math.min(frame.width-66,Math.max(66,point.x+point.width/2)):(i+.5)*frame.width/3;
-      label.style.left=x+'px';
-      label.style.top=(i===3?point.y+point.height+23:y)+'px';
-    }
-  }
+  const position=point=>paintSpotlight(svg,root,'town-coach-mask',[point]);
   function close() {
     if(layer.hidden)return;
     layer.hidden=true;
@@ -134,8 +135,8 @@ export function townCoach(root,seen) {
   });
   new ResizeObserver(()=>{
     if(layer.hidden)return;
-    const points=anchors();
-    if(points.every(Boolean))position(points);
+    const point=anchor();
+    if(point)position(point);
   }).observe(root);
   return {
     arm:()=>seen.claim('town-coach-ready'),
@@ -143,12 +144,11 @@ export function townCoach(root,seen) {
     sync(outside) {
       if(!outside){close();return;}
       if(!layer.hidden||!seen.seen('town-coach-ready')||seen.seen('town-coach'))return;
-      const points=anchors();
-      if(!points.every(Boolean)||!seen.claim('town-coach'))return;
-      labels.innerHTML=townTargets.map(([id,,line])=>`<span data-coach-anchor="${id}">${line}</span>`).join('');
+      const point=anchor();
+      if(!point||!seen.claim('town-coach'))return;
       focus=document.activeElement;
       layer.hidden=false;
-      position(points);
+      position(point);
       layer.focus({preventScroll:true});
     },
   };
