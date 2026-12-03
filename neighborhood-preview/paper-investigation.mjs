@@ -1,3 +1,9 @@
+export function investigationCoordinates(event,art) {
+  const {left,top,width,height}=art.getBoundingClientRect();
+  const percent=(offset,size)=>Math.min(100,Math.max(0,Math.round(offset/size*1000)/10));
+  return `x ${percent(event.clientX-left,width)}% · y ${percent(event.clientY-top,height)}%`;
+}
+
 export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint,conceal=false,
   putDown='paper-put-down',instruction='의심되는 문장을 직접 눌러 보세요'},esc) {
   const hasMarks=Array.isArray(marked)?marked.length>0:marked;

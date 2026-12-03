@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { episodeResult } from './episode-state.mjs';
-import { healthCardId,healthChapter,healthOpening,healthRounds,healthStory } from './health-data.mjs';
+import { healthCardId,healthChapter,healthOpening,healthRounds,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,healthChapterThreeSetup,healthRoomReady,startHealthEpisode } from './health-state.mjs';
 import { rebuttalReaction } from './settlement-rebuttal.mjs';
 
@@ -36,7 +36,8 @@ test('health prologue keeps the three future alerts and reaches the same-room in
 
 test('required room clues unlock each bench conversation, optional objects are distinct, and collecting a clue is idempotent',()=>{
   let state=room();
-  assert.equal(inspect(state,'plant'),state);
+  assert.equal(inspect(state,'calendar'),state);
+  assert.equal(inspect(state,'bag'),state);
   state=inspect(inspect(state,'wallet'),'leaflet');
   assert.equal(healthRoomReady(state.health),false);
   state=inspect(inspect(state,'phone'),'laptop');
@@ -50,6 +51,17 @@ test('required room clues unlock each bench conversation, optional objects are d
   assert.equal(healthRoomReady(state.health),true);
   assert.equal(state.health.clues.length,5);
   assert.equal(move(state).health.round,3);
+});
+
+test('room hotspots preserve the three required clues and only the later image exposes the envelope',()=>{
+  const first=objectsInHealthRoom('room'),later=objectsInHealthRoom('result-room');
+  assert.deepEqual(first.map(item=>item.id),['phone','laptop','wallet','leaflet','calendar','bag']);
+  assert.deepEqual(later.filter(item=>item.scene).map(item=>[item.id,item.clue]),
+    [['envelope','clue_health_report']]);
+  const required=new Set(healthChapter.clues.filter(item=>item.required).map(item=>item.id));
+  assert.deepEqual(later.filter(item=>required.has(item.clue)).map(item=>[item.id,item.type]),
+    [['phone','view'],['laptop','paper'],['envelope','paper']]);
+  assert(later.every(item=>item.x>0&&item.x<100&&item.y>0&&item.y<100));
 });
 
 test('all three cards are required for eligibility, and an incomplete stack costs one heart with the specified reaction',()=>{

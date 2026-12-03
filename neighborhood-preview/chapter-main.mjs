@@ -38,8 +38,8 @@ import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
-import { inspectPaperLine } from './paper-investigation.mjs';
-import { availableOfficeArtwork,officeArt,officeCoordinates } from './office-investigation.mjs';
+import { inspectPaperLine,investigationCoordinates } from './paper-investigation.mjs';
+import { availableOfficeArtwork,officeArt } from './office-investigation.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -1679,7 +1679,7 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='health-episode'?
-    healthScreen(game.health,panel,{esc,button:settlementButton,footer:settlementFooter}):
+    healthScreen(game.health,{...panel,edit:params.get('hotspot_edit')==='1'},{esc,button:settlementButton,footer:settlementFooter}):
     panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
@@ -3951,9 +3951,9 @@ sheet.addEventListener('submit',event=>{
   else event.target.querySelector('.wall-note-error').hidden=false;
 });
 sheet.addEventListener('click',event=>{
-  const office=event.target.closest('[data-hotspot-edit] .office-art');
-  if(office) {
-    office.querySelector('.office-coordinates').textContent=officeCoordinates(event,office);
+  const art=event.target.closest('[data-hotspot-edit] :is(.office-art,.health-room-art)');
+  if(art) {
+    art.querySelector('[data-hotspot-coordinates]').textContent=investigationCoordinates(event,art);
     return;
   }
   if(inspectPaperLine(event.target))return;
