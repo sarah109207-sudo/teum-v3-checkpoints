@@ -25,6 +25,7 @@ const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist'
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
 const housingRentReview=process.env.TEUM_HOUSING_RENT_REVIEW;
+const housingBaseline=process.env.TEUM_HOUSING_BASELINE==='1';
 const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1'||!!housingRentReview;
 const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
 if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
@@ -33,7 +34,8 @@ if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_versi
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=storyScreenReviewEnabled?new URL('housing-run/',storyScreenReview):
+const out=housingBaseline?new URL('../reviews/housing-story/before/',import.meta.url):
+  storyScreenReviewEnabled?new URL('housing-run/',storyScreenReview):
   new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
@@ -43,7 +45,7 @@ const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+const meOut=housingBaseline||storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
   v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
@@ -345,7 +347,13 @@ async function play(route) {
       if(housingRentReview&&await current()===phase&&await arrive.isVisible())await arrive.tap();
       await Promise.race([stage(next,45000),runtimeError]);
     } else if(!await arrive.isVisible()) {
-      await page.locator(housingRentReview?'#go-direct':'#follow-route').tap();
+      const guideButton=page.locator(housingRentReview?'#go-direct':'#follow-route');
+      const recovery=page.locator('[data-action="guidance-help"][data-value="go"]');
+      try { await guideButton.tap({timeout:3000}); }
+      catch(error) {
+        if(error.name!=='TimeoutError')throw error;
+        await recovery.tap();
+      }
       if(phase==='walk-office') {
         const notice=roadOffer('spot_center_flyer');
         await notice.waitFor({timeout:75000});await notice.tap();
@@ -383,11 +391,11 @@ async function play(route) {
     }
   }
   try {
-    if(!integrationReview||housingRentReview)await markIntroSeen(page);
+    if(!integrationReview||housingRentReview&&!housingBaseline)await markIntroSeen(page);
     const response=await page.goto(playUrl.href);
     if(integrationReview) {
       assert.equal(await state(),null,'fresh browser has no game save');
-      if(!housingRentReview)await playTrailerFromStart(page,meSnap);
+      if(!housingRentReview||housingBaseline)await playTrailerFromStart(page,meSnap);
     }
     if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
