@@ -50,11 +50,11 @@ export function enterEpisodeChapter(state,id,index) {
     {...state.brain,money:{...state.brain.money,balance:state.brain.money.balance-expense}}:state.brain};
 }
 
-export function finishEpisodeChapter(state,id,index,choice,result) {
+export function finishEpisodeChapter(state,id,index,choice,result,effect) {
   const chapter=episodeChapter(id,index);
   if(!chapter||!['now','later'].includes(choice)||!Object.hasOwn(resultLabels,result))return state;
   const progress=restoreEpisodes(state),key=chapterKey(id,chapter);
-  const decisions={...progress.decisions,[key]:{choice,result,effect:chapter.defer.effect}};
+  const decisions={...progress.decisions,[key]:{choice,result,effect:effect??chapter.defer.effect}};
   const completed=index===2?[...new Set([...progress.completed,id])]:progress.completed;
   return {...state,episodes:{...progress,active:progress.active===key?null:progress.active,decisions,completed}};
 }
