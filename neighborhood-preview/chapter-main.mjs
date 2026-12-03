@@ -26,6 +26,7 @@ import { aidStory,isAidChapter } from './aid-data.mjs';
 import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallEnding,wallReady,wallStory } from './wall-state.mjs';
 import { wallScreen } from './wall-ui.mjs';
 import { storyScreenEpisode } from './story-screen.mjs';
+import { housingTask } from './housing-beats.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
 import { aidScreen } from './aid-ui.mjs';
@@ -1600,6 +1601,10 @@ function placeMarkers() {
 }
 
 const paperReopen=$('#paper-reopen');
+const housingWorldTask=document.createElement('p');
+housingWorldTask.className='housing-task housing-world-task';
+housingWorldTask.hidden=true;
+root.append(housingWorldTask);
 let pausedInvestigation=null;
 paperReopen.addEventListener('click',()=>{
   pausedInvestigation=null;
@@ -1620,7 +1625,7 @@ function authoredPhoneMode(candidate) {
   const settlement=settlementOf(game);
   return storyPhoneMode(candidate,{
     healthPhase:game?.health?.phase,settlementPhase:settlement?.phase,
-    endingPage:settlement?.phase==='ending'?settlementEndingPage(settlement.shot).page:undefined,
+    endingPage:settlement?.phase==='ending'&&!isHousingStory(game)?settlementEndingPage(settlement.shot).page:undefined,
     aidScene:game?.chapterTwo?.scene,wallScene:game?.chapterThree?.scene,
     rentScene:game?.housingRent?.scene,rentPaper:game?.housingRent?.paper,
     secondScene:candidate.chapter===2&&isSecondV2(game)?secondView(game).type:undefined,
@@ -1651,7 +1656,10 @@ function setPanel(next) {
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
-  const storyScreen=storyScreenEpisode(next,game),wasStoryScreen=root.hasAttribute('data-story-screen');
+  const settlementWrap=isHousingStory(game)&&next?.kind==='settlement-scene'&&!next.chapter&&
+    ['receipt','ending'].includes(settlementOf(game)?.phase);
+  const storyScreen=settlementWrap?'housing':storyScreenEpisode(next,game);
+  const wasStoryScreen=root.hasAttribute('data-story-screen');
   const blocksWorld=fullPhone||!!storyScreen;
   const newNotice=isPhone?phoneNotice:null;
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
@@ -1739,6 +1747,17 @@ function setPanel(next) {
     healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
+  const task=isHousingStory(game)?housingTask(game,panel):'';
+  housingWorldTask.hidden=!task||!!panel;
+  housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
+  if(panel&&task) {
+    const markup=`<p class="housing-task">지금 할 일 · ${esc(task)}</p>`;
+    if(fullPhone)sheet.querySelector('.future-phone-status').insertAdjacentHTML('afterend',markup);
+    else {
+      const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header,.rebuttal')??sheet.firstElementChild;
+      taskArea.insertAdjacentHTML('afterbegin',markup);
+    }
+  }
   if(fullPhone) {
     const back=sheet.querySelector('.panel-head .close');
     if(back){back.setAttribute('aria-label','이전 화면');back.textContent='‹';}
@@ -5400,6 +5419,7 @@ function housingRentAction(action,value) {
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   prelude:useAidStory&&wallStory.enabled,
+  housingStory:()=>isHousingStory(game),
   coachActive:()=>gameplayHelp.scene.visible(),
   officeArtwork:availableOfficeArtwork,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},

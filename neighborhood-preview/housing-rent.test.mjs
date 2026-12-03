@@ -12,6 +12,7 @@ function setup(kept=true) {
 }
 
 function investigate(state) {
+  state=advanceHousingRent(state,'next');
   for(const document of housingRentStory.second.evidence) {
     state=advanceHousingRent(state,'document',document.id);
     const marked=advanceHousingRent(state,'mark',document.id);
@@ -44,7 +45,7 @@ function rebut(state) {
 test('housing chapter two checks original evidence, accepts truth and follows chapter one residence records',()=>{
   const initial=setup();
   assert.notEqual(rentDocumentLine(initial,rentEvidence.rent_residence),rentDocumentLine(setup(false),rentEvidence.rent_residence));
-  assert.equal(advanceHousingRent(initial,'next'),initial);
+  assert.equal(advanceHousingRent(initial,'next').housingRent.scene,'investigate');
   const stage=investigate(initial);
   const falseStatement=advanceHousingRent(stage,'statement','s1');
   assert.equal(advanceHousingRent(falseStatement,'acknowledge').housingRent.rebuttal.trust,2);
@@ -56,11 +57,15 @@ test('housing chapter two checks original evidence, accepts truth and follows ch
 test('deferring persists through reload and reaches a missed ending without an application or protected deposit',()=>{
   const completed=rebut(investigate(setup(false)));
   const deferred=advanceHousingRent(completed,'choose','later');
-  assert.equal(deferred.housingRent.scene,'missed');
+  assert.equal(deferred.housingRent.scene,'second-end');
   assert.equal(deferred.brain.money.balance,completed.brain.money.balance);
   assert(deferred.cards.includes('youth-rent'));
   assert.equal(deferred.episodes.decisions['first-room/conditions'].choice,'later');
-  const result=advanceHousingRent(readSave(writeSave(deferred)),'next');
+  const third=advanceHousingRent(readSave(writeSave(deferred)),'next');
+  assert.equal(third.housingRent.scene,'chapter-three');
+  const missed=advanceHousingRent(third,'next');
+  assert.equal(missed.housingRent.scene,'missed');
+  const result=advanceHousingRent(missed,'next');
   assert.equal(result.housingRent.result,'missed');
   assert.equal(completedEpisodes(result),1);
   assert.equal(episodeResult(result,'first-room',2),'놓쳤다');
@@ -70,8 +75,8 @@ test('deferring persists through reload and reaches a missed ending without an a
 test('applying reaches the wall, keeps the heart count, and records one optional participation note',()=>{
   const completed=rebut(investigate(setup()));
   const applied=advanceHousingRent(completed,'choose','now');
-  assert.equal(applied.housingRent.scene,'notice');
-  const notice=advanceHousingRent(applied,'next');
+  assert.equal(applied.housingRent.scene,'second-end');
+  const notice=advanceHousingRent(advanceHousingRent(advanceHousingRent(applied,'next'),'next'),'next');
   assert.equal(advanceHousingRent(notice,'bounce','jeonip'),notice);
   const wall=advanceHousingRent(notice,'bounce','youth-rent');
   assert.equal(wall.housingRent.scene,'bounce');

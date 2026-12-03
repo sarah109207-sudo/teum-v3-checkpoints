@@ -4,12 +4,11 @@ import { storyScreenEpisode } from './story-screen.mjs';
 
 test('housing notices, wall scenes and endings use the world-blocking story screen',()=>{
   const panel={kind:'housing-rent-story'};
-  for(const scene of ['notice','brief','bounce','reasons','actions','write','missed','ending','benefits','participate']) {
+  for(const scene of ['chapter-two','investigate','document','round','choose','second-end','chapter-three',
+    'notice','brief','bounce','reasons','actions','write','missed','ending','benefits','participate']) {
     assert.equal(storyScreenEpisode(panel,{housingRent:{scene}}),'housing',scene);
   }
-  for(const scene of ['investigate','document','round','choose','done']) {
-    assert.equal(storyScreenEpisode(panel,{housingRent:{scene}}),null,scene);
-  }
+  assert.equal(storyScreenEpisode(panel,{housingRent:{scene:'done'}}),null);
 });
 
 test('result screens hold the world lock behind an opened phone and release it on return',()=>{

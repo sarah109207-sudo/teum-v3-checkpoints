@@ -1,6 +1,9 @@
 import { housingRentRounds,housingRentStory,rentDeck,rentDocumentLine,rentEvidence } from './housing-rent-state.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
+import { housingStartCard } from './housing-beats.mjs';
+import { housingScorecard } from './housing-rent-ending-ui.mjs';
+import { storyScreenFrame } from './story-screen.mjs';
 
 export function housingRentSecondScreen(state,ui) {
   const {esc,head,button,footer}=ui;
@@ -9,6 +12,10 @@ export function housingRentSecondScreen(state,ui) {
   const chapterTwo=(title)=>head('2장 · '+second.month,title,false);
   const next=label=>footer(button(label,'housing-rent-next','',true));
   switch(data.scene){
+    case 'chapter-two':return storyScreenFrame(chapterTwo(second.title),housingStartCard(second,esc),next('내 조건 확인하기'));
+    case 'second-end':return storyScreenFrame(chapterTwo('4월의 미래 기록'),housingScorecard(state,esc)+
+      `<article class="health-paper"><small>미래 일기</small><p>${esc(second.journal)}</p></article>
+      <p class="housing-preview-line">${esc(second.preview)}</p>`,next('9월로'));
     case 'investigate':{
       const clues=data.clues;
       return chapterTwo(second.title)+`<p>${esc(second.intro)}</p><div class="spine-app-list rent-investigation" aria-label="조사할 물건">
@@ -29,7 +36,7 @@ export function housingRentSecondScreen(state,ui) {
       const round=housingRentRounds[data.round];
       return rebuttalOverlay({phase:round.id,rebuttal:data.rebuttal},{round,cards:rentDeck},{esc,footer,button});
     }
-    case 'choose':return chapterTwo('나중에 하지')+`<p>${esc(second.journal)}</p>`+
+    case 'choose':return chapterTwo('나중에 하지')+
       footer(button(second.choose[0],'housing-rent-choose','now',true),button(second.choose[1],'housing-rent-choose','later'));
     default:return '';
   }

@@ -28,7 +28,11 @@ import { chapterJournal,factChapter,housingEpisode } from './episode-data.mjs';
 import { episodePhoto } from './episode-ui.mjs';
 import { wallEnding,wallStory } from './wall-state.mjs';
 import { wallGraduation } from './wall-ending-ui.mjs';
-import { housingAlerts } from './housing-score.mjs';
+import { housingAlerts,housingContractResult } from './housing-score.mjs';
+import { housingRentStory } from './housing-rent-state.mjs';
+import { housingScorecard } from './housing-rent-ending-ui.mjs';
+import { housingStartCard } from './housing-beats.mjs';
+import { storyScreenFrame } from './story-screen.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -37,6 +41,7 @@ const stages={yuri:'해든빌 앞 골목',mentor:'틈새마트 앞',taeo:'틈새
 export function changedFutureNotice(state,panel) {
   const item=settlementOf(state);
   if(panel?.kind!=='settlement-scene')return null;
+  if(panel.housingStory&&!panel.chapter)return null;
   if(panel.chapter===3) {
     const scene=thirdView(state);
     const text=scene.type==='diary_rewrite'?finalHousingLine(state):null;
@@ -321,9 +326,17 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'lock':return phoneLock({title:'오후',clock:'3:12',date:'2029년 2월 18일 일요일',battery:'3%',
       profile:futurePhoneIdentity(state,esc),notices:panel.housingStory?housingAlerts(state):opening.lockscreen.notifications,
       footer:footer(action('일기 열기'),button('미래 폰 홈','future-tab','home'))},esc);
-    case 'diary':return `${title('3년 뒤 내 폰 · 일기',diary.date)}
+    case 'diary':{
+      if(panel.housingStory) {
+        const {first,openingDate}=housingRentStory;
+        return title('1장 · '+first.month,first.title)+housingStartCard(first,esc)+
+          `<details class="housing-opening-diary"><summary>${esc(openingDate)}에 도착한 미래 일기</summary>
+            ${article(diary.date,diary.lines.map(p).join('')+label(address))}</details>`+more('지금으로 돌아가기');
+      }
+      return `${title('3년 뒤 내 폰 · 일기',diary.date)}
       ${article('내 계약',diary.lines.map(p).join('')+label(address)+label(diary.stamp))}
       <div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>${more('지금으로 돌아가기')}`;
+    }
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
     case 'message':return thread('1/opening',opening.message.from,firstMessage(),
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
@@ -373,6 +386,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'clause-key':return clausePaper();
     case 'receipt':{
       const receipt=settlementScript.s4_center.receipt;
+      if(panel.housingStory)return storyScreenFrame(title('3월 · 행정복지센터','전입신고, 언제 할까?'),
+        p('주소를 지금 옮길지 정해요.'),footer(action('지금','move-in','now'),action('나중에','move-in','later',false)));
       const body=approval.leaseReport?receipt.body:'전입신고 완료 · 확정일자 확인';
       return `${title('조치원읍 행정복지센터',item.late?'[부분 성공] 필요한 서류를 챙김':receipt.title)}
         ${article('게임 속 처리 내역',p(body)+(item.late?p('이미 서명했어요. 등기부의 선순위 권리는 남아 있어요.'):'')+
@@ -382,6 +397,18 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         ${!settlementAppLock(state,'lens')?`<div class="settlement-end-apps">${futureLinks.join('')}</div>`:''}`;
     }
     case 'ending':{
+      if(panel.housingStory) {
+        const {first}=housingRentStory,confirmed=item.moveIn!=='later';
+        const summary=housingContractResult(item)==='kept'?first.journal:first.originalJournal;
+        const receipt=settlementScript.s4_center.receipt;
+        return storyScreenFrame(title('1장 · '+first.month,'다시 쓰이는 일기'),housingScorecard(state,esc)+
+          rewritePaper({date:first.month,oldLines:[],text:summary,signature:'나'},esc)+
+          (confirmed?article('게임 속 처리 내역',p(approval.leaseReport?receipt.body:'전입신고 완료 · 확정일자 확인')+
+            (approval.leaseReport?rule({source:'부동산거래신고법 제6조의5'},leaseReportLawURL):
+              rule({source:'주택임대차보호법 제3조·제3조의2'}))):p('전입신고는 나중으로 미뤘다.'))+
+          yuriBubble(settlementScript.s5_ending.youth_rent_hint)+`<p class="housing-preview-line">${esc(first.preview)}</p>`,
+          footer(action('다음 장으로','start-two'),button('청년월세 카드 보기','diary-view-card','youth-rent')));
+      }
       const {page,shots,next}=settlementEndingPage(item.shot);
       const bodies=shots.map(shot=>{
         switch(shot.type) {

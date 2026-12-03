@@ -8,7 +8,7 @@
   pointer-events: none;
 }
 
-#preview[data-story-screen]:not([data-phone-mode]) #overlays[data-kind] {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal))) #overlays[data-kind] {
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
@@ -16,7 +16,7 @@
   background: #0d19196e;
 }
 
-#preview[data-story-screen]:not([data-phone-mode]) #overlays[data-kind] > .panel {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal))) #overlays[data-kind] > .panel {
   width: min(100%, 460px);
   height: auto;
   max-height: 100%;
@@ -79,3 +79,21 @@
 .housing-scorecard .phone-notice-copy :is(p,del) { display:block; margin: 2px 0 0; color:#243d34; }
 .housing-scorecard .phone-notice-copy del { text-decoration-color: #a4433c; }
 .housing-ending-result { margin: 14px 0 8px; font-size: 1.25rem; }
+
+.housing-task {
+  flex: none; margin: 0; padding: 7px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: #fff9e9; background: #294c40; font-size: .8rem; font-weight: 700;
+}
+.housing-world-task { position: absolute; inset: max(176px,calc(160px + env(safe-area-inset-top))) auto auto 14px;
+  z-index: 4; max-width: calc(100% - 28px); border-radius: 9px; pointer-events: none; }
+.paper-investigation > header > .housing-task { margin-bottom: 8px; border-radius: 7px; }
+.rebuttal:has(> .housing-task) { grid-template-rows: auto calc(45px + env(safe-area-inset-top)) 34% minmax(0,1fr); }
+.housing-start-card {
+  display: grid; gap: 6px; margin: 4px 0 10px; padding: 14px;
+  border: 1px solid var(--phone-line,#ded4bd); border-radius: 14px; background: var(--phone-surface,#fffaf0);
+}
+.housing-start-card small { font-weight: 700; }
+.housing-start-card p { margin: 0; font-size: 1rem; }
+.housing-start-message { padding: 10px 12px; border-radius: 10px; background: var(--phone-raised,#eadfcd); }
+.housing-opening-diary summary { padding-block: 10px; cursor: pointer; }
+.housing-preview-line { margin: 14px 0 2px; font-weight: 700; }

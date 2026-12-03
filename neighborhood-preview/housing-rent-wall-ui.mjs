@@ -2,6 +2,7 @@ import { housingRentPreserved,housingRentStory } from './housing-rent-state.mjs'
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { phoneThread } from './phone-presentation.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
+import { housingStartCard } from './housing-beats.mjs';
 import { wallStory } from './wall-state.mjs';
 
 export const housingExternal=([title,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`;
@@ -17,6 +18,7 @@ export function rentWallScreen(state,{esc,head,button,footer}) {
   const speak=({id,name,line})=>`<article class="wall-dialogue">${portraitSlot(id)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
   const income=state.personal.monthlyIncome==null?third.unknownIncome:BigInt(state.personal.monthlyIncome).toLocaleString('ko-KR')+'원';
   switch(data.scene){
+    case 'chapter-three':return stage(third.title,housingStartCard(third,esc),next(data.choice==='now'?'결과 문자 보기':'미래 문자 보기'));
     case 'notice':return phoneThread({id:'housing-rent/notice',from:rent.notice.app,date:third.month,
       lines:`<p>${esc(rent.notice.text)}</p>`,footer:next('주민센터에 물어보기')},esc);
     case 'brief':return stage('청년월세 결과',speak({id:'clerk',name:rent.speaker,line:rent.lines.join(' ')})+

@@ -16,7 +16,7 @@ export function housingAlerts(state) {
   const decision=index=>state.episodes?.decisions?.[housingEpisode.id+'/'+housingEpisode.chapters[index].id];
   const record=state.depth?.settlement;
   const deposit=decision(0)?.result==='kept'||
-    !decision(0)&&record?.phase==='ending'&&record.moveIn==='now'&&housingContractResult(record)==='kept';
+    !decision(0)&&record?.phase==='ending'&&housingContractResult(record)==='kept';
   const application=state.housingRent?.choice==='now';
   const leave=!!state.housingRent?.note;
   return story.notices.map((notice,index)=>[deposit,application,leave][index]?

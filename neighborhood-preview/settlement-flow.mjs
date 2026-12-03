@@ -10,6 +10,7 @@ import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } fro
 import { originalFuture } from './story-v31.mjs';
 import { housingEpisode } from './episode-data.mjs';
 import { finishEpisodeChapter } from './episode-state.mjs';
+import { housingContractResult } from './housing-score.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -133,8 +134,10 @@ export function createSettlementFlow(api) {
     if(oldPhase&&!item().late)change({phase:oldPhase,line:0,rebuttal:startRebuttal()});
     const {phase,shot}=item();
     const state=api.get();
-    let next=phase==='receipt'&&approval.leaseReport?addCard(state,leaseReportCardId):state;
-    if(phase==='receipt'&&item().late===false)next=awardSettlementStability(next,'defense');
+    const housing=api.housingStory?.();
+    const filed=phase==='receipt'&&!housing||phase==='ending'&&housing&&item().moveIn==='now';
+    let next=filed&&approval.leaseReport?addCard(state,leaseReportCardId):state;
+    if(filed&&item().late===false)next=awardSettlementStability(next,'defense');
     if(phase==='ending')next=awardSettlementStability(addCard(next,'youth-rent'),'diary');
     if(next!==state)api.set(next);
     api.scene(phase);
@@ -146,7 +149,7 @@ export function createSettlementFlow(api) {
     if(effect==='correct')api.rebuttalImpact?.(stabilityGain);
     const endingPage=phase==='ending'?settlementEndingPage(shot):null;
     const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
-      endingPage?.next?(ending[endingPage.next].t-ending[endingPage.first].t)*1000:0);
+      !housing&&endingPage?.next?(ending[endingPage.next].t-ending[endingPage.first].t)*1000:0);
     if(duration) {
       const active=api.panel();
       const advance=()=>{
@@ -219,10 +222,12 @@ export function createSettlementFlow(api) {
     const diary=diaryOf(state);
     const resolved=diaryPatch(state,{rows:{...diary.rows,d1_yuri_deposit:{open:true,result:record.late?'partial':'after'}},
       fragments:[...new Set([...diary.fragments,1])]});
-    const result=record.failureReason==='late'?'missed':record.late||!record.clause?'partial':'kept';
-    const rewarded=finishEpisodeChapter(resolved,housingEpisode.id,0,choice,result);
+    const housing=api.housingStory?.(),result=housingContractResult(record);
+    const rewarded=finishEpisodeChapter(resolved,housingEpisode.id,0,housing?record.moveIn??choice:choice,result,
+      housing?{lockedCards:[],extraBusTrips:0,notice:''}:undefined);
     const next=settlementPatch(addCard(markDiaryChapter(rewarded,2),cardIds.move_in_report,cardIds.fixed_date),{phase:'done'});
-    api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,deposit:!record.late}});
+    api.set({...next,story:{...next.story,openingSeen:true,charged:true,endingBeat:3,
+      deposit:housing?result==='kept':!record.late}});
     api.finish(startTwo);
     if(startTwo)api.startTwo();
   }
@@ -266,7 +271,7 @@ export function createSettlementFlow(api) {
     if(name==='info'&&record){api.show({kind:'settlement-info'});return;}
     if(name==='start-two'||name==='defer-next'){
       if(name==='start-two'&&phase==='done')api.startTwo();
-      else if(phase==='ending'&&settlementEndingPage(record.shot).next===undefined)
+      else if(phase==='ending'&&(api.housingStory?.()||settlementEndingPage(record.shot).next===undefined))
         finish(true,name==='defer-next'?'later':'now');
       return;
     }
@@ -290,6 +295,10 @@ export function createSettlementFlow(api) {
     if(name==='office-travel'&&phase==='office-travel-choice'&&['walk','short'].includes(value)){
       move(value==='walk'?settlementScenes.center.enter:'office-journey');return;
     }
+    if(name==='move-in'&&phase==='receipt'&&api.housingStory?.()&&['now','later'].includes(value)) {
+      move(settlementScenes.ending.enter,{moveIn:value});
+      return;
+    }
     if(name==='registry'&&phase==='registry') {
       if(value==='loan')move('registry-result',record.officeClues?{officeClues:[...record.officeClues,'registry']}:{});
       else api.hint('소유권 아래의 을구를 더 살펴봐요.');
@@ -309,6 +318,7 @@ export function createSettlementFlow(api) {
     if(name!=='next')return;
     if(phase==='original-future'){move('late');return;}
     if(phase==='ending') {
+      if(api.housingStory?.()){finish(true);return;}
       const {next}=settlementEndingPage(record.shot);
       if(next===undefined)finish();
       else {change({shot:next});resume();}
@@ -329,7 +339,7 @@ export function createSettlementFlow(api) {
     if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
-    if(phase==='receipt'){move(settlementScenes.ending.enter);return;}
+    if(phase==='receipt'){if(!api.housingStory?.())move(settlementScenes.ending.enter);return;}
     if(phase==='black'&&api.prelude){move('portal');return;}
     if(nextPhase[phase])move(nextPhase[phase]);
   }

@@ -25,7 +25,8 @@ export const housingRentRounds=story.second.rounds.map((round,index)=>{
     wrong:{wrong_card:{who:'유리',text:'이 카드에서 그 근거를 어디서 볼 수 있어?'}},hint_if_stuck:round.hint,strikeOnCorrect:!round.truth};
 });
 
-const scenes=['investigate','document','round','choose','notice','brief','bounce','reasons','actions','write','missed','ending','benefits','participate','done'];
+const scenes=['chapter-two','investigate','document','round','choose','second-end','chapter-three','notice',
+  'brief','bounce','reasons','actions','write','missed','ending','benefits','participate','done'];
 const finalScenes=['ending','benefits','participate','done'];
 const rentDeferral={lockedCards:[],extraBusTrips:0,notice:''};
 const patch=(state,data)=>({...state,housingRent:{...state.housingRent,...data}});
@@ -39,7 +40,7 @@ export function rentDocumentLine(state,paper) {
 export function startHousingRent(state) {
   if(state.housingRent||!state.story.chapter2)return state;
   return patch(enterEpisodeChapter(state,housingEpisode.id,1),{
-    scene:'investigate',paper:null,clues:[],round:0,rebuttal:null,choice:null,appeal:false,note:null,result:null,
+    scene:'chapter-two',paper:null,clues:[],round:0,rebuttal:null,choice:null,appeal:false,note:null,result:null,
   });
 }
 
@@ -75,7 +76,7 @@ export function advanceHousingRent(state,action,value) {
   if(scene==='choose'&&action==='choose'&&['now','later'].includes(value)) {
     const awarded=addCard(state,'youth-rent');
     const finished=finishEpisodeChapter(awarded,housingEpisode.id,1,value,value==='later'?'missed':rebuttal.trust===0?'partial':'kept',rentDeferral);
-    return patch(enterEpisodeChapter(finished,housingEpisode.id,2),{scene:value==='now'?'notice':'missed',choice:value});
+    return patch(finished,{scene:'second-end',choice:value});
   }
   if(scene==='brief'&&action==='bounce'&&value==='youth-rent'&&state.cards.includes(value))return patch(state,{scene:'bounce'});
   if(scene==='actions'&&action==='appeal'&&!data.appeal)return patch(state,{appeal:true});
@@ -85,7 +86,9 @@ export function advanceHousingRent(state,action,value) {
   }
   if(action!=='next')return state;
   if(scene==='missed'||scene==='write')return endHousingRent(state);
-  const next={notice:'brief',bounce:'reasons',reasons:'actions',actions:'write',ending:'benefits',benefits:'participate',participate:'done'}[scene];
+  if(scene==='second-end')return patch(enterEpisodeChapter(state,housingEpisode.id,2),{scene:'chapter-three'});
+  const next={ 'chapter-two':'investigate','chapter-three':data.choice==='now'?'notice':'missed',
+    notice:'brief',bounce:'reasons',reasons:'actions',actions:'write',ending:'benefits',benefits:'participate',participate:'done'}[scene];
   return next?patch(state,{scene:next}):state;
 }
 
@@ -95,10 +98,11 @@ export function validHousingRent(data) {
   const {scene,paper,clues,round,rebuttal,choice,note,result}=data;
   if(scene==='document'?!Object.hasOwn(rentEvidence,paper):paper!==null)return false;
   if(!Number.isInteger(round)||!housingRentRounds[round])return false;
-  if(['investigate','document'].includes(scene))return round===0&&rebuttal===null&&choice===null&&note===null&&result===null&&!data.appeal;
+  if(['chapter-two','investigate','document'].includes(scene))return round===0&&rebuttal===null&&choice===null&&note===null&&result===null&&!data.appeal;
   if(!required.every(id=>clues.includes(id))||!validRebuttal(rebuttal,housingRentRounds[round].id,housingRentRounds[round],rentDeck))return false;
   if(['round','choose'].includes(scene))return choice===null&&note===null&&result===null&&!data.appeal;
-  if(!['now','later'].includes(choice)||scene==='missed'&&choice!=='later'||!finalScenes.includes(scene)&&scene!=='missed'&&choice!=='now')return false;
+  if(!['now','later'].includes(choice)||scene==='missed'&&choice!=='later')return false;
+  if(['notice','brief','bounce','reasons'].includes(scene)&&choice!=='now')return false;
   if(!finalScenes.includes(scene))return note===null&&result===null;
   return ['kept','partial','missed'].includes(result)&&
     (note===null||typeof note==='string'&&!!note&&sanitizeWallNote(note)===note);
