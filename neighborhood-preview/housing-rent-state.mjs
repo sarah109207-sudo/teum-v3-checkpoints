@@ -17,7 +17,8 @@ export const housingRentRounds=story.second.rounds.map((round,index)=>{
   const source=rentSources[round.answer],rule=round.truth?story.second.acknowledged:rentEvidence[round.answer].clue;
   return {id:round.id,stage:index+1,stageLabel:`허점 찾기 ${index+1}/3`,title:story.second.title,npc:'유리',actor:'yuri',
     trustName:'나',trustLabel:'내 판단',chapter:2,earlyAcknowledgement:true,allowAcknowledgement:true,
-    statements:[{id:'s1',text:round.claim,truth:round.truth,...round.truth&&{acknowledgement_react:{who:'나',text:'응, 공고에서 확인했어.'}}],
+    statements:[{id:'s1',text:round.claim,truth:round.truth,
+      ...(round.truth?{acknowledgement_react:{who:'나',text:'응, 공고에서 확인했어.'}}:{})}],
     press:{s1:[{who:'나',text:round.hint}]},answer:{statement:'s1',cards:[round.answer]},deck:required,
     npc_react:{who:'유리',text:round.reply},break_line:{who:'나',text:rule},big_line:rule,source:source[0],src:[source],asof:story.asof,
     wrong:{wrong_card:{who:'유리',text:'이 카드에서 그 근거를 어디서 볼 수 있어?'}},hint_if_stuck:round.hint,strikeOnCorrect:!round.truth};
