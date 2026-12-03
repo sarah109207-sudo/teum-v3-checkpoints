@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { readSave,startChapter,writeSave } from './chapter.mjs';
+import { advanceHousingRent,housingRentRounds,housingRentStory,rentDocumentLine,rentEvidence,startHousingRent,validHousingRent } from './housing-rent-state.mjs';
+import { completedEpisodes,episodeNotes,episodeResult } from './episode-state.mjs';
+import { settlementPatch,startSettlement } from './settlement-state.mjs';
+
+function setup(kept=true) {
+  const first=startSettlement(startChapter({profile:{housing:'월세'},seed:19,date:'2026-12-03'}));
+  return startHousingRent(settlementPatch({...first,story:{...first.story,chapter2:true}},
+    {phase:'done',late:!kept}));
+}
+
+function investigate(state) {
+  for(const document of housingRentStory.second.evidence) {
+    state=advanceHousingRent(state,'document',document.id);
+    const marked=advanceHousingRent(state,'mark',document.id);
+    if(document.lines)assert(marked.housingRent.clues.includes(document.id));
+    else assert.equal(marked,state);
+    assert.equal(advanceHousingRent(marked,'mark',document.id),marked);
+    state=advanceHousingRent(marked,'back');
+  }
+  return advanceHousingRent(state,'next');
+}
+
+function rebut(state) {
+  for(const [index,round] of housingRentRounds.entries()) {
+    assert.equal(state.housingRent.round,index);
+    state=advanceHousingRent(state,'statement','s1');
+    if(round.statements[0].truth)state=advanceHousingRent(state,'acknowledge');
+    else {
+      state=advanceHousingRent(state,'open-deck');
+      state=advanceHousingRent(state,'card',round.answer.cards[0]);
+      state=advanceHousingRent(state,'submit');
+    }
+    assert.equal(state.housingRent.rebuttal.verdict,'correct');
+    assert.equal(state.housingRent.rebuttal.trust,3);
+    state=advanceHousingRent(state,'next');
+  }
+  assert.equal(state.housingRent.scene,'choose');
+  return state;
+}
+
+test('housing chapter two checks original evidence, accepts truth and follows chapter one residence records',()=>{
+  const initial=setup();
+  assert.notEqual(rentDocumentLine(initial,rentEvidence.rent_residence),rentDocumentLine(setup(false),rentEvidence.rent_residence));
+  assert.equal(advanceHousingRent(initial,'next'),initial);
+  const stage=investigate(initial);
+  const falseStatement=advanceHousingRent(stage,'statement','s1');
+  assert.equal(advanceHousingRent(falseStatement,'acknowledge').housingRent.rebuttal.trust,2);
+  const completed=rebut(stage);
+  assert(validHousingRent(completed.housingRent));
+  assert.deepEqual(readSave(writeSave(completed)).housingRent,completed.housingRent);
+});
+
+test('deferring persists through reload and reaches a missed ending without a rejection notice',()=>{
+  const completed=rebut(investigate(setup()));
+  const deferred=advanceHousingRent(completed,'choose','later');
+  assert.equal(deferred.housingRent.scene,'missed');
+  assert.equal(deferred.brain.money.balance,completed.brain.money.balance);
+  assert(deferred.cards.includes('youth-rent'));
+  assert.equal(deferred.episodes.decisions['first-room/conditions'].choice,'later');
+  const result=advanceHousingRent(readSave(writeSave(deferred)),'next');
+  assert.equal(result.housingRent.result,'missed');
+  assert.equal(completedEpisodes(result),1);
+  assert.equal(episodeResult(result,'first-room',2),'놓쳤다');
+  assert.deepEqual(episodeNotes(result),[]);
+});
+
+test('applying reaches the wall, keeps the heart count, and records one optional participation note',()=>{
+  const completed=rebut(investigate(setup()));
+  const applied=advanceHousingRent(completed,'choose','now');
+  assert.equal(applied.housingRent.scene,'notice');
+  const notice=advanceHousingRent(applied,'next');
+  assert.equal(advanceHousingRent(notice,'bounce','jeonip'),notice);
+  const wall=advanceHousingRent(notice,'bounce','youth-rent');
+  assert.equal(wall.housingRent.scene,'bounce');
+  assert.equal(wall.housingRent.rebuttal.trust,3);
+  const actions=advanceHousingRent(advanceHousingRent(wall,'next'),'next');
+  const appeal=advanceHousingRent(actions,'appeal');
+  assert(appeal.housingRent.appeal);
+  const writing=advanceHousingRent(appeal,'next');
+  const result=advanceHousingRent(writing,'post','실제 도움도 봐 주세요. 010-1234-1234');
+  assert.equal(result.housingRent.result,'kept');
+  assert.deepEqual(episodeNotes(result).map(note=>note.text),['실제 도움도 봐 주세요.']);
+  assert.equal(completedEpisodes(result),1);
+  assert.equal(advanceHousingRent(writing,'next').housingRent.result,'partial');
+  assert.deepEqual(readSave(writeSave(result)).housingRent,result.housingRent);
+});

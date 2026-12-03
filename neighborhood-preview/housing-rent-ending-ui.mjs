@@ -8,10 +8,10 @@ import { wallStory } from './wall-state.mjs';
 
 export function housingGraduation(state,esc,result=state.housingRent?.result) {
   const mySeat=result==='missed'?'<div class="graduation-space" aria-label="빈 자리"><small>내 자리</small></div>':
-    `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me')}<i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
+    `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me')}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
   return `<figure class="settlement-photo rent-graduation" data-episode-photo="${episodeClarity(state)}" data-result-cut="${esc(result??'')}">
     <div class="settlement-photo-scene"><div class="graduation-front"><div class="graduation-yuri">${portraitSlot('yuri')}
-      <i class="graduation-gown" aria-hidden="true"></i><small>유리</small></div>${mySeat}</div></div><figcaption>2029 졸업식</figcaption></figure>`;
+      <i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>유리</small></div>${mySeat}</div></div><figcaption>2029 졸업식</figcaption></figure>`;
 }
 
 export function rentEndingScreen(state,{esc,head,button,footer}) {

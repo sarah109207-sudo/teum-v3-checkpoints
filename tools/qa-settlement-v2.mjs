@@ -2,6 +2,7 @@ import {markIntroSeen} from './intro-fixture.mjs';
 import {enterHousingFromFirstHome,playV31Finale,playTrailerFromStart,verifyPanelFit,verifySceneCoach} from './qa-integration-steps.mjs';
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
+import {playHousingRent} from './qa-housing-rent-steps.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -22,14 +23,16 @@ const remote=process.env.TEUM_SETTLEMENT_URL;
 const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
-const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1';
+const housingRentReview=process.env.TEUM_HOUSING_RENT_REVIEW;
+const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1'||!!housingRentReview;
 const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
 if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
 if(integrationReview)playUrl.searchParams.set('detail','1');
+if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_version','semester');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=new URL('../reviews/settlement-v2/',import.meta.url);
+const out=new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
@@ -38,7 +41,7 @@ const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
 const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
 const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
 const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
-const meOut=new URL(integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+const meOut=new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
   v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
 const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
@@ -336,10 +339,11 @@ async function play(route) {
       await coach.tap();
       if(capture)await meSnap('03-contract-clock');
       paused+=await now()-opened;
-      if(await current()===phase)await page.locator('#follow-route').tap();
+      if(await current()===phase)await page.locator(housingRentReview?'#go-direct':'#follow-route').tap();
+      if(housingRentReview&&await current()===phase&&await arrive.isVisible())await arrive.tap();
       await Promise.race([stage(next,45000),runtimeError]);
     } else if(!await arrive.isVisible()) {
-      await page.locator('#follow-route').tap();
+      await page.locator(housingRentReview?'#go-direct':'#follow-route').tap();
       if(phase==='walk-office') {
         const notice=roadOffer('spot_center_flyer');
         await notice.waitFor({timeout:75000});await notice.tap();
@@ -377,11 +381,11 @@ async function play(route) {
     }
   }
   try {
-    if(!integrationReview)await markIntroSeen(page);
+    if(!integrationReview||housingRentReview)await markIntroSeen(page);
     const response=await page.goto(playUrl.href);
     if(integrationReview) {
       assert.equal(await state(),null,'fresh browser has no game save');
-      await playTrailerFromStart(page,meSnap);
+      if(!housingRentReview)await playTrailerFromStart(page,meSnap);
     }
     if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
@@ -855,7 +859,8 @@ async function play(route) {
       await verifyPanelFit(page.locator('#overlays .panel'));
       await meSnap('11b-future-phone-home');
       await page.locator('#overlays [data-action="next-chapter"]').tap();
-      await playV31Finale(page,{read:state,snapshot:meSnap});
+      if(housingRentReview)await playHousingRent(page,{read:state,snapshot:meSnap,choice:housingRentReview});
+      else await playV31Finale(page,{read:state,snapshot:meSnap});
     } else {
       await page.locator('#quest-log').tap();
       await heading('자유 퀘스트 게시판').waitFor();
@@ -885,7 +890,7 @@ async function play(route) {
     assert(timing.startToHaedeun<=40,JSON.stringify(timing));
     timing.mentorToHaedeun=Number(walks.filter(([key])=>['walk-yuri','walk-contract'].includes(key))
       .reduce((total,[,seconds])=>total+seconds,0).toFixed(2));
-    assert(timing.mentorToHaedeun>=10&&timing.mentorToHaedeun<=15,JSON.stringify(timing));
+    if(!housingRentReview)assert(timing.mentorToHaedeun>=10&&timing.mentorToHaedeun<=15,JSON.stringify(timing));
     return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});

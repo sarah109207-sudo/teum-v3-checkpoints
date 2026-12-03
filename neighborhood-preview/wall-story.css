@@ -40,8 +40,18 @@
 .wall-replay div { display:flex; flex-wrap:wrap; gap:7px; }
 .wall-replay button { white-space:normal; }
 .rent-investigation article > button { text-align: left; }
-.rent-graduation .graduation-front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rent-graduation .graduation-front { display: flex; justify-content: center; align-items: end; width: 100%; gap: 24px; }
 .rent-graduation .graduation-front [data-partial] { opacity: .72; }
 .rent-graduation .graduation-front > :is(.graduation-yuri,.graduation-space) { min-width: 0; }
+.rent-graduation .graduation-yuri small { position: absolute; bottom: 4px; inset-inline: 0; text-align: center; color: #fff; }
+.housing-rent-story .wall-dialogue .phone-bubble { color: #23423b; background: #e2eae0; padding: 12px; }
 .housing-rent-story .wall-note input { width: 100%; min-height: 44px; margin-block: 6px; }
 .housing-rent-story .wall-reasons { grid-template-columns: 1fr; }
+#overlays[data-kind=housing-rent-story]:has(.rebuttal) { padding: 0; background: #203530; }
+#overlays .housing-rent-story:has(> .rebuttal) {
+  position: relative; width: min(100%, 520px); height: 100%; max-height: none; border: 0; border-radius: 0;
+  padding: 0; overflow: hidden; background: #e1d8c8; box-shadow: none;
+}
+#preview:has(#overlays .housing-rent-story > .rebuttal) :is(.heading,.mini,.bottom,#look-actions,#joystick,#sound-toggle,.osm-credit) {
+  visibility: hidden;
+}
