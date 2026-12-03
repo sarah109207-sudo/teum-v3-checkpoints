@@ -4,8 +4,8 @@ import { storyScreenEpisode } from './story-screen.mjs';
 
 test('housing notices, wall scenes and endings use the world-blocking story screen',()=>{
   const panel={kind:'housing-rent-story'};
-  for(const scene of ['chapter-two','investigate','document','round','choose','second-end','chapter-three',
-    'notice','brief','bounce','reasons','actions','write','missed','ending','benefits','participate']) {
+  for(const scene of ['chapter-two','investigate','document','round','check','choose','second-end','chapter-three',
+    'notice','brief','work','work-calendar','bounce','reasons','actions','write','posted','missed','ending','benefits','participate']) {
     assert.equal(storyScreenEpisode(panel,{housingRent:{scene}}),'housing',scene);
   }
   assert.equal(storyScreenEpisode(panel,{housingRent:{scene:'done'}}),null);

@@ -2,10 +2,9 @@ import story from './teum-housing-rent-story.json' with {type:'json'};
 import { housingEpisode } from './episode-data.mjs';
 import { enterEpisodeChapter,finishEpisodeChapter,rememberEpisodeNote } from './episode-state.mjs';
 import { addCard } from './depth-state.mjs';
-import { settlementOf } from './settlement-state.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 import { sanitizeWallNote,wallStory } from './wall-state.mjs';
-import { housingMovedIn,housingResult,housingScore } from './housing-score.mjs';
+import { housingAlerts,housingMovedIn,housingResult,housingScore } from './housing-score.mjs';
 
 export {story as housingRentStory};
 export const rentNoticeSource=['복지로 · 2026년 청년월세 지원 신청 안내','https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1309500_1141.html'];
@@ -29,12 +28,12 @@ export const housingRentRounds=story.second.rounds.map((round,index)=>{
 });
 
 const scenes=['chapter-two','investigate','document','round','check','choose','second-end','chapter-three','notice',
-  'brief','bounce','reasons','actions','write','missed','ending','benefits','participate','done'];
+  'brief','work','work-calendar','bounce','reasons','actions','write','posted','missed','ending','benefits','participate','done'];
 const finalScenes=['ending','benefits','participate','done'];
 const rentDeferral={lockedCards:[],extraBusTrips:0,notice:''};
 const patch=(state,data)=>({...state,housingRent:{...state.housingRent,...data}});
-const keptDeposit=state=>settlementOf(state)?.late===false||state.story.deposit===true;
-export const housingRentPreserved=state=>[keptDeposit(state)?story.third.keptDeposit:story.third.partialDeposit,story.third.applied];
+export const housingRentPreserved=state=>[housingAlerts(state)[0].resolved?story.third.keptDeposit:story.third.partialDeposit,
+  state.housingRent.choice==='now'?story.third.applied:story.third.deferred];
 export function rentDocumentLine(state,paper) {
   if(paper.id==='rent_residence'&&!housingMovedIn(state))return '전입신고를 미뤄서 새 주소가 아직 등본에 없다.';
   return paper.clue;
@@ -48,11 +47,9 @@ export function startHousingRent(state) {
   });
 }
 
-function endHousingRent(state,note=null) {
-  const recorded=note?rememberEpisodeNote(state,housingEpisode.id,2,note):state;
-  const answered=patch(recorded,{note});
-  const result=housingResult(housingScore(answered));
-  return patch(finishEpisodeChapter(answered,housingEpisode.id,2,note?'now':'later',result,rentDeferral),{scene:'ending',result});
+function endHousingRent(state) {
+  const result=housingResult(housingScore(state));
+  return patch(finishEpisodeChapter(state,housingEpisode.id,2,state.housingRent.note?'now':'later',result,rentDeferral),{scene:'ending',result});
 }
 
 export function advanceHousingRent(state,action,value) {
@@ -82,17 +79,18 @@ export function advanceHousingRent(state,action,value) {
     const finished=finishEpisodeChapter(awarded,housingEpisode.id,1,value,value==='later'?'missed':rebuttal.trust===0?'partial':'kept',rentDeferral);
     return patch(finished,{scene:'second-end',choice:value});
   }
-  if(scene==='brief'&&action==='bounce'&&value==='youth-rent'&&state.cards.includes(value))return patch(state,{scene:'bounce'});
-  if(scene==='actions'&&action==='appeal'&&!data.appeal)return patch(state,{appeal:true});
+  if(scene==='work-calendar'&&action==='bounce'&&value==='youth-rent'&&state.cards.includes(value))return patch(state,{scene:'bounce'});
+  if(scene==='actions'&&data.choice==='now'&&action==='appeal'&&!data.appeal)return patch(state,{appeal:true});
   if(scene==='write'&&action==='post') {
     const note=sanitizeWallNote(value);
-    return note?endHousingRent(state,note):state;
+    return note?patch(rememberEpisodeNote(state,housingEpisode.id,2,note),{scene:'posted',note}):state;
   }
   if(action!=='next')return state;
-  if(scene==='missed'||scene==='write')return endHousingRent(state);
+  if(scene==='write'||scene==='posted')return endHousingRent(state);
   if(scene==='second-end')return patch(enterEpisodeChapter(state,housingEpisode.id,2),{scene:'chapter-three'});
   const next={ 'chapter-two':'investigate',check:'choose','chapter-three':data.choice==='now'?'notice':'missed',
-    notice:'brief',bounce:'reasons',reasons:'actions',actions:'write',ending:'benefits',benefits:'participate',participate:'done'}[scene];
+    notice:'brief',brief:'work',work:'work-calendar',bounce:'reasons',reasons:'actions',missed:'actions',actions:'write',
+    ending:'benefits',benefits:'participate',participate:'done'}[scene];
   return next?patch(state,{scene:next}):state;
 }
 
@@ -107,10 +105,11 @@ export function validHousingRent(data) {
     !validRebuttal(rebuttal,housingRentRounds[round].id,housingRentRounds[round],rentDeck))return false;
   if(['round','check','choose'].includes(scene))return choice===null&&note===null&&result===null&&!data.appeal;
   if(!['now','later'].includes(choice)||scene==='missed'&&choice!=='later')return false;
-  if(['notice','brief','bounce','reasons'].includes(scene)&&choice!=='now')return false;
+  if(['notice','brief','work','work-calendar','bounce','reasons'].includes(scene)&&choice!=='now'||choice==='later'&&data.appeal)return false;
+  const validNote=typeof note==='string'&&!!note&&sanitizeWallNote(note)===note;
+  if(scene==='posted')return validNote&&result===null;
   if(!finalScenes.includes(scene))return note===null&&result===null;
-  return ['kept','partial','missed'].includes(result)&&
-    (note===null||typeof note==='string'&&!!note&&sanitizeWallNote(note)===note);
+  return ['kept','partial','missed'].includes(result)&&(note===null||validNote);
 }
 
 export const housingRentAppeal=state=>state.housingRent?.appeal?wallStory.actions:null;

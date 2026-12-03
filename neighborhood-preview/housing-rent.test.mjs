@@ -76,11 +76,19 @@ test('deferring persists through reload and reaches a missed ending without an a
   assert.equal(third.housingRent.scene,'chapter-three');
   const missed=advanceHousingRent(third,'next');
   assert.equal(missed.housingRent.scene,'missed');
-  const result=advanceHousingRent(missed,'next');
+  const actions=advanceHousingRent(missed,'next');
+  assert.equal(actions.housingRent.scene,'actions');
+  assert.equal(advanceHousingRent(actions,'appeal'),actions);
+  const writing=advanceHousingRent(actions,'next');
+  assert.equal(writing.housingRent.scene,'write');
+  const result=advanceHousingRent(writing,'next');
   assert.equal(result.housingRent.result,'missed');
   assert.equal(completedEpisodes(result),1);
   assert.equal(episodeResult(result,'first-room',2),'놓쳤다');
   assert.deepEqual(episodeNotes(result),[]);
+  const posted=advanceHousingRent(writing,'post','다른 지원도 확인해 볼래.');
+  assert.equal(posted.housingRent.scene,'posted');
+  assert.equal(advanceHousingRent(readSave(writeSave(posted)),'next').housingRent.result,'partial');
 });
 
 test('applying reaches the wall, keeps the heart count, and records one optional participation note',()=>{
@@ -88,15 +96,22 @@ test('applying reaches the wall, keeps the heart count, and records one optional
   const applied=advanceHousingRent(completed,'choose','now');
   assert.equal(applied.housingRent.scene,'second-end');
   const notice=advanceHousingRent(advanceHousingRent(advanceHousingRent(applied,'next'),'next'),'next');
-  assert.equal(advanceHousingRent(notice,'bounce','jeonip'),notice);
-  const wall=advanceHousingRent(notice,'bounce','youth-rent');
+  assert.equal(notice.housingRent.scene,'brief');
+  const work=advanceHousingRent(notice,'next');
+  assert.equal(work.housingRent.scene,'work');
+  const calendar=advanceHousingRent(work,'next');
+  assert.equal(calendar.housingRent.scene,'work-calendar');
+  assert.equal(advanceHousingRent(calendar,'bounce','jeonip'),calendar);
+  const wall=advanceHousingRent(calendar,'bounce','youth-rent');
   assert.equal(wall.housingRent.scene,'bounce');
   assert.equal(wall.housingRent.rebuttal.trust,3);
   const actions=advanceHousingRent(advanceHousingRent(wall,'next'),'next');
   const appeal=advanceHousingRent(actions,'appeal');
   assert(appeal.housingRent.appeal);
   const writing=advanceHousingRent(appeal,'next');
-  const result=advanceHousingRent(writing,'post','실제 도움도 봐 주세요. 010-1234-1234');
+  const posted=advanceHousingRent(writing,'post','실제 도움도 봐 주세요. 010-1234-1234');
+  assert.equal(posted.housingRent.scene,'posted');
+  const result=advanceHousingRent(readSave(writeSave(posted)),'next');
   assert.equal(result.housingRent.result,'kept');
   assert.deepEqual(episodeNotes(result).map(note=>note.text),['실제 도움도 봐 주세요.']);
   assert.equal(completedEpisodes(result),1);

@@ -22,7 +22,7 @@ export function housingRentSecondScreen(state,ui) {
     }
     case 'second-end':return storyScreenFrame(chapterTwo('4월의 미래 기록'),housingScorecard(state,esc)+
       `<article class="health-paper"><small>미래 일기</small><p>${esc(second.journal)}</p></article>
-      <p class="housing-preview-line">${esc(second.preview)}</p>`,next('9월로'));
+      <p class="housing-preview-line">${esc(data.choice==='now'?second.preview:second.deferredPreview)}</p>`,next('9월로'));
     case 'investigate':{
       const clues=data.clues;
       return chapterTwo(second.title)+`<p>${esc(second.intro)}</p><div class="spine-app-list rent-investigation" aria-label="조사할 물건">

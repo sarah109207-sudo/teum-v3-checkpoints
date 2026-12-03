@@ -29,12 +29,13 @@ export function rentEndingScreen(state,{esc,head,button,footer}) {
   const next=label=>footer(button(label,'housing-rent-next','',true));
   switch(data.scene){
     case 'ending':{
-      const result=housingResult(housingScore(state));
+      const score=housingScore(state),result=housingResult(score);
+      const journal=data.choice==='later'?third.missed:third[result];
       return stage('미래 폰 알림 결과',housingScorecard(state,esc)+`<h3 class="housing-ending-result">${resultLabels[result]}</h3>`+
-      rewritePaper({date:third.month,oldLines:[third.old],text:third[result],lesson:second.journal,signature:'나'},esc)+
+      rewritePaper({date:third.month,oldLines:score?[third.old]:[],text:journal,lesson:chapterJournal(housingEpisode.id,2),signature:'나'},esc)+
       housingGraduation(state,esc)+
-      `<p class="rent-first-line">${esc(chapterJournal(housingEpisode.id,0))}</p>`+
-      (data.note?`<div class="wall-paper"><b>내가 남긴 한 줄</b><p>${esc(data.note)}</p></div>`:''),next('지금 열린 것'));
+      `<div class="wall-paper"><p>${esc(housingAlerts(state)[0].resolved?housingRentStory.first.journal:housingRentStory.first.originalJournal)}</p>
+        <p>${esc(second.journal)}</p></div>`,next('지금 열린 것'));
     }
     case 'benefits':return stage('지금 열린 것',`<article class="wall-paper"><h3>청년월세 지원</h3>
       <p>지금 접수하는지 공식 안내에서 확인해요.</p>${housingExternal(rentNoticeSource,esc)}</article>`,next('의견 내러 가기'));

@@ -8,7 +8,7 @@ export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aid
     return null;
   }
   if(panel.kind==='wall-story')return ['rent-message','portal'].includes(wallScene)?'present':null;
-  if(panel.kind==='housing-rent-story')return rentScene==='missed'?'future':
+  if(panel.kind==='housing-rent-story')return ['missed','work-calendar'].includes(rentScene)?'future':
     ['chapter-two','notice'].includes(rentScene)||rentScene==='document'&&['rent_public','rent_income'].includes(rentPaper)?'present':null;
   if(panel.kind==='aid-story')return aidScene==='original'?'future':aidScene==='message'?'present':null;
   if(panel.kind==='settlement-info')return 'future';

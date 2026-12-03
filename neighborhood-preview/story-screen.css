@@ -104,3 +104,9 @@
 .housing-conditions dd b { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px;
   color: #23493c; background: #e0eadf; border-radius: 5px; }
 .housing-rebut-hint { margin: 0 0 8px; padding: 6px 8px; color: #23493c; background: #e0eadf; border-radius: 6px; }
+.housing-income-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.housing-income-compare > div { padding: 10px 8px; background: #eee7d7; border-radius: 9px; }
+.housing-income-compare dd { margin: 5px 0 0; font-weight: 800; }
+.housing-work-calendar { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin-block: 8px 16px; }
+.housing-work-calendar span { padding: 10px 4px; text-align: center; color: var(--phone-text);
+  background: var(--phone-raised); border: 1px solid var(--phone-line); border-radius: 7px; }
