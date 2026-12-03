@@ -41,8 +41,8 @@ export function housingRentSecondScreen(state,ui) {
       const rule=rentDocumentLine(state,item);
       return investigationPaper({label:'4월 · 내 조사 기록',title:item.title,
         rows:[...item.lines.map((text,index)=>({id:'line-'+index,part:'',text})),{id:item.id,part:'',text:rule,clue:true,action:'housing-rent-mark'}],
-        marked:data.clues.includes(item.id),hint:'신청 조건이나 내 주소가 적힌 줄을 봐요.',putDown:'housing-rent-back',
-        details:data.clues.includes(item.id)?`<p role="status">${esc(rule)}</p>`:''},esc);
+        marked:data.clues.includes(item.id),instruction:'단서가 되는 줄을 눌러 보세요.',
+        hint:'신청 조건이나 내 주소가 적힌 줄을 봐요.',putDown:'housing-rent-back'},esc);
     }
     case 'round':{
       const round=housingRentRounds[data.round];

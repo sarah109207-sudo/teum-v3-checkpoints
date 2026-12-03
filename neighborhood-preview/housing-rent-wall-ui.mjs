@@ -27,7 +27,7 @@ export function rentWallScreen(state,{esc,head,button,footer}) {
       `<section class="wall-paper"><h3>게임 속 소득 비교</h3><dl class="housing-income-compare">
         <div><dt>${esc(third.hoursLabel)}</dt><dd>${esc(income)}</dd><small>4월 카페 입금 · ${esc(hours)}</small></div>
         <div><dt>${esc(rent.numbers[1][0])}</dt><dd>${esc(rent.numbers[1][1])}</dd></div></dl>
-        <p>${esc(third.comparison)}</p><small>${esc(rent.context)}</small>${source(rent.source,esc)}</section>`,
+        <p>${esc(rent.context)}</p>${source(rent.source,esc)}</section>`,
       next(third.askWork));
     case 'work':return stage(third.askWork,speak({id:'boss',name:job.speaker,line:job.line})+
       `<article class="wall-paper"><p>${esc(third.moreWork)}</p>${source(job.source,esc)}</article>`,next('원래 미래 보기'));

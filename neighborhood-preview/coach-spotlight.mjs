@@ -147,6 +147,8 @@ export function townCoach(root,seen) {
       const point=anchor();
       if(!point||!seen.claim('town-coach'))return;
       focus=document.activeElement;
+      if(root.hasAttribute('data-housing-focus'))
+        layer.querySelector('.town-coach-labels').lastChild.textContent='폰에서 달라진 미래 알림을 볼 수 있어.';
       layer.hidden=false;
       position(point);
       layer.focus({preventScroll:true});

@@ -4,7 +4,7 @@
   "openingDate": "2월 28일 밤",
   "notices": [
     {"id":"deposit","app":"캘린더","kind":"calendar","text":"보증금 반환 소송 상담 예약"},
-    {"id":"application","app":"청년월세 지원","kind":"message","text":"청년월세: 신청 안 함","replacement":"신청은 했다. 결과는 9월에 나온다."},
+    {"id":"application","app":"청년월세 지원","kind":"message","text":"청년월세: 신청 안 함","replacement":"신청은 했다."},
     {"id":"leave","app":"학사지원","kind":"calendar","text":"휴학 신청 완료","replacement":"이의신청 준비 · 다른 제도 알아보기"}
   ],
   "first": {
@@ -64,7 +64,6 @@
     "hoursLabel":"내 알바 월 소득",
     "deferred":"4월에 공고와 내 조건을 대조했다. 신청은 미뤘다.",
     "askWork":"알바를 늘리면요?",
-    "moreWork":"128만 원을 넘기려면 주휴수당을 받아도 주 약 24시간.",
-    "comparison":"게임 속 월 소득을 독립 가구 기준과 비교해요. 실제 심사는 공고를 확인하세요."
+    "moreWork":"128만 원을 넘기려면 주휴수당을 받아도 주 약 24시간."
   }
 }

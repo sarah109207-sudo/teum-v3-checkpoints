@@ -118,7 +118,12 @@
 }
 #preview[data-phone-mode] .housing-scorecard .phone-notice-copy :is(b,p,del) { color: var(--phone-text); }
 #preview[data-phone-mode=future] .housing-scorecard .phone-notice-copy del { text-decoration-color: #ff9f98; }
-#preview[data-housing-focus]:not([data-panel-open]) :is(#quest-log,#run,#fps-readout) { visibility: hidden; }
+#preview[data-housing-focus]:not([data-panel-open]) :is(#quest-log,#run,#fps-readout,#look,#sound-toggle,.camera-tools,#thought) {
+  visibility: hidden;
+}
+#preview[data-housing-focus]:not([data-panel-open]):has(#road-offer:not([hidden])) #follow-route { visibility: hidden; }
+#preview[data-housing-focus] [data-stat=stability],
+#preview[data-housing-focus] #stability-announcement { display: none; }
 .rent-investigation > details { border: 1px solid #d9ceb4; border-radius: 12px; padding: 0 10px; }
 .rent-investigation summary { min-height: 44px; align-content: center; font-weight: 700; cursor: pointer; }
 .rent-investigation details > article { margin-bottom: 7px; }

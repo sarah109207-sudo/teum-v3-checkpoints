@@ -159,6 +159,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     return investigationPaper({label:'계약 자리',title:office?'계약서 · 특약':'계약서에 특약 추가',
       rows:[{id:'section',text:'잔금일과 다음 날'},
         ...(office?[{id:'delivery',part:'계약서',text:'입주하는 날 열쇠를 받기로 했다.'}]:[]),
+        ...(office&&panel.housingStory?[{id:'rent',part:'월세',text:settlementScript.monthly_rent_won.toLocaleString('ko-KR')+'원'}]:[]),
         {id:'clause',part:office?'여백 메모':undefined,text:clause.big_line,clue:true,heading:office?undefined:'settlement-big-line',
         action:office?'settlement-office-mark':undefined}],
       marked:office&&item.officeClues.includes('clause'),conceal:office,

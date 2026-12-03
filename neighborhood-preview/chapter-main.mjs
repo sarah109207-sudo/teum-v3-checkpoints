@@ -1662,9 +1662,7 @@ function setPanel(next) {
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
-  const settlementWrap=isHousingStory(game)&&next?.kind==='settlement-scene'&&!next.chapter&&
-    ['receipt','ending'].includes(settlementOf(game)?.phase);
-  const storyScreen=settlementWrap?'housing':storyScreenEpisode(next,game);
+  const storyScreen=storyScreenEpisode(next,game,isHousingStory(game));
   const wasStoryScreen=root.hasAttribute('data-story-screen');
   const blocksWorld=fullPhone||!!storyScreen;
   const newNotice=isPhone?phoneNotice:null;

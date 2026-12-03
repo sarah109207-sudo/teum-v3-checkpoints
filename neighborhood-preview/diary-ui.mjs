@@ -29,6 +29,7 @@ import { wallReady } from './wall-state.mjs';
 import { wallAppealMarkup } from './wall-ui.mjs';
 import { housingRentAppeal,housingRentStory } from './housing-rent-state.mjs';
 import { housingGraduation,housingScorecard } from './housing-rent-ending-ui.mjs';
+import { housingResult,housingScore } from './housing-score.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
 import { episodeAppScreen,episodeApps } from './episode-ui.mjs';
@@ -145,9 +146,10 @@ export function diaryPhone(state,panel,{esc,button}) {
       const rent=state.housingRent;
       if(rent?.choice&&!panel.entry) {
         const {second,third}=housingRentStory;
+        const score=housingScore(state),journal=rent.choice==='later'?third.missed:third[housingResult(score)];
         content=`<div class="spine-diary-list"><article class="spine-diary-row"><small>${esc(second.month)}</small>
           <h3>${esc(second.title)}</h3><p>${esc(second.journal)}</p></article>${rent.result?`<article class="spine-diary-row">
-          <small>${esc(third.month)}</small><h3>${esc(third.title)}</h3><del>${esc(third.old)}</del><p>${esc(third[rent.result])}</p></article>`:''}</div>`;
+          <small>${esc(third.month)}</small><h3>${esc(third.title)}</h3>${score?`<del>${esc(third.old)}</del>`:''}<p>${esc(journal)}</p></article>`:''}</div>`;
         break;
       }
       const visible=visibleDiary(state);
