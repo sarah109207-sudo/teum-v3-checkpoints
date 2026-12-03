@@ -110,3 +110,15 @@
 .housing-work-calendar { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin-block: 8px 16px; }
 .housing-work-calendar span { padding: 10px 4px; text-align: center; color: var(--phone-text);
   background: var(--phone-raised); border: 1px solid var(--phone-line); border-radius: 7px; }
+.settlement-travel > .housing-task { position: absolute; top: max(66px,calc(54px + env(safe-area-inset-top))); left: 14px; border-radius: 8px; }
+.housing-phone-home { display: grid; gap: 12px; }
+.housing-phone-home h2 { margin-block: 0 10px; }
+#preview[data-phone-mode] .housing-scorecard > article {
+  border-color: var(--phone-line); background: var(--phone-surface);
+}
+#preview[data-phone-mode] .housing-scorecard .phone-notice-copy :is(b,p,del) { color: var(--phone-text); }
+#preview[data-phone-mode=future] .housing-scorecard .phone-notice-copy del { text-decoration-color: #ff9f98; }
+#preview[data-housing-focus]:not([data-panel-open]) :is(#quest-log,#run,#fps-readout) { visibility: hidden; }
+.rent-investigation > details { border: 1px solid #d9ceb4; border-radius: 12px; padding: 0 10px; }
+.rent-investigation summary { min-height: 44px; align-content: center; font-weight: 700; cursor: pointer; }
+.rent-investigation details > article { margin-bottom: 7px; }

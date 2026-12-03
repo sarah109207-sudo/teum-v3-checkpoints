@@ -47,10 +47,12 @@ export function rentWallScreen(state,{esc,head,button,footer}) {
       <article class="wall-paper"><h3>바뀌어 온 규칙</h3><p>${esc(actions.history)}</p>${source(actions.historySource,esc)}</article>
       <article class="wall-paper"><h3>지켜 낸 것</h3>${housingRentPreserved(state).map(line=>`<p>${esc(line)}</p>`).join('')}</article>`,next('벽에 한 줄 남기기'));
     case 'write':return stage('벽에 한 줄 남기기',`<section class="wall-note"><p>${esc(wall.prompt)}</p>
-      ${wall.sides.map((side,index)=>`<details${index===0?' open':''}><summary>${esc(side.label)}</summary>
+      ${wall.sides.map(side=>`<details name="housing-note-mode"><summary>${esc(side.label)}</summary>
         ${side.presets.map(line=>button(line,'housing-rent-post',line)).join('')}</details>`).join('')}
-      <form id="housing-rent-note" autocomplete="off"><label>내 말로 쓰기<input name="note" maxlength="60" placeholder="이름과 연락처는 빼 주세요"></label>
-        <button type="submit" class="primary">내 한 줄 남기기</button><p role="status" hidden>한 줄을 적어 주세요.</p></form></section>`,next('창을 닫는다'));
+      <details name="housing-note-mode"><summary>내 말로 쓰기</summary>
+        <form id="housing-rent-note" autocomplete="off"><label>내 한 줄<input name="note" maxlength="60" placeholder="이름과 연락처는 빼 주세요"></label>
+        <button type="submit" class="primary">내 한 줄 남기기</button><p role="status" hidden>한 줄을 적어 주세요.</p></form></details>
+        </section>`,next('창을 닫는다'));
     case 'missed':return phoneThread({id:'housing-rent/missed',from:'나',subtitle:'미래의 나',date:third.month,
       lines:`<p>${esc(third.missed)}</p>`,footer:next('그래도 할 수 있는 것')},esc);
     case 'posted':return stage('벽에 남긴 한 줄',

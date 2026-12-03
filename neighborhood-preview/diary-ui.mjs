@@ -58,6 +58,11 @@ export function depletedBattery(state,except,button) {
 
 export function diaryPhone(state,panel,{esc,button}) {
   const screen=panel.section??'home', diary=diaryOf(state);
+  if(panel.housingFocus&&screen==='home')return `<section class="housing-phone-home">
+    <header class="spine-profile"><h2 id="panel-title">첫 자취방편</h2>${futurePhoneIdentity(state,esc)}</header>
+    ${housingScorecard(state,esc)}
+    <div class="panel-buttons">${button('이야기 이어가기','resume-housing-story','',true)}
+      ${button('일기와 사진첩','future-tab','housing-record')}</div></section>`;
   if(screen.startsWith('category-'))return episodeAppScreen(state,screen.slice(9),cardsFor(state),{esc,button});
   if(screen==='hanmadi')return hanmadiScreen(panel,{esc,button});
   const depleted=depletedBattery(state,panel.entry??panel.restored,button);
@@ -111,6 +116,17 @@ export function diaryPhone(state,panel,{esc,button}) {
   const back=(panel.back?.kind?.startsWith('settlement-')||['aid-story','wall-story'].includes(panel.back?.kind))?
     button('‹ 돌아가기','close'):button('‹ 폰 홈','future-tab','home');
   const appBar=`<div class="spine-app-bar">${back}<b>${title}</b></div>`;
+  if(screen==='housing-record'&&panel.housingStory) {
+    const rent=state.housingRent;
+    const {first,second}=housingRentStory;
+    const deposit=state.episodes?.decisions?.['first-room/contract'];
+    return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>일기와 사진첩</b></div>
+      <div class="spine-diary-list">
+        <article class="spine-diary-row"><small>${esc(first.month)}</small>
+          <p>${esc(deposit?.result==='kept'?first.journal:deposit?first.originalJournal:diaryBefore(state,diaryEntry(firstHousingDiary)))}</p></article>
+        ${rent?.choice?`<article class="spine-diary-row"><small>${esc(second.month)}</small><p>${esc(second.journal)}</p></article>`:''}
+      </div>${housingGraduation(state,esc)}`;
+  }
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
   if(semester&&['bank','calendar','messages'].includes(screen))return appBar+(screen==='calendar'?wallAppealMarkup(state,esc):'')+aidFutureContent(semester,screen,esc)+

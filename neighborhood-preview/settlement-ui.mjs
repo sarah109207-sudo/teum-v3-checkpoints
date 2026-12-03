@@ -316,6 +316,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     }).join('')}</div>${footer(close(),!state.chapterTwo?action(panel.useAidStory?'2장 · 학비·생활비 시작':'2장 · 종강 시작','start-two'):'')}`;
   if(panel.kind==='settlement-road-catalog')return `${title('3년 뒤 내 폰','수상한 전단지 도감')}
     ${settlementFlyerCatalog(state,esc,false)||p('아직 수집한 알림이 없어요.')}${footer(close())}`;
+  if(panel.kind==='settlement-info'&&panel.housingStory)return title('첫 자취방편','내 계약')+housingScorecard(state,esc)+
+    `<div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>`+
+    footer(button('미래 폰 홈','future-tab','home',true),button('설정','player-settings'));
   if(panel.kind==='settlement-info')return `${title('3년 뒤 내 폰','내 계약')}${settlementRoadInbox(state,button)}
     ${article(diary.date,diary.lines.map(p).join('')+label(address))}${label(opening.countdown.text)}${time}
     ${footer(button('미래 폰 홈','future-tab','home',true),...futureLinks)}${footer(button('내 카드','open-my-cards'),button('설정','player-settings'),close())}`;

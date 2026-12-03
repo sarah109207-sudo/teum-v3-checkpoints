@@ -155,6 +155,12 @@ const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
 const isHousingStory=state=>!!state&&(!!state.housingRent||useHousingRent&&!state.chapterTwo&&!state.chapterThree);
+const focusHousingStory=state=>{
+  if(!isHousingStory(state))return false;
+  if(state.housingRent)return state.housingRent.scene!=='done';
+  const record=settlementOf(state);
+  return !!record&&record.phase!=='black'&&(record.phase!=='done'||!!record.moveIn);
+};
 const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):
   testSecond?(useAidStory?'teum.chapter2.test.v31':'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer')):
     testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
@@ -1717,6 +1723,7 @@ function setPanel(next) {
   sheet.toggleAttribute('data-car-stop',panel?.kind==='patrol'&&game?.mobility.notice?.officer?.kind==='car');
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
+  root.toggleAttribute('data-housing-focus',focusHousingStory(game));
   syncFollowButton();
   const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
   const content=panel?panel.kind==='housing-rent-story'?
@@ -1733,7 +1740,7 @@ function setPanel(next) {
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
-      housingStory:isHousingStory(game)},mapState()):'';
+      housingStory:isHousingStory(game),housingFocus:focusHousingStory(game)},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
@@ -4139,12 +4146,18 @@ sheet.addEventListener('click',event=>{
     save();hud();showStreetNotice(story.opening.after.joke.replace(/^.*'(.+)'$/,'$1'),'story',3000);
     setPanel({kind:'phone',tab:'future'});
   } else if (name==='future-tab') {
-    if(settlementAppLock(game,value))return;
-    const returnToStory=item=>['aid-story','wall-story'].includes(item?.kind)||item?.kind?.startsWith('settlement-');
+    if(settlementAppLock(game,value)||focusHousingStory(game)&&['lens','search','hanmadi'].includes(value))return;
+    const returnToStory=item=>['aid-story','wall-story','housing-rent-story'].includes(item?.kind)||item?.kind?.startsWith('settlement-');
     const back=returnToStory(panel)?panel:returnToStory(panel.back)?panel.back:undefined;
     const open=()=>setPanel({kind:'phone',tab:'future',section:value,back});
     if(value==='bank'&&panel.section!=='bank')counterTicket('미래 은행',open,panel);
     else open();
+  }
+  else if(name==='resume-housing-story') {
+    if(game.housingRent?.scene==='done')return;
+    if(game.housingRent)showHousingRent();
+    else if(settlementActive(game))settlementFlow.resume();
+    else startSecondChapter();
   }
   else if(name==='ticket-next'&&panel.kind==='counter-ticket')panel.finish?.();
   else if(['room-rest','room-sleep'].includes(name)&&panel.kind==='room-action') {

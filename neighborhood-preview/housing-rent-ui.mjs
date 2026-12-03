@@ -25,8 +25,13 @@ export function housingRentSecondScreen(state,ui) {
       <p class="housing-preview-line">${esc(data.choice==='now'?second.preview:second.deferredPreview)}</p>`,next('9월로'));
     case 'investigate':{
       const clues=data.clues;
+      const groups=[['지금 내 폰',['rent_income','rent_public']],['주민센터와 내 서류',['rent_limit','rent_residence']],['책상 주변',['rent_miss']]];
+      const active=groups.findIndex(([,items])=>items.some(id=>rentEvidence[id].lines&&!clues.includes(id)));
       return chapterTwo(second.title)+`<p>${esc(second.intro)}</p><div class="spine-app-list rent-investigation" aria-label="조사할 물건">
-        ${rentInvestigation.map(item=>`<article>${button(item.title,'housing-rent-document',item.id)}${clues.includes(item.id)?'<small>단서 획득</small>':''}</article>`).join('')}</div>`+
+        ${groups.map(([title,ids],index)=>`<details name="housing-docs" data-housing-group="${index}"${index===active?' open':''}>
+          <summary>${esc(title)}</summary>${rentInvestigation.filter(item=>ids.includes(item.id)).map(item=>`<article>
+            ${button(item.title,'housing-rent-document',item.id)}${clues.includes(item.id)?'<small>단서 획득</small>':''}</article>`).join('')}
+          </details>`).join('')}</div>`+
         (rentInvestigationReady(clues)?next('유리에게 말 걸기'):'');
     }
     case 'document':{
