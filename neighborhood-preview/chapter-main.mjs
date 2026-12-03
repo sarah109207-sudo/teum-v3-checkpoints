@@ -32,7 +32,7 @@ import { createChapterTwoFlow } from './chapter-two-flow.mjs';
 import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,thirdView,thirdViewRound } from './chapter-three-v2.mjs';
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
-import { bindFuturePhoneDismiss,futurePhoneOrigin,futurePhoneStatus,isFuturePhonePanel,refreshFuturePhoneClock } from './future-phone-shell.mjs';
+import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
@@ -90,7 +90,7 @@ import { collectDiaryCards,finishDiaryQuest,sleepThroughDiaryDay,submitDiaryLoan
 import { advanceHousingIntro,checkHousingTask,checkoutDue,firstHousingDiary,firstHousingQuest,housingKind,housingPatch,
   lastTrainDue,leaveDormForRoom,moveFromCommute,rentalOptionDue,resolveLastTrain,sealHousingQuest,storeDormLuggage,vacationDiary } from './housing-story.mjs';
 import { firstHousingTitle,neighborLines,roommateGreeting } from './housing-ui.mjs';
-import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout } from './settlement-flow.mjs';
+import { createSettlementFlow,destinations as settlementDestinations,rebuttalLayout,settlementEndingPage } from './settlement-flow.mjs';
 import { categoryById } from './episode-data.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
 import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settlementFree,settlementOf,settlementPatch,
@@ -286,6 +286,7 @@ const projectedLabel=new T.Vector3();
 const roomLabelWidths=new WeakMap();
 let roomActionArrival=null, phoneNotice, phoneNoticeTimer, lastMessageSignature, phoneNoticeNumber=0;
 let futurePhoneClockTimer;
+let parkedStoryPhone;
 let roomIntroUntil=0,roomSelection=null;
 let renderedGoal=null;
 for(const [id,{label}] of Object.entries(roomActions)) {
@@ -1606,6 +1607,17 @@ function putDownPaper() {
   paperReopen.focus({preventScroll:true});
 }
 
+function authoredPhoneMode(candidate) {
+  const settlement=settlementOf(game);
+  return storyPhoneMode(candidate,{
+    healthPhase:game?.health?.phase,settlementPhase:settlement?.phase,
+    endingPage:settlement?.phase==='ending'?settlementEndingPage(settlement.shot).page:undefined,
+    aidScene:game?.chapterTwo?.scene,wallScene:game?.chapterThree?.scene,
+    secondScene:candidate.chapter===2&&isSecondV2(game)?secondView(game).type:undefined,
+    thirdScene:candidate.chapter===3&&isThirdV2(game)?thirdView(game).type:undefined,
+  });
+}
+
 function setPanel(next) {
   if(chapterOneLocked(game)&&['map','map-places','transport-map','transport-pick','scooter','pm-license','bus-stop','bus-wait','bike-rental'].includes(next?.kind)) {
     next=null;
@@ -1628,7 +1640,7 @@ function setPanel(next) {
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
-  const fullPhone=isFuturePhonePanel(next),wasFullPhone=root.hasAttribute('data-future-phone');
+  const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
   const newNotice=isPhone?phoneNotice:null;
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
   if(newNotice)phoneNotice=null;
@@ -1636,11 +1648,10 @@ function setPanel(next) {
   if(pausedInvestigation&&settlementOf(game)?.phase!==pausedInvestigation)pausedInvestigation=null;
   paperReopen.hidden=!!panel||!pausedInvestigation;
   if(!paperReopen.hidden)paperReopen.textContent=pausedInvestigation==='clause-key'?'특약 다시 보기':'등기부 다시 보기';
-  audio.duck(quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
+  audio.duck(fullPhone||quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
   const checkingOut=panel?.kind==='housing-checkout'||panel?.back?.kind==='housing-checkout';
   if(fullPhone!==wasFullPhone||checkingOut!==root.hasAttribute('data-checkout-open')) {
     root.toggleAttribute('data-checkout-open',checkingOut);
-    root.toggleAttribute('data-future-phone',fullPhone);
     const checkoutControls='#world,.heading,.mini,#markers,#joystick,#run,#look-actions,#thought,#room-actions,.bottom,#coach';
     for(const field of root.children) {
       if(field===sheet||field.id==='scene-coach'||field.id==='rebuttal-coach')continue;
@@ -1649,6 +1660,9 @@ function setPanel(next) {
     clearInterval(futurePhoneClockTimer);
     if(fullPhone)futurePhoneClockTimer=setInterval(()=>refreshFuturePhoneClock(sheet),15000);
   }
+  root.toggleAttribute('data-future-phone',mode==='future');
+  if(mode)root.dataset.phoneMode=mode;
+  else delete root.dataset.phoneMode;
   root.toggleAttribute('data-seoul',!!game?.chapterThree&&!isWallChapter(game));
   root.toggleAttribute('data-seoul-cut',!!panel?.cinematic&&settlementOf(game)?.phase!=='office-journey');
   if(friendTest) {
@@ -1691,16 +1705,15 @@ function setPanel(next) {
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
-  const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':!fullPhone&&enteringPhone?' phone-enter':'';
+  const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const inHealth=fullPhone&&withinHealthPhone(panel);
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
-  const futureHealth=healthPrologueInFuture(healthPhase);
-  const battery=healthStory.prologue.battery;
-  const status=fullPhone?futurePhoneStatus(futureHealth?{charge:battery,capacity:100,displayCharge:battery+'%'}:
-    {...diaryOf(game),title:inHealth?['notice','interruption'].includes(healthPhase)?'지금 내 폰':'건강편':undefined}):'';
+  const futureHealth=healthPrologueInFuture(healthPhase),housingLock=panel?.kind==='settlement-intro'&&officePhase==='lock';
+  const battery=housingLock?3:healthStory.prologue.battery;
+  const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
+    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,storyClock:housingLock?'3:12':undefined}):'';
   const contact=inHealth?`<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
-  const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>${contact}`:
-    isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${notice}<div class="phone-case-screen">${content}</div>`:content;
+  const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
   if(fullPhone) {
@@ -3742,6 +3755,12 @@ roomActionLayer.addEventListener('click',event=>{
 soundToggle.addEventListener('click',()=>{audio.toggle();syncSoundControls();});
 $('#phone').addEventListener('click',()=>{
   if(!game?.story.charged)return;
+  if(parkedStoryPhone) {
+    const parked=parkedStoryPhone;parkedStoryPhone=null;
+    if(parked.kind.startsWith('settlement-')&&!parked.chapter)settlementFlow.resume();
+    else setPanel(parked);
+    return;
+  }
   if(settlementActive(game)){if(settlementWalking(game))settlementFlow.action('info');return;}
   tutorialMark('phone-open');
   setPanel({kind:'phone',tab:currentLesson(game)?.id==='phone'?'future':'messages'});
@@ -3890,10 +3909,14 @@ root.addEventListener('click',event=>{
 });
 
 function closeFuturePhone() {
-  if(!isFuturePhonePanel(panel))return;
+  if(!phoneMode(panel,authoredPhoneMode))return;
   gameplayHelp.scene.dismiss();
-  const origin=futurePhoneOrigin(panel);
-  if(origin?.kind==='settlement-info'||!origin&&settlementOf(game)?.phase==='black')settlementFlow.resume();
+  const origin=phoneOrigin(panel,authoredPhoneMode);
+  if(authoredPhoneMode(panel)&&panel.kind!=='settlement-info') {
+    parkedStoryPhone=panel;
+    setPanel(null);
+  }
+  else if(!origin&&settlementOf(game)?.phase==='black')settlementFlow.resume();
   else if(!origin&&game.chapterThree?.phase==='world'&&!isWallChapter(game))seoulFlow.action('world','',panel);
   else setPanel(origin);
 }
@@ -3904,7 +3927,7 @@ function closePanel() {
   if(panel.kind==='save-upgrade')return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(gameplayHelp.scene.visible()){gameplayHelp.scene.dismiss();return;}
-  if(isFuturePhonePanel(panel)&&panel.kind==='c3-phone'){closeFuturePhone();return;}
+  if(panel.kind==='c3-phone'){closeFuturePhone();return;}
   if(['aid-story','wall-story'].includes(panel.kind))return;
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
@@ -4483,6 +4506,7 @@ function loadBackup(form) {
 }
 
 function resetSave() {
+  parkedStoryPhone=null;
   try {
     localStorage.removeItem(key);
     if(panel.kind!=='save-upgrade')localStorage.removeItem(wageCalculatorKey);
@@ -4649,7 +4673,7 @@ window.addEventListener('keydown',event=>{
       else depthAction('grid',roomCell??7);
       event.preventDefault();return;
     }
-    if(id==='escape'&&isFuturePhonePanel(panel)&&!gameplayHelp.scene.visible())closeFuturePhone();
+    if(id==='escape'&&phoneMode(panel,authoredPhoneMode)&&!gameplayHelp.scene.visible())closeFuturePhone();
     else if(id==='escape'&&panel.kind!=='identity'&&panel.kind!=='key')closePanel();
     if(id==='tab') {
       const focusable=[...sheet.querySelectorAll('button,select,input,summary,a')].filter(item=>item.getClientRects().length);

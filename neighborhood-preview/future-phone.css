@@ -1,21 +1,21 @@
-#preview[data-future-phone] > :not(#world, #overlays, #scene-coach, #rebuttal-coach) {
+#preview[data-phone-mode] > :not(#world, #overlays, #scene-coach, #rebuttal-coach) {
   visibility: hidden;
   pointer-events: none;
 }
 
-#preview[data-future-phone] #world {
+#preview[data-phone-mode] #world {
   filter: blur(7px);
   pointer-events: none;
 }
 
-#preview[data-future-phone] #overlays[data-kind] {
+#preview[data-phone-mode] #overlays[data-kind] {
   align-items: stretch;
   justify-items: stretch;
   padding: 0;
   background: #16282135;
 }
 
-#preview[data-future-phone] #overlays[data-kind] > .panel {
+#preview[data-phone-mode] #overlays[data-kind] > .panel {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -108,6 +108,12 @@
   overscroll-behavior-y: contain;
 }
 .future-phone-content:has(> .handset-home) { padding: 0; overflow: hidden; }
+.future-phone-content:has(> .handset-view) { padding: 0; }
+.future-phone-content > .handset-view {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  border-radius: 0;
+}
 .future-phone-content .handset-home {
   grid-template-rows: auto minmax(0,1fr) auto;
   padding-bottom: max(11px, env(safe-area-inset-bottom));
@@ -119,4 +125,4 @@
   height: clamp(40px, 12vw, 56px);
 }
 .future-phone-content .episode-app-screen { min-height: 100%; }
-#preview[data-future-phone] .phone-incoming { inset: calc(58px + env(safe-area-inset-top)) 10px auto; }
+#preview[data-phone-mode] .phone-incoming { inset: calc(58px + env(safe-area-inset-top)) 10px auto; }

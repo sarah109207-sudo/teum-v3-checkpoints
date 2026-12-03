@@ -56,15 +56,8 @@ export function phoneNotice({app,text,old,kind},esc) {
     `<del class="phone-notice-old">${esc(old)}</del>`:''}<p class="phone-notice-text">${esc(text)}</p></div>`;
 }
 
-export function phoneStatus(label,battery,esc) {
-  const name=`<span class="handset-mark" aria-hidden="true">틈</span><b>${esc(label)}</b>`;
-  return `<div class="handset-status">${name}
-    ${battery?`<div class="handset-battery">${battery}</div>`:''}</div>`;
-}
-
 export function phoneLock({title,clock,date,battery,profile='',notices,footer,swipe=true},esc) {
-  const batteryStatus=battery?`<span class="handset-battery-icon" aria-hidden="true"></span>${esc(battery)}`:'';
-  return `<div class="settlement-lock phone-lock-view handset-view">${phoneStatus('3년 뒤 내 폰',batteryStatus,esc)}
+  return `<div class="settlement-lock phone-lock-view handset-view">
     <header>${date?`<p>${esc(date)}</p>`:''}<h2 id="panel-title"${clock?' class="phone-clock"':''}>${esc(clock??title)}</h2>
     ${clock?`<span>${esc(title)}</span>`:''}${battery?'<span class="handset-low-power">저전력 모드</span>':''}${profile}</header>
     <div class="settlement-notices" aria-label="잠금화면 알림">${notices.map((notice,i)=>`<article style="--notice-index:${i}">${phoneNotice(notice,esc)}</article>`).join('')}</div>
@@ -72,8 +65,8 @@ export function phoneLock({title,clock,date,battery,profile='',notices,footer,sw
       ${swipe?'<small aria-hidden="true">↑ 밀어서 열기</small>':''}${footer}</div></div>`;
 }
 
-export function phoneThread({title,from,thread,portrait='',date,context,sent,extra='',footer,reply=false},esc) {
-  return `<div class="phone-message-view handset-view">${phoneStatus(title,'',esc)}
+export function phoneThread({from,thread,portrait='',date,context,sent,extra='',footer,reply=false},esc) {
+  return `<div class="phone-message-view handset-view">
     <header><div>${phoneIcon()}<h2 id="panel-title">${esc(from)}</h2></div></header>
     <div class="phone-thread-scroll">
       ${date?`<p class="handset-thread-date">${esc(date)}</p>`:''}

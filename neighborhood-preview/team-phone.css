@@ -1,28 +1,8 @@
-#preview #overlays[data-kind]:has(.handset-view) {
-  align-items:center; justify-items:center; padding:max(8px,env(safe-area-inset-top)) 7px max(8px,env(safe-area-inset-bottom));
-  background:#19212aca;
-}
-#preview #overlays .panel:has(>.handset-view) {
-  width:min(100%,414px); height:100%; max-height:870px; padding:0; overflow:hidden;
-  border:5px solid #262e3a; border-radius:29px; box-shadow:0 0 0 1px #d7dce240,0 16px 32px #10172260;
-  background:#edf1f6;
-}
-#preview:has(#overlays .handset-view) :is(.heading,.mini,.camera-tools,.bottom,#settlement-clock,#sound-toggle,.osm-credit,#future-phone-notice) { visibility:hidden; }
 .handset-view {
-  height:100%; display:grid; grid-template-rows:auto auto minmax(0,1fr) auto;
+  height:100%; display:grid; grid-template-rows:auto minmax(0,1fr) auto;
   font-family:system-ui,"Malgun Gothic",sans-serif; padding:0 15px 10px;
   word-break:keep-all;
 }
-.handset-status { display:flex; align-items:center; gap:7px; min-height:48px; font-size:.75rem; letter-spacing:.005em; }
-.handset-mark { flex:none; padding-inline-end:7px; border-inline-end:1px solid currentColor; font-size:.84rem; font-weight:820; }
-.handset-status>b { font-weight:650; }
-.handset-battery { display:flex; gap:5px; align-items:center; margin-inline-start:auto; font-variant-numeric:tabular-nums; }
-.handset-status .spine-battery { gap:5px; padding:0; color:#4c5a71; background:none; }
-.handset-status .spine-battery b { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-.handset-status .spine-battery span { gap:1px; padding:2px; }
-.handset-status .spine-battery i { width:3px; height:6px; }
-.handset-battery-icon { width:19px; height:9px; border:1px solid currentColor; border-radius:2px;
-  background:linear-gradient(90deg,#f0ae8e 0 10%,transparent 10%); }
 .phone-lock-view { color:#f7f9fd; background:#182235; }
 .phone-lock-view>header { margin:clamp(14px,4vh,40px) 0 clamp(13px,3vh,28px); }
 .phone-lock-view>header p,.phone-lock-view>header span { color:#dbe4f4; }

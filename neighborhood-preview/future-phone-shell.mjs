@@ -1,23 +1,43 @@
 const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const clock=()=>clockFormat.format(new Date());
 
-export function isFuturePhonePanel(panel) {
-  if(!panel)return false;
-  if(panel.kind==='c3-phone')return true;
-  if(panel.kind==='phone')return panel.tab==='future'||panel.tab==='dex'&&isFuturePhonePanel(panel.back);
-  return isFuturePhonePanel(panel.back);
+export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,secondScene,thirdScene}={}) {
+  if(panel.kind==='health-episode') {
+    if(['lock','message','journal','photo','handoff'].includes(healthPhase))return 'future';
+    if(['notice','interruption'].includes(healthPhase))return 'present';
+    return null;
+  }
+  if(panel.kind==='wall-story')return ['rent-message','portal'].includes(wallScene)?'present':null;
+  if(panel.kind==='aid-story')return aidScene==='original'?'future':aidScene==='message'?'present':null;
+  if(panel.kind==='settlement-info')return 'future';
+  if(!['settlement-intro','settlement-scene'].includes(panel.kind))return null;
+  if(panel.chapter===2)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(secondScene)?'future':secondScene==='message'?'present':null;
+  if(panel.chapter===3)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(thirdScene)?'future':thirdScene==='message'?'present':null;
+  if(['portal','message','reply'].includes(settlementPhase))return 'present';
+  if(['lock','diary','original-future'].includes(settlementPhase)||settlementPhase==='ending'&&endingPage<3)return 'future';
+  return null;
 }
 
-export function futurePhoneOrigin(panel) {
-  while(isFuturePhonePanel(panel))panel=panel.back;
-  return panel??null;
+export function phoneMode(panel,storyMode=()=>null) {
+  if(!panel)return null;
+  if(panel.kind==='c3-phone')return 'future';
+  if(panel.kind==='phone')return panel.tab==='future'?'future':panel.tab==='dex'?phoneMode(panel.back,storyMode)??'present':'present';
+  if(['health-episode','wall-story','aid-story'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);
+  return phoneMode(panel.back,storyMode);
 }
 
-export function futurePhoneStatus({charge,capacity,displayCharge,title='3년 뒤 내 폰'}) {
+export function phoneOrigin(panel,storyMode) {
+  for(let current=panel.back;current;current=current.back) {
+    if(!phoneMode(current,storyMode)||storyMode(current))return current;
+  }
+  return null;
+}
+
+export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode='future'}) {
   const fullness=charge/capacity*100;
   return `<header class="future-phone-status" data-future-phone-grip>
-    <time data-future-phone-time aria-label="현재 시각">${clock()}</time>
-    <b id="future-phone-title">${title} <i aria-hidden="true"></i></b>
+    <time${storyClock?'':' data-future-phone-time'} aria-label="폰 시각">${storyClock??clock()}</time>
+    <b id="future-phone-title">${mode==='present'?'지금 내 폰':'3년 뒤 내 폰'}</b>
     <span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
       <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${displayCharge??(`${charge}/${capacity}`)}</span>
     </span>
