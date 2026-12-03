@@ -1,11 +1,16 @@
-import { healthStory,mascotLine } from './health-data.mjs';
+import { resultLabels } from './episode-data.mjs';
+import { healthChapter,healthDeck,healthObjects,healthRoom,healthRounds,healthStory,mascotLine,objectsInHealthRoom } from './health-data.mjs';
+import { healthRoomReady } from './health-state.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 import { phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
+import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 
-export function healthScreen(progress,{esc,button}) {
+export function healthScreen(progress,panel,{esc,button,footer}) {
   const {prologue,mascot}=healthStory;
   const next=label=>`<footer class="health-actions">${button(label,'health-next','',true)}</footer>`;
   const header=(context,title)=>`<header class="health-heading"><small>${esc(context)}</small><h2 id="panel-title">${esc(title)}</h2></header>`;
   const bubble=text=>`<div class="phone-bubble"><p>${esc(text)}</p></div>`;
+  const guide=key=>`<aside class="health-mascot-tip"><img src="/health/mascot.webp" alt=""><div><b>${esc(mascot.name)}</b><p>${esc(mascotLine(key))}</p></div></aside>`;
   switch(progress.phase){
     case 'lock':return phoneLock({title:'3년 뒤 내 폰',date:prologue.date,battery:prologue.battery+'%',notices:prologue.notices,
       footer:next('문자 열기')},esc);
@@ -15,6 +20,63 @@ export function healthScreen(progress,{esc,button}) {
     case 'notice':return header('2026년 봄','지금 내 폰')+`<article class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:prologue.currentNotice},esc)}</article>`+next('안내문 넘기기');
     case 'interruption':return header('2026년 봄','미래의 나')+bubble(prologue.interruption)+next('계속');
     case 'mascot':return header('1장 · 건강검진',mascot.name)+`<img class="health-mascot-large" src="/health/mascot.webp" alt="">`+bubble(mascotLine('intro'))+next('내 방 살펴보기');
+    case 'room':
+    case 'result-room':{
+      const scene=healthRoom.scenes[progress.phase];
+      const object=healthObjects[panel.object];
+      if(object?.type==='paper')return investigationPaper({label:scene.label,title:object.paperTitle,
+        rows:object.rows.map(row=>({...row,...row.clue&&{action:'health-paper-clue'}})),
+        marked:progress.clues.includes(object.clue),hint:'이 서류에서 내 조건이나 결과를 알려 주는 줄을 봐요.',
+        putDown:'health-paper-close',instruction:'단서가 되는 줄을 눌러 보세요'},esc);
+      if(panel.notebook)return header('1장 · 건강검진','조사 수첩')+
+        (progress.clues.length?`<ul class="health-clue-list">${progress.clues.map(id=>{
+          const evidence=healthRoom.objects.find(item=>item.clue===id);
+          return `<li><b>${esc(healthDeck[id].title)}</b><p>${esc(evidence.text??evidence.rows.find(row=>row.clue).text)}</p></li>`;
+        }).join('')}</ul>`:'<p>찾은 단서가 여기에 모여요.</p>')+
+        `<footer class="health-actions">${button('방으로 돌아가기','health-notebook')}</footer>`;
+      const objects=objectsInHealthRoom(progress.phase);
+      const found=healthChapter.clues.filter(item=>item.required&&progress.clues.includes(item.id)).length;
+      const marker=item=>{
+        const collected=progress.clues.includes(item.clue);
+        const pointer=item.id==='phone'&&!collected&&progress.phase==='room';
+        return `<button type="button" class="health-hotspot" data-action="health-object" data-value="${esc(item.id)}" aria-label="${esc(item.label)}"
+          style="--hx:${item.x}%;--hy:${item.y}%"${collected?' data-collected':item.type!=='miss'?' data-spark':''}${pointer?' data-first':''}><span aria-hidden="true"></span></button>`;
+      };
+      const hint=object?(object.type==='miss'?object.text:`단서 획득! · ${healthDeck[object.clue].title} · ${object.text}`):'';
+      return `<div class="health-room-layout"><div class="health-room-top">${header(scene.time,scene.label)}
+        <div><b aria-live="polite">단서 ${found}/3</b>${button('조사 수첩','health-notebook')}</div></div>
+        <figure class="health-room-art"><img src="${esc(scene.image)}" alt="${esc(scene.label)} · ${esc(scene.time)}">
+          ${objects.map(marker).join('')}
+          ${hint?`<p class="health-room-line" role="status">${esc(hint)}</p>`:!progress.clues.includes('clue_health_target')?guide('firstObject'):''}
+        </figure>${healthRoomReady(progress)?next('학교 벤치로'):''}</div>`;
+    }
+    case 'bench':{
+      const round=healthRounds[progress.round];
+      const coaching=round.mascot&&['testimony','deck'].includes(progress.rebuttal.mode)?guide(round.mascot):'';
+      return `<section class="health-bench" aria-label="${esc(healthStory.bench)}">
+        ${rebuttalOverlay({phase:round.id,rebuttal:progress.rebuttal},{round,cards:healthDeck,coaching},{esc,button,footer})}</section>`;
+    }
+    case 'checkup':return header(healthStory.checkup.caption,healthStory.checkup.title)+
+      `<div class="health-checkup-cut" role="img" aria-label="건강검진 안내"><i aria-hidden="true"></i></div>`+next('2주 뒤, 내 방으로');
+    case 'decide':{
+      const {prompt,now,later}=healthChapter.defer,defaultLater=progress.rebuttal.trust===0;
+      return header('나중에 하지 ①',prompt)+
+        `<div class="health-booking">${button(now,'health-book','now',!defaultLater)}${button(later,'health-book','later',defaultLater)}</div>`;
+    }
+    case 'farewell':return header('1장 · 건강검진',mascot.name)+`<img class="health-mascot-large" src="/health/mascot.webp" alt="">`+
+      bubble(mascotLine('farewell'))+next('다시 쓰이는 일기');
+    case 'outcome':{
+      const result=healthStory.outcomes[progress.outcome];
+      return header('1장 · 건강검진',resultLabels[progress.outcome])+`<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">
+        ${progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`}</figure>
+        <article class="health-paper health-rewrite"><del>${esc(prologue.journal[0])}</del><p>${esc(result.line)}</p></article>
+        <footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`;
+    }
+    case 'handoff':{
+      const {date,app,text}=healthStory.handoff;
+      return header(date,'다음 소식')+`<article class="health-notice">${phoneNotice({app,text,kind:'message'},esc)}</article>
+        <p>2장 · 건강보험 · 준비 중</p><p>3장 · 국가의 금전적 지원 · 준비 중</p>`+next('복지 앱으로');
+    }
     default:return '';
   }
 }

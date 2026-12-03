@@ -23,6 +23,7 @@ import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCard
 import { clayLooks } from './world-clay-style.mjs';
 import { withPolicyFields } from './story-v31.mjs';
 import { aidCards,isAidChapter } from './aid-data.mjs';
+import { healthCardId,healthCards } from './health-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
@@ -32,6 +33,7 @@ const allCards={...cards,...chapterTwoCards};
 export const lockedSeoulCards=withPolicyFields(seoulCards);
 export const cardsFor=state=>withPolicyFields({...(state.chapterTwo?allCards:cards),
   ...(isAidChapter(state)?aidCards:{}),
+  ...(state.cards.includes(healthCardId)?healthCards:{}),
   ...(state.chapterTwo?.version===2?secondCards:{}),
   ...(state.chapterThree&&!isAidChapter(state)?seoulCards:{}),
   ...(state.chapterThree?.version===2?thirdCards:{}),

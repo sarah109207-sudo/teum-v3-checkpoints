@@ -28,7 +28,8 @@ const missingLoan='대출 계획을 확인하지 못했어요. 계약 전에 특
 export const matchesStatement=(round,id)=>round.statements.find(row=>row.id===id)?.truth!==true&&
   (round.answer.statement===id||round.alsoAnswers?.includes(id)===true);
 export const requiredEvidence=round=>round.answer.cards.length;
-export const canAcknowledge=round=>round.chapter>=acknowledgeFromChapter&&round.allowAcknowledgement===true;
+export const canAcknowledge=round=>(round.chapter>=acknowledgeFromChapter||round.earlyAcknowledgement===true)&&round.allowAcknowledgement===true;
+export const canSubmitEvidence=(round,count)=>count===requiredEvidence(round)||round.allowIncomplete===true&&count>0&&count<requiredEvidence(round);
 
 export function rebuttalHint(phase,progress,round) {
   if(!canPresent(phase,progress)||progress.trust===0||progress.verdict==='correct')return null;
@@ -84,11 +85,11 @@ function revealPress(round,progress,index) {
 export const pressLine=(phase,progress,round=rebuttalRounds[phase])=>round?.press[progress.selected]?.[progress.pressStep];
 
 export function rebuttalReaction(phase,verdict,round=rebuttalRounds[phase]) {
-  if(verdict==='correct')return round.npc_react??round.finisher.line;
+  if(verdict==='correct')return round.npc_react??round.finisher?.line;
   if(verdict==='partial')return round.partial.react;
   const reaction=round.wrong??landlord.phases[0].wrong;
   const row=reaction[verdict==='statement'?'wrong_statement':'wrong_card'];
-  return row.who===landlord.npc?{...row,who:round.npc}:row;
+  return row?.who===landlord.npc?{...row,who:round.npc}:row;
 }
 
 export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[phase]) {
@@ -119,11 +120,11 @@ export function updateRebuttal(phase,progress,action,value,round=rebuttalRounds[
     if(count===1)return {...progress,hand:[value]};
     if(hand.length<count)return {...progress,hand:[...hand,value]};
   }
-  if(action==='submit'&&mode==='deck'&&progress.trust>0&&hand.length===requiredEvidence(round)) {
+  if(action==='submit'&&mode==='deck'&&progress.trust>0&&canSubmitEvidence(round,hand.length)) {
     const cardMatch=sameCards(hand,round.answer.cards);
     const verdict=!matchesStatement(round,selected)?'statement':cardMatch?'correct':'card';
     const mistake=verdict==='statement'||verdict==='card';
-    const matches=mistake&&statement?.truth!==true&&hand.length===2?hand.filter(id=>round.answer.cards.includes(id)):[];
+    const matches=mistake&&statement?.truth!==true&&requiredEvidence(round)===2&&hand.length===2?hand.filter(id=>round.answer.cards.includes(id)):[];
     return {...progress,mode:'result',verdict,trust:progress.trust-Number(mistake),
       mistakes:progress.mistakes+Number(mistake),roundMistakes:(progress.roundMistakes??0)+Number(mistake),
       matchedCard:mistake?(matches.length===1?matches[0]:progress.matchedCard??null):null,
@@ -149,7 +150,7 @@ export function validRebuttal(progress,phase,round=rebuttalRounds[phase],cards=r
     (roundMistakes===undefined||Number.isInteger(roundMistakes)&&roundMistakes>=0&&roundMistakes<=mistakes)&&
     (matchedCard==null||Object.hasOwn(cards,matchedCard)&&(!round||requiredEvidence(round)===2&&round.answer.cards.includes(matchedCard)))&&
     Array.isArray(evidence)&&new Set(evidence).size===evidence.length&&evidence.every(id=>Object.hasOwn(cards,id))&&
-    (selected===null||typeof selected==='string'&&/^s[1-9]\d*$/.test(selected))&&Array.isArray(hand)&&hand.length<=2&&
+    (selected===null||typeof selected==='string'&&/^s[1-9]\d*$/.test(selected))&&Array.isArray(hand)&&hand.length<=Math.max(2,round?requiredEvidence(round):0)&&
     new Set(hand).size===hand.length&&hand.every(id=>Object.hasOwn(cards,id))&&
     ['testimony','press','deck','result'].includes(mode)&&[null,'correct','partial','statement','card'].includes(verdict)&&
     (response===undefined||response==='acknowledge'&&mode==='result'&&['correct','statement'].includes(verdict)&&

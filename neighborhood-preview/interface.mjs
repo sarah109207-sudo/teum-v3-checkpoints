@@ -38,6 +38,7 @@ import { fieldsCollected,policyFields } from './story-v31.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
 import { playGuide } from './play-guide.mjs';
 import { aidCards } from './aid-data.mjs';
+import { healthCardId } from './health-data.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -155,7 +156,7 @@ function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
   if(!card)return '';
   const tags=policyCardTags(card,state.failurePolicyCards?.includes(panel.id));
-  if(Object.hasOwn(aidCards,panel.id))return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
+  if(panel.id===healthCardId||Object.hasOwn(aidCards,panel.id))return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
     ${tags}<p>${esc(card.p)}</p><time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)} 확인</time>${sources(card)}</article>`;
   if(panel.id==='youth-rent'&&panel.back?.kind==='settlement-scene'&&settlementOf(state)?.phase==='ending')
     return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">${tags}<p>${esc(card.p)}</p>

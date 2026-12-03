@@ -33,7 +33,7 @@ import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,th
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { bindFuturePhoneDismiss,futurePhoneOrigin,futurePhoneStatus,isFuturePhonePanel,refreshFuturePhoneClock } from './future-phone-shell.mjs';
-import { healthEpisodeSection,healthPrologueInFuture,healthStory,withinHealthPhone } from './health-data.mjs';
+import { healthEpisodeSection,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
@@ -1679,7 +1679,7 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='health-episode'?
-    healthScreen(game.health,{esc,button:settlementButton}):
+    healthScreen(game.health,panel,{esc,button:settlementButton,footer:settlementFooter}):
     panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
@@ -3971,7 +3971,9 @@ sheet.addEventListener('click',event=>{
     const next=acknowledgeMini(game,panel.kind);
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
-  if(name.startsWith('settlement-')) {
+  if(panel.kind==='health-episode'&&(name.startsWith('health-')||name.startsWith('settlement-rebuttal-')))
+    healthAction(name,value);
+  else if(name.startsWith('settlement-')) {
     const action=name.slice(11);
     if(panel.chapter===3)thirdAction(action,value);
     else if(panel.chapter===2) {
@@ -3991,10 +3993,6 @@ sheet.addEventListener('click',event=>{
   else if(name==='health-start'&&panel.section===healthEpisodeSection) {
     game=startHealthEpisode(game);save({quietFeedback:true});
     setPanel({kind:'health-episode',back:panel});
-  }
-  else if(name==='health-next'&&panel.kind==='health-episode') {
-    const next=advanceHealthEpisode(game,'next');
-    if(next!==game){game=next;save({quietFeedback:true});setPanel(panel);}
   }
   else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
   else if(name==='wage-open')openWageCalculator();
@@ -5157,6 +5155,34 @@ function openEpisodeApp(id) {
   if(!settlementOf(game)){game=startSettlement(activateDiary(game));save();}
   if(settlementOf(game)?.phase==='lock')settlementFlow.action('next');
   else settlementFlow.resume();
+}
+
+function healthAction(name,value) {
+  const {phase}=game.health;
+  const show=options=>setPanel({...panel,object:null,notebook:false,...options});
+  const advance=(action,value,options)=>{
+    const next=advanceHealthEpisode(game,action,value);
+    if(next!==game){game=next;save({quietFeedback:true});}
+    show(options);
+  };
+  if(name==='health-object') {
+    const object=objectsInHealthRoom(phase).find(item=>item.id===value);
+    if(!['room','result-room'].includes(phase)||!object)return;
+    if(object.type==='view')advance('inspect',value,{object:value});
+    else show({object:value});
+  } else if(name==='health-paper-clue') {
+    const object=healthObjects[panel.object];
+    if(object?.rows?.some(row=>row.id===value&&row.clue))advance('inspect',object.id,{object:object.id});
+  } else if(name==='health-paper-close')show();
+  else if(name==='health-notebook')show({notebook:!panel.notebook});
+  else if(name==='health-next') {
+    if(phase==='handoff')setPanel(panel.back);
+    else advance('next');
+  } else if(name==='health-book')advance('book',value);
+  else {
+    const action=name.slice('settlement-rebuttal-'.length);
+    advance(action==='next'?'next-result':action,value);
+  }
 }
 
 function checkFreeTemptation() {

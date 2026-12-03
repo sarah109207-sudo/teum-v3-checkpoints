@@ -27,5 +27,72 @@
     "photo":"/health/graduation.webp",
     "currentNotice":"[국민건강보험공단] 2026년 건강검진 대상자 안내",
     "interruption":"그 안내문은 열었어. 결과지는 끝까지 안 읽었고."
-  }
+  },
+  "policy":{
+    "id":"national_health_checkup",
+    "t":"국가건강검진",
+    "lb":"일반건강검진",
+    "status":"always",
+    "p":"일반건강검진 대상은 직장가입자, 지역가입자 세대주와 20세 이상 세대원, 20세 이상 피부양자, 의료급여수급권자예요. 2년마다 1회이며 2026년은 짝수년도 출생자가 대상이에요. 비사무직 직장가입자는 매년 받아요. 일반검진은 본인부담이 없고, 암검진 일부 항목에는 본인부담이 있어요.",
+    "src":[
+      ["국민건강보험법 제52조","https://www.nhis.or.kr/lm/lmxsrv/law/lawLinkContentView.do?LINKCODE=c005200000&SEQ=27"],
+      ["국민건강보험법 시행령 제25조","https://www.nhis.or.kr/lm/lmxsrv/law/lawFullContent.do?SEQ=28&SEQ_HISTORY=23154"],
+      ["건강검진 실시기준","https://www.nhis.or.kr/lm/lmxsrv/law/lawFullContent.do?MODE=threeView&SEQ=80&SEQ_HISTORY=592019"]
+    ]
+  },
+  "evidence":{
+    "clue_health_target":"내가 대상자",
+    "clue_health_status":"내 건강보험 자격",
+    "clue_health_birth":"2006년생",
+    "clue_health_leaflet":"청년 검진 항목 안내",
+    "clue_health_report":"결과지"
+  },
+  "bench":"학교 벤치",
+  "senior":"같은 과 선배",
+  "rounds":[
+    {
+      "id":"health-eligibility","stage":1,"truth":false,"title":"학생은 대상 아니야",
+      "claim":"건강검진? 그거 회사 다녀야 나오는 거야. 학생은 해당 없어.",
+      "cards":["national_health_checkup","clue_health_target","clue_health_status"],
+      "answer":"저 대상자래요. 문자도 왔어요. 엄마 직장보험에 피부양자로 올라가 있어도, 20세 넘으면 일반검진 대상이에요.",
+      "reply":"어? 피부양자도 돼?",
+      "wrongCard":"그건 회사 다니는 사람 얘기잖아",
+      "rule":"일반건강검진 대상에는 20세 이상 피부양자와 지역가입자 세대원이 포함돼요. 2026년은 짝수년도 출생자가 대상이에요.",
+      "source":0,"hint":"검진 안내와 내 건강보험 자격을 국가건강검진 카드와 함께 봐요.","mascot":"stack"
+    },
+    {
+      "id":"health-cost","stage":2,"truth":false,"title":"굳이 지금?",
+      "claim":"그래도 그거 돈 들어. 학식 몇 끼 값이야.",
+      "cards":["national_health_checkup"],
+      "answer":"일반검진은 본인부담이 없어요. 공짜예요.",
+      "wrongStatement":"그치? 다음에 해",
+      "rule":"일반건강검진은 본인부담이 없어요. 암검진 일부 항목에는 본인부담이 있어요.",
+      "source":2,"hint":"국가건강검진 카드에서 비용을 확인해요."
+    },
+    {
+      "id":"health-interval","stage":2,"truth":true,"title":"굳이 지금?",
+      "claim":"음… 어차피 2년마다 받는 거잖아. 다음에 받아.",
+      "cards":["national_health_checkup"],
+      "answer":"맞아요, 2년마다예요. 그러니까 이번에 놓치면 다음은 2년 뒤예요.",
+      "wrongCard":"아니, 2년마다 맞는데?",
+      "rule":"일반건강검진은 2년마다 1회예요. 비사무직 직장가입자는 매년 받아요.",
+      "source":1,"hint":"‘2년마다’라는 말이 맞는지 확인해요.","mascot":"acknowledge"
+    },
+    {
+      "id":"health-report","stage":3,"truth":false,"title":"그 정도는 다 떠",
+      "claim":"추가 검사 권고? 그거 다들 하나씩 떠. 무시해도 돼.",
+      "cards":["clue_health_report"],
+      "answer":"결과지에 결과 상담 받으라고 써 있어요. 괜찮은지는 선배도 저도 몰라요. 확인은 해야죠.",
+      "reply":"…나도 올해 대상이겠네. 문자 어디 갔지.",
+      "rule":"이 결과지에는 추가 검사 권고와 결과 상담 안내가 적혀 있어요.",
+      "source":2,"hint":"봉투에서 확인한 결과지의 판정 줄을 봐요."
+    }
+  ],
+  "checkup":{"title":"건강검진","caption":"2026년 봄"},
+  "outcomes":{
+    "kept":{"visual":"추가 검사 예약","line":"그해 봄, 결과지를 끝까지 읽었다."},
+    "partial":{"visual":"결과지 · 추가 검사 권고","line":"읽기는 했다."},
+    "missed":{"visual":"뜯지 않은 봉투","line":"2년 뒤에 받으면 되지."}
+  },
+  "handoff":{"date":"2027년 11월","app":"국민건강보험공단","text":"피부양자 자격 상실 · 지역가입자 보험료 고지"}
 }
