@@ -250,6 +250,7 @@
 .future-phone-content .settlement-typing i { background: var(--phone-muted); }
 .future-phone-content .handset-message-actions { padding: 9px 14px max(11px, env(safe-area-inset-bottom)); }
 .future-phone-content .handset-message-actions .health-actions { margin: 0; }
+.phone-message-view[data-phone-reply-sent] .handset-message-actions > :not(.handset-composer) { display: none; }
 .handset-composer {
   display: flex;
   align-items: center;

@@ -9,7 +9,8 @@ import { serveBuild } from './local-build-server.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
-const out=new URL('../reviews/scene-style/',import.meta.url);
+const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
+const out=new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
 
 async function play(result,{mascot=false,editor=false}={}) {
@@ -25,16 +26,20 @@ async function play(result,{mascot=false,editor=false}={}) {
   const noOverflow=element=>element.evaluate(node=>node.clientWidth>=node.scrollWidth);
   const snap=async name=>{
     await sheet.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-    assert(await noOverflow(sheet.locator('.future-phone-content')));
+    assert(await noOverflow(sheet.locator(':is(.future-phone-content,.health-content)')));
     const labels=sheet.locator('.health-contact');
-    assert.match(await labels.textContent(),/2026년 기준.*1577-1000.*129/);
-    const bounds=await labels.boundingBox();
-    assert(bounds.y+bounds.height<=844);
+    if(await page.locator('#preview').getAttribute('data-phone-mode'))assert.equal(await labels.count(),0);
+    else {
+      assert.match(await labels.textContent(),/2026년 기준.*1577-1000.*129/);
+      const bounds=await labels.boundingBox();
+      assert(bounds.y+bounds.height<=844);
+    }
     if(name)await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
   };
   const next=()=>press('health-next');
   const willKeep=result==='kept';
   const capture=willKeep&&!mascot&&!editor;
+  const sceneCapture=capture&&!phoneReview;
   const guide=mascot?'mascot':'future_me';
   const checkRoom=async phase=>{
     const art=sheet.locator('.health-room-art');
@@ -82,42 +87,58 @@ async function play(result,{mascot=false,editor=false}={}) {
     await expectText('2029.02.18');
     assert.equal(await sheet.locator('.settlement-notices article').count(),3);
     assert.equal((await sheet.locator('.future-phone-battery').textContent()).trim(),'3%');
+    assert.equal(await sheet.locator('.health-contact').count(),0);
     await next();
     await expectText('3년 뒤 네 폰이야. 이번엔 나중에 하지 마.');
+    assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'future');
+    if(phoneReview&&capture)await snap('03-future-message');
     await next();
     assert.equal(await sheet.locator('.health-paper p').count(),3);
     await next();
     await expectText('1/3장');
     await next();
     await expectText('[국민건강보험공단] 2026년 건강검진 대상자 안내');
+    assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
     await next();
     await expectText('그 안내문은 열었어. 결과지는 끝까지 안 읽었고.');
-    if(capture)await snap('04-future-me');
-    await next();
+    if(sceneCapture)await snap('04-future-me');
+    if(phoneReview&&capture) {
+      await snap('08-health-reply');
+      const reply=await action('health-next').boundingBox();
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now()+180));
+      await page.touchscreen.tap(reply.x+reply.width/2,reply.y+reply.height/2);
+      await sheet.locator('.handset-outgoing .phone-sent').waitFor();
+      assert.equal(await sheet.locator('.handset-outgoing .phone-sent').textContent(),'알겠어, 방부터 볼게');
+      await snap('09-health-reply-sent');
+      await page.clock.resume();
+    } else await next();
     if(mascot) {
       await expectText('나는 전세금이야. 이름은 묻지 마. 이번 장만 도와줄게.');
       await next();
     }
+    await sheet.locator('.health-room-art').waitFor();
     assert.equal(await sheet.locator('.health-hotspot[data-spark]').count(),4);
     assert(await action('health-object','phone').evaluate(element=>element.hasAttribute('data-first')));
     assert.equal(await action('health-next').count(),0);
+    assert(await sheet.locator('.health-contact').isVisible());
     assert.equal(await sheet.locator('.health-room-footer [data-health-guide]').getAttribute('data-health-guide'),guide);
     await checkRoom('room');
     if(editor) {
       await expectText('단서 0/3');
-      await snap('06-hotspot-editor');
+      if(!phoneReview)await snap('06-hotspot-editor');
       console.log('390px: health coordinate editor matches all six spring-room targets');
       return;
     }
-    if(capture)await snap('01-room-spring');
-    if(mascot)await snap('07-mascot-option');
+    if(sceneCapture)await snap('01-room-spring');
+    if(mascot&&!phoneReview)await snap('07-mascot-option');
     await press('health-object','calendar');
     await expectText('이건 그냥 달력이야.');
     await expectText('단서 0/3');
     await press('health-object','bag');
     await expectText('이건 그냥 가방이야.');
     await expectText('단서 0/3');
-    if(capture)await snap('03-miss');
+    if(sceneCapture)await snap('03-miss');
     await press('health-object','phone');
     await press('health-object','phone');
     await expectText('단서 1/3');
@@ -155,7 +176,7 @@ async function play(result,{mascot=false,editor=false}={}) {
     } else {
       await stack(['national_health_checkup','clue_health_target','clue_health_status']);
       assert.equal(await sheet.locator('[data-slots="3"] .rebut-slot.filled').count(),3);
-      if(capture)await snap('05-senior-stage-1');
+      if(sceneCapture)await snap('05-senior-stage-1');
       await rebut('submit');
       await expectText('어? 피부양자도 돼?');
       await rebut('next');
@@ -173,7 +194,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await next();
       await expectText('검진 2주 뒤');
       await checkRoom('result-room');
-      if(capture)await snap('02-room-after');
+      if(sceneCapture)await snap('02-room-after');
       await press('health-object','envelope');
       await press('health-paper-clue','report');
       await press('health-paper-close');
@@ -193,7 +214,7 @@ async function play(result,{mascot=false,editor=false}={}) {
     }
     await sheet.locator(`[data-result-cut="${result}"]`).waitFor();
     assert.match(await sheet.locator('.health-rewrite del').textContent(),/나중에 하지/);
-    if(!mascot)await snap('result-'+result);
+    if(!mascot&&!phoneReview)await snap('result-'+result);
     await press('open-my-cards');
     await expectText('국가건강검진');
     await press('view-card','national_health_checkup');

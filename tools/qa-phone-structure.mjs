@@ -28,13 +28,15 @@ try {
   const status=sheet.locator('.future-phone-status');
   const shell=sheet.locator('.panel');
   const gameHud=['#joystick','#go-direct','.heading','.mini','#sound-toggle'];
-  async function assertFullPhone() {
-    assert(await root.evaluate(element=>element.hasAttribute('data-future-phone')));
+  async function assertFullPhone(mode='future') {
+    assert.equal(await root.getAttribute('data-phone-mode'),mode);
     await shell.evaluate(node=>Promise.all(node.getAnimations().map(animation=>animation.finished)));
     assert.deepEqual(await shell.boundingBox(),{x:0,y:0,width:390,height:844});
     assert.equal(await shell.evaluate(element=>getComputedStyle(element).borderTopWidth),'0px');
-    assert.match(await status.locator('time').textContent(),/^\d{2}:\d{2}$/);
-    assert.match(await status.locator('.future-phone-battery').textContent(),/\d\/\d/);
+    assert.match(await status.locator('time').textContent(),/^\d{1,2}:\d{2}$/);
+    assert.match(await status.locator('.future-phone-battery').textContent(),/(?:\d\/\d|\d+%)/);
+    assert.equal(await status.locator('b').textContent(),mode==='present'?'지금 내 폰':'3년 뒤 내 폰');
+    assert.equal(await shell.evaluate(node=>getComputedStyle(node).backgroundColor),mode==='present'?'rgb(255, 255, 255)':'rgb(16, 16, 18)');
     assert(await status.getByRole('button',{name:'닫기',exact:true}).isVisible());
     assert.deepEqual(await root.evaluate((element,selectors)=>selectors.map(selector=>{
       const node=element.querySelector(selector);
@@ -54,6 +56,7 @@ try {
   }
   await stage('lock');
   const lock=sheet.locator('.phone-lock-view');
+  await assertFullPhone();
   assert.equal(await lock.locator('.phone-clock').textContent(),'3:12');
   assert.equal(await lock.locator('.settlement-notices article').count(),3);
   assert.deepEqual(await lock.locator('.settlement-notices .phone-app-icon').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
@@ -71,11 +74,14 @@ try {
   await act('settlement-next').tap();
   await stage('message');
   const message=sheet.locator('.phone-message-view');
+  await assertFullPhone('present');
   await message.locator('header').tap();
   assert(await message.locator('[data-message-line]').first().isVisible());
   await message.locator('[data-message-arrival][aria-busy=true]').waitFor({state:'hidden'});
   assert(await noOverflow(message));
-  await snap('03-message');
+  assert.match(await message.locator('[data-message-line] time').first().textContent(),/^\d{2}:\d{2}$/);
+  assert(await message.locator('.handset-composer').isVisible());
+  await snap('02-present-message');
   const reply=act('settlement-reply','go'),sent=await reply.textContent();
   await reply.tap();
   await stage('reply');
@@ -115,15 +121,8 @@ try {
   assert.equal(await home.locator('.spine-app:not(.episode-app)').count(),7);
   assert.deepEqual(await home.locator('button:not(.episode-app) .phone-app-icon[data-icon]').evaluateAll(icons=>icons.map(icon=>icon.dataset.icon)),
     ['diary','bank','search','gallery','calendar','lens','hanmadi','message','lock','handset','settings']);
-  for(const [element,asset] of [[home,'/phone/neighborhood.webp'],[home.locator('.handset-calendar'),'/phone/hourglass.svg']]) {
-    assert(await element.evaluate(async(node,asset)=>{
-      if(!getComputedStyle(node).backgroundImage.includes(asset))return false;
-      const image=new Image();
-      image.src=asset;
-      await image.decode();
-      return image.naturalWidth>0;
-    },asset));
-  }
+  assert.equal(await home.evaluate(node=>getComputedStyle(node).backgroundImage),'none');
+  assert.equal(await home.locator('.handset-calendar').evaluate(node=>getComputedStyle(node).backgroundColor),'rgb(28, 28, 32)');
   assert.equal(await home.locator('.handset-plan [data-settlement-clock]').count(),1);
   for(const width of [360,430,390]) {
     await page.setViewportSize({width,height:844});
@@ -155,7 +154,7 @@ try {
     await assertFullPhone();
     if(id==='welfare'){
       await snap('04-locked-app');
-      await snap('02-locked-app');
+      await snap('06-health-app');
       const cdp=await page.context().newCDPSession(page);
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:130,y:450}]});
       for(const y of [470,503,545])await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:130,y}]});
@@ -164,7 +163,7 @@ try {
       assert(await stick.isVisible());
       assert.equal(await page.locator('#world').evaluate(element=>getComputedStyle(element).filter),'none');
       assert.equal(await page.locator('#world').evaluate(element=>element.inert),false);
-      await snap('03-world-return');
+      await snap('07-world-return');
       await page.locator('#phone').tap();
       await sheet.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
       continue;
