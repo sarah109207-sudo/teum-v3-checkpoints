@@ -57,7 +57,7 @@ export function healthScreen(progress,panel,{esc,button,footer}) {
         ${rebuttalOverlay({phase:round.id,rebuttal:progress.rebuttal},{round,cards:healthDeck,coaching},{esc,button,footer})}</section>`;
     }
     case 'checkup':return header(healthStory.checkup.caption,healthStory.checkup.title)+
-      `<div class="health-checkup-cut" role="img" aria-label="건강검진 안내"><i aria-hidden="true"></i></div>`+next('2주 뒤, 내 방으로');
+      `<img class="health-checkup-cut" src="/health/checkup.webp" alt="검진 접수 창구에서 안내서를 건네는 손">`+next('2주 뒤, 내 방으로');
     case 'decide':{
       const {prompt,now,later}=healthChapter.defer,defaultLater=progress.rebuttal.trust===0;
       return header('나중에 하지 ①',prompt)+
@@ -67,8 +67,9 @@ export function healthScreen(progress,panel,{esc,button,footer}) {
       bubble(mascotLine('farewell'))+next('다시 쓰이는 일기');
     case 'outcome':{
       const result=healthStory.outcomes[progress.outcome];
-      return header('1장 · 건강검진',resultLabels[progress.outcome])+`<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">
-        ${progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`}</figure>
+      const cut=progress.outcome==='kept'?`<div class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:result.visual},esc)}</div>`:
+        progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`;
+      return header('1장 · 건강검진',resultLabels[progress.outcome])+`<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>
         <article class="health-paper health-rewrite"><del>${esc(prologue.journal[0])}</del><p>${esc(result.line)}</p></article>
         <footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`;
     }

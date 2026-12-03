@@ -1691,9 +1691,12 @@ function setPanel(next) {
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':!fullPhone&&enteringPhone?' phone-enter':'';
   const inHealth=fullPhone&&withinHealthPhone(panel);
-  const battery=panel?.kind==='health-episode'&&healthPrologueInFuture(game.health.phase)?healthStory.prologue.battery:null;
-  const status=fullPhone?futurePhoneStatus(battery===null?diaryOf(game):{charge:battery,capacity:100,displayCharge:battery+'%'}):'';
-  const contact=inHealth?`<footer class="health-contact">${esc(healthStory.contact)}</footer>`:'';
+  const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
+  const futureHealth=healthPrologueInFuture(healthPhase);
+  const battery=healthStory.prologue.battery;
+  const status=fullPhone?futurePhoneStatus(futureHealth?{charge:battery,capacity:100,displayCharge:battery+'%'}:
+    {...diaryOf(game),title:inHealth?['notice','interruption'].includes(healthPhase)?'지금 내 폰':'건강편':undefined}):'';
+  const contact=inHealth?`<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
   const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>${contact}`:
     isPhone?`<div class="phone-case-top" aria-hidden="true"><i></i></div>${notice}<div class="phone-case-screen">${content}</div>`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
