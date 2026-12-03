@@ -11,7 +11,7 @@ import { serveBuild } from './local-build-server.mjs';
 const timeline=JSON.parse(await readFile(new URL('../neighborhood-preview/intro-timeline.json',import.meta.url),'utf8'));
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const app=await serveBuild(process.argv[2]??'dist');
-const captures=new URL('../reviews/trailer-caption-polish/',import.meta.url);
+const captures=new URL(`../reviews/${process.env.TEUM_INTRO_REVIEW??'trailer-caption-polish'}/`,import.meta.url);
 const errors=[];
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:[
   '--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl',
@@ -53,6 +53,7 @@ try {
   await gate.tap();
   await page.waitForFunction(()=>document.querySelector('.intro-trailer video').currentTime>.15);
   assert.equal(await video.evaluate(node=>node.muted),false);
+  await page.waitForFunction(()=>document.querySelector('.intro-trailer video').webkitAudioDecodedByteCount>0);
   await skip.waitFor();
   assert(Math.abs(await video.evaluate(node=>node.duration)-timeline.duration)<.05);
   await page.getByRole('button',{name:'소리 끄기',exact:true}).tap();
@@ -144,6 +145,11 @@ try {
   await skip.waitFor();
   await skip.tap();
   assert(await page.getByRole('heading',{name:'설정',exact:true}).isVisible());
+  await page.getByRole('button',{name:'정보',exact:true}).tap();
+  await page.getByText('Music: Mysterious Ambience (song21) by cynicmusic, pixelsphere.org, CC0',{exact:true}).waitFor();
+  assert.equal(await page.getByRole('link',{name:'음악 원본 페이지',exact:true}).getAttribute('href'),
+    'https://opengameart.org/content/mysterious-ambience-song21');
+  await snap(page,'12-music-credits');
   await page.close();
 
   const blocked=await open();
@@ -182,7 +188,7 @@ try {
   assert.equal(await still.video.evaluate(node=>getComputedStyle(node).opacity),'0');
   await snap(reduced,'11-reduced-motion');
   assert.deepEqual(errors,[]);
-  console.log('390px Chrome passed: caption timing and fit, three notices, message, diary and strike, title, audio/mute, skip, one-time playback, settings replay, blocked video recovery and reduced motion.');
+  console.log('390px Chrome passed: caption timing and fit, three notices, message, diary and strike, title, decoded audio and mute, music credits, skip, one-time playback, settings replay, blocked video recovery and reduced motion.');
 }finally{
   await browser.close();
   app.close();
