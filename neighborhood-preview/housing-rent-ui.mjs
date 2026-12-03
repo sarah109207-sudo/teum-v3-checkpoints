@@ -1,9 +1,12 @@
-import { housingRentRounds,housingRentStory,rentDeck,rentDocumentLine,rentEvidence } from './housing-rent-state.mjs';
+import { housingRentRounds,housingRentStory,rentDeck,rentDocumentLine,rentEvidence,rentInvestigation,rentInvestigationReady } from './housing-rent-state.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
+import { phoneNotice } from './phone-presentation.mjs';
+import { housingMovedIn } from './housing-score.mjs';
+import { settlementScript } from './settlement-data.mjs';
 
 export function housingRentSecondScreen(state,ui) {
   const {esc,head,button,footer}=ui;
@@ -12,15 +15,19 @@ export function housingRentSecondScreen(state,ui) {
   const chapterTwo=(title)=>head('2장 · '+second.month,title,false);
   const next=label=>footer(button(label,'housing-rent-next','',true));
   switch(data.scene){
-    case 'chapter-two':return storyScreenFrame(chapterTwo(second.title),housingStartCard(second,esc),next('내 조건 확인하기'));
+    case 'chapter-two':{
+      const rent=settlementScript.monthly_rent_won.toLocaleString('ko-KR')+'원';
+      const bank=`<div class="housing-scorecard"><article>${phoneNotice({app:'틈새은행',text:second.withdrawal+' · '+rent},esc)}</article></div>`;
+      return storyScreenFrame(chapterTwo(second.title),bank+housingStartCard(second,esc),next('내 조건 확인하기'));
+    }
     case 'second-end':return storyScreenFrame(chapterTwo('4월의 미래 기록'),housingScorecard(state,esc)+
       `<article class="health-paper"><small>미래 일기</small><p>${esc(second.journal)}</p></article>
       <p class="housing-preview-line">${esc(second.preview)}</p>`,next('9월로'));
     case 'investigate':{
       const clues=data.clues;
       return chapterTwo(second.title)+`<p>${esc(second.intro)}</p><div class="spine-app-list rent-investigation" aria-label="조사할 물건">
-        ${second.evidence.map(item=>`<article>${button(item.title,'housing-rent-document',item.id)}${clues.includes(item.id)?'<small>단서 획득</small>':''}</article>`).join('')}</div>`+
-        (clues.length===second.evidence.filter(item=>item.lines).length?next('유리에게 말 걸기'):'');
+        ${rentInvestigation.map(item=>`<article>${button(item.title,'housing-rent-document',item.id)}${clues.includes(item.id)?'<small>단서 획득</small>':''}</article>`).join('')}</div>`+
+        (rentInvestigationReady(clues)?next('유리에게 말 걸기'):'');
     }
     case 'document':{
       const item=rentEvidence[data.paper];
@@ -34,7 +41,18 @@ export function housingRentSecondScreen(state,ui) {
     }
     case 'round':{
       const round=housingRentRounds[data.round];
-      return rebuttalOverlay({phase:round.id,rebuttal:data.rebuttal},{round,cards:rentDeck},{esc,footer,button});
+      return rebuttalOverlay({phase:round.id,rebuttal:data.rebuttal},{round,cards:rentDeck,
+        coaching:round.statements[0].truth&&data.rebuttal.mode==='testimony'?
+          '<p class="housing-rebut-hint">맞는 말이면 [인정]을 눌러요.</p>':''},{esc,footer,button});
+    }
+    case 'check':{
+      const moved=housingMovedIn(state);
+      const rows=second.conditions.map(({label,text,deferred},index)=>{
+        const mark=index===3?'?':index===2&&!moved?'✗':'✓';
+        return `<div data-housing-condition="${index}"><dt>${esc(label)}</dt><dd><b>${mark}</b> ${esc(mark==='✗'?deferred:text)}</dd></div>`;
+      });
+      return storyScreenFrame(chapterTwo('내 조건 체크'),`<dl class="housing-conditions">${rows.join('')}</dl>
+        <p>게임 속 내 기록이에요. 실제 대상 여부는 심사에서 확인해요.</p>`,next('신청할지 정하기'));
     }
     case 'choose':return chapterTwo('나중에 하지')+
       footer(button(second.choose[0],'housing-rent-choose','now',true),button(second.choose[1],'housing-rent-choose','later'));

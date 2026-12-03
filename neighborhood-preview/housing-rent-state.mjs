@@ -5,15 +5,18 @@ import { addCard } from './depth-state.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 import { sanitizeWallNote,wallStory } from './wall-state.mjs';
-import { housingResult,housingScore } from './housing-score.mjs';
+import { housingMovedIn,housingResult,housingScore } from './housing-score.mjs';
 
 export {story as housingRentStory};
 export const rentNoticeSource=['복지로 · 2026년 청년월세 지원 신청 안내','https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1309500_1141.html'];
 const rentLimitSource=['국토교통부 · 청년월세 거주요건 폐지','https://www.molit.go.kr/USR/NEWS/dtl.jsp?id=95089642'];
 const rentSources={rent_public:rentNoticeSource,rent_limit:rentLimitSource};
 export const rentEvidence=Object.fromEntries(story.second.evidence.map(item=>[item.id,item]));
-const required=story.second.evidence.filter(item=>item.lines).map(item=>item.id);
-export const rentDeck=Object.fromEntries(required.map(id=>[id,{title:rentEvidence[id].title,type:'단서'}]));
+export const rentInvestigation=story.second.evidence.filter(item=>!item.archived);
+const required=rentInvestigation.filter(item=>item.lines).map(item=>item.id);
+const legacyRequired=story.second.evidence.filter(item=>item.lines&&item.id!=='rent_income').map(item=>item.id);
+export const rentDeck=Object.fromEntries(story.second.evidence.filter(item=>item.lines).map(item=>
+  [item.id,{title:item.title,type:'단서'}]));
 export const housingRentRounds=story.second.rounds.map((round,index)=>{
   const source=rentSources[round.answer],rule=round.truth?story.second.acknowledged:rentEvidence[round.answer].clue;
   return {id:round.id,stage:index+1,stageLabel:`허점 찾기 ${index+1}/3`,title:story.second.title,npc:'유리',actor:'yuri',
@@ -25,7 +28,7 @@ export const housingRentRounds=story.second.rounds.map((round,index)=>{
     wrong:{wrong_card:{who:'유리',text:'이 카드에서 그 근거를 어디서 볼 수 있어?'}},hint_if_stuck:round.hint,strikeOnCorrect:!round.truth};
 });
 
-const scenes=['chapter-two','investigate','document','round','choose','second-end','chapter-three','notice',
+const scenes=['chapter-two','investigate','document','round','check','choose','second-end','chapter-three','notice',
   'brief','bounce','reasons','actions','write','missed','ending','benefits','participate','done'];
 const finalScenes=['ending','benefits','participate','done'];
 const rentDeferral={lockedCards:[],extraBusTrips:0,notice:''};
@@ -33,14 +36,15 @@ const patch=(state,data)=>({...state,housingRent:{...state.housingRent,...data}}
 const keptDeposit=state=>settlementOf(state)?.late===false||state.story.deposit===true;
 export const housingRentPreserved=state=>[keptDeposit(state)?story.third.keptDeposit:story.third.partialDeposit,story.third.applied];
 export function rentDocumentLine(state,paper) {
-  if(paper.id==='rent_residence'&&!keptDeposit(state))return '등본의 주소가 계약서와 맞는지 확인해야 했다.';
+  if(paper.id==='rent_residence'&&!housingMovedIn(state))return '전입신고를 미뤄서 새 주소가 아직 등본에 없다.';
   return paper.clue;
 }
+export const rentInvestigationReady=clues=>required.every(id=>clues.includes(id));
 
 export function startHousingRent(state) {
   if(state.housingRent||!state.story.chapter2)return state;
   return patch(enterEpisodeChapter(state,housingEpisode.id,1),{
-    scene:'chapter-two',paper:null,clues:[],round:0,rebuttal:null,choice:null,appeal:false,note:null,result:null,
+    version:2,scene:'chapter-two',paper:null,clues:[],round:0,rebuttal:null,choice:null,appeal:false,note:null,result:null,
   });
 }
 
@@ -57,7 +61,7 @@ export function advanceHousingRent(state,action,value) {
   const {scene,paper,clues,rebuttal,round}=data;
   if(scene==='investigate') {
     if(action==='document'&&Object.hasOwn(rentEvidence,value))return patch(state,{scene:'document',paper:value});
-    if(action==='next'&&required.every(id=>clues.includes(id)))return patch(state,{scene:'round',rebuttal:startRebuttal(undefined,clues)});
+    if(action==='next'&&rentInvestigationReady(clues))return patch(state,{scene:'round',rebuttal:startRebuttal(undefined,clues)});
   }
   if(scene==='document') {
     if(action==='mark'&&value===paper&&required.includes(paper)&&!clues.includes(paper))return patch(state,{clues:[...clues,paper]});
@@ -66,7 +70,7 @@ export function advanceHousingRent(state,action,value) {
   if(scene==='round') {
     const rules=housingRentRounds[round];
     if(action==='next'&&rebuttal.mode==='result') {
-      if(rebuttal.trust===0||rebuttal.verdict==='correct'&&round===housingRentRounds.length-1)return patch(state,{scene:'choose'});
+      if(rebuttal.trust===0||rebuttal.verdict==='correct'&&round===housingRentRounds.length-1)return patch(state,{scene:'check'});
       if(rebuttal.verdict==='correct')return patch(state,{round:round+1,rebuttal:startRebuttal(rebuttal)});
       action='retry';
     }
@@ -87,20 +91,21 @@ export function advanceHousingRent(state,action,value) {
   if(action!=='next')return state;
   if(scene==='missed'||scene==='write')return endHousingRent(state);
   if(scene==='second-end')return patch(enterEpisodeChapter(state,housingEpisode.id,2),{scene:'chapter-three'});
-  const next={ 'chapter-two':'investigate','chapter-three':data.choice==='now'?'notice':'missed',
+  const next={ 'chapter-two':'investigate',check:'choose','chapter-three':data.choice==='now'?'notice':'missed',
     notice:'brief',bounce:'reasons',reasons:'actions',actions:'write',ending:'benefits',benefits:'participate',participate:'done'}[scene];
   return next?patch(state,{scene:next}):state;
 }
 
 export function validHousingRent(data) {
-  if(!data||!scenes.includes(data.scene)||!Array.isArray(data.clues)||new Set(data.clues).size!==data.clues.length||
-    data.clues.some(id=>!required.includes(id))||typeof data.appeal!=='boolean')return false;
+  if(!data||data.version!==undefined&&data.version!==2||!scenes.includes(data.scene)||!Array.isArray(data.clues)||
+    new Set(data.clues).size!==data.clues.length||data.clues.some(id=>!Object.hasOwn(rentDeck,id))||typeof data.appeal!=='boolean')return false;
   const {scene,paper,clues,round,rebuttal,choice,note,result}=data;
   if(scene==='document'?!Object.hasOwn(rentEvidence,paper):paper!==null)return false;
   if(!Number.isInteger(round)||!housingRentRounds[round])return false;
   if(['chapter-two','investigate','document'].includes(scene))return round===0&&rebuttal===null&&choice===null&&note===null&&result===null&&!data.appeal;
-  if(!required.every(id=>clues.includes(id))||!validRebuttal(rebuttal,housingRentRounds[round].id,housingRentRounds[round],rentDeck))return false;
-  if(['round','choose'].includes(scene))return choice===null&&note===null&&result===null&&!data.appeal;
+  if(!(data.version===2?rentInvestigationReady(clues):rentInvestigationReady(clues)||legacyRequired.every(id=>clues.includes(id)))||
+    !validRebuttal(rebuttal,housingRentRounds[round].id,housingRentRounds[round],rentDeck))return false;
+  if(['round','check','choose'].includes(scene))return choice===null&&note===null&&result===null&&!data.appeal;
   if(!['now','later'].includes(choice)||scene==='missed'&&choice!=='later')return false;
   if(['notice','brief','bounce','reasons'].includes(scene)&&choice!=='now')return false;
   if(!finalScenes.includes(scene))return note===null&&result===null;

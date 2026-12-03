@@ -8,12 +8,13 @@ import { settlementPatch,startSettlement } from './settlement-state.mjs';
 function setup(kept=true) {
   const first=startSettlement(startChapter({profile:{housing:'월세'},seed:19,date:'2026-12-03'}));
   return startHousingRent(finishEpisodeChapter(settlementPatch({...first,story:{...first.story,chapter2:true}},
-    {phase:'done',late:!kept,clause:kept}),'first-room',0,'now',kept?'kept':'missed'));
+    {phase:'done',late:!kept,clause:kept,moveIn:kept?'now':'later'}),'first-room',0,kept?'now':'later',kept?'kept':'missed'));
 }
 
 function investigate(state) {
   state=advanceHousingRent(state,'next');
   for(const document of housingRentStory.second.evidence) {
+    if(document.archived)continue;
     state=advanceHousingRent(state,'document',document.id);
     const marked=advanceHousingRent(state,'mark',document.id);
     if(document.lines)assert(marked.housingRent.clues.includes(document.id));
@@ -38,8 +39,8 @@ function rebut(state) {
     assert.equal(state.housingRent.rebuttal.trust,3);
     state=advanceHousingRent(state,'next');
   }
-  assert.equal(state.housingRent.scene,'choose');
-  return state;
+  assert.equal(state.housingRent.scene,'check');
+  return advanceHousingRent(state,'next');
 }
 
 test('housing chapter two checks original evidence, accepts truth and follows chapter one residence records',()=>{
@@ -47,11 +48,21 @@ test('housing chapter two checks original evidence, accepts truth and follows ch
   assert.notEqual(rentDocumentLine(initial,rentEvidence.rent_residence),rentDocumentLine(setup(false),rentEvidence.rent_residence));
   assert.equal(advanceHousingRent(initial,'next').housingRent.scene,'investigate');
   const stage=investigate(initial);
+  assert(stage.housingRent.clues.includes('rent_income'));
+  assert(!stage.housingRent.clues.includes('rent_contract'));
   const falseStatement=advanceHousingRent(stage,'statement','s1');
   assert.equal(advanceHousingRent(falseStatement,'acknowledge').housingRent.rebuttal.trust,2);
   const completed=rebut(stage);
   assert(validHousingRent(completed.housingRent));
   assert.deepEqual(readSave(writeSave(completed)).housingRent,completed.housingRent);
+});
+
+test('existing housing saves with the old contract clue still open at the saved choice',()=>{
+  const state=rebut(investigate(setup()));
+  const {version,...old}=state.housingRent;
+  const legacy={...state,housingRent:{...old,clues:old.clues.map(id=>id==='rent_income'?'rent_contract':id),
+    rebuttal:{...old.rebuttal,evidence:old.rebuttal.evidence.map(id=>id==='rent_income'?'rent_contract':id)}}};
+  assert.deepEqual(readSave(writeSave(legacy)).housingRent,legacy.housingRent);
 });
 
 test('deferring persists through reload and reaches a missed ending without an application or protected deposit',()=>{

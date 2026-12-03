@@ -97,3 +97,10 @@
 .housing-start-message { padding: 10px 12px; border-radius: 10px; background: var(--phone-raised,#eadfcd); }
 .housing-opening-diary summary { padding-block: 10px; cursor: pointer; }
 .housing-preview-line { margin: 14px 0 2px; font-weight: 700; }
+.housing-conditions { display: grid; gap: 8px; }
+.housing-conditions > div { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.45fr);
+  gap: 8px; align-items: center; padding: 12px; border-radius: 10px; background: #fffaf0; }
+.housing-conditions dd { margin: 0; }
+.housing-conditions dd b { display: inline-grid; place-items: center; min-width: 24px; min-height: 24px;
+  color: #23493c; background: #e0eadf; border-radius: 5px; }
+.housing-rebut-hint { margin: 0 0 8px; padding: 6px 8px; color: #23493c; background: #e0eadf; border-radius: 6px; }
