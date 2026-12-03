@@ -153,6 +153,7 @@ const testSecondFlyer=params.get('no_flyer')!=='1';
 const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==='2');
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
+const isHousingStory=state=>!!state&&(!!state.housingRent||useHousingRent&&!state.chapterTwo&&!state.chapterThree);
 const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):
   testSecond?(useAidStory?'teum.chapter2.test.v31':'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer')):
     testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
@@ -1720,10 +1721,11 @@ function setPanel(next) {
     panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
-    settlementOverlay(game,{...panel,useAidStory,edit:params.get('hotspot_edit')==='1'},
+    settlementOverlay(game,{...panel,useAidStory,housingStory:isHousingStory(game),edit:params.get('hotspot_edit')==='1'},
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
-      sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value},mapState()):'';
+      sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
+      housingStory:isHousingStory(game)},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;

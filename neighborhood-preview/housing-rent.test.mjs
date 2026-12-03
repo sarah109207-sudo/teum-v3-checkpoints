@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readSave,startChapter,writeSave } from './chapter.mjs';
 import { advanceHousingRent,housingRentRounds,housingRentStory,rentDocumentLine,rentEvidence,startHousingRent,validHousingRent } from './housing-rent-state.mjs';
-import { completedEpisodes,episodeNotes,episodeResult } from './episode-state.mjs';
+import { completedEpisodes,episodeNotes,episodeResult,finishEpisodeChapter } from './episode-state.mjs';
 import { settlementPatch,startSettlement } from './settlement-state.mjs';
 
 function setup(kept=true) {
   const first=startSettlement(startChapter({profile:{housing:'월세'},seed:19,date:'2026-12-03'}));
-  return startHousingRent(settlementPatch({...first,story:{...first.story,chapter2:true}},
-    {phase:'done',late:!kept}));
+  return startHousingRent(finishEpisodeChapter(settlementPatch({...first,story:{...first.story,chapter2:true}},
+    {phase:'done',late:!kept,clause:kept}),'first-room',0,'now',kept?'kept':'missed'));
 }
 
 function investigate(state) {
@@ -53,8 +53,8 @@ test('housing chapter two checks original evidence, accepts truth and follows ch
   assert.deepEqual(readSave(writeSave(completed)).housingRent,completed.housingRent);
 });
 
-test('deferring persists through reload and reaches a missed ending without a rejection notice',()=>{
-  const completed=rebut(investigate(setup()));
+test('deferring persists through reload and reaches a missed ending without an application or protected deposit',()=>{
+  const completed=rebut(investigate(setup(false)));
   const deferred=advanceHousingRent(completed,'choose','later');
   assert.equal(deferred.housingRent.scene,'missed');
   assert.equal(deferred.brain.money.balance,completed.brain.money.balance);

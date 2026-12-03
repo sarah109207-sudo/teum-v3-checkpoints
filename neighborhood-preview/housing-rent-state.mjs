@@ -5,6 +5,7 @@ import { addCard } from './depth-state.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 import { sanitizeWallNote,wallStory } from './wall-state.mjs';
+import { housingResult,housingScore } from './housing-score.mjs';
 
 export {story as housingRentStory};
 export const rentNoticeSource=['복지로 · 2026년 청년월세 지원 신청 안내','https://www.bokjiro.go.kr/ssis-tbu/cms/pc/customer/notice/1309500_1141.html'];
@@ -43,10 +44,10 @@ export function startHousingRent(state) {
 }
 
 function endHousingRent(state,note=null) {
-  const data=state.housingRent;
-  const result=data.choice==='later'?'missed':note&&data.rebuttal.trust>0&&keptDeposit(state)?'kept':'partial';
   const recorded=note?rememberEpisodeNote(state,housingEpisode.id,2,note):state;
-  return patch(finishEpisodeChapter(recorded,housingEpisode.id,2,note?'now':'later',result,rentDeferral),{scene:'ending',note,result});
+  const answered=patch(recorded,{note});
+  const result=housingResult(housingScore(answered));
+  return patch(finishEpisodeChapter(answered,housingEpisode.id,2,note?'now':'later',result,rentDeferral),{scene:'ending',result});
 }
 
 export function advanceHousingRent(state,action,value) {
@@ -99,7 +100,7 @@ export function validHousingRent(data) {
   if(['round','choose'].includes(scene))return choice===null&&note===null&&result===null&&!data.appeal;
   if(!['now','later'].includes(choice)||scene==='missed'&&choice!=='later'||!finalScenes.includes(scene)&&scene!=='missed'&&choice!=='now')return false;
   if(!finalScenes.includes(scene))return note===null&&result===null;
-  return ['kept','partial','missed'].includes(result)&&(choice==='later')===(result==='missed')&&
+  return ['kept','partial','missed'].includes(result)&&
     (note===null||typeof note==='string'&&!!note&&sanitizeWallNote(note)===note);
 }
 

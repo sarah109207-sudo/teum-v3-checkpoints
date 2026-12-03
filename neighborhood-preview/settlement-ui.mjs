@@ -28,6 +28,7 @@ import { chapterJournal,factChapter,housingEpisode } from './episode-data.mjs';
 import { episodePhoto } from './episode-ui.mjs';
 import { wallEnding,wallStory } from './wall-state.mjs';
 import { wallGraduation } from './wall-ending-ui.mjs';
+import { housingAlerts } from './housing-score.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -318,7 +319,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
     case 'portal':return wallPortal(more('알림 지우기'),esc);
     case 'lock':return phoneLock({title:'오후',clock:'3:12',date:'2029년 2월 18일 일요일',battery:'3%',
-      profile:futurePhoneIdentity(state,esc),notices:opening.lockscreen.notifications,
+      profile:futurePhoneIdentity(state,esc),notices:panel.housingStory?housingAlerts(state):opening.lockscreen.notifications,
       footer:footer(action('일기 열기'),button('미래 폰 홈','future-tab','home'))},esc);
     case 'diary':return `${title('3년 뒤 내 폰 · 일기',diary.date)}
       ${article('내 계약',diary.lines.map(p).join('')+label(address)+label(diary.stamp))}
@@ -338,7 +339,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       const lessons=learned.map(id=>`<li><b>${esc(cards[id].t)}</b>${state.failurePolicyCards?.includes(id)?
         '<span class="policy-card-learning">실패에서 배움</span>':''}</li>`).join('');
       const note=`<section class="original-future-lessons"><p>${esc(originalFuture.note)}</p><ul>${lessons}</ul></section>`;
-      return phoneLock({title:originalFuture.title,date:diary.date,notices:opening.lockscreen.notifications,swipe:false,
+      return phoneLock({title:originalFuture.title,date:diary.date,notices:panel.housingStory?housingAlerts(state):opening.lockscreen.notifications,swipe:false,
         footer:note+footer(button('내 카드','open-my-cards'),action('지금으로 돌아가기'))},esc);
     }
     case 'office-travel-choice':return `${title('해든빌 앞 골목','행정복지센터에 갈까?')}

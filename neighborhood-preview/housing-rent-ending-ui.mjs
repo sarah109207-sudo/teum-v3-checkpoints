@@ -1,4 +1,3 @@
-import { episodeClarity } from './episode-state.mjs';
 import { chapterJournal,housingEpisode,resultLabels } from './episode-data.mjs';
 import { housingRentStory,rentNoticeSource } from './housing-rent-state.mjs';
 import { housingExternal } from './housing-rent-wall-ui.mjs';
@@ -6,11 +5,19 @@ import { portraitSlot } from './dialogue-portrait.mjs';
 import { rewritePaper } from './diary-paper.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
 import { wallStory } from './wall-state.mjs';
+import { housingAlerts,housingResult,housingScore } from './housing-score.mjs';
+import { phoneNotice } from './phone-presentation.mjs';
 
-export function housingGraduation(state,esc,result=state.housingRent?.result) {
+export function housingScorecard(state,esc) {
+  return `<div class="housing-scorecard" data-housing-score="${housingScore(state)}" aria-label="미래 폰 알림">
+    ${housingAlerts(state).map(alert=>`<article data-alert="${alert.id}"${alert.resolved?' data-resolved':''}>${phoneNotice(alert,esc)}</article>`).join('')}</div>`;
+}
+
+export function housingGraduation(state,esc) {
+  const score=housingScore(state),result=housingResult(score);
   const mySeat=result==='missed'?'<div class="graduation-space" aria-label="빈 자리"><small>내 자리</small></div>':
     `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me')}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
-  return `<figure class="settlement-photo rent-graduation" data-episode-photo="${episodeClarity(state)}" data-result-cut="${esc(result??'')}">
+  return `<figure class="settlement-photo rent-graduation" data-episode-photo="${score}" data-result-cut="${result}">
     <div class="settlement-photo-scene"><div class="graduation-front"><div class="graduation-yuri">${portraitSlot('yuri')}
       <i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>유리</small></div>${mySeat}</div></div><figcaption>2029 졸업식</figcaption></figure>`;
 }
@@ -21,10 +28,14 @@ export function rentEndingScreen(state,{esc,head,button,footer}) {
   const stage=(title,content,actions)=>storyScreenFrame(head('첫 자취방편',title,false),content,actions);
   const next=label=>footer(button(label,'housing-rent-next','',true));
   switch(data.scene){
-    case 'ending':return stage(resultLabels[data.result],housingGraduation(state,esc)+
-      rewritePaper({date:third.month,oldLines:[third.old],text:third[data.result],lesson:second.journal,signature:'나'},esc)+
+    case 'ending':{
+      const result=housingResult(housingScore(state));
+      return stage('미래 폰 알림 결과',housingScorecard(state,esc)+`<h3 class="housing-ending-result">${resultLabels[result]}</h3>`+
+      rewritePaper({date:third.month,oldLines:[third.old],text:third[result],lesson:second.journal,signature:'나'},esc)+
+      housingGraduation(state,esc)+
       `<p class="rent-first-line">${esc(chapterJournal(housingEpisode.id,0))}</p>`+
       (data.note?`<div class="wall-paper"><b>내가 남긴 한 줄</b><p>${esc(data.note)}</p></div>`:''),next('지금 열린 것'));
+    }
     case 'benefits':return stage('지금 열린 것',`<article class="wall-paper"><h3>청년월세 지원</h3>
       <p>지금 접수하는지 공식 안내에서 확인해요.</p>${housingExternal(rentNoticeSource,esc)}</article>`,next('의견 내러 가기'));
     case 'participate':return stage('의견 내러 가기',`<div class="wall-paper">${wallStory.participation.map(link=>housingExternal(link,esc)).join('')}</div>`,next('미래 폰 홈'));

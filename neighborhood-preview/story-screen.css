@@ -68,3 +68,14 @@
 
 .story-screen-actions :is(.panel-buttons,.health-actions) { margin: 0; }
 .health-content:has(> .story-screen-frame) { gap: 0; padding: 0; overflow: hidden; }
+
+.housing-scorecard { display: grid; gap: 7px; }
+.housing-scorecard > article {
+  display: grid; grid-template-columns: 35px minmax(0,1fr); align-items: center; gap: 8px;
+  border: 1px solid #ddd2bc; border-radius: 12px; padding: 8px; background: #fffaf0;
+}
+.housing-scorecard .phone-notice-copy { min-width: 0; }
+.housing-scorecard .phone-notice-copy b { color: #486056; font-size: .75rem; }
+.housing-scorecard .phone-notice-copy :is(p,del) { display:block; margin: 2px 0 0; color:#243d34; }
+.housing-scorecard .phone-notice-copy del { text-decoration-color: #a4433c; }
+.housing-ending-result { margin: 14px 0 8px; font-size: 1.25rem; }

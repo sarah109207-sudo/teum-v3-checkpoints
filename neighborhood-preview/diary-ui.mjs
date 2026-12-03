@@ -28,7 +28,7 @@ import { isAidChapter } from './aid-data.mjs';
 import { wallReady } from './wall-state.mjs';
 import { wallAppealMarkup } from './wall-ui.mjs';
 import { housingRentAppeal,housingRentStory } from './housing-rent-state.mjs';
-import { housingGraduation } from './housing-rent-ending-ui.mjs';
+import { housingGraduation,housingScorecard } from './housing-rent-ending-ui.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
 import { episodeAppScreen,episodeApps } from './episode-ui.mjs';
@@ -118,6 +118,13 @@ export function diaryPhone(state,panel,{esc,button}) {
     (screen==='bank'?`<div class="spine-wage-link">${button(wageCalculatorTitle,'wage-open')}</div>`:'');
   let content;
   switch(screen) {
+    case 'lock':
+      if(panel.housingStory){
+        content=housingScorecard(state,esc);
+        break;
+      }
+      content=futurePanel(state,screen);
+      break;
     case 'diary': {
       const rent=state.housingRent;
       if(rent?.choice&&!panel.entry) {

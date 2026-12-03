@@ -57,7 +57,7 @@ export function phoneIcon(kind='message',drawing=kind) {
 export function phoneNotice({app,text,old,kind},esc) {
   const appIcon=kind??(String(app).includes('은행')?'bank':'message');
   return `${phoneIcon(appIcon,appIcon==='bank'?'bank-notice':appIcon)}<div class="phone-notice-copy"><b>${esc(app)}</b>${old?
-    `<del class="phone-notice-old">${esc(old)}</del>`:''}<p class="phone-notice-text">${esc(text)}</p></div>`;
+    `<del class="phone-notice-old">${esc(old)}</del>`:''}${text?`<p class="phone-notice-text">${esc(text)}</p>`:''}</div>`;
 }
 
 export function phoneLock({title,clock,date,battery,profile='',notices,footer,swipe=true},esc) {
