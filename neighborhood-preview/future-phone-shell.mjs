@@ -1,13 +1,14 @@
 const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const phoneTime=()=>clockFormat.format(new Date());
 
-export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,secondScene,thirdScene}={}) {
+export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,rentScene,rentPaper,secondScene,thirdScene}={}) {
   if(panel.kind==='health-episode') {
     if(['lock','message','journal','photo','handoff'].includes(healthPhase))return 'future';
     if(['notice','interruption'].includes(healthPhase))return 'present';
     return null;
   }
   if(panel.kind==='wall-story')return ['rent-message','portal'].includes(wallScene)?'present':null;
+  if(panel.kind==='housing-rent-story')return rentScene==='missed'?'future':rentScene==='notice'||rentScene==='document'&&rentPaper==='rent_public'?'present':null;
   if(panel.kind==='aid-story')return aidScene==='original'?'future':aidScene==='message'?'present':null;
   if(panel.kind==='settlement-info')return 'future';
   if(!['settlement-intro','settlement-scene'].includes(panel.kind))return null;
@@ -22,13 +23,13 @@ export function phoneMode(panel,storyMode=()=>null) {
   if(!panel)return null;
   if(panel.kind==='c3-phone')return 'future';
   if(panel.kind==='phone')return panel.tab==='future'?'future':panel.tab==='dex'?phoneMode(panel.back,storyMode)??'present':'present';
-  if(['health-episode','wall-story','aid-story'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);
+  if(['health-episode','wall-story','aid-story','housing-rent-story'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);
   return phoneMode(panel.back,storyMode);
 }
 
 export function phoneOrigin(panel,storyMode) {
   for(let current=panel.back;current;current=current.back) {
-    if(!phoneMode(current,storyMode)||storyMode(current))return current;
+    if(!phoneMode(current,storyMode)||storyMode(current)&&current.kind!=='settlement-info')return current;
   }
   return null;
 }

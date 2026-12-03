@@ -37,6 +37,10 @@ import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshF
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
+import { advanceHousingRent,housingRentStory,startHousingRent } from './housing-rent-state.mjs';
+import { housingRentSecondScreen } from './housing-rent-ui.mjs';
+import { rentWallScreen } from './housing-rent-wall-ui.mjs';
+import { rentEndingScreen } from './housing-rent-ending-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine,investigationCoordinates } from './paper-investigation.mjs';
@@ -146,6 +150,8 @@ const testThird=testMode&&['3','ending'].includes(params.get('chapter'));
 const testHidden=testThird&&params.get('chapter')==='ending'&&params.get('hidden')==='1';
 const testSecondFlyer=params.get('no_flyer')!=='1';
 const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==='2');
+const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
+  params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
 const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFlyer?'':'.no-flyer')+(testHidden?'.hidden':''):
   testSecond?(useAidStory?'teum.chapter2.test.v31':'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer')):
     testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
@@ -1614,6 +1620,7 @@ function authoredPhoneMode(candidate) {
     healthPhase:game?.health?.phase,settlementPhase:settlement?.phase,
     endingPage:settlement?.phase==='ending'?settlementEndingPage(settlement.shot).page:undefined,
     aidScene:game?.chapterTwo?.scene,wallScene:game?.chapterThree?.scene,
+    rentScene:game?.housingRent?.scene,rentPaper:game?.housingRent?.paper,
     secondScene:candidate.chapter===2&&isSecondV2(game)?secondView(game).type:undefined,
     thirdScene:candidate.chapter===3&&isThirdV2(game)?thirdView(game).type:undefined,
   });
@@ -1694,7 +1701,10 @@ function setPanel(next) {
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
-  const content=panel?panel.kind==='health-episode'?
+  const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
+  const content=panel?panel.kind==='housing-rent-story'?
+    housingRentSecondScreen(game,housingUi)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
+    panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},
       {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name}):
     panel.kind==='wall-story'?
@@ -3931,6 +3941,11 @@ function closePanel() {
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(gameplayHelp.scene.visible()){gameplayHelp.scene.dismiss();return;}
   if(panel.kind==='c3-phone'){closeFuturePhone();return;}
+  if(panel.kind==='housing-rent-story') {
+    if(game.housingRent.scene==='document')housingRentAction('back');
+    else closeFuturePhone();
+    return;
+  }
   if(['aid-story','wall-story'].includes(panel.kind))return;
   if(panel.wageOpen){closeWageCalculator();return;}
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
@@ -3972,6 +3987,13 @@ sheet.addEventListener('pointerup',event=>{
   }
 });
 sheet.addEventListener('submit',event=>{
+  if(event.target.id==='housing-rent-note'&&panel?.kind==='housing-rent-story') {
+    event.preventDefault();
+    const value=sanitizeWallNote(new FormData(event.target).get('note'));
+    if(value)housingRentAction('post',value);
+    else event.target.querySelector('[role=status]').hidden=false;
+    return;
+  }
   if(event.target.id!=='wall-custom-note'||panel?.kind!=='wall-story')return;
   event.preventDefault();
   const value=sanitizeWallNote(new FormData(event.target).get('note'));
@@ -4002,7 +4024,10 @@ sheet.addEventListener('click',event=>{
     const next=acknowledgeMini(game,panel.kind);
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
-  if(panel.kind==='health-episode'&&(name.startsWith('health-')||name.startsWith('settlement-rebuttal-')))
+  if(panel.kind==='housing-rent-story'&&name.startsWith('housing-rent-'))housingRentAction(name.slice(13),value);
+  else if(panel.kind==='housing-rent-story'&&name.startsWith('settlement-rebuttal-'))housingRentAction(name.slice(20),value);
+  else if(panel.kind==='housing-rent-story'&&name==='settlement-next')housingRentAction('next');
+  else if(panel.kind==='health-episode'&&(name.startsWith('health-')||name.startsWith('settlement-rebuttal-')))
     healthAction(name,value);
   else if(name.startsWith('settlement-')) {
     const action=name.slice(11);
@@ -5182,6 +5207,11 @@ function openEpisodeApp(id) {
     setPanel({...panel,section:'category-'+id});
     return;
   }
+  if(game.housingRent) {
+    if(game.housingRent.scene!=='done')showHousingRent();
+    else setPanel({...panel,section:'gallery'});
+    return;
+  }
   if(isWallChapter(game)){showWall();return;}
   if(wallReady(game)){startWall();return;}
   if(game.chapterTwo&&game.chapterTwo.phase!=='complete'){startSecondChapter();return;}
@@ -5317,6 +5347,11 @@ function wallAction(action,value) {
 
 function startSecondChapter() {
   if(settlementActive(game)||!game.story.chapter2)return false;
+  if((useHousingRent||game.housingRent)&&!game.chapterTwo&&!game.chapterThree) {
+    if(game.housingRent?.scene==='done')return false;
+    game=startHousingRent(game);
+    save({quietFeedback:true});showHousingRent();return true;
+  }
   if(!game.chapterTwo&&useAidStory) {
     game=startAidChapter(game);
     feedback.clearNotices();livePhoneBanners.reset();
@@ -5335,6 +5370,21 @@ function startSecondChapter() {
   if(game.chapterTwo.phase==='complete')return false;
   showSecondScene();
   return true;
+}
+
+function showHousingRent() {
+  stopSafeTrip();guide='';
+  setPanel({kind:'housing-rent-story',mandatory:true});
+  hud();
+}
+
+function housingRentAction(action,value) {
+  const next=advanceHousingRent(game,action,value);
+  if(next!==game){game=next;save({quietFeedback:true});}
+  else if(action!=='appeal'||!game.housingRent.appeal)return;
+  if(action==='appeal')setPanel({kind:'phone',tab:'future',section:'calendar',back:panel});
+  else if(game.housingRent.scene==='done')setPanel({kind:'phone',tab:'future',section:'home'});
+  else showHousingRent();
 }
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,

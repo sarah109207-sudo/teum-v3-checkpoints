@@ -164,6 +164,7 @@
 #preview[data-phone-mode] .future-phone-content .handset-plan strong { color: var(--phone-accent); }
 #preview[data-phone-mode] .future-phone-content .handset-dock b { background: none; }
 #preview[data-phone-mode] .future-phone-content .handset-extra-apps .spine-app { background: none; border-color: transparent; }
+#preview[data-phone-mode] .future-phone-content .handset-extra-apps :is(b,small) { background: var(--phone-raised); }
 
 #preview[data-phone-mode] .future-phone-content :is(.settlement-notices article,.settlement-paper,.original-future-lessons,.health-paper,.health-notice,
   .phone-list article,.phone-history article,.card-dex button,.card-dex article,.episode-app-body>p,.episode-notes li,.episode-lock-label,.episode-chapters li,
@@ -181,6 +182,12 @@
   .spine-diary-row small,.spine-calendar-today,.spine-quest-date,.spine-app-list :is(small,time),.spine-restored-album small,.diary-yuri-note>small,
   .diary-paper-signature,.hanmadi-topic small,.hanmadi-fact time,.hanmadi-note,.handset-thread-incoming small,.episode-chapters small) { color: var(--phone-muted); }
 #preview[data-phone-mode] .future-phone-content .health-heading h2 { color: var(--phone-text); }
+#preview[data-phone-mode] .future-phone-content :is(.paper-investigation,.paper-row button) {
+  color: var(--phone-text); background: var(--phone-canvas); border-color: var(--phone-line);
+}
+#preview[data-phone-mode] .future-phone-content .paper-row button[aria-pressed=true] {
+  background: var(--phone-raised); color: var(--phone-text);
+}
 #preview[data-phone-mode] .future-phone-content :is(.spine-bank>b,.spine-calendar-entry>strong,.handset-low-power) { color: var(--phone-accent); background: none; }
 #preview[data-phone-mode] .future-phone-content .phone-lock-view .handset-low-power { color: var(--phone-accent); }
 #preview[data-phone-mode] .future-phone-content :is(.diary-paper-before del,.settlement-strike,.health-rewrite del) { color: var(--phone-muted); }

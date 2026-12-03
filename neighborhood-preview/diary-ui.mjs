@@ -27,6 +27,8 @@ import { wageCalculatorTitle } from './wage-calculator.mjs';
 import { isAidChapter } from './aid-data.mjs';
 import { wallReady } from './wall-state.mjs';
 import { wallAppealMarkup } from './wall-ui.mjs';
+import { housingRentAppeal,housingRentStory } from './housing-rent-state.mjs';
+import { housingGraduation } from './housing-rent-ending-ui.mjs';
 import { aidDiaryMarkup } from './aid-ui.mjs';
 import { aidFutureContent } from './aid-choice-ui.mjs';
 import { episodeAppScreen,episodeApps } from './episode-ui.mjs';
@@ -117,6 +119,14 @@ export function diaryPhone(state,panel,{esc,button}) {
   let content;
   switch(screen) {
     case 'diary': {
+      const rent=state.housingRent;
+      if(rent?.choice&&!panel.entry) {
+        const {second,third}=housingRentStory;
+        content=`<div class="spine-diary-list"><article class="spine-diary-row"><small>${esc(second.month)}</small>
+          <h3>${esc(second.title)}</h3><p>${esc(second.journal)}</p></article>${rent.result?`<article class="spine-diary-row">
+          <small>${esc(third.month)}</small><h3>${esc(third.title)}</h3><del>${esc(third.old)}</del><p>${esc(third[rent.result])}</p></article>`:''}</div>`;
+        break;
+      }
       const visible=visibleDiary(state);
       const firstLesson=currentLesson(state)?.id==='phone';
       const current=panel.entry?visible.filter(row=>row.id===panel.entry):firstLesson?visible.slice(0,1):visible;
@@ -136,9 +146,10 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     }
     case 'calendar': {
+      const appeal=housingRentAppeal(state);
       const entries=visibleDiary(state).filter(row=>row.dday_game&&diaryPage(state,row.id).open);
       content=`<p class="spine-calendar-today">게임 속 오늘 <b>${diaryDate(state).replaceAll('-','.')}</b></p>
-        <div class="spine-app-list">${settlementTimed(state)?`<article class="spine-calendar-entry">
+        <div class="spine-app-list">${appeal?`<article data-wall-appeal><b>${esc(appeal.appealLabel)}</b><p>${esc(appeal.appealWindow)}</p></article>`:''}${settlementTimed(state)?`<article class="spine-calendar-entry">
           <strong data-settlement-clock>${countdownText(settlementOf(state).remaining)}</strong><b>${esc(contractCountdown)}</b></article>`:''}
           ${entries.map(row=>`<article class="spine-calendar-entry"><strong>${deadlineLabel(daysUntil(state,row))}</strong>
           <div><time datetime="${diaryDate(state,diaryDeadline(state,row))}">${diaryDate(state,diaryDeadline(state,row)).replaceAll('-','.')}</time>
@@ -176,13 +187,13 @@ export function diaryPhone(state,panel,{esc,button}) {
     case 'lens':content=`<p class="spine-empty">${esc(panel.lensHint??'장소 근처에서 카메라의 초점을 맞춰요.')}</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
       `<article><b>${esc(scene.place)}</b>${diary.lens[scene.id]?`<p>${esc(scene.future_view)}</p>`:''}${button('렌즈 들기','diary-lens',scene.id)}</article>`).join('')}</div>`;break;
     case 'gallery':
-      content=diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
+      content=state.housingRent?.result?housingGraduation(state,esc):diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
         ${mysteryPhoto(true)}<div class="spine-photo-index"><span>겨울 · 함께 도착한 아침</span><span>봄 · 새 학기 첫날</span><span>여름 · 종강 모임</span></div>
         <p>${esc(diaryText(state,diaryEntry('d7_accident')))}</p></article>`:futurePanel(state,'gallery');
       break;
     default:content=futurePanel(state,screen);break;
   }
-  return `${appBar}${['search','lens'].includes(screen)?depleted:''}${settlementPhoneBonus(state,screen,esc,panel.useAidStory)}${content}
+  return `${appBar}${['search','lens'].includes(screen)?depleted:''}${state.housingRent?.result&&screen==='gallery'?'':settlementPhoneBonus(state,screen,esc,panel.useAidStory)}${content}
     ${settlementFree(state)&&screen==='home'?button('자유 퀘스트 게시판','settlement-board'):''}`;
 }
 

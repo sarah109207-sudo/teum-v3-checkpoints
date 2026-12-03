@@ -39,3 +39,9 @@
 .wall-replay summary { min-height:44px; align-content:center; font-weight:650; cursor:pointer; }
 .wall-replay div { display:flex; flex-wrap:wrap; gap:7px; }
 .wall-replay button { white-space:normal; }
+.rent-investigation article > button { text-align: left; }
+.rent-graduation .graduation-front { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rent-graduation .graduation-front [data-partial] { opacity: .72; }
+.rent-graduation .graduation-front > :is(.graduation-yuri,.graduation-space) { min-width: 0; }
+.housing-rent-story .wall-note input { width: 100%; min-height: 44px; margin-block: 6px; }
+.housing-rent-story .wall-reasons { grid-template-columns: 1fr; }
