@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { cardsFor,readSave,startChapter,writeSave } from './chapter.mjs';
 import { episodeResult } from './episode-state.mjs';
-import { healthCardId,healthChapter,healthOpening,healthRounds,healthStory,objectsInHealthRoom } from './health-data.mjs';
+import { healthCardId,healthChapter,healthGuidePreference,healthOpening,healthRounds,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,healthChapterThreeSetup,healthRoomReady,startHealthEpisode } from './health-state.mjs';
 import { rebuttalReaction } from './settlement-rebuttal.mjs';
 
@@ -62,6 +62,39 @@ test('room hotspots preserve the three required clues and only the later image e
   assert.deepEqual(later.filter(item=>required.has(item.clue)).map(item=>[item.id,item.type]),
     [['phone','view'],['laptop','paper'],['envelope','paper']]);
   assert(later.every(item=>item.x>0&&item.x<100&&item.y>0&&item.y<100));
+});
+
+test('the health guide defaults to future me and persists a valid mascot choice',()=>{
+  const storage=new Map();
+  const adapter={getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)};
+  const preference=healthGuidePreference(adapter);
+  assert.equal(preference.value,'future_me');
+  preference.select('mascot');
+  assert.equal(healthGuidePreference(adapter).value,'mascot');
+  preference.select('unknown');
+  assert.equal(preference.value,'mascot');
+  preference.select('future_me');
+  assert.equal(healthGuidePreference(adapter).value,'future_me');
+});
+
+test('only mascot mode includes introduction and farewell, and switching modes resumes an existing save',()=>{
+  const interruption=healthOpening.slice(0,5).reduce(state=>move(state),fresh());
+  assert.equal(interruption.health.phase,'interruption');
+  assert.equal(move(interruption).health.phase,'room');
+  const mascot=advanceHealthEpisode(interruption,'next',undefined,'mascot');
+  assert.equal(mascot.health.phase,'mascot');
+  assert.equal(startHealthEpisode(saved(mascot)).health.phase,'room');
+  assert.equal(advanceHealthEpisode(mascot,'next',undefined,'mascot').health.phase,'room');
+
+  const report=move(inspect(move(throughCheckup(bench())),'envelope'));
+  const choice=nextResult(submit(report,['clue_health_report']));
+  const withFarewell=advanceHealthEpisode(choice,'book','now','mascot');
+  assert.equal(withFarewell.health.phase,'farewell');
+  assert.equal(move(choice,'book','now').health.phase,'outcome');
+  const resumed=startHealthEpisode(saved(withFarewell));
+  assert.equal(resumed.health.phase,'outcome');
+  assert.equal(resumed.health.outcome,'kept');
+  assert.deepEqual(resumed.cards,withFarewell.cards);
 });
 
 test('all three cards are required for eligibility, and an incomplete stack costs one heart with the specified reaction',()=>{

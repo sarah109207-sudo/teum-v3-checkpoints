@@ -1,7 +1,7 @@
 import { addCard } from './depth-state.mjs';
 import { healthEpisode } from './episode-data.mjs';
 import { finishEpisodeChapter } from './episode-state.mjs';
-import { healthCardId,healthChapter,healthDeck,healthOpening,healthRounds,healthStory,objectsInHealthRoom } from './health-data.mjs';
+import { defaultHealthGuide,healthCardId,healthChapter,healthDeck,healthOpening,healthRounds,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 
 const bookKey=healthEpisode.id+'/'+healthChapter.id;
@@ -21,17 +21,24 @@ export function healthRoomReady(progress) {
     .every(item=>progress.clues.includes(item.id));
 }
 
-export function startHealthEpisode(state) {
-  return state.health?state:{...state,health:{phase:'lock',clues:[],round:0,rebuttal:null,choice:null,outcome:null}};
+export function startHealthEpisode(state,guide=defaultHealthGuide) {
+  const progress=state.health;
+  if(!progress)return {...state,health:{phase:'lock',clues:[],round:0,rebuttal:null,choice:null,outcome:null}};
+  if(guide!=='mascot') {
+    const resume={mascot:'room',farewell:'outcome'}[progress.phase];
+    if(resume)return {...state,health:{...progress,phase:resume}};
+  }
+  return state;
 }
 
-export function advanceHealthEpisode(state,action,value) {
+export function advanceHealthEpisode(state,action,value,guide=defaultHealthGuide) {
   const progress=state.health;
   if(!progress)return state;
   const {phase,round,rebuttal}=progress;
   const change=patch=>({...state,health:{...progress,...patch}});
+  const useMascot=guide==='mascot';
   const finish=(choice,outcome)=>finishEpisodeChapter(
-    addCard(change({phase:'farewell',choice,outcome}),healthCardId),healthEpisode.id,0,choice,outcome);
+    addCard(change({phase:useMascot?'farewell':'outcome',choice,outcome}),healthCardId),healthEpisode.id,0,choice,outcome);
   if(action==='inspect'&&roomPhases.includes(phase)) {
     const object=objectsInHealthRoom(phase).find(item=>item.id===value);
     const clue=object?.clue;
@@ -58,7 +65,7 @@ export function advanceHealthEpisode(state,action,value) {
   if(healthRoomReady(progress))return change({phase:'bench',rebuttal:startRebuttal(
     rebuttal&&{...rebuttal,evidence:progress.clues},progress.clues)});
   const index=healthOpening.indexOf(phase);
-  if(index>=0)return change({phase:healthOpening[index+1]??'room'});
+  if(index>=0)return change({phase:phase==='interruption'&&!useMascot?'room':healthOpening[index+1]??'room'});
   if(phase==='checkup')return change({phase:'result-room'});
   if(phase==='farewell')return change({phase:'outcome'});
   if(phase==='outcome')return change({phase:'handoff'});

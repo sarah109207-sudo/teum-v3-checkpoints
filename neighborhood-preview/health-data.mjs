@@ -3,6 +3,25 @@ import room from './teum-health-room.json' with {type:'json'};
 import { healthEpisode } from './episode-data.mjs';
 
 export const healthStory=story;
+export const defaultHealthGuide='future_me';
+export const healthGuideLabels={future_me:story.futureGuide.name,mascot:story.mascot.name};
+export const healthGuideKey='teum.health-guide.v1';
+
+export function healthGuidePreference(storage) {
+  let value=defaultHealthGuide;
+  try {
+    const saved=storage?.getItem(healthGuideKey);
+    if(Object.hasOwn(healthGuideLabels,saved))value=saved;
+  } catch { /* Keep the default when storage is unavailable. */ }
+  return {
+    get value(){return value;},
+    select(guide) {
+      if(!Object.hasOwn(healthGuideLabels,guide))return;
+      value=guide;
+      try { storage?.setItem(healthGuideKey,guide); } catch { /* Apply the choice for the current session. */ }
+    },
+  };
+}
 export const healthEpisodeSection='category-welfare';
 export const healthOpening=['lock','message','journal','photo','notice','interruption','mascot'];
 export const healthChapter=healthEpisode.chapters[0];

@@ -38,7 +38,7 @@ import { fieldsCollected,policyFields } from './story-v31.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
 import { playGuide } from './play-guide.mjs';
 import { aidCards } from './aid-data.mjs';
-import { healthCardId } from './health-data.mjs';
+import { defaultHealthGuide,healthCardId,healthGuideLabels } from './health-data.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -474,6 +474,9 @@ export function overlayContent(state, panel, map) {
     ${button('소리 설정','sound-settings')}
     ${button('시작 영상 다시 보기','intro-replay')}
     ${button('플레이 방법','play-guide')}
+    <fieldset class="reader-options"><legend>건강편 안내자</legend><div class="panel-buttons">
+    ${Object.entries(healthGuideLabels).map(([id,label])=>`<button class="soft" type="button" data-action="health-guide" data-value="${id}"
+      aria-pressed="${(panel.healthGuide??defaultHealthGuide)===id}">${esc(label)}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">

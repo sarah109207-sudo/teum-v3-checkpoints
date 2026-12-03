@@ -33,7 +33,7 @@ import { advanceThirdV2,cleanHandoffUrl,finalShareText,isThirdV2,startThirdV2,th
 import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup } from './phone-presentation.mjs';
 import { bindFuturePhoneDismiss,futurePhoneOrigin,futurePhoneStatus,isFuturePhonePanel,refreshFuturePhoneClock } from './future-phone-shell.mjs';
-import { healthEpisodeSection,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
+import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom,withinHealthPhone } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
@@ -122,6 +122,7 @@ let modelReady=false;
 const coach=$('#coach');
 const map = $('#minimap'), context = map.getContext('2d'), joystick = $('#joystick');
 const reduced=playerAccessibility(document.documentElement,safeStorage());
+const healthGuide=healthGuidePreference(safeStorage());
 const livePhoneBanners=phoneBanners($('#future-phone-notice'),reduced,esc);
 const audio=createGameAudio(safeStorage());
 const introTrailer=createIntroTrailer({storage:safeStorage(),motion:reduced,sound:audio.settings,
@@ -1679,7 +1680,7 @@ function setPanel(next) {
   root.toggleAttribute('data-panel-open',!!panel);
   syncFollowButton();
   const content=panel?panel.kind==='health-episode'?
-    healthScreen(game.health,{...panel,edit:params.get('hotspot_edit')==='1'},{esc,button:settlementButton,footer:settlementFooter}):
+    healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},{esc,button:settlementButton,footer:settlementFooter}):
     panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
@@ -1687,7 +1688,8 @@ function setPanel(next) {
     panel.kind.startsWith('settlement-')?
     settlementOverlay(game,{...panel,useAidStory,edit:params.get('hotspot_edit')==='1'},
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
-    overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools},mapState()):'';
+    overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
+      sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':!fullPhone&&enteringPhone?' phone-enter':'';
   const inHealth=fullPhone&&withinHealthPhone(panel);
@@ -3994,7 +3996,7 @@ sheet.addEventListener('click',event=>{
   else if(name==='next-chapter'&&panel.kind==='phone')nextChapterFromPhone();
   else if(name==='episode-open'&&panel.kind==='phone'&&panel.tab==='future')openEpisodeApp(value);
   else if(name==='health-start'&&panel.section===healthEpisodeSection) {
-    game=startHealthEpisode(game);save({quietFeedback:true});
+    game=startHealthEpisode(game,healthGuide.value);save({quietFeedback:true});
     setPanel({kind:'health-episode',back:panel});
   }
   else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
@@ -4009,6 +4011,12 @@ sheet.addEventListener('click',event=>{
   else if(name==='sound-settings')setPanel({kind:'sound-settings',back:panel});
   else if(name==='intro-replay'&&panel.kind==='player-settings')introTrailer.open({replay:true});
   else if(name==='play-guide'&&panel.kind==='player-settings')setPanel({kind:'play-guide',back:panel});
+  else if(name==='health-guide'&&panel.kind==='player-settings') {
+    healthGuide.select(value);
+    for(const option of sheet.querySelectorAll('[data-action="health-guide"]')) {
+      option.setAttribute('aria-pressed',String(option.dataset.value===healthGuide.value));
+    }
+  }
   else if(name==='sound-toggle'&&panel.kind==='sound-settings') {audio.toggle();syncSoundControls();}
   else if(name==='movement-hud'&&panel.kind==='player-settings') {
     showMovementHud=!showMovementHud;
@@ -5164,7 +5172,7 @@ function healthAction(name,value) {
   const {phase}=game.health;
   const show=options=>setPanel({...panel,object:null,notebook:false,...options});
   const advance=(action,value,options)=>{
-    const next=advanceHealthEpisode(game,action,value);
+    const next=advanceHealthEpisode(game,action,value,healthGuide.value);
     if(next!==game){game=next;save({quietFeedback:true});}
     show(options);
   };
