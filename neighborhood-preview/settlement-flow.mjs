@@ -127,12 +127,14 @@ export function createSettlementFlow(api) {
     if(!rebuttalLayout(item()))dismissCutIn();
     if(!settlementActive(api.get()))return false;
     const pending=item();
+    if(api.alley?.()&&pending.phase==='walk-mentor'){move('walk-yuri');return true;}
     if(pending.yuriSeen===undefined&&['walk-mentor','mentor','taeo'].includes(pending.phase))
       change({yuriSeen:true});
     if(settlementWalking(api.get())){api.walk();return true;}
     const oldPhase=legacyRebuttal[item().phase];
     if(oldPhase&&!item().late)change({phase:oldPhase,line:0,rebuttal:startRebuttal()});
     const {phase,shot}=item();
+    if(api.alley?.()&&['office-travel-choice','office-journey'].includes(phase)){move('walk-office');return true;}
     const state=api.get();
     const housing=api.housingStory?.();
     const filed=phase==='receipt'&&!housing||phase==='ending'&&housing&&item().moveIn==='now';
@@ -165,7 +167,7 @@ export function createSettlementFlow(api) {
   async function arrive() {
     if(!settlementWalking(api.get())||!api.near())return;
     const phase=item().phase;
-    if(roadSpotsForLeg[phase]) {
+    if(!api.alley?.()&&roadSpotsForLeg[phase]) {
       const state=api.get(),next=queueRoadSpots(state,roadSpotsForLeg[phase]);
       if(next!==state)api.set(next);
     }
@@ -176,7 +178,7 @@ export function createSettlementFlow(api) {
         openingOffice=true;
         const hasArtwork=await api.officeArtwork();
         openingOffice=false;
-        if(item()?.phase!==phase||!api.near()||api.panel())return;
+        if(item()?.phase!==phase||!api.near()||api.panel()&&api.panel().kind!=='episode-alley')return;
         if(hasArtwork){
           const officeClues=item().officeClues??[];
           const late=wasLate&&!item().officeClues;
@@ -189,7 +191,7 @@ export function createSettlementFlow(api) {
       else move(item().officeClues?.includes('registry')?'registry-result':'registry-intro',
         {late:false,officeClues:undefined});
     } else if(phase==='walk-mentor')move('mentor',{mentorSeen:true});
-    else move({'walk-yuri':'yuri','walk-office':'office'}[phase]);
+    else move({'walk-yuri':'yuri','walk-office':'office'}[phase],phase==='walk-yuri'&&api.alley?.()?{mentorSeen:true}:undefined);
   }
 
   function officeAction(record,name,value) {
@@ -326,7 +328,11 @@ export function createSettlementFlow(api) {
     }
     const page=settlementDialoguePage(record);
     if(!page.last){change({line:page.next});resume();return;}
-    if(phase==='reply'){move(housingKind(api.get().personal)==='commute'?'commute-train':settlementScenes.mentor.enter);return;}
+    if(phase==='reply'){
+      move(housingKind(api.get().personal)==='commute'?'commute-train':api.alley?.()?'walk-yuri':settlementScenes.mentor.enter);
+      return;
+    }
+    if(phase==='commute-bus'&&api.alley?.()){move('walk-yuri');return;}
     if(phase==='yuri'){move(record.mentorSeen?settlementScenes.office.enter:settlementScenes.mentor.enter,{yuriSeen:true});return;}
     if(phase==='taeo'){move(record.yuriSeen?settlementScenes.office.enter:settlementScenes.yuri.enter,{mentorSeen:true});return;}
     if(phase==='mentor'){api.mentorExit();move(record.yuriSeen?settlementScenes.office.enter:settlementScenes.yuri.enter,{mentorSeen:true});return;}

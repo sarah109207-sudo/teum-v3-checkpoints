@@ -3,10 +3,12 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { housingRentStory } from '../neighborhood-preview/housing-rent-state.mjs';
 import { verifyPanelFit } from './qa-integration-steps.mjs';
+import { enterAlleyPlace,smallMapReview } from './qa-small-alley.mjs';
 
 export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
 
 export async function housingCapture(page,name) {
+  if(smallMapReview)return;
   await mkdir(housingStoryReview,{recursive:true});
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',housingStoryReview)),scale:'css',animations:'disabled'});
 }
@@ -30,6 +32,7 @@ export async function playHousingStory(page,{read,choice}) {
   await sheet.getByText(housingRentStory.second.message,{exact:true}).waitFor();
   if(kept)await snap('03-start-two');
   await go('next');
+  if(smallMapReview)await enterAlleyPlace(page,'cafe');
 
   const openDoc=async (group,id)=>{
     const detail=sheet.locator(`[data-housing-group="${group}"]`);
@@ -80,10 +83,13 @@ export async function playHousingStory(page,{read,choice}) {
     await sheet.getByText('부적합',{exact:true}).waitFor();
     assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'present');
     await go('next');
+    if(smallMapReview)await enterAlleyPlace(page,'center');
     await sheet.getByText('월 약 65만 원',{exact:true}).waitFor();
     await sheet.getByText('1인 월 약 128만 원',{exact:true}).waitFor();
     await snap('08-income-comparison');
-    await go('next');await heading('알바를 늘리면요?').waitFor();
+    await go('next');
+    if(smallMapReview)await enterAlleyPlace(page,'cafe');
+    await heading('알바를 늘리면요?').waitFor();
     await sheet.getByText(housingRentStory.third.moreWork,{exact:true}).waitFor();
     await snap('09-more-work');
     await go('next');await heading('원래 미래 알바 캘린더').waitFor();

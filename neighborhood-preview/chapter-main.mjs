@@ -27,6 +27,8 @@ import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wall
 import { wallScreen } from './wall-ui.mjs';
 import { storyScreenEpisode } from './story-screen.mjs';
 import { housingTask } from './housing-beats.mjs';
+import { healthAlleyTarget,housingAlleyTarget } from './small-alley.mjs';
+import { smallAlleyController } from './small-alley-view.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
 import { aidScreen } from './aid-ui.mjs';
@@ -154,7 +156,12 @@ const testSecondFlyer=params.get('no_flyer')!=='1';
 const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==='2');
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
+const smallMapEnabled=!(testMode&&params.get('small_map')==='0');
+const alleyStickKey='teum.alley-stick.v1';
+let alleyStick=false;
+try {alleyStick=safeStorage()?.getItem(alleyStickKey)==='1';} catch { /* Default to tapping places. */ }
 const isHousingStory=state=>!!state&&(!!state.housingRent||useHousingRent&&!state.chapterTwo&&!state.chapterThree);
+const useHousingAlley=()=>smallMapEnabled&&isHousingStory(game);
 const focusHousingStory=state=>{
   if(!isHousingStory(state))return false;
   if(state.housingRent)return state.housingRent.scene!=='done';
@@ -482,6 +489,7 @@ function resize() {
   camera.aspect=width/height;
   camera.updateProjectionMatrix();
   renderer?.setSize(width,height,false);
+  alley.sizeChanged();
   if(thoughtOpen)measureThought();
   angleSnap=true;
 }
@@ -1607,6 +1615,59 @@ function placeMarkers() {
 }
 
 const paperReopen=$('#paper-reopen');
+let alleyRoom=null;
+const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
+  changePanel:setPanel,haltMotion:()=>reduced.matches});
+const isAlleyPanel=panel=>panel?.kind==='episode-alley';
+
+function showAlley(plan) {
+  alleyRoom=null;
+  alley.enterPlan(plan);
+  hud();
+}
+
+function useAlleyDoor(site,plan) {
+  alleyRoom=site;
+  if(site.id===plan.target)plan.continue();
+  else setPanel({kind:'episode-alley-room',site});
+}
+
+function returnToAlley() {
+  if(alley.active)showAlley(alley.active);
+}
+
+function housingWalk(phase) {
+  const target=housingAlleyTarget[phase];
+  const tasks={
+    villa:['해든빌 앞에서 유리 만나기','부동산에서 계약 서류 확인하기'],
+    office:['부동산에서 등기부와 특약 확인하기','계약 자리의 말을 근거로 확인하기'],
+    center:['주민센터로 걸어가기','전입신고를 지금 할지 정하기'],
+  };
+  if(!target)return false;
+  const plan={episode:'housing',chapter:1,target,tasks:tasks[target],origin:housingKind(game.personal),
+    continue:()=>settlementWalking(game)?settlementFlow.arrive():settlementFlow.resume()};
+  showAlley({...plan,enter:site=>useAlleyDoor(site,plan)});
+  return true;
+}
+
+function healthWalk(next) {
+  const phase=game.health.phase,target=healthAlleyTarget[phase];
+  const tasks=phase==='room'?['내 방에서 검진 안내와 단서 확인하기','학교에서 선배와 이야기하기']:
+    phase==='result-room'?['내 방에 도착한 결과지 펼치기','놓친 줄을 확인하고 다음 행동 정하기']:
+    phase==='checkup'?['검진 병원에 가기','검진을 마치고 결과지 확인하기']:
+    ['학교 벤치로 가기','선배의 말을 단서와 대조하기'];
+  const plan={episode:'health',chapter:1,target,tasks,continue:()=>setPanel(next)};
+  showAlley({...plan,enter:site=>useAlleyDoor(site,plan)});
+}
+
+function rentWalk(scene) {
+  const target=scene==='brief'?'center':'cafe',chapter=scene==='investigate'?2:3;
+  const tasks=scene==='brief'?['주민센터에서 결과 확인하기','월 소득과 기준 비교하기']:
+    scene==='work'?['카페에서 사장님 만나기','알바 시간을 늘릴 수 있는지 묻기']:
+    ['카페에서 통장과 공고 살펴보기','유리의 말과 내 조건 확인하기'];
+  const plan={episode:'housing',chapter,target,tasks,origin:housingKind(game.personal),continue:showHousingRent};
+  showAlley({...plan,enter:site=>useAlleyDoor(site,plan)});
+}
 const housingWorldTask=document.createElement('p');
 housingWorldTask.className='housing-task housing-world-task';
 housingWorldTask.hidden=true;
@@ -1647,6 +1708,7 @@ function setPanel(next) {
   clearTimeout(openingTimer);
   if (next?.kind!=='key'&&!impact) freezeUntil=0;
   const open=!!panel,previous=panel?.kind;
+  if(isAlleyPanel(panel)&&!isAlleyPanel(next))alley.resetInput();
   const openingTown=!next&&previous==='diary-end'&&panel.recovered&&depthOf(game).townWelcomePending;
   if(openingTown){game=depthPatch(game,{townWelcomePending:false});save();}
   if(previous!==next?.kind&&thoughtEvents.has(previous))thoughtTimer.event();
@@ -1664,7 +1726,9 @@ function setPanel(next) {
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
   const storyScreen=storyScreenEpisode(next,game,isHousingStory(game));
   const wasStoryScreen=root.hasAttribute('data-story-screen');
-  const blocksWorld=fullPhone||!!storyScreen;
+  const smallAlley=isAlleyPanel(next)||next?.kind==='episode-alley-room';
+  const wasSmallAlley=root.hasAttribute('data-small-alley');
+  const blocksWorld=fullPhone||!!storyScreen||smallAlley;
   const newNotice=isPhone?phoneNotice:null;
   const incoming=newNotice??(isPhone&&!enteringPhone?panel?.incoming:null);
   if(newNotice)phoneNotice=null;
@@ -1674,13 +1738,13 @@ function setPanel(next) {
   if(!paperReopen.hidden)paperReopen.textContent=pausedInvestigation==='clause-key'?'특약 다시 보기':'등기부 다시 보기';
   audio.duck(blocksWorld||quietPanels.has(panel?.kind)||quietPanels.has(panel?.back?.kind));
   const checkingOut=panel?.kind==='housing-checkout'||panel?.back?.kind==='housing-checkout';
-  if(fullPhone!==wasFullPhone||!!storyScreen!==wasStoryScreen||checkingOut!==root.hasAttribute('data-checkout-open')) {
+  if(fullPhone!==wasFullPhone||!!storyScreen!==wasStoryScreen||smallAlley!==wasSmallAlley||checkingOut!==root.hasAttribute('data-checkout-open')) {
     root.toggleAttribute('data-checkout-open',checkingOut);
     const checkoutControls='#world,.heading,.mini,#markers,#joystick,#run,#look-actions,#thought,#room-actions,.bottom,#coach';
     for(const field of root.children) {
       if(field===sheet)continue;
       const coach=field.id==='scene-coach'||field.id==='rebuttal-coach';
-      field.inert=!!storyScreen||!coach&&(fullPhone||checkingOut&&field.matches(checkoutControls));
+      field.inert=smallAlley||!!storyScreen||!coach&&(fullPhone||checkingOut&&field.matches(checkoutControls));
     }
   }
   if(storyScreen)root.dataset.storyScreen=storyScreen;
@@ -1706,7 +1770,7 @@ function setPanel(next) {
     stopSafeTrip();
     if (pendingMount) {pendingMount=null;hud();}
   }
-  if(blocksWorld&&!wasFullPhone&&!wasStoryScreen) {
+  if(blocksWorld&&!wasFullPhone&&!wasStoryScreen&&!wasSmallAlley) {
     for(const id of cameraTouches.keys())if(surface.hasPointerCapture(id))surface.releasePointerCapture(id);
     cameraTouches.clear();gesture=null;pinch=null;orbitVelocity=0;tiltVelocity=0;
   }
@@ -1721,10 +1785,15 @@ function setPanel(next) {
   sheet.toggleAttribute('data-car-stop',panel?.kind==='patrol'&&game?.mobility.notice?.officer?.kind==='car');
   if(__TEUM_PORTRAIT_AUDIT__)sheet.dataset.dialogueEntry=panel?.entry??'';
   root.toggleAttribute('data-panel-open',!!panel);
+  root.toggleAttribute('data-small-alley',smallAlley);
+  root.toggleAttribute('data-alley-room',!!panel&&!!alleyRoom&&!isAlleyPanel(panel));
   root.toggleAttribute('data-housing-focus',focusHousingStory(game));
   syncFollowButton();
   const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
-  const content=panel?panel.kind==='housing-rent-story'?
+  const content=panel?isAlleyPanel(panel)?alley.markup(esc):
+    panel.kind==='episode-alley-room'?`<div class="alley-room-scene"><img src="${esc(panel.site.art)}" alt="">
+      <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
+    panel.kind==='housing-rent-story'?
     housingRentSecondScreen(game,housingUi)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},
@@ -1738,7 +1807,7 @@ function setPanel(next) {
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
-      housingStory:isHousingStory(game),housingFocus:focusHousingStory(game)},mapState()):'';
+      housingStory:isHousingStory(game),housingFocus:focusHousingStory(game),smallMapEnabled,alleyStick},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
@@ -1752,6 +1821,23 @@ function setPanel(next) {
     healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
+  const showRoomArt=!!alleyRoom&&!fullPhone&&['settlement-scene','housing-rent-story'].includes(panel?.kind);
+  sheet.toggleAttribute('data-alley-art',showRoomArt);
+  if(showRoomArt)sheet.style.setProperty('--alley-room-art',`url("${alleyRoom.art}")`);
+  else sheet.style.removeProperty('--alley-room-art');
+  if(alleyRoom&&['room','result-room'].includes(healthPhase)&&!panel?.object&&!panel?.notebook) {
+    const roomTop=sheet.querySelector('.health-room-top > div');
+    if(roomTop){
+      roomTop.closest('.health-room-layout').setAttribute('data-alley-exit','');
+      roomTop.insertAdjacentHTML('beforeend','<button type="button" class="alley-exit" data-action="alley-exit">나가기</button>');
+    }
+  } else if(alleyRoom&&!fullPhone&&(
+    panel?.kind==='settlement-scene'&&['yuri','office'].includes(officePhase)||
+    panel?.kind==='housing-rent-story'&&['investigate','brief','work'].includes(game.housingRent.scene)||
+    healthPhase==='checkup')) {
+    const heading=sheet.querySelector('.panel-head,.health-heading');
+    heading?.insertAdjacentHTML('beforeend','<button type="button" class="alley-exit" data-action="alley-exit">나가기</button>');
+  }
   const task=isHousingStory(game)?housingTask(game,panel):'';
   housingWorldTask.hidden=!task||!!panel;
   housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
@@ -3550,6 +3636,11 @@ function tick(t) {
   const frozen=t<freezeUntil;
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
+  if(isAlleyPanel(panel)) {
+    const moved=alley.render(renderer,width,height,t,Math.min(.12,delta));
+    recordChapterOne(moved);
+    finishLoadingFrame();requestAnimationFrame(tick);return;
+  }
   if(loadingScreen.hidden&&sheet.hasAttribute('data-office-art')) { requestAnimationFrame(tick); return; }
   checkFreeTemptation();
   const settlementPhase=settlementOf(game)?.phase;
@@ -3971,6 +4062,8 @@ function closeFuturePhone() {
 const panelScroller=()=>sheet.querySelector('.future-phone-content')??sheet.firstElementChild;
 
 function closePanel() {
+  if(panel.kind==='episode-alley')return;
+  if(panel.kind==='episode-alley-room'){returnToAlley();return;}
   if(panel.kind==='save-upgrade')return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(gameplayHelp.scene.visible()){gameplayHelp.scene.dismiss();return;}
@@ -4034,7 +4127,14 @@ sheet.addEventListener('submit',event=>{
   if(value)wallAction('post',value);
   else event.target.querySelector('.wall-note-error').hidden=false;
 });
+for(const eventName of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+  sheet.addEventListener(eventName,event=>{if(isAlleyPanel(panel))alley.stick(event);});
 sheet.addEventListener('click',event=>{
+  if(isAlleyPanel(panel)&&event.target.matches('.alley-map')){
+    const bounds=event.target.getBoundingClientRect();
+    alley.ground(event.clientX-bounds.left,event.clientY-bounds.top,width,height);
+    return;
+  }
   const art=event.target.closest('[data-hotspot-edit] :is(.office-art,.health-room-art)');
   if(art) {
     art.querySelector('[data-hotspot-coordinates]').textContent=investigationCoordinates(event,art);
@@ -4058,7 +4158,18 @@ sheet.addEventListener('click',event=>{
     const next=acknowledgeMini(game,panel.kind);
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
-  if(panel.kind==='housing-rent-story'&&name.startsWith('housing-rent-'))housingRentAction(name.slice(13),value);
+  if(name==='alley-place'&&isAlleyPanel(panel))alley.place(value);
+  else if(name==='alley-enter'&&isAlleyPanel(panel))alley.enter();
+  else if(name==='alley-exit')returnToAlley();
+  else if(name==='alley-phone'&&isAlleyPanel(panel))setPanel({kind:'phone',tab:'future',section:'home',back:panel});
+  else if(name==='alley-settings'&&isAlleyPanel(panel))setPanel({kind:'player-settings',back:panel});
+  else if(name==='alley-stick-setting'&&panel.kind==='player-settings') {
+    alleyStick=!alleyStick;
+    try {safeStorage()?.setItem(alleyStickKey,alleyStick?'1':'0');} catch { /* Apply for this session. */ }
+    action.setAttribute('aria-pressed',String(alleyStick));
+    action.querySelector('span').textContent=alleyStick?'켜짐':'꺼짐';
+  }
+  else if(panel.kind==='housing-rent-story'&&name.startsWith('housing-rent-'))housingRentAction(name.slice(13),value);
   else if(panel.kind==='housing-rent-story'&&name.startsWith('settlement-rebuttal-'))housingRentAction(name.slice(20),value);
   else if(panel.kind==='housing-rent-story'&&name==='settlement-next')housingRentAction('next');
   else if(panel.kind==='health-episode'&&(name.startsWith('health-')||name.startsWith('settlement-rebuttal-')))
@@ -4082,7 +4193,10 @@ sheet.addEventListener('click',event=>{
   else if(name==='episode-open'&&panel.kind==='phone'&&panel.tab==='future')openEpisodeApp(value);
   else if(name==='health-start'&&panel.section===healthEpisodeSection) {
     game=startHealthEpisode(game,healthGuide.value);save({quietFeedback:true});
-    setPanel({kind:'health-episode',back:panel});
+    alleyRoom=null;
+    const next={kind:'health-episode',back:panel};
+    if(smallMapEnabled&&healthAlleyTarget[game.health.phase])healthWalk(next);
+    else setPanel(next);
   }
   else if(name==='temptation-choice'&&panel.kind==='settlement-temptation')answerFreeTemptation(value);
   else if(name==='wage-open')openWageCalculator();
@@ -4585,6 +4699,7 @@ function resetSave() {
     return;
   }
   pausedInvestigation=null;
+  alleyRoom=null;alley.clear();
   setPanel(null);
   hideRoadOffer();clearTimeout(roadAnswerTimer);arrivals.reset();
   livePhoneBanners.reset();
@@ -4732,6 +4847,7 @@ window.addEventListener('keydown',audio.unlock,{capture:true});
 window.addEventListener('keydown',event=>{
   if(event.altKey||event.ctrlKey||event.metaKey)return;
   const id=event.key.toLowerCase();
+  if(isAlleyPanel(panel)&&alley.key(id,true)){event.preventDefault();return;}
   if(seoulFlow.key(id,true)){event.preventDefault();return;}
   if(panel){
     if(panel.kind==='depth-decor'&&panel.placing&&['arrowup','arrowdown','arrowleft','arrowright','enter'].includes(id)&&
@@ -4772,10 +4888,11 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>{
   const key=event.key.toLowerCase();
+  if(isAlleyPanel(panel))alley.key(key,false);
   seoulFlow.key(key,false);keyboard.delete(key);
 });
 window.addEventListener('blur',()=>seoulFlow.clearsKeys());
-window.addEventListener('blur',()=>keyboard.clear());
+window.addEventListener('blur',()=>{keyboard.clear();alley.resetInput();});
 window.addEventListener('pagehide',()=>{friendTest?.chapterOne(null);enforcement=null;audio.backgrounded(true);save();});
 window.addEventListener('pageshow',()=>audio.backgrounded(document.hidden||introTrailer.opened));
 document.addEventListener('visibilitychange',()=>{
@@ -4871,6 +4988,7 @@ function settlementGoal() {
 
 function settlementNear() {
   const goal=settlementGoal();
+  if(useHousingAlley()&&alley.active?.episode==='housing')return alley.arriving===alley.active.target;
   return view!=='inside'&&!!goal&&where(goal,position.x,position.z)<1.65;
 }
 
@@ -4892,7 +5010,7 @@ function settlementInContract() {
 function manageSettlementScene(phase) {
   const housing=housingKind(game.personal);
   if(phase==='registry-result')feedback.dismiss();
-  if(['black','lock','diary','present','message','reply'].includes(phase)&&housing==='dorm'&&!roomOpen)
+  if(!useHousingAlley()&&['black','lock','diary','present','message','reply'].includes(phase)&&housing==='dorm'&&!roomOpen)
     enterPersonalRoom();
   if(phase==='commute-train'||phase==='commute-bus') {
     loadHousingCut();
@@ -4904,7 +5022,7 @@ function manageSettlementScene(phase) {
   }
   const destination=settlementInContract()?'home':
     phase==='office'||phase==='receipt'||phase==='ending'||settlementOf(game).late&&phase.startsWith('rebut2')?'office':'';
-  if(destination&&place!==destination) {
+  if(!useHousingAlley()&&destination&&place!==destination) {
     if(destination==='office')setWalkPosition(officeEntry.x,officeEntry.z);
     roomOpen=false;roomThird=false;place=destination;view='inside';angleSnap=true;
     save({quietFeedback:true});
@@ -5272,7 +5390,9 @@ function healthAction(name,value) {
   const advance=(action,value,options)=>{
     const next=advanceHealthEpisode(game,action,value,healthGuide.value);
     if(next!==game){game=next;save({quietFeedback:true});}
-    show(options);
+    if(smallMapEnabled&&next.health.phase!==phase&&healthAlleyTarget[next.health.phase]) {
+      healthWalk({...panel,object:null,notebook:false,...options});
+    } else show(options);
   };
   if(name==='health-object') {
     const object=objectsInHealthRoom(phase).find(item=>item.id===value);
@@ -5420,17 +5540,21 @@ function showHousingRent() {
 }
 
 function housingRentAction(action,value) {
+  const before=game.housingRent.scene;
   const next=advanceHousingRent(game,action,value);
   if(next!==game){game=next;save({quietFeedback:true});}
   else if(action!=='appeal'||!game.housingRent.appeal)return;
   if(action==='appeal')setPanel({kind:'phone',tab:'future',section:'calendar',back:panel});
-  else if(game.housingRent.scene==='done')setPanel({kind:'phone',tab:'future',section:'home'});
+  else if(game.housingRent.scene==='done'){alleyRoom=null;setPanel({kind:'phone',tab:'future',section:'home'});}
+  else if(useHousingAlley()&&before!==game.housingRent.scene&&['investigate','brief','work'].includes(game.housingRent.scene)&&action==='next')
+    rentWalk(game.housingRent.scene);
   else showHousingRent();
 }
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   prelude:useAidStory&&wallStory.enabled,
   housingStory:()=>isHousingStory(game),
+  alley:useHousingAlley,
   coachActive:()=>gameplayHelp.scene.visible(),
   officeArtwork:availableOfficeArtwork,
   set(next,store=true){game=next;if(store)save({quietFeedback:true});},
@@ -5441,6 +5565,7 @@ const settlementFlow=createSettlementFlow({
   rebuttalImpact:settlementImpact,
   walk(){
     const phase=settlementOf(game).phase,fromContract=phase==='walk-office'&&place==='home';
+    if(useHousingAlley()&&housingWalk(phase))return;
     if(phase==='walk-contract')void availableOfficeArtwork();
     if(view==='inside'&&!(phase==='walk-mentor'&&place===housingPlace(game.personal)&&housingKind(game.personal)==='dorm')) {
       leave(true);

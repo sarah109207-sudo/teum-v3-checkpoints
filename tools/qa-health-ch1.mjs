@@ -6,12 +6,13 @@ import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
+import { alleyCapture,enterAlleyPlace,smallMapOut,smallMapReview } from './qa-small-alley.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
-const out=storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
+const out=smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
   new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
 
@@ -69,7 +70,7 @@ async function play(result,{mascot=false,editor=false}={}) {
 
   try {
     await markIntroSeen(page);
-    await page.goto(app.url+(editor?'?test=1&hotspot_edit=1':'?test=1'));
+    await page.goto(app.url+'?test=1'+(editor?'&hotspot_edit=1':'')+(smallMapReview?'':'&small_map=0'));
     await page.locator('#identity button[type=submit]').tap();
     if(!editor)await page.locator('#scene-coach [data-scene-skip]').tap();
     if(mascot) {
@@ -119,6 +120,14 @@ async function play(result,{mascot=false,editor=false}={}) {
       await expectText('나는 전세금이야. 이름은 묻지 마. 이번 장만 도와줄게.');
       await next();
     }
+    if(smallMapReview) {
+      const map=page.locator('.small-alley');
+      await map.waitFor();
+      assert.equal(await map.getAttribute('data-episode'),'health');
+      assert.equal(await map.locator('.alley-place').count(),4);
+      if(capture)await alleyCapture(page,'09-health-alley');
+      await enterAlleyPlace(page,'room');
+    }
     await sheet.locator('.health-room-art').waitFor();
     assert.equal(await sheet.locator('.health-hotspot[data-spark]').count(),4);
     assert(await action('health-object','phone').evaluate(element=>element.hasAttribute('data-first')));
@@ -159,6 +168,7 @@ async function play(result,{mascot=false,editor=false}={}) {
     await press('health-paper-close');
     await expectText('단서 2/3');
     await next();
+    if(smallMapReview)await enterAlleyPlace(page,'bench');
     await expectText('허점 찾기 1/3');
     assert.equal(await sheet.locator('.health-bench [data-health-guide]').getAttribute('data-health-guide'),guide);
 
@@ -192,8 +202,10 @@ async function play(result,{mascot=false,editor=false}={}) {
       await expectText('맞는 말을 인정했어요');
       assert.equal(await sheet.locator('[data-heart="alive"]').count(),3);
       await rebut('next');
+      if(smallMapReview)await enterAlleyPlace(page,'clinic');
       await expectText('건강검진');
       await next();
+      if(smallMapReview)await enterAlleyPlace(page,'room');
       await expectText('검진 2주 뒤');
       await checkRoom('result-room');
       if(sceneCapture)await snap('02-room-after');
@@ -202,6 +214,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await press('health-paper-close');
       await expectText('단서 3/3');
       await next();
+      if(smallMapReview)await enterAlleyPlace(page,'bench');
       await expectText('허점 찾기 3/3');
       await stack(['clue_health_report']);
       await rebut('submit');
@@ -245,9 +258,12 @@ async function play(result,{mascot=false,editor=false}={}) {
 try {
   await mkdir(out,{recursive:true});
   if(storyScreenReviewEnabled)await mkdir(storyScreenReview,{recursive:true});
-  for(const result of ['kept','partial','missed'])await play(result);
-  await play('kept',{mascot:true});
-  await play('kept',{editor:true});
+  if(smallMapReview)await play('kept');
+  else {
+    for(const result of ['kept','partial','missed'])await play(result);
+    await play('kept',{mascot:true});
+    await play('kept',{editor:true});
+  }
   assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
