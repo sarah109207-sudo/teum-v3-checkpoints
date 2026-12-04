@@ -33,7 +33,7 @@ import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
-import { housingLaw,housingOfficeDocs,yuriAtVilla } from './housing-ch1.mjs';
+import { housingChapterStart,housingDates,housingLaw,housingOfficeDocs,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -339,18 +339,23 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
 
   switch(phase) {
     case 'yuri':
-      if(panel.chapterV2)return storyScreenFrame(title('해든빌 앞','유리와 함께'),
-        `<div class="villa-meeting"><img src="/scenes/haedeun-yuri.webp" alt="해든빌 벽돌 외벽과 현관">
+      if(panel.chapterV2)return storyScreenFrame(title(housingDates.contract+' · 해든빌 앞','유리와 함께'),
+        housingStartCard(housingChapterStart,esc)+`<div class="villa-meeting"><img src="/scenes/haedeun-yuri.webp" alt="해든빌 벽돌 외벽과 현관">
           ${portrait('유리','웃음')}</div><div class="villa-talk">${yuriAtVilla.map(([who,line])=>
             `<p><b>${esc(who)}</b> ${esc(line)}</p>`).join('')}</div>`,more('부동산으로 가기'));
       // The archived meeting still uses the original dialogue pager.
       break;
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
     case 'portal':return wallPortal(more('알림 지우기'),esc);
-    case 'lock':return phoneLock({title:'오후',clock:'3:12',date:'2029년 2월 18일 일요일',battery:'3%',
+    case 'lock':return phoneLock({title:panel.chapterV2?'밤':'오후',clock:panel.chapterV2?'11:42':'3:12',
+      date:panel.chapterV2?housingDates.future:'2029년 2월 18일 일요일',battery:'3%',
       profile:futurePhoneIdentity(state,esc),notices:panel.housingStory?housingAlerts(state):opening.lockscreen.notifications,
       footer:footer(action('일기 열기'),button('미래 폰 홈','future-tab','home'))},esc);
     case 'diary':{
+      if(panel.chapterV2)return title(housingDates.prologue,'내일 방을 계약한다')+
+        article('내가 방을 찾는 이유',p(contractReason(state.housingStory.origin)))+
+        `<details class="housing-opening-diary"><summary>3년 뒤 내 폰에 남긴 일기</summary>
+          ${article(housingDates.future,diary.lines.map(p).join(''))}</details>`+more('유리 문자 보기');
       if(panel.housingStory) {
         const {first,openingDate}=housingRentStory;
         return title('1장 · '+first.month,first.title)+housingStartCard(first,esc)+
@@ -362,10 +367,13 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       <div class="settlement-deadline">${label(opening.countdown.text)}${time}</div>${more('지금으로 돌아가기')}`;
     }
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
-    case 'message':return thread('1/opening',opening.message.from,firstMessage(),
+    case 'message':return thread('1/opening',opening.message.from,panel.chapterV2?[housingYuriMessage]:firstMessage(),
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
-      {date:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true});
+      {date:panel.chapterV2?housingDates.present:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true,
+        subtitle:panel.chapterV2?'지금 내 폰':undefined});
     case 'reply':{
+      if(panel.chapterV2)return phoneThread({id:'housing-future-text',from:'미래의 나',date:housingDates.future,
+        lines:[p(housingChapterStart.message)],subtitle:'3년 뒤 내 폰',footer:more('계약 준비하기')},esc);
       const {rows}=settlementDialoguePage(item);
       return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),more(),undefined,
         {sent:opening.choice.options.find(option=>option.id===item.choice)?.text});

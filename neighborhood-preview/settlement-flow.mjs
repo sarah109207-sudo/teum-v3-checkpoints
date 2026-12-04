@@ -368,7 +368,7 @@ export function createSettlementFlow(api) {
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}
     if(phase==='receipt'){if(!api.housingStory?.())move(settlementScenes.ending.enter);return;}
-    if(phase==='black'&&api.prelude){move('portal');return;}
+    if(phase==='black'&&api.prelude&&!api.chapterV2?.()){move('portal');return;}
     if(nextPhase[phase])move(nextPhase[phase]);
   }
 

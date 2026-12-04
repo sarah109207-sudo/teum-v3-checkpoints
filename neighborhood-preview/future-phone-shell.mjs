@@ -1,7 +1,7 @@
 const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 export const phoneTime=()=>clockFormat.format(new Date());
 
-export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,rentScene,rentPaper,secondScene,thirdScene}={}) {
+export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,rentScene,rentPaper,secondScene,thirdScene,chapterV2}={}) {
   if(panel.kind==='health-episode') {
     if(['lock','message','journal','photo','handoff'].includes(healthPhase))return 'future';
     if(['notice','interruption'].includes(healthPhase))return 'present';
@@ -15,6 +15,7 @@ export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aid
   if(!['settlement-intro','settlement-scene'].includes(panel.kind))return null;
   if(panel.chapter===2)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(secondScene)?'future':secondScene==='message'?'present':null;
   if(panel.chapter===3)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(thirdScene)?'future':thirdScene==='message'?'present':null;
+  if(chapterV2&&settlementPhase==='reply')return 'future';
   if(['portal','message','reply'].includes(settlementPhase))return 'present';
   if(['lock','diary','original-future'].includes(settlementPhase)||settlementPhase==='ending'&&endingPage<3)return 'future';
   return null;

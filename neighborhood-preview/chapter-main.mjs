@@ -38,6 +38,7 @@ import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,sendPhoneReply } from './phone-presentation.mjs';
 import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
+import { housingDates } from './housing-ch1.mjs';
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
@@ -1732,6 +1733,7 @@ function authoredPhoneMode(candidate) {
     endingPage:settlement?.phase==='ending'&&!isHousingStory(game)?settlementEndingPage(settlement.shot).page:undefined,
     aidScene:game?.chapterTwo?.scene,wallScene:game?.chapterThree?.scene,
     rentScene:game?.housingRent?.scene,rentPaper:game?.housingRent?.paper,
+    chapterV2:housingPhones(),
     secondScene:candidate.chapter===2&&isSecondV2(game)?secondView(game).type:undefined,
     thirdScene:candidate.chapter===3&&isThirdV2(game)?thirdView(game).type:undefined,
   });
@@ -1859,7 +1861,8 @@ function setPanel(next) {
   const futureHealth=healthPrologueInFuture(healthPhase),housingLock=panel?.kind==='settlement-intro'&&officePhase==='lock';
   const battery=housingLock?3:healthStory.prologue.battery;
   const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
-    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,switchable:housingPhones(),storyClock:housingLock?'3:12':undefined}):'';
+    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,switchable:housingPhones(),
+    storyClock:housingLock?(housingPhones()?'11:42':'3:12'):undefined}):'';
   const contact=['room','result-room','bench','outcome'].includes(healthPhase)?
     `<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
   const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>`:

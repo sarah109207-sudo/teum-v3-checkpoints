@@ -12,6 +12,12 @@ export const housingDates={
   protection:'2026.02.28',
   future:'2029.02.26',
 };
+export const housingChapterStart={
+  title:'내 첫 자취방 계약',
+  message:'내일 그 방, 그냥 계약하지 마.',
+  goal:'서명 전에 이 방이 안전한지 확인하기.',
+};
+export const housingYuriMessage='너 내일 방 계약이지? 나도 같이 갈게ㅋㅋ';
 
 export const housingLaw=[
   {label:'주택임대차보호법 제3조 제1항',url:'https://www.law.go.kr/lsInfoP.do?efYd=20260102&lsiSeq=276291',
