@@ -35,7 +35,7 @@ export function phoneOrigin(panel,storyMode) {
   return null;
 }
 
-export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode='future'}) {
+export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode='future',switchable=false}) {
   const fullness=charge/capacity*100;
   return `<header class="future-phone-status" data-future-phone-grip>
     <time${storyClock?'':' data-future-phone-time'} aria-label="폰 시각">${storyClock??phoneTime()}</time>
@@ -43,7 +43,10 @@ export function futurePhoneStatus({charge,capacity,displayCharge,storyClock,mode
     <div class="future-phone-tools"><span class="future-phone-battery" aria-label="배터리 ${displayCharge??(`${capacity}칸 중 ${charge}칸`)}">
       <i aria-hidden="true" style="--charge:${fullness}%"></i><span>${displayCharge??(`${charge}/${capacity}`)}</span>
     </span><button type="button" data-action="future-phone-close">닫기</button></div>
-  </header>`;
+  </header>${switchable?`<nav class="housing-phone-switch" aria-label="폰 전환">
+    <button type="button" data-action="housing-phone-switch" data-value="present" aria-pressed="${mode==='present'}">지금 폰</button>
+    <button type="button" data-action="housing-phone-switch" data-value="future" aria-pressed="${mode==='future'}">3년 뒤 폰</button>
+  </nav>`:''}`;
 }
 
 export function refreshFuturePhoneClock(root) {

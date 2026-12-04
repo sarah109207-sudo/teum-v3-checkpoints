@@ -108,7 +108,7 @@ export function diaryPhone(state,panel,{esc,button}) {
       <nav class="handset-dock" aria-label="폰 바로가기">
         ${appButton('messages')}
         ${dock('미래 변화','future-tab','lock','lock')}
-        ${dock('지금 폰','phone-tab','messages','handset')}
+        ${panel.housingPhones?'':dock('지금 폰','phone-tab','messages','handset')}
         ${dock('설정','player-settings','','settings')}
       </nav></section>`;
   }

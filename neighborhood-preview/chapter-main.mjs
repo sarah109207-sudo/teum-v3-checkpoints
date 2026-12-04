@@ -157,11 +157,13 @@ const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
 const smallMapEnabled=!(testMode&&params.get('small_map')==='0');
+const housingChapterV2=!(testMode&&(params.get('housing_ch1')==='legacy'||!smallMapEnabled));
 const alleyStickKey='teum.alley-stick.v1';
 let alleyStick=false;
 try {alleyStick=safeStorage()?.getItem(alleyStickKey)==='1';} catch { /* Default to tapping places. */ }
 const isHousingStory=state=>!!state&&(!!state.housingRent||useHousingRent&&!state.chapterTwo&&!state.chapterThree);
 const useHousingAlley=()=>smallMapEnabled&&isHousingStory(game);
+const housingPhones=()=>housingChapterV2&&isHousingStory(game)&&selectedAlleyEpisode==='housing';
 const focusHousingStory=state=>{
   if(!isHousingStory(state))return false;
   if(state.housingRent)return state.housingRent.scene!=='done';
@@ -1847,14 +1849,14 @@ function setPanel(next) {
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
-      housingStory:isHousingStory(game),housingFocus:focusHousingStory(game),smallMapEnabled,alleyStick},mapState()):'';
+      housingStory:isHousingStory(game),housingFocus:focusHousingStory(game),housingPhones:housingPhones(),smallMapEnabled,alleyStick},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
   const futureHealth=healthPrologueInFuture(healthPhase),housingLock=panel?.kind==='settlement-intro'&&officePhase==='lock';
   const battery=housingLock?3:healthStory.prologue.battery;
   const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
-    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,storyClock:housingLock?'3:12':undefined}):'';
+    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,switchable:housingPhones(),storyClock:housingLock?'3:12':undefined}):'';
   const contact=['room','result-room','bench','outcome'].includes(healthPhase)?
     `<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
   const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>`:
@@ -4110,6 +4112,15 @@ function closeFuturePhone() {
   else setPanel(origin);
 }
 
+function swapHousingPhone(mode) {
+  if(!housingPhones()||!['present','future'].includes(mode)||phoneMode(panel,authoredPhoneMode)===mode)return;
+  const source=panel.switchFrom??panel;
+  if(phoneMode(source,authoredPhoneMode)===mode){setPanel(source);return;}
+  const back=source.kind==='phone'?source.back:source;
+  setPanel({kind:'phone',tab:mode==='present'?'messages':'future',section:mode==='future'?'home':undefined,
+    back,switchFrom:source});
+}
+
 const panelScroller=()=>sheet.querySelector('.future-phone-content')??sheet.firstElementChild;
 
 function closePanel() {
@@ -4210,6 +4221,7 @@ sheet.addEventListener('click',event=>{
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
   if(name==='alley-place'&&isAlleyPanel(panel))alley.place(value);
+  else if(name==='housing-phone-switch')swapHousingPhone(value);
   else if(name==='alley-enter'&&isAlleyPanel(panel))alley.enter();
   else if(name==='alley-exit')returnToAlley();
   else if(name==='alley-phone'&&isAlleyPanel(panel)) {
