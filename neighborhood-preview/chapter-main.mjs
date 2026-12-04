@@ -40,6 +40,7 @@ import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,se
 import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
 import { housingLessonDone,housingLessonHint,housingPhoneLesson,nextHousingLesson } from './housing-phone-lesson.mjs';
+import { clueNotebookTabs } from './clue-notebook.mjs';
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
@@ -1782,8 +1783,8 @@ function setPanel(next) {
   if(previous!==next?.kind&&['depth-decor','campus-dating'].some(kind=>[previous,next?.kind].includes(kind)))angleSnap=true;
   const trayScroll=previous==='depth-decor'&&next?.kind===previous&&panel.tab===next.tab?
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
-  const notebookScroll=previous==='settlement-office-notebook'&&next?.kind===previous?
-    sheet.querySelector('.office-notebook-body')?.scrollTop:0;
+  const notebookScroll=previous===next?.kind&&panel?.notebookTab===next?.notebookTab?
+    sheet.querySelector('.notebook-list-scroll,.office-notebook-body')?.scrollTop:0;
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
@@ -1863,7 +1864,7 @@ function setPanel(next) {
     housingRentSecondScreen(game,housingUi)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},
-      {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name}):
+      {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name,ownedCards:game.cards}):
     panel.kind==='wall-story'?
     wallScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter,myCards,realOpenScreen,portrait:portraitSlot}):
     panel.kind==='aid-story'?
@@ -1916,14 +1917,17 @@ function setPanel(next) {
     const counter=chapterOneV2?`<b class="housing-task-counter">${housingCounter(settlementOf(game))}</b>`:'';
     const markup=`<div class="housing-task"><span>지금 할 일 · ${esc(task)}</span>${counter}</div>`;
     if(fullPhone)sheet.querySelector('.future-phone-status').insertAdjacentHTML('afterend',markup);
-    else {
+    else if(sheet.querySelector('.clue-notebook')) {
+      const taskBar=sheet.querySelector('.notebook-tabs');
+      taskBar.insertAdjacentHTML('beforebegin',`<p class="notebook-task">${esc(task)}</p>`);
+    } else {
       const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header,.rebuttal')??sheet.firstElementChild;
       taskArea.insertAdjacentHTML('afterbegin',markup);
     }
   }
   if(chapterOneV2&&(housingLessonStep===5&&['settlement-office','settlement-office-paper'].includes(panel?.kind)||
     housingLessonStep===6&&panel?.kind==='settlement-rebuttal'&&officePhase==='rebut-landlord')){
-    const lessonTarget=sheet.querySelector('.office-investigation>header,.paper-investigation>header,.rebuttal>.housing-task');
+    const lessonTarget=sheet.querySelector('.clue-notebook .notebook-task,.office-investigation>header,.paper-investigation>header,.rebuttal>.housing-task');
     lessonTarget?.insertAdjacentHTML('afterend',housingLessonHint(housingLessonStep,esc));
   }
   if(fullPhone) {
@@ -1939,7 +1943,10 @@ function setPanel(next) {
   }
   if(panel?.kind==='depth-grid-debug'&&panel.draw)panel.draw(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path,panel.grid);
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
-  if(notebookScroll)sheet.querySelector('.office-notebook-body').scrollTop=notebookScroll;
+  if(notebookScroll) {
+    const scroller=sheet.querySelector('.notebook-list-scroll,.office-notebook-body');
+    if(scroller)scroller.scrollTop=notebookScroll;
+  }
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
     const heading=sheet.querySelector('.panel-head');
@@ -4233,6 +4240,9 @@ function closePanel() {
   if(panel.kind==='settlement-temptation'&&!panel.temptationChoice)return;
   if(panel.kind==='settlement-office'){settlementFlow.action('office-exit');return;}
   if(panel.kind==='settlement-office-notebook'){settlementFlow.action('office-return');return;}
+  if(sheet.querySelector('.clue-notebook')&&panel.kind==='health-episode'){
+    healthAction(panel.object?'health-paper-close':'health-notebook');return;
+  }
   if(panel.kind==='settlement-scene'&&settlementOf(game)?.officeClues&&settlementOf(game).phase==='registry-intro'){
     settlementFlow.action('office-return');return;
   }
@@ -4314,6 +4324,8 @@ sheet.addEventListener('click',event=>{
     if(next!==game){game=next;save();sheet.querySelector('.mini-coach')?.remove();}
   }
   if(name==='alley-place'&&isAlleyPanel(panel))alley.place(value);
+  else if(name==='clue-notebook-tab'&&clueNotebookTabs.includes(value))setPanel({...panel,notebookTab:value});
+  else if(name==='clue-notebook-select')setPanel({...panel,notebookFocus:value});
   else if(name==='housing-phone-switch')swapHousingPhone(value);
   else if(name.startsWith('housing-lesson-'))housingLessonAction(name.slice(15),value);
   else if(name==='alley-enter'&&isAlleyPanel(panel))alley.enter();
@@ -5556,7 +5568,7 @@ function openHealthEpisode(back) {
 
 function healthAction(name,value) {
   const {phase}=game.health;
-  const show=options=>setPanel({...panel,object:null,notebook:false,...options});
+  const show=options=>setPanel({...panel,object:null,notebook:false,notebookTab:undefined,notebookFocus:undefined,...options});
   const advance=(action,value,options)=>{
     const next=advanceHealthEpisode(game,action,value,healthGuide.value);
     if(next!==game){game=next;save({quietFeedback:true});}

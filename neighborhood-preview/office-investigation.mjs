@@ -1,6 +1,8 @@
 import hotspots from './office-hotspots.json' with {type:'json'};
 import { factChapter } from './episode-data.mjs';
-import { canCombineHousingOffice,housingCombineIds,housingConclusion,housingDates,housingLaw,housingOfficeEvidence } from './housing-ch1.mjs';
+import { housingCombineIds,housingConclusion,housingDates,housingLaw,housingOfficeEvidence } from './housing-ch1.mjs';
+import { clueNotebook } from './clue-notebook.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 
 export const officeEvidence=factChapter.clues.filter(({via})=>via==='paper').map(({id})=>id);
 export const officePaperIds=officeEvidence.filter(id=>id!=='registry');
@@ -45,7 +47,7 @@ export function officeInvestigation(art,clues,edit,esc,docs) {
     </div></div>
     <footer>
       <button type="button" class="soft" data-action="settlement-office-exit">밖으로</button>
-      <button type="button" class="primary" data-action="settlement-office-notebook"${count?'':' disabled'}>${docs?'단서 합치기':'조사 수첩 열기'} ${progress}</button>
+      <button type="button" class="primary" data-action="settlement-office-notebook"${docs||count?'':' disabled'}>조사 수첩 열기 ${progress}</button>
     </footer>
   </div>`;
 }
@@ -55,25 +57,38 @@ export function housingLawDetails(esc,entries=housingLaw) {
     `<li>${esc(body)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a></li>`).join('')}</ul></details>`;
 }
 
-export function housingOfficeNotebook(item,panel,docs,esc,button) {
+export function housingOfficeNotebook(item,panel,docs,diary,cards,esc,button) {
   const clues=item.officeClues,ready=officeComplete(clues,true),picked=panel.selected??[];
   const solved=ready&&item.officeSolved;
-  const slots=Array.from({length:3},(_,i)=>`<span>${esc(docs.find(doc=>doc.id===picked[i])?.label??'빈칸')}</span>`).join('');
-  const rows=docs.filter(doc=>doc.clue).map(doc=>`<li class="${clues.includes(doc.id)?'':'office-notebook-empty'}">
-    <b>${esc(doc.label)}</b><p>${esc(clues.includes(doc.id)?doc.clue:'아직 찾지 못한 단서')}</p>
-    ${ready&&!solved?`<button type="button" data-action="settlement-office-toggle" data-value="${doc.id}" aria-pressed="${picked.includes(doc.id)}">${picked.includes(doc.id)?'선택 해제':'이 단서 고르기'}</button>`:''}</li>`).join('');
-  const puzzle=solved?`<section class="office-notebook-result" aria-label="결론 카드"><small>결론 카드</small><h3>${housingConclusion}</h3>
+  const combining=ready&&panel.combining&&!solved;
+  const allItems=docs.filter(doc=>doc.clue).map(doc=>({id:doc.id,name:doc.label,title:doc.title,summary:doc.clue,
+    use:housingCombineIds.includes(doc.id)?'단서 합치기':doc.id==='flyer'?'계약 전 조사':'허점 찾기',
+    rows:doc.rows.map(([part,text,clue],i)=>({id:clue?doc.id:doc.id+'-'+i,part,text,clue,action:'settlement-office-mark'})),
+  }));
+  const doc=allItems.find(({id})=>id===panel.id);
+  const reviewingPaper=!!doc;
+  const showPaper=doc&&(!panel.notebookFocus||panel.notebookFocus===doc.id);
+  const paper=showPaper?investigationPaper({label:'부동산 · 게임용 자료',title:doc.title,rows:doc.rows,
+    marked:clues.includes(doc.id),conceal:true,embedded:true,hint:'잔금일과 권리가 생기는 시점을 확인해요.',
+    details:doc.id==='law'?housingLawDetails(esc,housingLaw):''},esc):'';
+  const result=!reviewingPaper&&solved?`<article class="notebook-paper-card notebook-conclusion" aria-label="결론 카드"><small>결론 카드</small><h3>${housingConclusion}</h3>
       <p>${housingDates.document} · 근저당이 접수되고 등기가 끝나면 접수 시점이 기준이 돼요.</p>
-      <p>${housingDates.protection} · 전날 입주와 전입신고를 마쳤다면 대항력이 생겨요.</p>${housingLawDetails(esc,[housingLaw[0],housingLaw[2]])}</section>`:
-    ready?`<section class="office-combine"><p>잔금일에 두 권리 중 무엇이 먼저인지 설명할 단서 세 개를 골라요.</p>
-      <div class="office-combine-slots" aria-label="고른 단서 ${picked.length}/3">${slots}</div>
-      ${panel.misses?`<p role="status">${canCombineHousingOffice(clues,picked)?'세 단서를 다시 합쳐 봐요.':'효력이 시작되는 규칙, 잔금일, 대출 상담 기록을 같이 봐요.'}</p>`:''}</section>`:
-    '<p>단서 여섯 개를 찾으면 서로 연결할 수 있어요.</p>';
-  return `<div class="office-notebook" data-office-v2><header><small>내 계약 · 단서 ${clues.length}/${housingOfficeEvidence.length}</small><h2 id="panel-title">단서 합치기</h2></header>
-    <div class="office-notebook-body">${puzzle}${solved?'':`<ol>${rows}</ol>`}</div>
-    <footer>${button('조사 화면으로','settlement-office-return')}
-    ${solved?button('허점 찾기 시작','settlement-office-continue','',true):ready?
-      `<button type="button" class="primary" data-action="settlement-office-combine"${picked.length===housingCombineIds.length?'':' disabled'}>합치기 ${picked.length}/3</button>`:''}</footer></div>`;
+      <p>${housingDates.protection} · 전날 입주와 전입신고를 마쳤다면 대항력이 생겨요.</p>
+      ${housingLawDetails(esc,[housingLaw[0],housingLaw[2]])}</article>`:'';
+  const slots=combining?`<div class="notebook-slots" aria-label="고른 단서 ${picked.length}/3">
+    ${Array.from({length:3},(_,i)=>`<span>${esc(allItems.find(doc=>doc.id===picked[i])?.name??'빈칸')}</span>`).join('')}</div>`:'';
+  const note=result?'':combining?
+    (panel.misses?'효력이 시작되는 규칙, 잔금일, 대출 상담 기록을 같이 봐요.':'두 권리의 순서를 설명할 단서 세 개를 골라요.'):
+    ready||showPaper?'':'단서 여섯 개를 찾으면 서로 연결할 수 있어요.';
+  const combine=reviewingPaper?
+    `<button type="button" class="notebook-primary" data-action="settlement-office-notebook"${ready?'':' disabled'}>단서 합치기</button>`:
+    solved?button('허점 찾기 시작','settlement-office-continue','',true):
+    combining?`<button type="button" class="notebook-primary" data-action="settlement-office-combine"
+      ${picked.length===housingCombineIds.length?'':' disabled'}>단서 합치기 ${picked.length}/3</button>`:
+    `<button type="button" class="notebook-primary" data-action="settlement-office-combine-start"${ready?'':' disabled'}>단서 합치기</button>`;
+  return clueNotebook({scene:officeArt,items:allItems,found:clues,paper,result,combining,picked,slots,combine,
+    focus:panel.notebookFocus??panel.id,tab:panel.notebookTab,back:'settlement-office-return',note,diary,cards,
+    waiting:'부동산에서 찾은 서류와 기록이 모여요.'},esc);
 }
 
 export function officeNotebook(clues,solved,misses,explanation,sources,button,esc) {

@@ -5,10 +5,10 @@ export function investigationCoordinates(event,art) {
 }
 
 export function investigationPaper({label,title,rows,marked=false,details='',controls='',hint,conceal=false,
-  putDown='paper-put-down',instruction='의심되는 문장을 직접 눌러 보세요'},esc) {
+  putDown='paper-put-down',embedded=false,instruction='의심되는 문장을 직접 눌러 보세요'},esc) {
   const hasMarks=Array.isArray(marked)?marked.length>0:marked;
   return `<div class="paper-investigation" data-paper-hint="${esc(hint)}"${conceal?' data-paper-conceal':''}>
-    <header><small>${esc(label)}</small><h2 id="panel-title">${esc(title)}</h2>
+    <header><small>${esc(label)}</small><h2${embedded?'':' id="panel-title"'}>${esc(title)}</h2>
       <p>${esc(instruction)}</p></header>
     <div class="paper-inspect-scroll">
       <div class="paper-lines settlement-registry">${rows.map(({id,part,text,clue,action,quote,heading})=>{
@@ -23,7 +23,7 @@ export function investigationPaper({label,title,rows,marked=false,details='',con
     <div class="paper-inspect-bottom">
       <p class="paper-inspect-note" role="status" aria-live="polite">${hasMarks?'단서 획득!':''}</p>
       ${controls}
-      <button type="button" class="soft paper-put-down" data-action="${esc(putDown)}">내려놓기</button>
+      ${embedded?'':`<button type="button" class="soft paper-put-down" data-action="${esc(putDown)}">내려놓기</button>`}
     </div>
   </div>`;
 }

@@ -12,12 +12,14 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
-const out=smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
+const notebookReview=process.env.TEUM_NOTEBOOK_REVIEW==='1';
+const out=notebookReview?new URL('../reviews/clue-notebook/health/',import.meta.url):
+  smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
   new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
 
 async function play(result,{mascot=false,editor=false}={}) {
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
     reducedMotion:'reduce',serviceWorkers:'block'});
   if(tightAlleyReview||osmAlleyReview)await observeAlleyRenderer(page);
   page.setDefaultTimeout(26000);
@@ -44,6 +46,16 @@ async function play(result,{mascot=false,editor=false}={}) {
   const willKeep=result==='kept';
   const capture=willKeep&&!mascot&&!editor;
   const sceneCapture=capture&&!phoneReview;
+  const checkNotebook=async count=>{
+    if(!notebookReview||!capture)return;
+    await press('health-notebook');
+    const book=sheet.locator('.clue-notebook');
+    assert.equal(await book.locator('.notebook-counter').textContent(),'단서 '+count+'/3');
+    assert.equal(await book.locator('.notebook-entry small').count(),2);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:fileURLToPath(new URL('notebook-'+count+'.png',out)),scale:'device'});
+    await press('health-notebook');
+  };
   const guide=mascot?'mascot':'future_me';
   const checkRoom=async phase=>{
     const art=sheet.locator('.health-room-art');
@@ -155,6 +167,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       return;
     }
     if(sceneCapture)await snap('01-room-spring');
+    await checkNotebook(0);
     if(mascot&&!phoneReview)await snap('07-mascot-option');
     await press('health-object','calendar');
     await expectText('이건 그냥 달력이야.');
@@ -180,6 +193,7 @@ async function play(result,{mascot=false,editor=false}={}) {
     await expectText('단서 획득!');
     await press('health-paper-close');
     await expectText('단서 2/3');
+    await checkNotebook(2);
     await next();
     if(smallMapReview)await enterAlleyPlace(page,'bench');
     await expectText('허점 찾기 1/3');
@@ -226,6 +240,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await press('health-paper-clue','report');
       await press('health-paper-close');
       await expectText('단서 3/3');
+      await checkNotebook(3);
       await next();
       if(smallMapReview)await enterAlleyPlace(page,'bench');
       await expectText('허점 찾기 3/3');

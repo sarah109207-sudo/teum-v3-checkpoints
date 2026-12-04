@@ -169,18 +169,13 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const officeDocs=panel.chapterV2&&panel.kind.startsWith('settlement-office')?
     housingOfficeDocs(settlementScript.monthly_rent_won,contract.special_clause.big_line):null;
   if(panel.kind==='settlement-office')return officeInvestigation(officeArt,item.officeClues,panel.edit,esc,officeDocs);
-  if(panel.kind==='settlement-office-notebook'&&officeDocs)return housingOfficeNotebook(item,panel,officeDocs,esc,button);
+  if(officeDocs&&panel.id!=='cup')return housingOfficeNotebook(item,panel,officeDocs,diary.lines,
+    state.cards.map(id=>cards[id]?.t).filter(Boolean),esc,button);
   if(panel.kind==='settlement-office-notebook')return officeNotebook(item.officeClues,item.officeSolved,panel.misses,
     contract.special_clause.big_line,rule(contract.special_clause),button,esc);
-  if(panel.kind==='settlement-office-paper'&&officeDocs) {
-    const doc=officeDocs.find(({id})=>id===panel.id);
-    if(!doc.clue)return storyScreenFrame(title('부동산 · 책상','책상 위 머그컵'),
+  if(panel.kind==='settlement-office-paper'&&officeDocs)
+    return storyScreenFrame(title('부동산 · 책상','책상 위 머그컵'),
       p('이건 그냥 머그컵이야.'),footer(button('내려놓기','settlement-office-return')));
-    return investigationPaper({label:'부동산 · 게임용 자료',title:doc.title,marked:item.officeClues.includes(doc.id),
-      rows:doc.rows.map(([part,text,clue],index)=>({id:clue?doc.id:doc.id+'-'+index,part,text,clue,action:'settlement-office-mark'})),
-      conceal:true,hint:'잔금일과 권리가 생기는 시점을 확인해요.',
-      details:doc.id==='law'?housingLawDetails(esc,housingLaw):'',putDown:'settlement-office-return'},esc);
-  }
   if(panel.kind==='settlement-office-paper')return panel.id==='clause'?clausePaper(true):flyer('spot_center_flyer',true);
   if(panel.kind==='settlement-tip')return flyer(panel.id);
   if(panel.kind==='settlement-tip-answer') {

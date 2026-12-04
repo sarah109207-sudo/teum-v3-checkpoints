@@ -14,12 +14,15 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const out=new URL('../reviews/housing-ch1-v2/',import.meta.url);
+const notebookReview=process.env.TEUM_NOTEBOOK_REVIEW==='1';
+const notebookOut=new URL('../reviews/clue-notebook/',import.meta.url);
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 await mkdir(out,{recursive:true});
+if(notebookReview)await mkdir(notebookOut,{recursive:true});
 
 async function play({skip=false,origin='월세'}={}) {
-  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:'reduce'});
   if(osmAlleyReview)await observeAlleyRenderer(page);
   const errors=[];
@@ -39,9 +42,26 @@ async function play({skip=false,origin='월세'}={}) {
     assert.equal(await button('housing-phone-switch',mode).getAttribute('aria-pressed'),'true');
   };
   const snap=async name=>{
-    if(skip||clockOnly||osmAlleyReview)return;
+    if(skip||clockOnly||osmAlleyReview||notebookReview)return;
     assert(await overlay.locator('.panel').evaluate(element=>element.scrollWidth<=element.clientWidth+1));
     await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  };
+  const notebookCount=async (count,name)=>{
+    const book=overlay.locator('.clue-notebook');
+    assert.equal(await book.locator('.notebook-counter').textContent(),'단서 '+count+'/6');
+    assert.equal(await book.locator('.notebook-list .notebook-entry:not(button)').count(),6-count);
+    if(notebookReview)await page.evaluate(()=>document.fonts.ready);
+    const bounds=await book.locator('.notebook-list-scroll').evaluate(list=>{
+      const book=list.closest('.clue-notebook'),footer=book.querySelector('.notebook-actions');
+      const memo=book.querySelector('.notebook-handwritten');
+      return {bookWidth:book.scrollWidth-book.clientWidth,listWidth:list.scrollWidth-list.clientWidth,
+        footer:footer.getBoundingClientRect().bottom,viewport:innerHeight,
+        memoFits:!memo||memo.getBoundingClientRect().bottom<=memo.parentElement.getBoundingClientRect().bottom};
+    });
+    assert(bounds.bookWidth<=1&&bounds.listWidth<=1&&bounds.footer<=bounds.viewport&&bounds.memoFits,JSON.stringify(bounds));
+    if(notebookReview&&name) {
+      await page.screenshot({path:fileURLToPath(new URL(name+'.png',notebookOut)),scale:'device'});
+    }
   };
   async function place(id) {
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
@@ -113,6 +133,14 @@ async function play({skip=false,origin='월세'}={}) {
     }
     await place('office');await phase('inspect-office');await step(5);await snap('09-tutorial-evidence');
     assert.equal(await overlay.locator('.office-hotspot').count(),7);await snap('10-office');
+    await settle('office-notebook');await notebookCount(0,'01-empty');
+    assert(await button('settlement-office-combine-start').isDisabled());
+    for(const tab of ['conditions','diary','cards','clues']) {
+      await hit('clue-notebook-tab',tab);
+      assert.equal(await button('clue-notebook-tab',tab).getAttribute('aria-pressed'),'true');
+      assert.equal(await overlay.locator('.notebook-tabs [aria-pressed=true]').count(),1);
+    }
+    await settle('office-return');
     await settle('office-inspect','cup');await text('이건 그냥 머그컵이야.');await settle('office-return');
     assert.equal((await state()).officeClues.length,0);
     for(const id of housingOfficeEvidence) {
@@ -122,14 +150,37 @@ async function play({skip=false,origin='월세'}={}) {
       await overlay.locator('[data-paper-clue]').tap();
       if(id==='registry')await snap('11-registry');
       await settle('office-return');
+      if(id==='flyer') {
+        await settle('office-notebook');await hit('clue-notebook-select','registry');await notebookCount(3,'02-three-clues');
+        const document=overlay.locator('[data-preview-clue=registry]');
+        const sections=await document.locator('dl>div').allTextContents();
+        assert.match(sections[1],/갑구.*소유권/);
+        assert.doesNotMatch(sections[1],/근저당/);
+        assert.match(sections[2],/을구.*근저당권/);
+        assert.match(sections[3],/2026.02.27/);
+        await settle('office-return');
+      }
     }
     assert.deepEqual((await state()).officeClues,housingOfficeEvidence);
     await settle('office-notebook');
+    await notebookCount(6,'03-all-clues');
+    if(notebookReview) {
+      await page.setViewportSize({width:390,height:667});
+      const lower=overlay.locator('.notebook-list-scroll');
+      assert(await lower.evaluate(list=>{
+        list.scrollTop=list.scrollHeight;
+        const book=list.closest('.clue-notebook');
+        return list.scrollTop>0&&book.scrollTop===0&&book.querySelector('.notebook-actions').getBoundingClientRect().bottom<=innerHeight;
+      }));
+      await page.setViewportSize({width:390,height:844});
+    }
+    await settle('office-combine-start');
     assert(await button('settlement-office-combine').isDisabled());
     for(const id of ['law','date','clause'])await settle('office-toggle',id);
     await settle('office-combine');
     assert(!(await state()).officeSolved);
     await settle('office-toggle','clause');await settle('office-toggle',housingCombineIds.at(-1));
+    await notebookCount(6,'04-ready-to-combine');
     await snap('12-combine');await settle('office-combine');
     await text('같은 날이면 근저당이 먼저');await snap('13-conclusion');
     await settle('office-continue');await phase('rebut-landlord');await step(6);await snap('14-tutorial-rebuttal');
@@ -162,7 +213,8 @@ async function play({skip=false,origin='월세'}={}) {
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
-    await snap('diagnostic').catch(()=>{});
+    if(notebookReview)await page.screenshot({path:fileURLToPath(new URL('diagnostic.png',notebookOut)),scale:'device'}).catch(()=>{});
+    else await snap('diagnostic').catch(()=>{});
     throw error;
   } finally {
     await page.close();

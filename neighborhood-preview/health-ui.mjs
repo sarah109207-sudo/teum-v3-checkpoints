@@ -1,12 +1,20 @@
 import { resultLabels } from './episode-data.mjs';
-import { healthChapter,healthDeck,healthObjects,healthRoom,healthRounds,healthStory,mascotLine,objectsInHealthRoom } from './health-data.mjs';
+import { healthCardId,healthChapter,healthDeck,healthObjects,healthRoom,healthRounds,healthStory,mascotLine,objectsInHealthRoom } from './health-data.mjs';
 import { healthRoomReady } from './health-state.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { phoneIcon,phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
+import { clueNotebook } from './clue-notebook.mjs';
 
-export function healthScreen(progress,panel,{esc,button,footer,playerName='나'}) {
+const healthNotebookItems=healthRoom.objects.filter(item=>item.clue).map(item=>{
+  const required=healthChapter.clues.find(({id})=>id===item.clue)?.required===true;
+  return {id:item.clue,name:healthDeck[item.clue].title,title:item.paperTitle??healthDeck[item.clue].title,
+    rows:item.rows,summary:item.text??item.rows.find(row=>row.clue).text,required,
+    use:required?(item.id==='envelope'?'선배 허점 찾기 3단계':'선배 허점 찾기 1단계'):'검진 기록'};
+});
+
+export function healthScreen(progress,panel,{esc,button,footer,playerName='나',ownedCards=[]}) {
   const {prologue,mascot,futureGuide}=healthStory;
   const useMascot=panel.guide==='mascot';
   const next=label=>`<footer class="health-actions">${button(label,'health-next','',true)}</footer>`;
@@ -33,16 +41,21 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나'}
     case 'result-room':{
       const scene=healthRoom.scenes[progress.phase];
       const object=healthObjects[panel.object];
-      if(object?.type==='paper')return investigationPaper({label:scene.label,title:object.paperTitle,
-        rows:object.rows.map(row=>({...row,...row.clue&&{action:'health-paper-clue'}})),
-        marked:progress.clues.includes(object.clue),hint:'이 서류에서 내 조건이나 결과를 알려 주는 줄을 봐요.',
-        putDown:'health-paper-close',instruction:'단서가 되는 줄을 눌러 보세요'},esc);
-      if(panel.notebook)return header('1장 · 건강검진','조사 수첩')+
-        (progress.clues.length?`<ul class="health-clue-list">${progress.clues.map(id=>{
-          const evidence=healthRoom.objects.find(item=>item.clue===id);
-          return `<li><b>${esc(healthDeck[id].title)}</b><p>${esc(evidence.text??evidence.rows.find(row=>row.clue).text)}</p></li>`;
-        }).join('')}</ul>`:'<p>찾은 단서가 여기에 모여요.</p>')+
-        `<footer class="health-actions">${button('방으로 돌아가기','health-notebook')}</footer>`;
+      if(object?.type==='paper'||panel.notebook) {
+        const inspecting=object?.type==='paper';
+        const focus=panel.notebookFocus??object?.clue;
+        const paper=inspecting&&focus===object.clue?investigationPaper({label:scene.label,title:object.paperTitle,
+          rows:object.rows.map(row=>({...row,...row.clue&&{action:'health-paper-clue'}})),
+          marked:progress.clues.includes(object.clue),hint:'이 서류에서 내 조건이나 결과를 알려 주는 줄을 봐요.',
+          embedded:true,instruction:'단서가 되는 줄을 눌러 보세요'},esc):'';
+        const combine=!inspecting&&healthRoomReady(progress)?button('단서 합치기','health-next','',true):
+          '<button type="button" class="notebook-primary" disabled>단서 합치기</button>';
+        return clueNotebook({scene:scene.image,items:healthNotebookItems,found:progress.clues,focus,paper,
+          tab:panel.notebookTab,back:inspecting?'health-paper-close':'health-notebook',combine,
+          diary:prologue.journal,cards:ownedCards.includes(healthCardId)?[healthDeck[healthCardId].title]:[],
+          note:!inspecting&&healthRoomReady(progress)?'학교 벤치에서 가진 단서를 카드와 함께 내밀어요.':'',
+          waiting:'방 안 물건을 살펴보고 단서를 모아 봐요.'},esc);
+      }
       const objects=objectsInHealthRoom(progress.phase);
       const found=healthChapter.clues.filter(item=>item.required&&progress.clues.includes(item.id)).length;
       const marker=item=>{

@@ -216,19 +216,22 @@ export function createSettlementFlow(api) {
       if(!officeClues.includes(value))change({officeClues:[...officeClues,value]});
       if(v2)api.learn?.('evidence');
       api.show({kind:'settlement-office-paper',id:value,mandatory:true});
-    } else if(name==='office-notebook'&&phase==='inspect-office'&&officeClues.length) {
+    } else if(name==='office-notebook'&&phase==='inspect-office'&&(v2||officeClues.length)) {
       api.show({kind:'settlement-office-notebook',mandatory:true,misses:0});
     } else if(!v2&&name==='office-answer'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues)) {
       if(value===officeSequenceAnswer)change({officeSolved:true});
       api.show({...api.panel(),misses:api.panel().misses+1});
     } else if(v2&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues,true)&&!record.officeSolved) {
       const current=api.panel(),picked=current.selected??[];
-      if(name==='office-toggle'&&required.includes(value)) {
+      if(name==='office-combine-start'&&!current.combining) {
+        api.show({...current,combining:true});return;
+      }
+      if(name==='office-toggle'&&current.combining&&required.includes(value)) {
         const selected=picked.includes(value)?picked.filter(id=>id!==value):picked.length<housingCombineIds.length?[...picked,value]:picked;
-        api.show({...current,selected,misses:0});
+        api.show({...current,selected,notebookFocus:value,misses:0});
         return;
       }
-      if(name==='office-combine') {
+      if(name==='office-combine'&&current.combining&&picked.length===housingCombineIds.length) {
         if(canCombineHousingOffice(officeClues,picked))change({officeSolved:true});
         api.show({...current,misses:current.misses+1});
         return;
@@ -313,7 +316,7 @@ export function createSettlementFlow(api) {
     if(name==='resume'){resume();return;}
     if(name==='lesson-next'&&phase==='phone-lesson'){move('yuri',{mentorSeen:true});return;}
     if(!record||phase==='done')return;
-    if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-toggle','office-combine',
+    if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-combine-start','office-toggle','office-combine',
       'office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
       officeAction(record,name,value);
       return;

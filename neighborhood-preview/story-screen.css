@@ -8,7 +8,7 @@
   pointer-events: none;
 }
 
-#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal))) #overlays[data-kind] {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook))) #overlays[data-kind] {
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
@@ -16,7 +16,7 @@
   background: #0d19196e;
 }
 
-#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal))) #overlays[data-kind] > .panel {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook))) #overlays[data-kind] > .panel {
   width: min(100%, 460px);
   height: auto;
   max-height: 100%;
