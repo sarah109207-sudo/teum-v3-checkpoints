@@ -6,7 +6,7 @@ import { housingCombineIds,housingKeyLine,housingOfficeEvidence } from '../neigh
 import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
-import { alleyCapture,assertNoLegacyMap,chapterAlley,checkOsmEdge,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
+import { alleyCapture,assertNoLegacyMap,chapterAlley,checkFreeAlleyWalk,checkOsmEdge,freeWalkReview,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
 import { playHousingStory } from './qa-housing-story.mjs';
 
 const require=createRequire(import.meta.url);
@@ -136,6 +136,7 @@ async function play({skip=false,origin='월세'}={}) {
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
     assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
+    if(freeWalkReview&&!skip)await checkFreeAlleyWalk(page);
     if(osmAlleyReview) {
       await chapterAlley(page,'housing',1,{frame:'housing-overview'});
       await checkOsmEdge(page,'housing');

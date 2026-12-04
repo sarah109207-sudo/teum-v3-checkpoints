@@ -164,8 +164,18 @@ const smallMapEnabled=!(testMode&&params.get('small_map')==='0');
 const compactOsmArt=smallMapEnabled&&!(testMode&&params.get('alley_art')==='simple');
 const housingChapterV2=!(testMode&&(params.get('housing_ch1')==='legacy'||!smallMapEnabled));
 const alleyStickKey='teum.alley-stick.v1';
-let alleyStick=false;
-try {alleyStick=safeStorage()?.getItem(alleyStickKey)==='1';} catch { /* Default to tapping places. */ }
+const alleyWalkHintKey='teum.alley-walk-hint.v1';
+let alleyStick=true,walkHintSeen=false;
+try {
+  alleyStick=safeStorage()?.getItem(alleyStickKey)!=='0';
+  walkHintSeen=safeStorage()?.getItem(alleyWalkHintKey)==='1';
+} catch { /* Keep the in-session defaults. */ }
+function claimAlleyWalkHint() {
+  if(walkHintSeen)return false;
+  walkHintSeen=true;
+  try {safeStorage()?.setItem(alleyWalkHintKey,'1');} catch { /* Keep the hint dismissed for this session. */ }
+  return true;
+}
 const isHousingStory=state=>!!state&&(!!state.housingRent||useHousingRent&&!state.chapterTwo&&!state.chapterThree);
 const useHousingAlley=()=>smallMapEnabled&&isHousingStory(game);
 const housingPhones=()=>housingChapterV2&&isHousingStory(game)&&selectedAlleyEpisode==='housing';
@@ -1643,7 +1653,7 @@ function hideTownActors() {
   };
 }
 const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
-  changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors});
+  changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors,claimWalkHint:claimAlleyWalkHint});
 const isAlleyPanel=panel=>panel?.kind==='episode-alley';
 const rentAlleyDoor={investigate:'cafe',brief:'center',work:'cafe',missed:'villa'};
 
@@ -4375,7 +4385,7 @@ sheet.addEventListener('click',event=>{
     alleyStick=!alleyStick;
     try {safeStorage()?.setItem(alleyStickKey,alleyStick?'1':'0');} catch { /* Apply for this session. */ }
     action.setAttribute('aria-pressed',String(alleyStick));
-    action.querySelector('span').textContent=alleyStick?'켜짐':'꺼짐';
+    action.querySelector('span').textContent=alleyStick?'끄기':'켜기';
   }
   else if(panel.kind==='housing-rent-story'&&name.startsWith('housing-rent-'))housingRentAction(name.slice(13),value);
   else if(panel.kind==='housing-rent-story'&&name.startsWith('settlement-rebuttal-'))housingRentAction(name.slice(20),value);

@@ -3,10 +3,12 @@ import { createAlleyScene } from './small-alley-scene.mjs';
 import { osmAlleys,osmAlleyContains,osmAlleyRoute,osmAlleyStart,osmAlleyStep } from './osm-alley.mjs';
 import { createOsmAlleyScene } from './osm-alley-scene.mjs';
 
-export function smallAlleyController({sheet,settings,profile,changePanel,haltMotion,world,hideTownActors}) {
+const stickRadius=26,stickDeadZone=5;
+
+export function smallAlleyController({sheet,settings,profile,changePanel,haltMotion,world,hideTownActors,claimWalkHint}) {
   const moveKeys=new Set();
   let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup,labelSizes=[];
-  let drag=null,physical=[0,0],limitAt=-Infinity,backdropPainted=false;
+  let drag=null,physical=[0,0],draggedGround=false,limitAt=-Infinity,backdropPainted=false;
   function prepare({episode,chapter,origin}) {
     if(actors?.episode!==episode||actors?.preset!==profile()?.preset||actors?.origin!==origin) {
       actors?.art.dispose();
@@ -25,10 +27,21 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
   function enterPlan(plan) {
     prepare(plan);
     active=plan;travel=[];selected=null;arrived=null;door=null;lastMarkup=null;resetInput();
+    draggedGround=false;
     actors.art.resetRoute?.();
     changePanel({kind:'episode-alley',mandatory:true});
   }
-  const resetInput=()=>{moveKeys.clear();physical=[0,0];drag=null;};
+  function releaseStick() {
+    const pointer=drag;
+    drag=null;physical=[0,0];
+    if(!pointer)return;
+    pointer.stick.hidden=true;
+    if(pointer.map.hasPointerCapture(pointer.id))pointer.map.releasePointerCapture(pointer.id);
+  }
+  function resetInput() {
+    moveKeys.clear();
+    releaseStick();
+  }
   const spots=()=>actors.places;
   const available=id=>!alleyLockReason(active.episode,active.chapter,id);
   const occupant=()=>spots().find(site=>available(site.id)&&alleyDistance(site.door,actors.position)<.36);
@@ -46,6 +59,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     actors.art.resetRoute?.();
     notify('');
     resetInput();
+    hideWalkHint();
   }
   function enter() {
     const site=arrived??occupant();
@@ -56,30 +70,55 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
   }
   function key(id,down) {
     if(!settings()||!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(id))return false;
-    if(down)moveKeys.add(id);
+    if(down&&!door) {
+      if(!moveKeys.size)takeManualControl();
+      moveKeys.add(id);
+    }
     else moveKeys.delete(id);
     return true;
   }
+  function hideWalkHint() {
+    sheet.querySelector('[data-alley-walk-hint]')?.remove();
+  }
+  function takeManualControl() {
+    if(selected||travel.length){
+      selected=null;travel=[];
+      actors.art.resetRoute?.();
+    }
+    hideWalkHint();
+  }
   function stick(event) {
-    const target=event.target.closest('[data-alley-stick]');
-    if(event.type==='pointerdown'&&target&&settings()) {
-      drag=event.pointerId;target.setPointerCapture(drag);
+    if(event.type==='pointerdown') {
+      const map=event.target;
+      if(!event.isPrimary||event.button!==0||drag||!map.matches('.alley-map'))return;
+      draggedGround=false;
+      if(!settings()||door)return;
+      const scene=map.closest('.small-alley'),bounds=scene.getBoundingClientRect();
+      const stick=scene.querySelector('[data-alley-stick]');
+      drag={id:event.pointerId,map,stick,x:event.clientX,y:event.clientY};
+      stick.style.left=event.clientX-bounds.left+'px';
+      stick.style.top=event.clientY-bounds.top+'px';
+      map.setPointerCapture(event.pointerId);
+      return;
     }
-    if(drag!==event.pointerId)return;
-    const area=sheet.querySelector('[data-alley-stick]');
-    if(!area)return;
-    if(event.type==='pointerup'||event.type==='pointercancel'||event.type==='lostpointercapture'){drag=null;physical=[0,0];}
-    else {
-      const box=area.getBoundingClientRect();
-      physical=[Math.max(-1,Math.min(1,(event.clientX-box.left-box.width/2)/26)),
-        Math.max(-1,Math.min(1,(event.clientY-box.top-box.height/2)/26))];
+    if(drag?.id!==event.pointerId)return;
+    if(event.type!=='pointermove'){releaseStick();return;}
+    const x=event.clientX-drag.x,y=event.clientY-drag.y,radius=Math.hypot(x,y);
+    if(radius>=stickDeadZone&&!draggedGround) {
+      takeManualControl();
+      draggedGround=true;
+      drag.stick.hidden=false;
     }
-    area.style.setProperty('--stick-x',physical[0]*16+'px');area.style.setProperty('--stick-y',physical[1]*16+'px');
+    const scale=radius>=stickDeadZone?1/Math.max(stickRadius,radius):0;
+    physical=[x*scale,y*scale];
+    drag.stick.style.setProperty('--stick-x',physical[0]*18+'px');
+    drag.stick.style.setProperty('--stick-y',physical[1]*18+'px');
   }
   function syncStatus() {
     const scene=sheet.querySelector('.small-alley');
     if(!scene)return;
-    const state=door?'door':travel.length?'walking':arrived?'arrival':'idle';
+    const manual=Boolean(draggedGround&&drag||moveKeys.size);
+    const state=door?'door':travel.length?'walking':manual?'manual':arrived?'arrival':'idle';
     if(scene.dataset.alleyState!==state)scene.dataset.alleyState=state;
     scene.dataset.selected=selected?.id??'';
     const at=actors.position.map(value=>value.toFixed(2)).join(',');
@@ -88,7 +127,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     button.hidden=!arrived||!!door||!!travel.length;
     const line=scene.querySelector('[data-alley-status]');
     const message=door?door.site.name+' 문을 여는 중…':travel.length?selected.name+'까지 걷는 중':
-      arrived?arrived.name+' 문 앞이에요.':'가고 싶은 장소를 눌러요.';
+      arrived?arrived.name+' 문 앞이에요.':manual?'':'가고 싶은 장소를 눌러요.';
     if(line.textContent!==message)line.textContent=message;
   }
   function placeLabels(map,width,height) {
@@ -132,7 +171,6 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     const dx=physical[0]+Number(pressed('d','arrowright'))-Number(pressed('a','arrowleft'));
     const dz=physical[1]+Number(pressed('s','arrowdown'))-Number(pressed('w','arrowup'));
     if(!door&&(dx||dz)) {
-      selected=null;travel=[];
       const distance=Math.max(1,Math.hypot(dx,dz));
       const travelX=dx/distance*2.9*delta,travelZ=dz/distance*2.9*delta;
       const step=world?osmAlleyStep(actors.area,prev,travelX,travelZ):
@@ -167,7 +205,9 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
   function markup(esc) {
     const named=active.episode==='housing'?'계약 골목':'검진 골목';
     const start=active.episode==='housing'&&active.chapter===1&&active.origin==='commute'?'통학 · ':active.episode==='housing'&&active.chapter===1&&active.origin==='dorm'?'기숙사 · ':'';
+    const enabled=settings();
     return `<div class="small-alley" data-map-art="${world?'osm':'simple'}" data-episode="${active.episode}" data-chapter="${active.chapter}"
+      ${enabled?'data-direct-walk':''}
       data-start="${actors.start.id}" data-first="${actors.bounds.first}" data-last="${actors.bounds.last}"
       data-goal="${active.target??''}" data-alley-state="idle">
       <header class="alley-top"><div><small>${active.chapter}장 · ${start}${esc(actors.start.name)} 앞 출발</small><h2 id="panel-title">${named}</h2>
@@ -190,12 +230,16 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
       </div>
       <footer class="alley-bottom"><p data-alley-status role="status"></p><p data-alley-notice role="status"></p>
         <button type="button" class="primary" data-action="alley-enter" hidden>들어가기</button></footer>
-      ${settings()?'<div class="alley-stick" data-alley-stick aria-label="조이스틱"><i></i></div>':''}
+      ${enabled?'<div class="alley-stick" data-alley-stick aria-hidden="true" hidden><i></i></div>':''}
+      ${enabled&&claimWalkHint()?`<div class="alley-walk-hint" data-alley-walk-hint role="status">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 13V5a1.5 1.5 0 0 1 3 0v6l1.3-.6a1.4 1.4 0 0 1 2 .9l1-.4a1.4 1.4 0 0 1 1.9 1.3l.5-.1a1.4 1.4 0 0 1 1.8 1.4v2.4a5.1 5.1 0 0 1-5.1 5.1h-2.2a4.2 4.2 0 0 1-3.2-1.5l-4.6-5a1.4 1.4 0 0 1 2-2l1.6 1.4ZM5 4H2m0 0 1.5-1.5M2 4l1.5 1.5M16 4h5m0 0-1.5-1.5M21 4l-1.5 1.5"/></svg>
+        <span>끌어서 걷기</span></div>`:''}
       <div class="alley-door-transition" aria-hidden="true"></div>
       ${world?'<a class="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>':''}
     </div>`;
   }
   function ground(x,y,width,height) {
+    if(draggedGround){draggedGround=false;return;}
     const point=actors.art.ground(x,y,width,height);
     if(point&&(world?!osmAlleyContains(actors.area,point):alleyManual(point,0,0,spots(),actors.bounds).limited))
       notify(alleyBoundaryMessage);
