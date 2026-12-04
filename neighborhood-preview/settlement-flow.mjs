@@ -129,6 +129,11 @@ export function createSettlementFlow(api) {
     if(!rebuttalLayout(item()))dismissCutIn();
     if(!settlementActive(api.get()))return false;
     const pending=item();
+    if(pending.phase==='phone-lesson'){
+      if(api.chapterV2?.()&&api.needsPhoneLesson?.()){api.phoneLesson();return true;}
+      move('yuri',{mentorSeen:true});
+      return true;
+    }
     if(api.chapterV2?.()&&['walk-mentor','walk-yuri','mentor','taeo','commute-train','commute-bus'].includes(pending.phase)){
       move('yuri',{mentorSeen:true});
       return true;
@@ -209,6 +214,7 @@ export function createSettlementFlow(api) {
     } else if(name==='office-mark'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-paper'&&
         api.panel().id===value&&(v2?required:officePaperIds).includes(value)) {
       if(!officeClues.includes(value))change({officeClues:[...officeClues,value]});
+      if(v2)api.learn?.('evidence');
       api.show({kind:'settlement-office-paper',id:value,mandatory:true});
     } else if(name==='office-notebook'&&phase==='inspect-office'&&officeClues.length) {
       api.show({kind:'settlement-office-notebook',mandatory:true,misses:0});
@@ -282,6 +288,7 @@ export function createSettlementFlow(api) {
     const effect=action==='submit'&&next.mode==='result'?next.verdict:undefined;
     const stabilityBefore=effect==='correct'?settlementStability(api.get()):0;
     change({rebuttal:next},true,award);
+    if(effect==='correct'&&phase==='rebut-landlord')api.learn?.('rebuttal');
     resume(effect,effect==='correct'?settlementStability(api.get())-stabilityBefore:undefined);
   }
 
@@ -304,6 +311,7 @@ export function createSettlementFlow(api) {
     }
     if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
     if(name==='resume'){resume();return;}
+    if(name==='lesson-next'&&phase==='phone-lesson'){move('yuri',{mentorSeen:true});return;}
     if(!record||phase==='done')return;
     if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-toggle','office-combine',
       'office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
@@ -352,7 +360,7 @@ export function createSettlementFlow(api) {
     const page=settlementDialoguePage(record);
     if(!page.last){change({line:page.next});resume();return;}
     if(phase==='reply'){
-      if(api.chapterV2?.()){move('yuri',{mentorSeen:true});return;}
+      if(api.chapterV2?.()){move(api.needsPhoneLesson?.()?'phone-lesson':'yuri',{mentorSeen:true});return;}
       move(housingKind(api.get().personal)==='commute'?'commute-train':api.alley?.()?'walk-yuri':settlementScenes.mentor.enter);
       return;
     }
@@ -388,7 +396,7 @@ export function createSettlementFlow(api) {
       }
       return;
     }
-    if(api.tipOpen?.())return;
+    if(api.tipOpen?.()||item().phase==='phone-lesson')return;
     clockDebt+=seconds;
     if(clockDebt<.10)return;
     const state=api.get(),next=elapseSettlement(state,clockDebt);

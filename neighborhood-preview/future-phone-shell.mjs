@@ -23,6 +23,7 @@ export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aid
 
 export function phoneMode(panel,storyMode=()=>null) {
   if(!panel)return null;
+  if(panel.kind==='housing-phone-lesson')return panel.opened?panel.mode:null;
   if(panel.kind==='c3-phone')return 'future';
   if(panel.kind==='phone')return panel.tab==='future'?'future':panel.tab==='dex'?phoneMode(panel.back,storyMode)??'present':'present';
   if(['health-episode','wall-story','aid-story','housing-rent-story'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);

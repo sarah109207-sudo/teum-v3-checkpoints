@@ -98,7 +98,7 @@
 
 .housing-phone-switch {
   display:grid; grid-template-columns:1fr 1fr; flex:0 0 auto; gap:6px;
-  padding:4px 12px 7px; background:var(--phone-bg); border-bottom:1px solid var(--phone-line);
+  padding:4px 12px 7px; background:var(--phone-canvas); border-bottom:1px solid var(--phone-line);
 }
 .housing-phone-switch button {
   min-height:44px; border-radius:11px; border:1px solid; font-size:.86rem; font-weight:750;
@@ -107,6 +107,7 @@
 .housing-phone-switch [data-value=present] { background:#fff; color:#202628; border-color:#bcc6c8; }
 .housing-phone-switch [data-value=future] { background:#16191f; color:#fff; border-color:#5e6674; }
 .housing-phone-switch [aria-pressed=true] { opacity:1; box-shadow:0 0 0 2px var(--phone-accent) inset; }
+.panel:has(>.housing-phone-switch) > .phone-incoming { top:calc(112px + env(safe-area-inset-top)); }
 
 .future-phone-content {
   flex: 1;

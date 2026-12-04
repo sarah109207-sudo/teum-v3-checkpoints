@@ -38,7 +38,7 @@ import { flashMs,glassMs,messageArrivals } from './settlement-effects.mjs';
 import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,sendPhoneReply } from './phone-presentation.mjs';
 import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
-import { housingDates } from './housing-ch1.mjs';
+import { housingLessonDone,housingLessonHint,housingPhoneLesson,nextHousingLesson } from './housing-phone-lesson.mjs';
 import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthScreen } from './health-ui.mjs';
@@ -175,6 +175,9 @@ const key=testThird?'teum.chapter3.test.v2.'+params.get('chapter')+(testSecondFl
   testSecond?(useAidStory?'teum.chapter2.test.v31':'teum.chapter2.test.v2'+(testSecondFlyer?'':'.no-flyer')):
     testMode?'teum.chapter1.test.v1':previewChapterTwo?'teum.chapter2.preview.v1':'teum.chapter1.v1';
 const alleyEpisodeKey=key+'.episode';
+const housingLessonKey=(testMode?'teum.test.':'teum.')+'housing-phone-lesson.v2';
+let housingLessonStep=0;
+try {const value=Number(safeStorage()?.getItem(housingLessonKey));if(Number.isInteger(value)&&value>=0&&value<=housingLessonDone)housingLessonStep=value;} catch { /* Use the in-session lesson state. */ }
 let selectedAlleyEpisode='housing';
 try {if(safeStorage()?.getItem(alleyEpisodeKey)==='health')selectedAlleyEpisode='health';} catch { /* Use the selected episode for this session. */ }
 const friendTest=testMode?createFriendTest(safeStorage()):null;
@@ -1838,6 +1841,7 @@ function setPanel(next) {
   syncFollowButton();
   const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
   const content=panel?isAlleyPanel(panel)?alley.markup(esc):
+    panel.kind==='housing-phone-lesson'?housingPhoneLesson(game,panel,housingUi):
     panel.kind==='episode-alley-room'?`<div class="alley-room-scene"><img src="${esc(panel.site.art)}" alt="">
       <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
     panel.kind==='housing-rent-story'?
@@ -1900,6 +1904,11 @@ function setPanel(next) {
       taskArea.insertAdjacentHTML('afterbegin',markup);
     }
   }
+  if(chapterOneV2&&(housingLessonStep===5&&['settlement-office','settlement-office-paper'].includes(panel?.kind)||
+    housingLessonStep===6&&panel?.kind==='settlement-rebuttal'&&officePhase==='rebut-landlord')){
+    const lessonTarget=sheet.querySelector('.office-investigation>header,.paper-investigation>header,.rebuttal>.housing-task');
+    lessonTarget?.insertAdjacentHTML('afterend',housingLessonHint(housingLessonStep,esc));
+  }
   if(fullPhone) {
     const back=sheet.querySelector('.panel-head .close');
     if(back){back.setAttribute('aria-label','이전 화면');back.textContent='‹';}
@@ -1930,13 +1939,16 @@ function setPanel(next) {
   if(previous==='phone'&&!panel)tutorialMark('phone-close');
   paintCoach();
   const settlement=settlementOf(game);
-  gameplayHelp.rebuttal.sync(panel?.kind==='settlement-rebuttal'&&!panel.chapter&&settlement?.phase==='rebut-landlord',settlement?.rebuttal);
+  gameplayHelp.rebuttal.sync(panel?.kind==='settlement-rebuttal'&&!panel.chapter&&settlement?.phase==='rebut-landlord'&&
+    (!chapterOneV2||housingLessonStep===6),settlement?.rebuttal);
   if(useAidStory&&params.get('hotspot_edit')!=='1') {
     const current=panel;
     const syncSceneCoach=()=>{
       if(panel!==current)return;
+      const lessonOwnsScene=chapterOneV2&&(panel?.entryHome||panel?.kind?.startsWith('settlement-office'));
       gameplayHelp.scene.sync({
-        home:panel?.entryHome&&panel.section==='home',phase:settlement?.phase,kind:panel?.kind,chapter:panel?.chapter,
+        home:!lessonOwnsScene&&panel?.entryHome&&panel.section==='home',phase:lessonOwnsScene?undefined:settlement?.phase,
+        kind:lessonOwnsScene?undefined:panel?.kind,chapter:panel?.chapter,
         solved:!!sheet.querySelector('.paper-investigation [data-paper-clue][aria-pressed=true]'),
         rewritten:settlement?.late===false,
       });
@@ -4111,6 +4123,10 @@ root.addEventListener('click',event=>{
 
 function closeFuturePhone() {
   if(!phoneMode(panel,authoredPhoneMode))return;
+  if(panel.kind==='housing-phone-lesson') {
+    setPanel({...panel,opened:false});
+    return;
+  }
   gameplayHelp.scene.dismiss();
   const origin=phoneOrigin(panel,authoredPhoneMode);
   if(authoredPhoneMode(panel)&&panel.kind!=='settlement-info') {
@@ -4124,11 +4140,59 @@ function closeFuturePhone() {
 
 function swapHousingPhone(mode) {
   if(!housingPhones()||!['present','future'].includes(mode)||phoneMode(panel,authoredPhoneMode)===mode)return;
+  if(panel.kind==='housing-phone-lesson'){
+    const step=mode==='future'?nextHousingLesson(panel.step,'switch'):panel.step;
+    if(!panel.replay)rememberHousingLesson(step);
+    setPanel({...panel,step,mode});
+    return;
+  }
   const source=panel.switchFrom??panel;
   if(phoneMode(source,authoredPhoneMode)===mode){setPanel(source);return;}
   const back=source.kind==='phone'?source.back:source;
   setPanel({kind:'phone',tab:mode==='present'?'messages':'future',section:mode==='future'?'home':undefined,
     back,switchFrom:source});
+}
+
+function rememberHousingLesson(step) {
+  if(step===housingLessonStep)return;
+  housingLessonStep=step;
+  try {safeStorage()?.setItem(housingLessonKey,String(step));} catch { /* Keep this session's progress. */ }
+}
+
+function housingLessonAction(action,value) {
+  const lesson=panel.kind==='housing-phone-lesson';
+  if(action==='replay'&&panel.kind==='player-settings'){
+    setPanel({kind:'housing-phone-lesson',step:0,replay:true,opened:false,back:panel});return;
+  }
+  if(!housingPhones())return;
+  if(action==='skip'){
+    if(lesson&&panel.replay){setPanel(panel.back);return;}
+    rememberHousingLesson(housingLessonDone);
+    if(lesson)settlementFlow.action('lesson-next');
+    else setPanel(panel);
+    return;
+  }
+  if(!lesson)return;
+  const {step,replay,back}=panel;
+  if(action==='open'&&!panel.opened){
+    const next=nextHousingLesson(step,'open');
+    if(!replay)rememberHousingLesson(next);
+    setPanel({...panel,step:next,opened:true,mode:panel.mode??'present'});
+  } else if(action==='continue'&&step===5&&!panel.practice){
+    if(replay)setPanel({...panel,opened:false,practice:true});
+    else settlementFlow.action('lesson-next');
+  } else if(replay&&panel.practice&&step===6){
+    if(action==='practice-claim')setPanel({...panel,claim:true});
+    if(action==='practice-card'&&panel.claim){
+      if(value==='jeonip')setPanel(back);
+      else setPanel({...panel,wrong:true});
+    }
+  } else if(panel.mode==='future'||replay&&panel.practice&&action==='evidence'){
+    const next=nextHousingLesson(step,action);
+    if(next===step)return;
+    if(!replay)rememberHousingLesson(next);
+    setPanel({...panel,step:next,readNotice:action==='notice'?value:panel.readNotice});
+  }
 }
 
 const panelScroller=()=>sheet.querySelector('.future-phone-content')??sheet.firstElementChild;
@@ -4232,6 +4296,7 @@ sheet.addEventListener('click',event=>{
   }
   if(name==='alley-place'&&isAlleyPanel(panel))alley.place(value);
   else if(name==='housing-phone-switch')swapHousingPhone(value);
+  else if(name.startsWith('housing-lesson-'))housingLessonAction(name.slice(15),value);
   else if(name==='alley-enter'&&isAlleyPanel(panel))alley.enter();
   else if(name==='alley-exit')returnToAlley();
   else if(name==='alley-phone'&&isAlleyPanel(panel)) {
@@ -5644,6 +5709,9 @@ const settlementFlow=createSettlementFlow({
   prelude:useAidStory&&wallStory.enabled,
   housingStory:()=>isHousingStory(game),
   chapterV2:housingPhones,
+  needsPhoneLesson:()=>housingLessonStep<5,
+  phoneLesson:()=>setPanel({kind:'housing-phone-lesson',step:housingLessonStep,opened:false,mandatory:true}),
+  learn(event){if(housingPhones())rememberHousingLesson(nextHousingLesson(housingLessonStep,event));},
   alley:useHousingAlley,
   coachActive:()=>gameplayHelp.scene.visible(),
   officeArtwork:availableOfficeArtwork,

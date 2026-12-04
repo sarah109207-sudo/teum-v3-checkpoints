@@ -7,6 +7,8 @@ import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-st
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { soundChannels, soundDefaults } from './game-audio.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { phoneThread } from './phone-presentation.mjs';
+import { housingDates,housingYuriMessage } from './housing-ch1.mjs';
 import { isSecondV2 } from './chapter-two-v2.mjs';
 import { secondStory } from './chapter-two-script.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
@@ -305,6 +307,10 @@ function phone(state, panel) {
   if(panel.wageOpen)return wageCalculator(panel,{esc,head,button,footer});
   if(tab==='future'&&(!panel.section||panel.section==='home'||panel.section.startsWith('category-')))return diaryPhone(state,panel,{esc,button});
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
+  if(panel.housingPhones&&tab==='future')return head('3년 뒤 내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
+  if(panel.housingPhones&&tab==='messages')return phoneThread({id:'housing-present-inbox',from:'유리',portrait:portraitSlot('yuri'),
+    subtitle:'지금 내 폰',date:housingDates.present,lines:[`<p>${esc(housingYuriMessage)}</p>`],
+    footer:footer(button('설정','player-settings'))},esc);
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${panel.showDeveloperTools?button('개발자 메뉴','depth-developer'):''}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
@@ -474,6 +480,7 @@ export function overlayContent(state, panel, map) {
     ${button('소리 설정','sound-settings')}
     ${button('시작 영상 다시 보기','intro-replay')}
     ${button('플레이 방법','play-guide')}
+    ${panel.housingPhones?button('폰 튜토리얼 다시 보기','housing-lesson-replay'):''}
     <fieldset class="reader-options"><legend>건강편 안내자</legend><div class="panel-buttons">
     ${Object.entries(healthGuideLabels).map(([id,label])=>`<button class="soft" type="button" data-action="health-guide" data-value="${id}"
       aria-pressed="${(panel.healthGuide??defaultHealthGuide)===id}">${esc(label)}</button>`).join('')}</div></fieldset>
