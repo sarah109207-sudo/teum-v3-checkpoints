@@ -186,9 +186,11 @@ export async function checkFreeAlleyWalk(page) {
   await office.and(page.locator('[style]')).waitFor();
   assert.equal((await hint.textContent()).trim(),'끌어서 걷기');
   assert(await stick.isHidden());
+  const hintBounds=await hint.boundingBox(),footer=await map.locator('.alley-bottom').boundingBox();
+  assert(hintBounds.y+hintBounds.height<=footer.y);
   await capture('00-first-hint');
   const ground=await map.locator('.alley-map').evaluate(node=>{
-    for(const y of [580,650,490])for(const x of [63,182,324]){
+    for(const y of [675,650,580,490])for(const x of [63,182,324]){
       if(document.elementFromPoint(x,y)===node)return {x,y};
     }
     throw new Error('No unobstructed touch point');

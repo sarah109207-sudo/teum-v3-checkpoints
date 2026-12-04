@@ -58,7 +58,7 @@
 .alley-stick[hidden] { display:none; }
 .alley-stick i { width:30px; height:30px; border-radius:50%; background:#f9ebcd; translate:var(--stick-x,0) var(--stick-y,0); }
 .alley-walk-hint {
-  position:absolute; inset:auto auto max(84px,calc(68px + env(safe-area-inset-bottom))) 14px;
+  position:absolute; inset:auto auto max(132px,calc(116px + env(safe-area-inset-bottom))) 14px;
   z-index:3; pointer-events:none; display:flex; align-items:center; gap:8px; padding:8px 11px;
   border:1px dashed #ffe693; border-radius:12px; background:#264c3eef; color:#fff6d9; font-weight:700;
 }

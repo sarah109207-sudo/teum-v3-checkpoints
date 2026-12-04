@@ -53,13 +53,13 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     if(!active||door)return;
     const site=spots().find(item=>item.id===id);
     if(!site)return;
+    hideWalkHint();
     if(!available(id)){notify(alleyLockReason(active.episode,active.chapter,id));return;}
     selected=site;arrived=null;
     travel=world?osmAlleyRoute(actors.area,actors.position,site):alleyRoute(actors.position,site.door);
     actors.art.resetRoute?.();
     notify('');
     resetInput();
-    hideWalkHint();
   }
   function enter() {
     const site=arrived??occupant();
