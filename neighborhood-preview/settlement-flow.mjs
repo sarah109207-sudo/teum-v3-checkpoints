@@ -127,6 +127,10 @@ export function createSettlementFlow(api) {
     if(!rebuttalLayout(item()))dismissCutIn();
     if(!settlementActive(api.get()))return false;
     const pending=item();
+    if(api.chapterV2?.()&&['walk-mentor','walk-yuri','mentor','taeo','commute-train','commute-bus'].includes(pending.phase)){
+      move('yuri',{mentorSeen:true});
+      return true;
+    }
     if(api.alley?.()&&pending.phase==='walk-mentor'){move('walk-yuri');return true;}
     if(pending.yuriSeen===undefined&&['walk-mentor','mentor','taeo'].includes(pending.phase))
       change({yuriSeen:true});
@@ -326,9 +330,11 @@ export function createSettlementFlow(api) {
       else {change({shot:next});resume();}
       return;
     }
+    if(phase==='yuri'&&api.chapterV2?.()){move('walk-contract',{yuriSeen:true});return;}
     const page=settlementDialoguePage(record);
     if(!page.last){change({line:page.next});resume();return;}
     if(phase==='reply'){
+      if(api.chapterV2?.()){move('yuri',{mentorSeen:true});return;}
       move(housingKind(api.get().personal)==='commute'?'commute-train':api.alley?.()?'walk-yuri':settlementScenes.mentor.enter);
       return;
     }

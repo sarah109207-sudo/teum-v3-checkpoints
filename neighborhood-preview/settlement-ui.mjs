@@ -33,6 +33,7 @@ import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
+import { yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -325,6 +326,13 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     ${footer(button('미래 폰 홈','future-tab','home',true),...futureLinks)}${footer(button('내 카드','open-my-cards'),button('설정','player-settings'),close())}`;
 
   switch(phase) {
+    case 'yuri':
+      if(panel.chapterV2)return storyScreenFrame(title('해든빌 앞','유리와 함께'),
+        `<div class="villa-meeting"><img src="/scenes/haedeun-yuri.webp" alt="해든빌 벽돌 외벽과 현관">
+          ${portrait('유리','웃음')}</div><div class="villa-talk">${yuriAtVilla.map(([who,line])=>
+            `<p><b>${esc(who)}</b> ${esc(line)}</p>`).join('')}</div>`,more('부동산으로 가기'));
+      // The archived meeting still uses the original dialogue pager.
+      break;
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
     case 'portal':return wallPortal(more('알림 지우기'),esc);
     case 'lock':return phoneLock({title:'오후',clock:'3:12',date:'2029년 2월 18일 일요일',battery:'3%',
@@ -441,7 +449,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
           footer(button('내 카드','open-my-cards'),button('친구에게 공유','share-ending')):
           footer(page===0?button('청년월세 카드 보기','diary-view-card','youth-rent'):'',action(labels[page]))}`;
     }
-    default:{
+    default:break;
+  }
+  {
       const {rows,last}=settlementDialoguePage(item);
       const actor=rows.find(row=>row.who!=='나')??rows[0];
       const location=stages[phase]??(item.late&&phase.startsWith('rebut2')?'민원 창구':'해든빌 203호');
@@ -451,7 +461,6 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       return `${title(location,actor?.who??'1장 · 정착')}${actor?
         `<article class="settlement-speaking settlement-dialogue-page">${portrait(actor.who,actor.face)}<div>${bubbles}</div></article>`:''}
         ${more(last?transitions[phase]??'계속':'다음')}`;
-    }
   }
 }
 

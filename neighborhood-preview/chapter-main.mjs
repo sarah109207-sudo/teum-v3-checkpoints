@@ -1639,7 +1639,7 @@ function episodeAlleyArea() {
   if(!useHousingAlley())return null;
   const rent=game.housingRent;
   return {episode:'housing',chapter:rent?housingRentChapter(rent.scene):1,
-    stage:rent?.scene??settlementOf(game)?.phase,origin:housingKind(game.personal)};
+    stage:rent?.scene??settlementOf(game)?.phase,origin:housingPhones()&&!rent?'rent':housingKind(game.personal)};
 }
 
 function showAlley(plan) {
@@ -1764,7 +1764,7 @@ function setPanel(next) {
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
-  const storyScreen=storyScreenEpisode(next,game,isHousingStory(game));
+  const storyScreen=storyScreenEpisode(next,game,isHousingStory(game),housingPhones());
   const wasStoryScreen=root.hasAttribute('data-story-screen');
   const smallAlley=isAlleyPanel(next)||next?.kind==='episode-alley-room';
   const wasSmallAlley=root.hasAttribute('data-small-alley');
@@ -1845,7 +1845,8 @@ function setPanel(next) {
     panel.kind==='aid-story'?
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
-    settlementOverlay(game,{...panel,useAidStory,housingStory:isHousingStory(game),edit:params.get('hotspot_edit')==='1'},
+    settlementOverlay(game,{...panel,useAidStory,housingStory:isHousingStory(game),chapterV2:housingPhones()&&!panel.chapter,
+      edit:params.get('hotspot_edit')==='1'},
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
@@ -5633,6 +5634,7 @@ const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,
   prelude:useAidStory&&wallStory.enabled,
   housingStory:()=>isHousingStory(game),
+  chapterV2:housingPhones,
   alley:useHousingAlley,
   coachActive:()=>gameplayHelp.scene.visible(),
   officeArtwork:availableOfficeArtwork,

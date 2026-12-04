@@ -67,6 +67,12 @@
 }
 
 .story-screen-actions :is(.panel-buttons,.health-actions) { margin: 0; }
+.villa-meeting { position:relative; isolation:isolate; height:clamp(185px,34svh,305px); overflow:hidden; border-radius:14px; background:#b8a894; }
+.villa-meeting > img { width:100%; height:100%; display:block; object-fit:cover; object-position:center 56%; }
+.villa-meeting > .settlement-face { position:absolute; inset:auto auto 0 0; width:49%; height:86%; aspect-ratio:auto; border:0; background:none; }
+.villa-meeting .dialogue-portrait { width:100%; height:100%; }
+.villa-talk p { margin:7px 0; padding:8px 10px; border-radius:9px; background:#f0e8d6; }
+.villa-talk b { font-size:.8rem; color:#29564a; margin-right:5px; }
 .health-content:has(> .story-screen-frame) { gap: 0; padding: 0; overflow: hidden; }
 
 .housing-scorecard { display: grid; gap: 7px; }
