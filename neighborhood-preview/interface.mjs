@@ -309,7 +309,7 @@ function phone(state, panel) {
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   if(panel.housingPhones&&tab==='future')return head('3년 뒤 내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   if(panel.housingPhones&&tab==='messages')return phoneThread({id:'housing-present-inbox',from:'유리',portrait:portraitSlot('yuri'),
-    subtitle:'지금 내 폰',date:housingDates.present,lines:[`<p>${esc(housingYuriMessage)}</p>`],
+    subtitle:'지금 내 폰',date:housingDates.present,time:'23:42',lines:[`<p>${esc(housingYuriMessage)}</p>`],
     footer:footer(button('설정','player-settings'))},esc);
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${panel.showDeveloperTools?button('개발자 메뉴','depth-developer'):''}</div>`;

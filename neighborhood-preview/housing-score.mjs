@@ -26,3 +26,5 @@ export function housingAlerts(state) {
 
 export const housingScore=state=>housingAlerts(state).filter(alert=>alert.resolved).length;
 export const housingResult=score=>score===3?'kept':score===0?'missed':'partial';
+export const housingPrologueAlerts=state=>housingAlerts(state).map(notice=>notice.id==='application'&&!notice.resolved?
+  {...notice,text:'청년월세: “어차피 난 안 돼” (확인 안 함)'}:notice);

@@ -1865,9 +1865,11 @@ function setPanel(next) {
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
   const futureHealth=healthPrologueInFuture(healthPhase),housingLock=panel?.kind==='settlement-intro'&&officePhase==='lock';
   const battery=housingLock?3:healthStory.prologue.battery;
+  const phoneSource=panel?.switchFrom??panel;
+  const prologueClock=housingPhones()&&['settlement-intro','housing-phone-lesson'].includes(phoneSource?.kind);
   const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
     {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,switchable:housingPhones(),
-    storyClock:housingLock?(housingPhones()?'11:42':'3:12'):undefined}):'';
+    storyClock:prologueClock?'23:42':housingLock?'3:12':undefined}):'';
   const contact=['room','result-room','bench','outcome'].includes(healthPhase)?
     `<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
   const body=fullPhone?`${status}${notice}<div class="future-phone-content">${content}</div>`:
@@ -1892,7 +1894,7 @@ function setPanel(next) {
     heading?.insertAdjacentHTML('beforeend','<button type="button" class="alley-exit" data-action="alley-exit">나가기</button>');
   }
   const chapterOneV2=housingPhones()&&!game?.housingRent&&!panel?.chapter;
-  const task=isHousingStory(game)?housingTask(game,panel,chapterOneV2):'';
+  const task=isHousingStory(game)?housingTask(game,panel?.switchFrom??panel,chapterOneV2):'';
   housingWorldTask.hidden=!task||!!panel;
   housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
   if(panel&&task) {
@@ -5710,7 +5712,10 @@ const settlementFlow=createSettlementFlow({
   housingStory:()=>isHousingStory(game),
   chapterV2:housingPhones,
   needsPhoneLesson:()=>housingLessonStep<5,
-  phoneLesson:()=>setPanel({kind:'housing-phone-lesson',step:housingLessonStep,opened:false,mandatory:true}),
+  phoneLesson(){
+    setPanel({kind:'housing-phone-lesson',step:housingLessonStep,opened:false,mandatory:true});
+    hud();
+  },
   learn(event){if(housingPhones())rememberHousingLesson(nextHousingLesson(housingLessonStep,event));},
   alley:useHousingAlley,
   coachActive:()=>gameplayHelp.scene.visible(),

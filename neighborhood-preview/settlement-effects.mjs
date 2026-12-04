@@ -52,7 +52,7 @@ export function messageArrivals(sheet) {
   }
 
   sheet.addEventListener('click',event=>{
-    if(!waiting||event.target.closest('[data-action="future-phone-close"]'))return;
+    if(!waiting||event.target.closest('[data-action="future-phone-close"],[data-action="housing-phone-switch"],[data-action="housing-lesson-skip"]'))return;
     reveal();
     event.preventDefault();
     event.stopImmediatePropagation();

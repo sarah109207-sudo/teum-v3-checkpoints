@@ -1,5 +1,5 @@
 import { housingChapterStart,housingDates,housingYuriMessage } from './housing-ch1.mjs';
-import { housingAlerts } from './housing-score.mjs';
+import { housingPrologueAlerts } from './housing-score.mjs';
 import { opening } from './settlement-data.mjs';
 import { phoneNotice,phoneThread } from './phone-presentation.mjs';
 
@@ -29,7 +29,7 @@ export function housingPhoneLesson(state,panel,{esc,button,footer}) {
   const title=text=>`<h2 id="panel-title">${text}</h2>`;
   const content=html=>`<section class="housing-lesson-content">${hint}${html}</section>`;
   const futureText=`<article class="housing-lesson-record"><b>미래의 나</b><p>${esc(housingChapterStart.message)}</p></article>`;
-  const notices=housingAlerts(state);
+  const notices=housingPrologueAlerts(state);
   if(replay&&panel.practice) {
     if(step===5)return content(title('등기사항전부증명서')+
       '<p>해든빌 203호 · 게임용 서류</p><p>갑구 · 임대인(게임용)</p>'+
@@ -43,7 +43,7 @@ export function housingPhoneLesson(state,panel,{esc,button,footer}) {
   if(!opened)return content(`<small>${housingDates.prologue}</small>`+title('내 폰이 울렸다')+
     footer(act('폰 열기','open')));
   if(step<=1||mode==='present')return hint+phoneThread({id:'housing-lesson-yuri',from:'유리',
-    date:housingDates.present,subtitle:'지금 내 폰',lines:[`<p>${esc(housingYuriMessage)}</p>`],footer:''},esc);
+    date:housingDates.present,time:'23:42',subtitle:'지금 내 폰',lines:[`<p>${esc(housingYuriMessage)}</p>`],footer:''},esc);
   if(step===2)return content(title('미래에 도착한 알림')+
     `<div class="housing-lesson-notices">${notices.map(notice=>
       `<button type="button" data-action="housing-lesson-notice" data-value="${esc(notice.id)}">${phoneNotice(notice,esc)}</button>`).join('')}</div>`);

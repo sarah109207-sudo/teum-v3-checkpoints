@@ -71,7 +71,7 @@ async function play(result,{mascot=false,editor=false}={}) {
 
   try {
     await markIntroSeen(page);
-    await page.goto(app.url+'?test=1'+(editor?'&hotspot_edit=1':'')+(smallMapReview?'':'&small_map=0'));
+    await page.goto(app.url+'?test=1&housing_ch1=legacy'+(editor?'&hotspot_edit=1':'')+(smallMapReview?'':'&small_map=0'));
     await page.locator('#identity button[type=submit]').tap();
     if(!editor)await page.locator('#scene-coach [data-scene-skip]').tap();
     if(mascot) {

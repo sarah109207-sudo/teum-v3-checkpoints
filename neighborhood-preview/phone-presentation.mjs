@@ -71,8 +71,7 @@ export function phoneLock({title,clock,date,battery,profile='',notices,footer,sw
 
 const avatar=portrait=>`<span class="handset-avatar">${portrait||phoneIcon('silhouette')}</span>`;
 
-export function phoneThread({id,from,lines,portrait,date,context,sent,extra='',footer,reply=false,subtitle},esc) {
-  const time=phoneTime();
+export function phoneThread({id,from,lines,portrait,date,context,sent,extra='',footer,reply=false,subtitle,time=phoneTime()},esc) {
   return `<div class="phone-message-view handset-view">
     <header><div>${avatar(portrait)}<div><h2 id="panel-title">${esc(from)}</h2>${subtitle?`<small>${esc(subtitle)}</small>`:''}</div></div></header>
     <div class="phone-thread-scroll">
@@ -95,7 +94,7 @@ export function sendPhoneReply(sheet,text,reduced,advance) {
   outgoing.className='handset-outgoing';
   outgoing.innerHTML='<div class="phone-bubble phone-sent"><p></p></div><time></time>';
   outgoing.querySelector('p').textContent=text;
-  outgoing.querySelector('time').textContent=phoneTime();
+  outgoing.querySelector('time').textContent=sheet.querySelector('.future-phone-status time')?.textContent??phoneTime();
   scroll.append(outgoing);
   scroll.scrollTop=scroll.scrollHeight;
   setTimeout(()=>{

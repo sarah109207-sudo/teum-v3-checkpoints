@@ -32,6 +32,7 @@ const housingRevised=!!housingRentReview&&!housingBaseline;
 const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1'||!!housingRentReview;
 const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
 if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
+if(playUrl.searchParams.get('test')==='1')playUrl.searchParams.set('housing_ch1','legacy');
 if(integrationReview)playUrl.searchParams.set('detail','1');
 if(housingRentReview&&!smallMapReview)playUrl.searchParams.set('small_map','0');
 if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_version','semester');
