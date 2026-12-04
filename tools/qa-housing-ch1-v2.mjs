@@ -6,6 +6,7 @@ import { housingCombineIds,housingKeyLine,housingOfficeEvidence } from '../neigh
 import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
+import { alleyCapture,assertNoLegacyMap,chapterAlley,checkOsmEdge,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -13,11 +14,14 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const out=new URL('../reviews/housing-ch1-v2/',import.meta.url);
+const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
+const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 await mkdir(out,{recursive:true});
 
 async function play({skip=false,origin='월세'}={}) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:'reduce'});
+  if(osmAlleyReview)await observeAlleyRenderer(page);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(26000);
@@ -35,14 +39,19 @@ async function play({skip=false,origin='월세'}={}) {
     assert.equal(await button('housing-phone-switch',mode).getAttribute('aria-pressed'),'true');
   };
   const snap=async name=>{
-    if(skip)return;
+    if(skip||clockOnly||osmAlleyReview)return;
     assert(await overlay.locator('.panel').evaluate(element=>element.scrollWidth<=element.clientWidth+1));
     await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   async function place(id) {
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
     await hit('alley-place',id);
+    if(osmAlleyReview&&id==='office'&&!skip) {
+      await page.waitForFunction(()=>Number(document.querySelector('.small-alley')?.dataset.guideArrows)>0);
+      await alleyCapture(page,'housing-office-route');
+    }
     await page.locator(`.small-alley[data-selected="${id}"] [data-action="alley-enter"]`).waitFor();
+    if(osmAlleyReview&&id==='office'&&!skip)await alleyCapture(page,'housing-office-door');
     await hit('alley-enter');
   }
   const advanceUntil=async target=>{
@@ -74,8 +83,9 @@ async function play({skip=false,origin='월세'}={}) {
   };
   try {
     await markIntroSeen(page);
-    await page.goto(app.url+'?test=1');
+    await page.goto(app.url+'?test=1'+(simple?'&alley_art=simple':''));
     await page.locator('#identity select[name=housing]').selectOption(origin);
+    const started=performance.now();
     await page.locator('#identity button[type=submit]').tap();
     await hit('episode-open','housing');
     await phase('lock');await phone('future');await text('보증금 반환 소송 상담 예약');
@@ -97,6 +107,10 @@ async function play({skip=false,origin='월세'}={}) {
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
     assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
+    if(osmAlleyReview) {
+      await chapterAlley(page,'housing',1,{frame:'housing-overview'});
+      await checkOsmEdge(page,'housing');
+    }
     await place('office');await phase('inspect-office');await step(5);await snap('09-tutorial-evidence');
     assert.equal(await overlay.locator('.office-hotspot').count(),7);await snap('10-office');
     await settle('office-inspect','cup');await text('이건 그냥 머그컵이야.');await settle('office-return');
@@ -138,11 +152,13 @@ async function play({skip=false,origin='월세'}={}) {
     await snap('16-ending-alert');await settle('next');await text('틀린 말은 증거로 깰 수 있었다.');
     await snap('17-ending-diary');await settle('next');
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
+    console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
     await hit('housing-phone-switch','present');await hit('player-settings');
     await lesson('replay');await step(0);await snap('19-tutorial-replay');
     await lesson('skip');await text('폰 튜토리얼 다시 보기');
     assert.equal(await page.evaluate(()=>localStorage.getItem('teum.test.housing-phone-lesson.v2')),'7');
     assert.deepEqual(errors,[]);
+    if(osmAlleyReview)await assertNoLegacyMap(page);
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
@@ -155,8 +171,10 @@ async function play({skip=false,origin='월세'}={}) {
 
 try {
   await play();
-  await play({skip:true,origin:'기숙사'});
-  await play({skip:true,origin:'본가·통학'});
+  if(!clockOnly) {
+    await play({skip:true,origin:'기숙사'});
+    await play({skip:true,origin:'본가·통학'});
+  }
 } finally {
   await browser.close();
   app.close();

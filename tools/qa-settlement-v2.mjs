@@ -35,6 +35,7 @@ if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchPara
 if(playUrl.searchParams.get('test')==='1')playUrl.searchParams.set('housing_ch1','legacy');
 if(integrationReview)playUrl.searchParams.set('detail','1');
 if(housingRentReview&&!smallMapReview)playUrl.searchParams.set('small_map','0');
+if(smallMapReview)playUrl.searchParams.set('alley_art','simple');
 if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_version','semester');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:

@@ -109,6 +109,11 @@ export function createMobilityProps(street) {
 
   return {
     get bus() { return bus??=makeBus(); },
+    hide() {
+      const shown=[bus,...stands.map(stand=>stand.model),...Object.values(rentals)].filter(model=>model?.visible);
+      for(const model of shown)model.visible=false;
+      return ()=>{for(const model of shown)model.visible=true;};
+    },
     showBus(visible) {
       if(visible)bus??=makeBus();
       if(bus)bus.visible=visible;

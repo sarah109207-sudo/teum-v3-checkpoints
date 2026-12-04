@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { alleyStart } from '../neighborhood-preview/small-alley.mjs';
+import { osmAlleyStart } from '../neighborhood-preview/osm-alley.mjs';
 
 export const smallMapReview=process.env.TEUM_SMALL_MAP_REVIEW==='1';
 export const smallMapFrames=process.env.TEUM_SMALL_MAP_FRAMES==='1';
 export const tightAlleyReview=process.env.TEUM_SMALL_MAP_TIGHT==='1';
-export const smallMapOut=new URL(tightAlleyReview?'../reviews/small-map-2/':'../reviews/small-map/',import.meta.url);
+export const osmAlleyReview=process.env.TEUM_SMALL_MAP_OSM==='1';
+export const smallMapOut=new URL(osmAlleyReview?'../reviews/small-map-3/':
+  tightAlleyReview?'../reviews/small-map-2/':'../reviews/small-map/',import.meta.url);
 
 export async function observeAlleyRenderer(page) {
   await page.addInitScript(()=>{
@@ -27,13 +30,49 @@ export async function assertNoLegacyMap(page) {
 
 export async function chapterAlley(page,episode,chapter,{origin,frame}={}) {
   const map=page.locator(`.small-alley[data-episode="${episode}"][data-chapter="${chapter}"]`);
-  const start=alleyStart(episode,chapter,origin);
+  const start=(osmAlleyReview?osmAlleyStart:alleyStart)(episode,chapter,origin);
   const position=start.door.map(n=>n.toFixed(2)).join(',');
   await map.and(page.locator(`[data-position="${position}"]`)).waitFor();
   assert.equal(await map.getAttribute('data-start'),start.id);
-  assert.equal(await page.locator('#preview').getAttribute('data-map-renderer'),'alley');
+  assert.equal(await page.locator('#preview').getAttribute('data-map-renderer'),osmAlleyReview?'osm-alley':'alley');
   assert.equal(await map.locator('.alley-place').count(),episode==='housing'?5:4);
+  if(osmAlleyReview) {
+    await map.locator('.alley-place[style]').last().waitFor();
+    await map.getByRole('link',{name:'© OpenStreetMap contributors'}).waitFor();
+    assert(await map.locator('.alley-place').evaluateAll(nodes=>nodes.every((node,i)=>{
+      const a=node.getBoundingClientRect();
+      return a.width>=44&&a.height>=44&&a.left>=0&&a.right<=innerWidth&&nodes.slice(i+1).every(other=>{
+        const b=other.getBoundingClientRect();
+        return a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top;
+      });
+    })));
+    for(const id of ['#minimap','#go-direct','#joystick'])assert(await page.locator(id).isHidden());
+  }
   if(frame)await alleyCapture(page,frame);
+}
+
+export async function checkOsmEdge(page,episode) {
+  const map=page.locator('.small-alley');
+  const settings=page.locator('#overlays [data-action="alley-stick-setting"]');
+  const close=page.locator('#overlays').getByRole('button',{name:'닫기',exact:true});
+  const toggle=()=>map.getByRole('button',{name:'설정',exact:true}).tap();
+  await toggle();
+  assert.equal(await settings.getAttribute('aria-pressed'),'false');
+  await settings.tap();await close.tap();
+  await map.locator('[data-alley-stick]').waitFor();
+  const from=await map.getAttribute('data-position');
+  const key=episode==='housing'?'w':'s';
+  await page.keyboard.down(key);
+  try {
+    await map.getByText('이번 장에선 여기까지',{exact:true}).waitFor();
+    const stop=await map.getAttribute('data-position');
+    assert.notEqual(stop,from);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await map.getAttribute('data-position'),stop);
+    await alleyCapture(page,episode+'-boundary');
+  } finally {await page.keyboard.up(key);}
+  await toggle();await settings.tap();await close.tap();
+  assert.equal(await map.locator('[data-alley-stick]').count(),0);
 }
 
 export async function checkAlleyEnds(page,episode) {
@@ -78,7 +117,7 @@ export async function enterAlleyPlace(page,id,{prefix}={}) {
   assert.equal(await map.getAttribute('data-selected'),id);
   if(prefix)await alleyCapture(page,prefix+'-arrival');
   await map.locator('[data-action="alley-enter"]').tap();
-  if(prefix) {
+  if(prefix&&!await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)) {
     await page.waitForFunction(()=>parseFloat(document.querySelector('.small-alley')?.style.getPropertyValue('--door-progress'))>=.26);
     await alleyCapture(page,prefix+'-door');
   }

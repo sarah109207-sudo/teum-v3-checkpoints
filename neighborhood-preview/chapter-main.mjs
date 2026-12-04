@@ -29,6 +29,7 @@ import { storyScreenEpisode } from './story-screen.mjs';
 import { housingCounter,housingTask } from './housing-beats.mjs';
 import { healthAlleyTarget,housingAlleyTarget } from './small-alley.mjs';
 import { smallAlleyController } from './small-alley-view.mjs';
+import { osmAlleys } from './osm-alley.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
 import { advanceAidChapter,startAidChapter } from './aid-state.mjs';
 import { aidScreen } from './aid-ui.mjs';
@@ -158,6 +159,7 @@ const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
 const smallMapEnabled=!(testMode&&params.get('small_map')==='0');
+const compactOsmArt=smallMapEnabled&&!(testMode&&params.get('alley_art')==='simple');
 const housingChapterV2=!(testMode&&(params.get('housing_ch1')==='legacy'||!smallMapEnabled));
 const alleyStickKey='teum.alley-stick.v1';
 let alleyStick=false;
@@ -194,7 +196,8 @@ let fpsOrigin=0,fpsFrames=0,mapIntroSeen=false;
 const keyboard = new Set(), stick = new T.Vector2(), pointer = new T.Vector2();
 const camera = new T.PerspectiveCamera(39,1,.06,120);
 const heroDetail=params.get('detail')!=='0';
-const street = osmStreetScene(heroDetail?contractEntry:null), interiors = new Map();
+const villaDoor=osmAlleys.housing.places.find(site=>site.id==='villa').door;
+const street = osmStreetScene(heroDetail?(compactOsmArt?{x:villaDoor[0],z:villaDoor[1]}:contractEntry):null), interiors = new Map();
 const drawGroundGuide=groundGuide(street);
 let arrowRoute=null,arrowLessonMeters=0;
 let auditWalkMultiplier=1;
@@ -1625,8 +1628,20 @@ function placeMarkers() {
 
 const paperReopen=$('#paper-reopen');
 let alleyRoom=null;
+function hideTownActors() {
+  const models=[...avatars.values(),...ambient.map(person=>person.model),...policeModels?.values()??[],
+    player,mentor,taeoWalking,busGrandma];
+  const objects=[playerRim,playerShadow,rideRig,coachArrow,guideCrossing,targetLight,routeLine,
+    ...models.map(model=>model?.root)].filter(object=>object?.visible);
+  for(const object of objects)object.visible=false;
+  const restoreMobility=mobilityProps.hide();
+  return ()=>{
+    for(const object of objects)object.visible=true;
+    restoreMobility();
+  };
+}
 const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
-  changePanel:setPanel,haltMotion:()=>reduced.matches});
+  changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors});
 const isAlleyPanel=panel=>panel?.kind==='episode-alley';
 const rentAlleyDoor={investigate:'cafe',brief:'center',work:'cafe',missed:'villa'};
 
@@ -3703,7 +3718,8 @@ function tick(t) {
   root.toggleAttribute('data-frozen',frozen);
   if (frozen) { requestAnimationFrame(tick); return; }
   if(isAlleyPanel(panel)) {
-    if(root.dataset.mapRenderer!=='alley')root.dataset.mapRenderer='alley';
+    const mode=compactOsmArt?'osm-alley':'alley';
+    if(root.dataset.mapRenderer!==mode)root.dataset.mapRenderer=mode;
     const moved=alley.render(renderer,width,height,t,Math.min(.12,delta));
     recordChapterOne(moved);
     finishLoadingFrame();requestAnimationFrame(tick);return;
@@ -3732,7 +3748,8 @@ function tick(t) {
   }
   const compact=episodeAlleyArea();
   if(compact) {
-    if(root.dataset.mapRenderer!=='alley')root.dataset.mapRenderer='alley';
+    const mode=compactOsmArt?'osm-alley':'alley';
+    if(root.dataset.mapRenderer!==mode)root.dataset.mapRenderer=mode;
     alley.backdrop(renderer,width,height,t,compact);
     finishLoadingFrame();requestAnimationFrame(tick);return;
   }

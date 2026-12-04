@@ -36,6 +36,9 @@
 .alley-place[data-alley-next] { background:#264c3e; color:#fff6d9; border:2px solid #ffe693; }
 .alley-place[data-locked] { width:110px; color:#263b32; background:#ebe8dcf5; opacity:.94; }
 .alley-place[data-locked] > span { font-size:.68rem; }
+.small-alley[data-map-art=osm] .alley-place { padding-inline:6px; min-width:64px; }
+.small-alley[data-map-art=osm] .alley-place[data-locked] { width:94px; }
+.small-alley[data-map-art=osm] .alley-bottom { bottom:max(26px,calc(22px + env(safe-area-inset-bottom))); }
 .alley-bottom {
   position:absolute; left:50%; bottom:max(17px,env(safe-area-inset-bottom)); translate:-50% 0;
   display:grid; justify-items:center; align-content:end; gap:4px; width:min(85%,340px); z-index:2; pointer-events:none;

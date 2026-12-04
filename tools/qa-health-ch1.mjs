@@ -6,7 +6,7 @@ import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
-import { alleyCapture,assertNoLegacyMap,chapterAlley,checkAlleyEnds,enterAlleyPlace,observeAlleyRenderer,smallMapOut,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
+import { alleyCapture,assertNoLegacyMap,chapterAlley,checkAlleyEnds,checkOsmEdge,enterAlleyPlace,observeAlleyRenderer,osmAlleyReview,smallMapOut,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
@@ -19,7 +19,7 @@ const errors=[];
 async function play(result,{mascot=false,editor=false}={}) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,
     reducedMotion:'reduce',serviceWorkers:'block'});
-  if(tightAlleyReview)await observeAlleyRenderer(page);
+  if(tightAlleyReview||osmAlleyReview)await observeAlleyRenderer(page);
   page.setDefaultTimeout(26000);
   page.on('pageerror',error=>errors.push(error.message));
   const sheet=page.locator('#overlays');
@@ -71,7 +71,8 @@ async function play(result,{mascot=false,editor=false}={}) {
 
   try {
     await markIntroSeen(page);
-    await page.goto(app.url+'?test=1&housing_ch1=legacy'+(editor?'&hotspot_edit=1':'')+(smallMapReview?'':'&small_map=0'));
+    await page.goto(app.url+'?test=1&housing_ch1=legacy'+(editor?'&hotspot_edit=1':'')+
+      (smallMapReview?(osmAlleyReview?'':'&alley_art=simple'):'&small_map=0'));
     await page.locator('#identity button[type=submit]').tap();
     if(!editor)await page.locator('#scene-coach [data-scene-skip]').tap();
     if(mascot) {
@@ -126,7 +127,10 @@ async function play(result,{mascot=false,editor=false}={}) {
       await map.waitFor();
       assert.equal(await map.getAttribute('data-episode'),'health');
       assert.equal(await map.locator('.alley-place').count(),4);
-      if(tightAlleyReview){
+      if(osmAlleyReview){
+        await chapterAlley(page,'health',1,{frame:capture?'health-overview':undefined});
+        if(capture)await checkOsmEdge(page,'health');
+      } else if(tightAlleyReview){
         await chapterAlley(page,'health',1,{frame:capture?'health-1-start':undefined});
         if(capture){
           await assertNoLegacyMap(page);
@@ -211,7 +215,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await expectText('맞는 말을 인정했어요');
       assert.equal(await sheet.locator('[data-heart="alive"]').count(),3);
       await rebut('next');
-      if(smallMapReview)await enterAlleyPlace(page,'clinic');
+      if(smallMapReview)await enterAlleyPlace(page,'clinic',{prefix:osmAlleyReview&&capture?'health-clinic':undefined});
       await expectText('건강검진');
       await next();
       if(smallMapReview)await enterAlleyPlace(page,'room');
