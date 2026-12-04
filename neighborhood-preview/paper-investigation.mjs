@@ -9,7 +9,7 @@ export function investigationPaper({label,title,rows,marked=false,details='',con
   scene,items,found,focus,registry=false,putDownLabel='← 돌아가기'},esc) {
   const hasMarks=Array.isArray(marked)?marked.length>0:marked;
   const paper=`<div class="paper-investigation" data-paper-hint="${esc(hint)}"${conceal?' data-paper-conceal':''}>
-    <header><small>${esc(label)}</small><h2>${esc(title)}</h2>
+    <header><small>${esc(label)}</small><h2${embedded?'':' id="panel-title"'}>${esc(title)}</h2>
       <p>${esc(instruction)}</p></header>
     <div class="paper-inspect-scroll">
       <div class="paper-lines${registry?' settlement-registry notebook-registry':''}">${rows.map(({id,part,text,clue,action,quote,heading})=>{
@@ -29,7 +29,7 @@ export function investigationPaper({label,title,rows,marked=false,details='',con
   </div>`;
   if(embedded)return paper;
   return clueNotebook({scene,items,found,focus,back:putDown,backLabel:putDownLabel,tabAction:'notebook-record-tab',
-    page:{title,preview:paper,actions:controls,listLabel:items?.length?'수집한 단서 목록':'조사 기록',
+    page:{title,visibleTitle:true,preview:paper,actions:controls,listLabel:items?.length?'수집한 단서 목록':'조사 기록',
       ...!items?.length&&{body:`<p class="notebook-empty-line">${esc(label)}</p>`}}},esc);
 }
 

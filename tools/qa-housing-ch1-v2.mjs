@@ -7,6 +7,7 @@ import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlemen
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkOsmEdge,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
+import { playHousingStory } from './qa-housing-story.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -218,6 +219,12 @@ async function play({skip=false,origin='월세'}={}) {
     await snap('17-ending-diary');await settle('next');
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
+    if(unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1'&&!skip){
+      await settle('start-two');
+      await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
+      assert.deepEqual(errors,[]);
+      return;
+    }
     await hit('housing-phone-switch','present');await hit('player-settings');
     await lesson('replay');await step(0);await snap('19-tutorial-replay');
     await lesson('skip');await text('폰 튜토리얼 다시 보기');

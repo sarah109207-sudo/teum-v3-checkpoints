@@ -98,7 +98,7 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
       const cut=progress.outcome==='kept'?`<div class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:result.visual},esc)}</div>`:
         progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`;
       return recordNotebook({tab:'diary',title:resultLabels[progress.outcome],kicker:'1장 · 건강검진',scene:healthRoom.scenes['result-room'].image,
-        preview:`<h3>${esc(resultLabels[progress.outcome])}</h3><figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>`,
+        preview:`<p class="notebook-result-title"><strong>${esc(resultLabels[progress.outcome])}</strong></p><figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>`,
         body:`<div class="health-rewrite">${rewritePaper({date:prologue.date,oldLines:[prologue.journal[0]],text:result.line,signature:''},esc)}</div>`,
         actions:`<footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`,back:null},esc);
     }

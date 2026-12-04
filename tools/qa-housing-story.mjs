@@ -121,7 +121,7 @@ export async function playHousingStory(page,{read,choice}) {
   }
   await go('next');await heading('벽에 한 줄 남기기').waitFor();
   await sheet.getByText('내 말로 쓰기',{exact:true}).tap();
-  assert(await sheet.locator('button:visible').count()<=3);
+  assert(await sheet.locator('button:visible:not(.notebook-tabs button)').count()<=3);
   await sheet.locator('#housing-rent-note input').fill('실제 받는 도움도 봐 주세요.');
   await sheet.locator('#housing-rent-note button').tap();
   await heading('벽에 남긴 한 줄').waitFor();

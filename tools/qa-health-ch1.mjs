@@ -36,7 +36,7 @@ async function play(result,{mascot=false,editor=false}={}) {
     const notebook=sheet.locator('.clue-notebook');
     assert(await noOverflow(await notebook.count()?notebook:sheet.locator(':is(.future-phone-content,.health-content)')));
     const labels=sheet.locator('.health-contact');
-    if(await page.locator('#preview').getAttribute('data-phone-mode'))assert.equal(await labels.count(),0);
+    if(await page.locator('#preview').getAttribute('data-phone-mode')||await sheet.getAttribute('data-kind')==='card')assert.equal(await labels.count(),0);
     else {
       assert.match(await labels.textContent(),/2026년 기준.*1577-1000.*129/);
       const bounds=await labels.boundingBox();
