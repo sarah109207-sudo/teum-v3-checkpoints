@@ -1,3 +1,4 @@
+import { recordNotebook } from './clue-notebook.mjs';
 import { aidPolicy } from './aid-data.mjs';
 import { chapterJournal,housingEpisode } from './episode-data.mjs';
 import { completedEpisodes,episodeResult } from './episode-state.mjs';
@@ -53,9 +54,10 @@ export function wallEndingSection(state,ui) {
         ${footer(button('영수증 공유','wall-share'),button('미래 폰 홈','future-tab','home'),button('이번 학기에 배운 세 가지','wall-next','',true))}
         <p class="wall-share-status" role="status" hidden></p>${replayMenu(state,button)}</div>`;
     }
-    case 'lessons':return header('이번 학기에 배운 세 가지')+
-      `<ol class="wall-lessons">${housingEpisode.chapters.map((_,index)=>`<li class="wall-paper">${esc(chapterJournal(housingEpisode.id,index))}</li>`).join('')}</ol>`+next('내 카드 보기');
-    case 'cards':return header('내 카드')+myCards(state)+next('지금 열린 것 보기');
+    case 'lessons':return recordNotebook({tab:'diary',title:'이번 학기에 배운 세 가지',
+      body:`<ol class="wall-lessons">${housingEpisode.chapters.map((_,index)=>`<li>${esc(chapterJournal(housingEpisode.id,index))}</li>`).join('')}</ol>`,
+      actions:next('내 카드 보기'),back:null},esc);
+    case 'cards':return recordNotebook({tab:'cards',title:'내 카드',body:myCards(state),actions:next('지금 열린 것 보기'),back:null},esc);
     case 'benefits':return realOpenScreen(state,{kind:'real-open-results',wall:true},ui)+next('의견 내러 가기');
     case 'participate':return header('의견 내러 가기')+
       `<section class="wall-paper"><p>게임에 남긴 한 줄은 이 기기에 있어요. 현실에서 더 전하고 싶다면 공식 창구를 열어요.</p>

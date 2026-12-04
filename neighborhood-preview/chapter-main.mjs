@@ -40,18 +40,19 @@ import { bindPhoneUnlockGesture,phoneBanners,phoneNotice as phoneNoticeMarkup,se
 import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
 import { housingLessonDone,housingLessonHint,housingPhoneLesson,nextHousingLesson } from './housing-phone-lesson.mjs';
-import { clueNotebookTabs } from './clue-notebook.mjs';
-import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthStory,objectsInHealthRoom } from './health-data.mjs';
+import { clueNotebook,clueNotebookTabs,recordNotebook } from './clue-notebook.mjs';
+import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthRoom,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
-import { healthScreen } from './health-ui.mjs';
+import { healthNotebookItems,healthScreen } from './health-ui.mjs';
 import { advanceHousingRent,housingRentChapter,housingRentStory,startHousingRent } from './housing-rent-state.mjs';
-import { housingRentSecondScreen } from './housing-rent-ui.mjs';
+import { housingRentSecondScreen,rentNotebookItems } from './housing-rent-ui.mjs';
 import { rentWallScreen } from './housing-rent-wall-ui.mjs';
 import { rentEndingScreen } from './housing-rent-ending-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine,investigationCoordinates } from './paper-investigation.mjs';
-import { availableOfficeArtwork,officeArt } from './office-investigation.mjs';
+import { availableOfficeArtwork,housingNotebookItems,officeArt } from './office-investigation.mjs';
+import { housingOfficeDocs } from './housing-ch1.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
 import { createSeoulFlow } from './chapter-three-flow.mjs';
 import { seoulDayNumber, seoulEndingName, seoulUnlocked } from './chapter-three.mjs';
@@ -109,7 +110,7 @@ import { collectRoadSpot,queueRoadSpots,settlementActive,settlementAppLock,settl
   settlementRank,settlementStability,settlementWalking,startSettlement,unreadRoadSpots } from './settlement-state.mjs';
 import { createNeighborhoodCast,createSettlementMentor,settlementTipBoard,settlementContractRoom,settlementFlyerPole } from './settlement-stage.mjs';
 import { changedFutureNotice,settlementOverlay } from './settlement-ui.mjs';
-import { canonicalRoadId,contractCountdown,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementSpots } from './settlement-data.mjs';
+import { canonicalRoadId,contract,contractCountdown,realOpenInputs,roadAnswerMs,roadOfferMs,roadSpotsForLeg,settlementMentorName,settlementScript,settlementSpots } from './settlement-data.mjs';
 import { canOpenRealBenefits,realOpenScreen } from './real-open.mjs';
 import { dueTemptation,enterFreeTime,freeChapter,immunityTitle,noteFreeActivity,resolveTemptation } from './free-time.mjs';
 import { calculateWages,savedWageInputs,wageCalculatorKey } from './wage-calculator.mjs';
@@ -1759,6 +1760,27 @@ function authoredPhoneMode(candidate) {
   });
 }
 
+function notebookRecords(candidate) {
+  const health=selectedAlleyEpisode==='health'&&game.health;
+  const rent=!health&&game.housingRent;
+  const room=healthRoom.scenes[health?.phase]??healthRoom.scenes.room;
+  const scene=alleyRoom?.art||(health?room.image:rent?'/scenes/alley-cafe.webp':officeArt);
+  const tab=candidate.notebookTab;
+  if(tab==='diary'){
+    if(health) {
+      const diary=health.outcome?[...healthStory.prologue.journal.slice(1),healthStory.outcomes[health.outcome].line]:healthStory.prologue.journal;
+      return clueNotebook({scene,tab,diary,tabAction:'notebook-record-tab'},esc);
+    }
+    return overlayContent(game,{kind:'phone',tab:'future',section:'diary',notebookScene:scene,
+      useAidStory,housingStory:isHousingStory(game)},mapState());
+  }
+  if(tab==='cards')return recordNotebook({tab,title:'내 카드',scene,body:myCards(game)},esc);
+  const items=health?healthNotebookItems:rent?rentNotebookItems(game):
+    housingNotebookItems(housingOfficeDocs(settlementScript.monthly_rent_won,contract.special_clause.big_line));
+  const found=health?.clues??rent?.clues??settlementOf(game)?.officeClues??[];
+  return clueNotebook({scene,tab,items,found,focus:candidate.notebookFocus,tabAction:'notebook-record-tab'},esc);
+}
+
 function setPanel(next) {
   if(chapterOneLocked(game)&&['map','map-places','transport-map','transport-pick','scooter','pm-license','bus-stop','bus-wait','bike-rental'].includes(next?.kind)) {
     next=null;
@@ -1784,7 +1806,7 @@ function setPanel(next) {
   const trayScroll=previous==='depth-decor'&&next?.kind===previous&&panel.tab===next.tab?
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
   const notebookScroll=previous===next?.kind&&panel?.notebookTab===next?.notebookTab?
-    sheet.querySelector('.notebook-list-scroll,.office-notebook-body')?.scrollTop:0;
+    sheet.querySelector('.notebook-list-scroll')?.scrollTop:0;
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
@@ -1857,11 +1879,12 @@ function setPanel(next) {
   syncFollowButton();
   const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
   const content=panel?isAlleyPanel(panel)?alley.markup(esc):
+    panel.kind==='notebook-records'?notebookRecords(panel):
     panel.kind==='housing-phone-lesson'?housingPhoneLesson(game,panel,housingUi):
     panel.kind==='episode-alley-room'?`<div class="alley-room-scene"><img src="${esc(panel.site.art)}" alt="">
       <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
     panel.kind==='housing-rent-story'?
-    housingRentSecondScreen(game,housingUi)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
+    housingRentSecondScreen(game,housingUi,panel)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:params.get('hotspot_edit')==='1'},
       {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name,ownedCards:game.cards}):
@@ -1875,6 +1898,7 @@ function setPanel(next) {
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
+      notebookScene:alleyRoom?.art||(selectedAlleyEpisode==='health'?healthRoom.scenes.room.image:undefined),
       housingStory:isHousingStory(game),housingFocus:focusHousingStory(game),housingPhones:housingPhones(),smallMapEnabled,alleyStick},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
@@ -1919,7 +1943,7 @@ function setPanel(next) {
     if(fullPhone)sheet.querySelector('.future-phone-status').insertAdjacentHTML('afterend',markup);
     else if(sheet.querySelector('.clue-notebook')) {
       const taskBar=sheet.querySelector('.notebook-tabs');
-      taskBar.insertAdjacentHTML('beforebegin',`<p class="notebook-task">${esc(task)}</p>`);
+      taskBar.insertAdjacentHTML('beforebegin',`<p class="notebook-task housing-task">${esc(task)}</p>`);
     } else {
       const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header,.rebuttal')??sheet.firstElementChild;
       taskArea.insertAdjacentHTML('afterbegin',markup);
@@ -1944,7 +1968,7 @@ function setPanel(next) {
   if(panel?.kind==='depth-grid-debug'&&panel.draw)panel.draw(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path,panel.grid);
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
   if(notebookScroll) {
-    const scroller=sheet.querySelector('.notebook-list-scroll,.office-notebook-body');
+    const scroller=sheet.querySelector('.notebook-list-scroll');
     if(scroller)scroller.scrollTop=notebookScroll;
   }
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
@@ -4229,6 +4253,7 @@ function closePanel() {
   if(panel.kind==='save-upgrade')return;
   if(gameplayHelp.rebuttal.visible()){gameplayHelp.rebuttal.close();return;}
   if(gameplayHelp.scene.visible()){gameplayHelp.scene.dismiss();return;}
+  if(panel.kind==='notebook-records'){setPanel(panel.back??null);return;}
   if(panel.kind==='c3-phone'){closeFuturePhone();return;}
   if(panel.kind==='housing-rent-story') {
     if(game.housingRent.scene==='document')housingRentAction('back');
@@ -4253,6 +4278,9 @@ function closePanel() {
   if(panel.kind==='settlement-info'){settlementFlow.resume();return;}
   if(panel.kind==='phone'&&!panel.back&&episodeAlleyArea()?.episode!=='health'&&settlementOf(game)?.phase==='black'){settlementFlow.resume();return;}
   if(panel.kind==='settlement-board'){setPanel(null);return;}
+  if(panel.kind==='phone'&&!panel.back&&sheet.querySelector('.clue-notebook')){
+    setPanel({kind:'phone',tab:'future',section:'home'});return;
+  }
   if(panel.kind==='housing-checkout')return;
   if (panel.kind.startsWith('c3-')) return;
   if(chapterFlow.close(panel))return;
@@ -4325,7 +4353,15 @@ sheet.addEventListener('click',event=>{
   }
   if(name==='alley-place'&&isAlleyPanel(panel))alley.place(value);
   else if(name==='clue-notebook-tab'&&clueNotebookTabs.includes(value))setPanel({...panel,notebookTab:value});
+  else if(['notebook-open','notebook-record-tab'].includes(name)&&clueNotebookTabs.includes(value)){
+    const current=sheet.querySelector('.clue-notebook')?.dataset.notebookTab;
+    if(value===current)return;
+    if(panel.kind==='notebook-records'&&panel.originTab===value){setPanel(panel.back);return;}
+    if(panel.kind==='notebook-records')setPanel({...panel,notebookTab:value,notebookFocus:undefined});
+    else setPanel({kind:'notebook-records',notebookTab:value,originTab:current,back:panel});
+  }
   else if(name==='clue-notebook-select')setPanel({...panel,notebookFocus:value});
+  else if(name==='notebook-phone-home')setPanel({kind:'phone',tab:'future',section:'home',back:panel.back});
   else if(name==='housing-phone-switch')swapHousingPhone(value);
   else if(name.startsWith('housing-lesson-'))housingLessonAction(name.slice(15),value);
   else if(name==='alley-enter'&&isAlleyPanel(panel))alley.enter();
@@ -4613,7 +4649,7 @@ sheet.addEventListener('click',event=>{
     else finishCard();
   }
   else if (name==='after-level') afterReward();
-  else if (name==='open-my-cards') setPanel({kind:'phone',tab:'dex',back:panel});
+  else if (name==='open-my-cards') setPanel({kind:'notebook-records',notebookTab:'cards',back:panel});
   else if (name==='phone-tab') setPanel({kind:'phone',tab:value,back:panel.back});
   else if (name==='toggle-fps'&&showDeveloperTools) toggleFPS();
   else if (name==='player-settings') setPanel({kind:'player-settings',back:['phone','c3-phone','settlement-info'].includes(panel.kind)?panel:{kind:'phone',tab:'messages'}});
@@ -4682,7 +4718,7 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='view-card') {
     if(!game?.cards.includes(value)||!cardsFor(game)[value]||episodeCardLocked(game,value))return;
-    if (value!==quests.rent.card||panel.tab==='dex'&&settlementOf(game)) setPanel({kind:'card',id:value,back:panel});
+    if (value!==quests.rent.card||['notebook-records','card'].includes(panel.kind)||panel.tab==='dex'&&settlementOf(game)) setPanel({kind:'card',id:value,back:panel});
     else if (game.rentCheck.noticeRead) continueRentCheck();
     else showRentRumor();
   }

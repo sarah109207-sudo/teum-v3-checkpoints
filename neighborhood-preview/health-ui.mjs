@@ -4,10 +4,10 @@ import { healthRoomReady } from './health-state.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { phoneIcon,phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
-import { storyScreenFrame } from './story-screen.mjs';
-import { clueNotebook } from './clue-notebook.mjs';
+import { clueNotebook,recordNotebook } from './clue-notebook.mjs';
+import { rewritePaper } from './diary-paper.mjs';
 
-const healthNotebookItems=healthRoom.objects.filter(item=>item.clue).map(item=>{
+export const healthNotebookItems=healthRoom.objects.filter(item=>item.clue).map(item=>{
   const required=healthChapter.clues.find(({id})=>id===item.clue)?.required===true;
   return {id:item.clue,name:healthDeck[item.clue].title,title:item.paperTitle??healthDeck[item.clue].title,
     rows:item.rows,summary:item.text??item.rows.find(row=>row.clue).text,required,
@@ -30,7 +30,9 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
       footer:next('문자 열기')},esc);
     case 'message':return phoneThread({id:'health/future-intro',from:prologue.from,date:prologue.date,
       lines:`<p>${esc(prologue.message)}</p>`,footer:next('일기 보기')},esc);
-    case 'journal':return header(prologue.date,'미래 일기')+`<article class="health-paper">${prologue.journal.map(line=>`<p>${esc(line)}</p>`).join('')}</article>`+next('졸업사진 보기');
+    case 'journal':return recordNotebook({tab:'diary',title:'미래 일기',kicker:prologue.date,scene:healthRoom.scenes.room.image,
+      body:`<div class="notebook-journal">${prologue.journal.map(line=>`<p>${esc(line)}</p>`).join('')}</div>`,
+      actions:next('졸업사진 보기'),back:null},esc);
     case 'photo':return header('1/3장','졸업사진')+`<figure class="health-photo"><img src="${esc(prologue.photo)}" alt="졸업생들 사이에 비어 있는 내 자리"></figure>`+next('지금 내 폰으로');
     case 'notice':return phoneThread({id:'health/checkup-notice',from:'국민건강보험공단',date:'2026년 봄',
       lines:`<p>${esc(prologue.currentNotice)}</p>`,footer:next('안내문 넘기기')},esc);
@@ -52,7 +54,7 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
           '<button type="button" class="notebook-primary" disabled>단서 합치기</button>';
         return clueNotebook({scene:scene.image,items:healthNotebookItems,found:progress.clues,focus,paper,
           tab:panel.notebookTab,back:inspecting?'health-paper-close':'health-notebook',combine,
-          diary:prologue.journal,cards:ownedCards.includes(healthCardId)?[healthDeck[healthCardId].title]:[],
+          diary:prologue.journal,cards:ownedCards.includes(healthCardId)?[{id:healthCardId,title:healthDeck[healthCardId].title}]:[],
           note:!inspecting&&healthRoomReady(progress)?'학교 벤치에서 가진 단서를 카드와 함께 내밀어요.':'',
           waiting:'방 안 물건을 살펴보고 단서를 모아 봐요.'},esc);
       }
@@ -95,10 +97,10 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
       const result=healthStory.outcomes[progress.outcome];
       const cut=progress.outcome==='kept'?`<div class="health-notice">${phoneNotice({app:'메시지',kind:'message',text:result.visual},esc)}</div>`:
         progress.outcome==='partial'?`<mark>${esc(result.visual)}</mark>`:`<b>${esc(result.visual)}</b>`;
-      return storyScreenFrame(header('1장 · 건강검진',resultLabels[progress.outcome]),
-        `<figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>
-        <article class="health-paper health-rewrite"><del>${esc(prologue.journal[0])}</del><p>${esc(result.line)}</p></article>`,
-        `<footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`);
+      return recordNotebook({tab:'diary',title:resultLabels[progress.outcome],kicker:'1장 · 건강검진',scene:healthRoom.scenes['result-room'].image,
+        preview:`<h3>${esc(resultLabels[progress.outcome])}</h3><figure class="health-result-cut" data-result-cut="${esc(progress.outcome)}">${cut}</figure>`,
+        body:`<div class="health-rewrite">${rewritePaper({date:prologue.date,oldLines:[prologue.journal[0]],text:result.line,signature:''},esc)}</div>`,
+        actions:`<footer class="health-actions">${button('내 카드','open-my-cards')}${button('다음 소식','health-next','',true)}</footer>`,back:null},esc);
     }
     case 'handoff':{
       const {date,app,text}=healthStory.handoff;

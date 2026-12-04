@@ -2,6 +2,8 @@ import { housingChapterStart,housingDates,housingYuriMessage } from './housing-c
 import { housingPrologueAlerts } from './housing-score.mjs';
 import { opening } from './settlement-data.mjs';
 import { phoneNotice,phoneThread } from './phone-presentation.mjs';
+import { recordNotebook } from './clue-notebook.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 
 export const housingLessonSteps=['open','switch','notice','message','diary','evidence','rebuttal'];
 export const housingLessonDone=housingLessonSteps.length;
@@ -31,9 +33,11 @@ export function housingPhoneLesson(state,panel,{esc,button,footer}) {
   const futureText=`<article class="housing-lesson-record"><b>미래의 나</b><p>${esc(housingChapterStart.message)}</p></article>`;
   const notices=housingPrologueAlerts(state);
   if(replay&&panel.practice) {
-    if(step===5)return content(title('등기사항전부증명서')+
-      '<p>해든빌 203호 · 게임용 서류</p><p>갑구 · 임대인(게임용)</p>'+
-      footer(act('을구 · 근저당권 설정','evidence','registry')));
+    if(step===5)return investigationPaper({title:'등기사항전부증명서',label:'해든빌 203호 · 게임용 서류',registry:true,
+      scene:'/scenes/housing-office.webp',hint:'을구를 읽어 봐요.',putDown:'housing-lesson-skip',
+      rows:[{id:'owner',part:'갑구 · 소유권에 관한 사항',text:'임대인(게임용)'},
+        {id:'registry',part:'을구 · 소유권 이외의 권리에 관한 사항',text:'을구 · 근저당권 설정',clue:true,action:'housing-lesson-evidence'}],
+      details:hint},esc);
     return content(title('허점 찾기')+
       (panel.claim?'<blockquote>계약서 있잖아요. 보증금은 걱정 마요.</blockquote>':
         footer(act('계약서 있잖아요. 보증금은 걱정 마요.','practice-claim')))+
@@ -54,7 +58,7 @@ export function housingPhoneLesson(state,panel,{esc,button,footer}) {
       footer(act('미래의 나 · 문자 열기','message')));
   }
   if(step===4)return content(title('미래의 나 · 문자')+futureText+footer(act('일기 열기','diary')));
-  return content(title('3년 뒤 내 폰 · 일기')+
-    `<article class="housing-lesson-record"><b>${housingDates.future}</b>${opening.diary.lines.map(line=>`<p>${esc(line)}</p>`).join('')}</article>`+
-    footer(act(replay?'단서 찾기 연습':'계약 날로','continue')));
+  return recordNotebook({tab:'diary',title:'3년 뒤 내 폰 · 일기',kicker:housingDates.future,
+    body:`<div class="notebook-journal">${hint}${opening.diary.lines.map(line=>`<p>${esc(line)}</p>`).join('')}</div>`,
+    actions:footer(act(replay?'단서 찾기 연습':'계약 날로','continue')),back:null},esc);
 }

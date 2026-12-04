@@ -1,7 +1,8 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { clueNotebook, notebookSelected } from './clue-notebook.mjs';
+import { clueNotebook, notebookSelected, recordNotebook } from './clue-notebook.mjs';
 import { housingOfficeDocs } from './housing-ch1.mjs';
+import { investigationPaper } from './paper-investigation.mjs';
 
 const items=[
   {id:'first',name:'필수 기록',title:'필수 서류',summary:'찾은 문장',use:'허점 찾기'},
@@ -23,12 +24,30 @@ test('notebook conceals missing clues and only counts required ones',()=>{
 });
 
 test('conditions stay empty while diary and cards each display game records on their own tab',()=>{
-  const data={diary:['실제 일기'],cards:['실제 카드']};
+  const data={diary:['실제 일기'],cards:[{id:'jeonip',title:'실제 카드'}]};
   assert.match(html({...data,tab:'conditions'}),/2장 조건표가 들어올 자리/);
   assert.doesNotMatch(html({...data,tab:'conditions'}),/실제 일기|실제 카드/);
   assert.match(html({...data,tab:'diary'}),/실제 일기/);
   assert.doesNotMatch(html({...data,tab:'diary'}),/실제 카드/);
-  assert.match(html({...data,tab:'cards'}),/실제 카드/);
+  const cards=html({...data,tab:'cards'});
+  assert.match(cards,/실제 카드/);
+  assert.match(cards,/data-action="diary-view-card" data-value="jeonip"/);
+});
+
+test('authored records and standalone documents share the four-tab notebook and retain actions',()=>{
+  const records=['diary','cards','conditions'].map(tab=>recordNotebook({tab,title:'내 기록',body:'기존 본문',
+    actions:'<button data-action="next">다음</button>'},String));
+  records.push(investigationPaper({label:'내 기록',title:'등본',hint:'주소',putDown:'put-back',
+    rows:[{id:'address',part:'주소',text:'기존 주소',clue:true,action:'collect'}]},String));
+  for(const record of records){
+    assert.equal(record.match(/data-action="notebook-record-tab"/g).length,4);
+    assert.equal(record.match(/aria-pressed="true"/g).length,1);
+    assert.match(record,/notebook-spiral/);
+    assert.match(record,/notebook-list-scroll/);
+  }
+  assert.match(records.at(-1),/data-action="put-back"/);
+  assert.match(records.at(-1),/data-action="collect" data-value="address"/);
+  assert.match(records[0],/data-action="next"/);
 });
 
 test('the notebook formats the exact story registry sections and inspection date',()=>{

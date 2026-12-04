@@ -1,3 +1,4 @@
+import { recordNotebook } from './clue-notebook.mjs';
 import { predict } from '../simulation/forecast.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { futurePanel, lockFace, metersPanel } from './story-ui.mjs';
@@ -121,13 +122,15 @@ export function diaryPhone(state,panel,{esc,button}) {
     const rent=state.housingRent;
     const {first,second}=housingRentStory;
     const deposit=state.episodes?.decisions?.['first-room/contract'];
-    return `<div class="spine-app-bar">${button('‹ 폰 홈','future-tab','home')}<b>일기와 사진첩</b></div>
-      <div class="spine-diary-list">
+    return recordNotebook({tab:'diary',title:'미래 일기',scene:panel.notebookScene,
+      body:`<div class="spine-diary-list">
         <article class="spine-diary-row"><small>${esc(first.month)}</small>
           <p>${esc(deposit?.result==='kept'?first.journal:deposit?first.originalJournal:diaryBefore(state,diaryEntry(firstHousingDiary)))}</p></article>
         ${rent?.choice?`<article class="spine-diary-row"><small>${esc(second.month)}</small><p>${esc(second.journal)}</p></article>`:''}
-      </div>${housingGraduation(state,esc)}`;
+      </div>`,actions:button('사진첩','future-tab','gallery')},esc);
   }
+  if(screen==='memo')return recordNotebook({tab:'diary',title:'메모',scene:panel.notebookScene,
+    body:`<div class="notebook-journal notebook-memo">${futurePanel(state,screen)}</div>`},esc);
   if(lockedAt)return appBar+`<p class="spine-empty">미래 안정도 ${lockedAt}%에서 열려요.</p>`;
   const semester=isAidChapter(state)&&state.chapterTwo.choice?state.chapterTwo:null;
   if(semester&&['bank','calendar','messages'].includes(screen))return appBar+(screen==='calendar'?wallAppealMarkup(state,esc):'')+aidFutureContent(semester,screen,esc)+
@@ -218,17 +221,18 @@ export function diaryPhone(state,panel,{esc,button}) {
       break;
     default:content=futurePanel(state,screen);break;
   }
+  if(screen==='diary')return recordNotebook({tab:'diary',title:'미래 일기',scene:panel.notebookScene,body:content},esc);
   return `${appBar}${['search','lens'].includes(screen)?depleted:''}${state.housingRent?.result&&screen==='gallery'?'':settlementPhoneBonus(state,screen,esc,panel.useAidStory)}${content}
     ${settlementFree(state)&&screen==='home'?button('자유 퀘스트 게시판','settlement-board'):''}`;
 }
 
 export function diaryRewriteView(state,id,{esc,head,button,footer}) {
   const row=diaryEntry(id),text=diaryText(state,row);
-  return `${head('미래 기록 · 다시 쓰는 중','나비효과',false)}<article class="spine-diary-row spine-rewrite">
+  return recordNotebook({tab:'diary',title:'나비효과',kicker:'미래 기록 · 다시 쓰는 중',body:`<article class="spine-diary-row spine-rewrite">
     <small>${esc(diaryLabel(state,row))}</small><p class="spine-rewrite-old" aria-hidden="true">${esc(diaryBefore(state,row))}</p>
     <p class="spine-rewrite-new">${esc(text)}</p></article><p class="spine-glitch-notice">미래 폰에 새 메시지가 왔어요.</p>
-    ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}
-    ${footer(button('새 기록 보기','diary-rewrite-next','',true))}`;
+    ${diaryOf(state).batteries?.includes(id)?'<p class="spine-glitch-notice">자율 퀘스트 보상 · 보조배터리 +1</p>':''}`,
+    actions:footer(button('새 기록 보기','diary-rewrite-next','',true)),back:null},esc);
 }
 
 const sourceLabels={person:'사람',board:'게시판 · 틈새',search:'미래의 검색 기록'};

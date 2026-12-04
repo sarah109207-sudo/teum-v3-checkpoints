@@ -14,8 +14,9 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const out=new URL('../reviews/housing-ch1-v2/',import.meta.url);
-const notebookReview=process.env.TEUM_NOTEBOOK_REVIEW==='1';
-const notebookOut=new URL('../reviews/clue-notebook/',import.meta.url);
+const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
+const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
+const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/`,import.meta.url);
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 await mkdir(out,{recursive:true});
@@ -45,6 +46,13 @@ async function play({skip=false,origin='월세'}={}) {
     if(skip||clockOnly||osmAlleyReview||notebookReview)return;
     assert(await overlay.locator('.panel').evaluate(element=>element.scrollWidth<=element.clientWidth+1));
     await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
+  };
+  const notebookShot=async name=>{
+    if(!unifiedReview)return;
+    assert.equal(await overlay.locator('.notebook-spiral').count(),1);
+    assert.equal(await overlay.locator('.notebook-tabs button').count(),4);
+    await page.evaluate(()=>document.fonts.ready);
+    await page.screenshot({path:fileURLToPath(new URL(name+'.png',notebookOut)),scale:'device'});
   };
   const notebookCount=async (count,name)=>{
     const book=overlay.locator('.clue-notebook');
@@ -139,6 +147,7 @@ async function play({skip=false,origin='월세'}={}) {
       await hit('clue-notebook-tab',tab);
       assert.equal(await button('clue-notebook-tab',tab).getAttribute('aria-pressed'),'true');
       assert.equal(await overlay.locator('.notebook-tabs [aria-pressed=true]').count(),1);
+      await notebookShot('tab-'+tab);
     }
     await settle('office-return');
     await settle('office-inspect','cup');await text('이건 그냥 머그컵이야.');await settle('office-return');
@@ -148,6 +157,10 @@ async function play({skip=false,origin='월세'}={}) {
       await settle('office-mark',id);
       await text('단서 획득!');
       await overlay.locator('[data-paper-clue]').tap();
+      if(unifiedReview&&['registry','clause','flyer'].includes(id)) {
+        await overlay.locator('.paper-inspect-scroll').evaluate(node=>{node.scrollTop=0;});
+        await notebookShot('document-'+id);
+      }
       if(id==='registry')await snap('11-registry');
       await settle('office-return');
       if(id==='flyer') {
@@ -201,6 +214,7 @@ async function play({skip=false,origin='월세'}={}) {
     await settle('move-in','now');await phase('ending');
     assert.equal(await overlay.locator('.housing-first-alert').getAttribute('data-resolved'),'true');
     await snap('16-ending-alert');await settle('next');await text('틀린 말은 증거로 깰 수 있었다.');
+    await notebookShot('housing-diary');
     await snap('17-ending-diary');await settle('next');
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);

@@ -7,6 +7,7 @@ import { storyScreenFrame } from './story-screen.mjs';
 import { wallStory } from './wall-state.mjs';
 import { housingAlerts,housingResult,housingScore } from './housing-score.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
+import { recordNotebook } from './clue-notebook.mjs';
 
 export function housingScorecard(state,esc) {
   return `<div class="housing-scorecard" data-housing-score="${housingScore(state)}" aria-label="미래 폰 알림">
@@ -31,11 +32,12 @@ export function rentEndingScreen(state,{esc,head,button,footer}) {
     case 'ending':{
       const score=housingScore(state),result=housingResult(score);
       const journal=data.choice==='later'?third.missed:third[result];
-      return stage('미래 폰 알림 결과',housingScorecard(state,esc)+`<h3 class="housing-ending-result">${resultLabels[result]}</h3>`+
+      return recordNotebook({tab:'diary',title:'미래 폰 알림 결과',preview:housingScorecard(state,esc),
+      body:`<h3 class="housing-ending-result">${resultLabels[result]}</h3>`+
       rewritePaper({date:third.month,oldLines:score?[third.old]:[],text:journal,lesson:chapterJournal(housingEpisode.id,2),signature:'나'},esc)+
       housingGraduation(state,esc)+
-      `<div class="wall-paper"><p>${esc(housingAlerts(state)[0].resolved?housingRentStory.first.journal:housingRentStory.first.originalJournal)}</p>
-        <p>${esc(second.journal)}</p></div>`,next('지금 열린 것'));
+      `<div class="notebook-journal"><p>${esc(housingAlerts(state)[0].resolved?housingRentStory.first.journal:housingRentStory.first.originalJournal)}</p>
+        <p>${esc(second.journal)}</p></div>`,actions:next('지금 열린 것'),back:null},esc);
     }
     case 'benefits':return stage('지금 열린 것',`<article class="wall-paper"><h3>청년월세 지원</h3>
       <p>지금 접수하는지 공식 안내에서 확인해요.</p>${housingExternal(rentNoticeSource,esc)}</article>`,next('의견 내러 가기'));

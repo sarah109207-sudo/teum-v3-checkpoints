@@ -27,7 +27,8 @@
   box-shadow: none;
   overflow: hidden;
 }
-.health-content:has(> .clue-notebook) { padding: 0; overflow: hidden; }
+.health-content:has(> .clue-notebook),
+.future-phone-content:has(> .clue-notebook) { padding: 0; overflow: hidden; }
 .panel:has(.clue-notebook) > .health-contact {
   padding-block: 4px;
   background: #ede6d8;
@@ -61,17 +62,17 @@
   line-height: 1.4;
   word-break: keep-all;
 }
-.clue-notebook:has(.notebook-task) { grid-template-rows: auto auto auto minmax(0,1fr); }
-.clue-notebook:has(.housing-lesson-hint) { grid-template-rows: auto auto auto auto minmax(0,1fr); }
+.clue-notebook:has(> .notebook-task) { grid-template-rows: auto auto auto minmax(0,1fr); }
+.clue-notebook:has(> .notebook-task + .housing-lesson-hint) { grid-template-rows: auto auto auto auto minmax(0,1fr); }
 .clue-notebook::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(#1e27333d,#1e27337a),var(--notebook-scene) center / cover;
+  background: linear-gradient(#1e27333d,#1e27337a),var(--notebook-scene,none) center / cover;
   filter: blur(9px);
 }
-.notebook-task {
+.clue-notebook > .notebook-task {
   margin: 0 0 7px;
   padding: 5px 10px;
   border-radius: 7px;
@@ -300,6 +301,10 @@
   margin-top: 5px;
 }
 .notebook-actions button { min-height: 44px; border-radius: 8px; font-size: 15px; box-shadow: none; }
+.notebook-actions > :is(.panel-buttons,.health-actions,.paper-flyer-choices) { flex: 1; min-width: 0; margin: 0; }
+.notebook-actions .panel-buttons:empty { display: none; }
+.notebook-actions .panel-buttons { gap: 6px; }
+.clue-notebook:has(.paper-investigation):not(:has([data-paper-clue][aria-pressed=true])) .paper-flyer-choices { display: none; }
 .notebook-actions .notebook-back {
   padding: 2px 5px;
   border: 0;
@@ -333,6 +338,72 @@
 .clue-notebook .paper-inspect-note { margin: 0; min-height: 1.2em; color: var(--pressed); font-size: 12px; }
 .clue-notebook .paper-investigation .settlement-mark span {
   background: linear-gradient(transparent 36%,var(--yellow) 36% 92%,transparent 92%);
+}
+.clue-notebook:has(.notebook-registry) .notebook-spread { grid-template-rows: minmax(0,54%) minmax(0,1fr); }
+.notebook-registry .paper-row { border: 1px solid var(--line); border-bottom: 0; padding: 0; }
+.notebook-registry .paper-row:last-child { border-bottom: 1px solid var(--line); }
+.clue-notebook .notebook-registry .paper-row button { padding: 0 0 2px; border-radius: 0; }
+.notebook-registry .paper-row button > span { margin-inline: 6px; }
+.notebook-registry .paper-row button > small {
+  display: block;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  padding: 2px 6px;
+  color: var(--muted);
+  background: var(--book);
+  font-size: 12px;
+  font-weight: 750;
+}
+.notebook-spread:has(.notebook-record-cover) { grid-template-rows: minmax(0,25%) minmax(0,1fr); }
+.notebook-record-cover {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.notebook-record-cover > svg { color: var(--teal); }
+.notebook-record-cover > small { color: var(--muted); font-size: 13px; }
+.notebook-record-cover h2,.notebook-record-photo h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(18px, 5.4vw, 24px);
+  line-height: 1.2;
+}
+.notebook-record-photo :is(.housing-scorecard,.health-result-cut) { margin-block: 5px; }
+.notebook-list-scroll > :is(.phone-list,.spine-diary-list,.notebook-card-detail,.housing-conditions) { padding: 6px 3px; }
+.notebook-list-scroll :is(.spine-diary-row,.future-paper,.settlement-paper,.health-paper,.wall-paper,.diary-rewrite-paper) {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+  padding: 9px 6px 12px;
+  color: var(--ink);
+}
+.notebook-list-scroll .notebook-card-detail > :first-child { margin-top: 0; }
+.notebook-card-detail a,.clue-notebook a { color: var(--pressed); }
+.notebook-list-scroll .diary-rewrite-paper :is(.diary-paper-date,.diary-paper-before del,.diary-paper-signature) {
+  font-family: inherit;
+}
+.notebook-list-scroll .diary-paper-date {
+  color: var(--ink);
+  background: linear-gradient(transparent 20%,var(--yellow) 20% 85%,transparent 85%);
+}
+.notebook-list-scroll .diary-paper-before del { color: #704132; }
+.notebook-memo { font-family: var(--hand); font-size: 19px; }
+.notebook-list-scroll :is(p,li,dd,button,a) { overflow-wrap: anywhere; }
+.notebook-list-scroll button { min-height: 44px; }
+#preview[data-phone-mode] .future-phone-content .clue-notebook :is(.spine-diary-row,.future-paper,.settlement-paper,.diary-rewrite-paper) {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+#preview[data-phone-mode] .future-phone-content .clue-notebook :is(.spine-diary-row small,.settlement-label,.paper-row button) { color: var(--ink); }
+#preview[data-phone-mode] .future-phone-content .clue-notebook .paper-investigation { background: var(--page); color: var(--ink); }
+#preview[data-phone-mode] .future-phone-content .clue-notebook a { color: var(--pressed); }
+#preview:has(.clue-notebook) :is(.heading,.mini,.camera-tools,.bottom,#settlement-clock,#future-phone-notice,#sound-toggle,.osm-credit) {
+  visibility: hidden;
 }
 .clue-notebook :is(button,a,[tabindex]):focus-visible { outline: 2px solid var(--pressed); outline-offset: -2px; }
 

@@ -14,8 +14,9 @@ export function notebookSelected(items,found,focus) {
 }
 
 export function clueNotebook({
-  scene,items,found,tab='clues',focus,paper='',result='',combining=false,picked=[],slots='',combine='',
-  back,diary=[],cards=[],note='',waiting='기록한 단서가 여기에 모여요.',listLabel='수집한 단서 목록',
+  scene,items=[],found=[],tab='clues',focus,paper='',result='',combining=false,picked=[],slots='',combine='',
+  back='close',backLabel='← 돌아가기',diary=[],cards=[],note='',waiting='기록한 단서가 여기에 모여요.',listLabel='수집한 단서 목록',
+  page,includeCount=items.length>0,tabAction='clue-notebook-tab',
 },esc) {
   const selected=notebookSelected(items,found,focus);
   const required=items.filter(item=>item.required!==false);
@@ -29,8 +30,8 @@ export function clueNotebook({
       `<div>${part?`<dt>${esc(part)}</dt>`:''}<dd${clue?' data-highlight':''}>${esc(text)}</dd></div>`).join('')}</dl>`:
       documentIcon}</div><p class="notebook-handwritten">${esc(selected.memo??selected.summary)}</p></article>`:
     `<div class="notebook-photo-empty">${documentIcon}<h3>발견한 단서가 없어요</h3><p>${esc(waiting)}</p></div>`;
-  const main=tab==='clues'?result||paper||card:
-    `<div class="notebook-photo-empty">${icon(tabs.find(([id])=>id===tab)[2])}<h3>${title}</h3></div>`;
+  const main=page?.preview||(tab==='clues'?result||paper||card:
+    `<div class="notebook-photo-empty">${icon(tabs.find(([id])=>id===tab)[2])}<h3>${title}</h3></div>`);
   const list=items.map(({id,name,required})=>{
     const checked=found.includes(id);
     const row=`<i aria-hidden="true">${checked?'✓':''}</i><span>${checked?esc(name):'???'}${required===false?' <small>선택</small>':''}</span>${checked?documentIcon:''}`;
@@ -39,28 +40,40 @@ export function clueNotebook({
       aria-pressed="${combining?picked.includes(id):selected?.id===id}">${row}</button></li>`:
       `<li class="notebook-entry" aria-label="아직 찾지 못한 단서${required===false?' · 선택':''}">${row}</li>`;
   }).join('');
-  const body=tab==='clues'?`<ul class="notebook-list">${list}</ul>`:
+  const body=page?.body??(tab==='clues'?`<ul class="notebook-list">${list}</ul>`:
     tab==='conditions'?'<p class="notebook-empty-line">2장 조건표가 들어올 자리예요.</p>':
     tab==='diary'?`<div class="notebook-journal">${diary.map(text=>`<p>${esc(text)}</p>`).join('')}</div>`:
-    cards.length?`<ul class="notebook-list notebook-owned">${cards.map(name=>`<li class="notebook-entry">${documentIcon}<span>${esc(name)}</span></li>`).join('')}</ul>`:
-      '<p class="notebook-empty-line">아직 모은 카드가 없어요.</p>';
+    cards.length?`<ul class="notebook-list notebook-owned">${cards.map(({id,title})=>
+      `<li><button type="button" class="notebook-entry" data-action="diary-view-card" data-value="${esc(id)}">${documentIcon}<span>${esc(title)}</span></button></li>`).join('')}</ul>`:
+      '<p class="notebook-empty-line">아직 모은 카드가 없어요.</p>');
   return `<div class="clue-notebook" data-notebook-tab="${tab}"${combining?' data-notebook-combining':''}
-    style="--notebook-scene:url('${esc(scene)}')">
-    <h2 id="panel-title" class="sr-only">조사 수첩</h2>
+    ${page?'data-notebook-record':''}${scene?` style="--notebook-scene:url('${esc(scene)}')"`:''}>
+    ${page?.visibleTitle?'':`<h2 id="panel-title" class="sr-only">${esc(page?.title??'조사 수첩')}</h2>`}
     <nav class="notebook-tabs" aria-label="수첩 분류">${tabs.map(([id,label,drawing])=>
-      `<button type="button" data-action="clue-notebook-tab" data-value="${id}" aria-pressed="${id===tab}">${icon(drawing)}<span>${label}</span></button>`).join('')}</nav>
+      `<button type="button" data-action="${tabAction}" data-value="${id}" aria-pressed="${id===tab}">${icon(drawing)}<span>${label}</span></button>`).join('')}</nav>
     <div class="notebook-spiral" aria-hidden="true">${'<i></i>'.repeat(13)}</div>
     <div class="notebook-spread">
-      <section class="notebook-top" aria-label="고른 기록">${main}${ribbon}</section>
+      <section class="notebook-top" aria-label="고른 기록">${main}${page?.tag??ribbon}</section>
       <section class="notebook-bottom" aria-label="${tab==='clues'?listLabel:title}">
-        <header class="notebook-list-heading"><h3>${tab==='clues'?listLabel:title}</h3>
-          <output aria-label="필수 단서" class="notebook-counter">단서 ${count}/${required.length}</output></header>
+        <header class="notebook-list-heading"><h3>${esc(page?.listLabel??(tab==='clues'?listLabel:title))}</h3>
+          ${includeCount?`<output aria-label="필수 단서" class="notebook-counter">단서 ${count}/${required.length}</output>`:''}</header>
         ${tab==='clues'?slots:''}
-        <div class="notebook-list-scroll" tabindex="0">${body}</div>
+        <div class="notebook-list-scroll" tabindex="0">${body}${page?.afterList??''}</div>
         ${note&&tab==='clues'?`<p class="notebook-note" role="status">${esc(note)}</p>`:''}
-        <footer class="notebook-actions"><button type="button" data-action="${esc(back)}" class="notebook-back">← 돌아가기</button>
-          ${tab==='clues'?combine:''}</footer>
+        <footer class="notebook-actions">${back?`<button type="button" data-action="${esc(back)}" class="notebook-back">${esc(backLabel)}</button>`:''}
+          ${page?.actions??(tab==='clues'?combine:'')}</footer>
       </section>
     </div>
   </div>`;
+}
+
+export function recordNotebook({tab,title,kicker='',preview='',body='',actions='',back='close',backLabel,scene,listLabel},esc) {
+  const photo=preview?notebookPhoto(preview):`<article class="notebook-paper-card notebook-record-cover">
+    ${icon(tabs.find(([id])=>id===tab)[2])}${kicker?`<small>${esc(kicker)}</small>`:''}<h2 id="panel-title">${esc(title)}</h2></article>`;
+  return clueNotebook({scene,tab,back,backLabel,tabAction:'notebook-record-tab',
+    page:{title,listLabel,preview:photo,body,actions,visibleTitle:!preview}},esc);
+}
+
+export function notebookPhoto(content) {
+  return `<article class="notebook-paper-card notebook-record-photo">${content}</article>`;
 }

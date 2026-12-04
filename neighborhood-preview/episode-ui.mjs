@@ -1,6 +1,7 @@
 import { categoryById,episodeCategories,healthEpisode } from './episode-data.mjs';
 import { episodeClarity,episodeExpense,episodeNotes,episodeNotice } from './episode-state.mjs';
 import { phoneIcon } from './phone-presentation.mjs';
+import { recordNotebook } from './clue-notebook.mjs';
 
 export const categoryLocked=category=>!category.episode&&!category.screen;
 
@@ -30,6 +31,9 @@ export function episodeAppScreen(state,id,catalog,{esc,button}) {
       '<p class="episode-empty">벽에 남긴 한 줄이 여기에 쌓여요.</p>':
     screen==='collection'?(cards.length?cards.map(id=>button(catalog[id].t,'view-card',id)).join(''):
       '<p class="episode-empty">숨은 지원금 카드를 챙기면 여기에 모여요.</p>'):`<p>${esc(category.intro)}</p>`;
+  if(screen==='notes'||screen==='collection')return recordNotebook({tab:screen==='notes'?'diary':'cards',
+    title,kicker:label,body:screen==='notes'?`<div class="notebook-memo">${body}</div>`:body,
+    back:'notebook-phone-home'},esc);
   return `<section class="episode-app-screen" data-episode-app="${id}">
     <div class="episode-app-top">${button('‹ 폰 홈','future-tab','home')}<span>${esc(label)}</span></div>
     <header>${phoneIcon(id,icon)}${categoryLocked(category)?'<span class="episode-lock-label">준비 중</span>':''}

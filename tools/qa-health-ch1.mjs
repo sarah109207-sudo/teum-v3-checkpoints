@@ -12,8 +12,9 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
-const notebookReview=process.env.TEUM_NOTEBOOK_REVIEW==='1';
-const out=notebookReview?new URL('../reviews/clue-notebook/health/',import.meta.url):
+const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
+const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
+const out=notebookReview?new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/health/`,import.meta.url):
   smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
   new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
@@ -32,7 +33,8 @@ async function play(result,{mascot=false,editor=false}={}) {
   const noOverflow=element=>element.evaluate(node=>node.clientWidth>=node.scrollWidth);
   const snap=async name=>{
     await sheet.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-    assert(await noOverflow(sheet.locator(':is(.future-phone-content,.health-content)')));
+    const notebook=sheet.locator('.clue-notebook');
+    assert(await noOverflow(await notebook.count()?notebook:sheet.locator(':is(.future-phone-content,.health-content)')));
     const labels=sheet.locator('.health-contact');
     if(await page.locator('#preview').getAttribute('data-phone-mode'))assert.equal(await labels.count(),0);
     else {
@@ -40,7 +42,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       const bounds=await labels.boundingBox();
       assert(bounds.y+bounds.height<=844);
     }
-    if(name)await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css',animations:'disabled'});
+    if(name)await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:unifiedReview?'device':'css',animations:'disabled'});
   };
   const next=()=>press('health-next');
   const willKeep=result==='kept';
@@ -110,7 +112,8 @@ async function play(result,{mascot=false,editor=false}={}) {
     assert.equal(await page.locator('#preview').getAttribute('data-phone-mode'),'future');
     if(phoneReview&&capture)await snap('03-future-message');
     await next();
-    assert.equal(await sheet.locator('.health-paper p').count(),3);
+    assert.equal(await sheet.locator('.clue-notebook[data-notebook-tab="diary"] .notebook-journal p').count(),3);
+    if(unifiedReview&&capture)await snap('prologue-diary');
     await next();
     await expectText('1/3장');
     await next();
@@ -263,10 +266,12 @@ async function play(result,{mascot=false,editor=false}={}) {
     }
     if(!mascot&&!phoneReview)await snap('result-'+result);
     await press('open-my-cards');
+    assert.equal(await sheet.locator('.clue-notebook').getAttribute('data-notebook-tab'),'cards');
     await expectText('국가건강검진');
     await press('view-card','national_health_checkup');
     assert.match(await sheet.locator('time[datetime="2026-12-02"]').textContent(),/2026-12-02/);
     assert.equal(await sheet.locator('.official-sources a').count(),3);
+    if(unifiedReview&&capture)await snap('card-checkup');
     await press('close');
     await press('close');
     await next();

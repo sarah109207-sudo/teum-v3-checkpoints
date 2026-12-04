@@ -1,3 +1,4 @@
+import { recordNotebook } from './clue-notebook.mjs';
 import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, lockedSeoulCards, nextRentQuestion, npcName, order, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
@@ -158,15 +159,18 @@ function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
   if(!card)return '';
   const tags=policyCardTags(card,state.failurePolicyCards?.includes(panel.id));
-  if(panel.id===healthCardId||Object.hasOwn(aidCards,panel.id))return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
-    ${tags}<p>${esc(card.p)}</p><time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)} 확인</time>${sources(card)}</article>`;
+  const wrap=(body,actions='')=>recordNotebook({tab:'cards',title:card.t,kicker:`[${card.lb}] 현실 카드`,
+    scene:panel.notebookScene,body:`<article class="notebook-card-detail">${body}</article>`,actions,
+    back:panel.found?'finish-card':'close',backLabel:panel.found?(panel.stamped?'계속':'도감에 저장'):undefined},esc);
+  if(panel.id===healthCardId||Object.hasOwn(aidCards,panel.id))return wrap(`
+    ${tags}<p>${esc(card.p)}</p><time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)} 확인</time>${sources(card)}`);
   if(panel.id==='youth-rent'&&panel.back?.kind==='settlement-scene'&&settlementOf(state)?.phase==='ending')
-    return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">${tags}<p>${esc(card.p)}</p>
-      <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card)}</article>`;
-  if(card.report)return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
+    return wrap(`${tags}<p>${esc(card.p)}</p>
+      <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card)}`);
+  if(card.report)return wrap(`
     ${tags}<p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
       `<div><dt>${esc(name)}</dt><dd><a href="tel:${esc(number)}">${esc(number)}</a></dd></div>`).join('')}</dl>
-    <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}</article>`;
+    <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}`);
   const personal = ageVerdict(state,panel.id);
   const at=policyDate(state),verdict=cardVerdict(state,panel.id,at);
   const rent=panel.id==='youth-rent';
@@ -185,7 +189,7 @@ function cardPanel(state, panel) {
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
   const todayLink=(current||school&&freshness.active&&!freshness.stale)&&verdict.outcome!=='지금은 아님'?card.src.find(([,url])=>url)?.[1]:null;
   const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':leaseReport?'신고 기준 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
-  return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
+  return wrap(`
     ${tags}
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
@@ -207,8 +211,8 @@ function cardPanel(state, panel) {
     ${panel.id==='pm_law_vote'&&diaryEnabled(state)&&panel.back?.id==='d9_opinion'?
       `<div class="transit-vote">${button('찬성','diary-pm-vote','yes',state.chapterTwo.vote==='yes')}${button('반대','diary-pm-vote','no',state.chapterTwo.vote==='no')}</div>`:''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
-    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}</article>
-    ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? panel.stamped?'계속':'도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}`,
+    footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : [])));
 }
 
 function rentNotice(panel) {
@@ -305,6 +309,8 @@ export function myCards(state) {
 function phone(state, panel) {
   const tab = panel.tab;
   if(panel.wageOpen)return wageCalculator(panel,{esc,head,button,footer});
+  if(tab==='dex')return recordNotebook({tab:'cards',title:'내 카드',scene:panel.notebookScene,body:myCards(state)},esc);
+  if(tab==='future'&&['diary','memo','housing-record'].includes(panel.section))return diaryPhone(state,panel,{esc,button});
   if(tab==='future'&&(!panel.section||panel.section==='home'||panel.section.startsWith('category-')))return diaryPhone(state,panel,{esc,button});
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
   if(panel.housingPhones&&tab==='future')return head('3년 뒤 내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
@@ -317,7 +323,6 @@ function phone(state, panel) {
     ${settlementOf(state)?settlementRoadInbox(state,button):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}${chapterOneLocked(state)?'<small>전체 지도·동네 교통·체력은 1장 끝나면 열림</small>':''}`);
-  else if (tab === 'dex') content = myCards(state);
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     content=diaryPhone(state,panel,{esc,button});

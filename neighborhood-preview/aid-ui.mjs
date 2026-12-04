@@ -7,6 +7,7 @@ import { phoneLock } from './phone-presentation.mjs';
 import { originalFuture } from './story-v31.mjs';
 import { conditionChapter } from './episode-data.mjs';
 import { episodeEntryNotice } from './episode-ui.mjs';
+import { recordNotebook } from './clue-notebook.mjs';
 
 export function aidDiaryMarkup(data,esc) {
   if(!data?.choice)return '';
@@ -34,12 +35,12 @@ export function aidScreen(state,ui,compareOpen=false) {
     case 'choice':return aidChoiceScreen(data,ui,compareOpen);
     case 'future':return `${title(data.choice==='follow'?originalFuture.title:'달라진 미래 폰')}${aidFutureContent(data,'bank',esc)}${aidFutureContent(data,'calendar',esc)}
       ${aidFutureContent(data,'messages',esc)}${next('일기 보기')}`;
-    case 'ending':return `${title('미래 일기')}<div class="aid-ending-message">${portraitSlot('mentor')}
+    case 'ending':return recordNotebook({tab:'diary',title:'미래 일기',body:`<div class="aid-ending-message">${portraitSlot('mentor')}
       <div class="phone-bubble"><b>${esc(aidStory.cafe.from)}</b><p>${esc(aidStory.finalLine)}</p></div></div>
       ${aidDiaryMarkup(data,esc)}<p class="aid-graduation">${esc(aidStory.graduation[data.choice])}</p>
-      <p class="episode-choice-prompt">${esc(conditionChapter.defer.prompt)}</p>
-      ${footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next'),
-        button(conditionChapter.defer.later,'aid-next','later'),button(conditionChapter.defer.now,'aid-next','wall',true))}`;
+      <p class="episode-choice-prompt">${esc(conditionChapter.defer.prompt)}</p>`,
+      actions:footer(button('내 카드','open-my-cards'),button('2장 마치기','aid-next'),
+        button(conditionChapter.defer.later,'aid-next','later'),button(conditionChapter.defer.now,'aid-next','wall',true)),back:null},esc);
     default:return '';
   }
 }

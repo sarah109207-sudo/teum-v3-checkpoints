@@ -57,19 +57,21 @@ export function housingLawDetails(esc,entries=housingLaw) {
     `<li>${esc(body)} <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a></li>`).join('')}</ul></details>`;
 }
 
+export const housingNotebookItems=docs=>docs.filter(doc=>doc.clue).map(doc=>({id:doc.id,name:doc.label,title:doc.title,summary:doc.clue,
+    use:housingCombineIds.includes(doc.id)?'단서 합치기':doc.id==='flyer'?'계약 전 조사':'허점 찾기',
+    rows:doc.rows.map(([part,text,clue],i)=>({id:clue?doc.id:doc.id+'-'+i,part,text,clue,action:'settlement-office-mark'})),
+  }));
+
 export function housingOfficeNotebook(item,panel,docs,diary,cards,esc,button) {
   const clues=item.officeClues,ready=officeComplete(clues,true),picked=panel.selected??[];
   const solved=ready&&item.officeSolved;
   const combining=ready&&panel.combining&&!solved;
-  const allItems=docs.filter(doc=>doc.clue).map(doc=>({id:doc.id,name:doc.label,title:doc.title,summary:doc.clue,
-    use:housingCombineIds.includes(doc.id)?'단서 합치기':doc.id==='flyer'?'계약 전 조사':'허점 찾기',
-    rows:doc.rows.map(([part,text,clue],i)=>({id:clue?doc.id:doc.id+'-'+i,part,text,clue,action:'settlement-office-mark'})),
-  }));
+  const allItems=housingNotebookItems(docs);
   const doc=allItems.find(({id})=>id===panel.id);
   const reviewingPaper=!!doc;
   const showPaper=doc&&(!panel.notebookFocus||panel.notebookFocus===doc.id);
   const paper=showPaper?investigationPaper({label:'부동산 · 게임용 자료',title:doc.title,rows:doc.rows,
-    marked:clues.includes(doc.id),conceal:true,embedded:true,hint:'잔금일과 권리가 생기는 시점을 확인해요.',
+    marked:clues.includes(doc.id),conceal:true,embedded:true,registry:doc.id==='registry',hint:'잔금일과 권리가 생기는 시점을 확인해요.',
     details:doc.id==='law'?housingLawDetails(esc,housingLaw):''},esc):'';
   const result=!reviewingPaper&&solved?`<article class="notebook-paper-card notebook-conclusion" aria-label="결론 카드"><small>결론 카드</small><h3>${housingConclusion}</h3>
       <p>${housingDates.document} · 근저당이 접수되고 등기가 끝나면 접수 시점이 기준이 돼요.</p>
@@ -91,18 +93,15 @@ export function housingOfficeNotebook(item,panel,docs,diary,cards,esc,button) {
     waiting:'부동산에서 찾은 서류와 기록이 모여요.'},esc);
 }
 
-export function officeNotebook(clues,solved,misses,explanation,sources,button,esc) {
+export function officeNotebook(clues,solved,misses,explanation,sources,button,esc,focus) {
   const done=officeComplete(clues);
-  const rows=officeEvidence.map(id=>clues.includes(id)?
-    `<li><b>${notebookClues[id][0]}</b><p>${notebookClues[id][1]}</p></li>`:
-    '<li class="office-notebook-empty">아직 찾지 못한 기록</li>').join('');
+  const items=officeEvidence.map(id=>({id,name:notebookClues[id][0],title:notebookClues[id][0],summary:notebookClues[id][1],use:'허점 찾기'}));
   const puzzle=solved?`<div class="office-notebook-result" role="status"><b>하루의 틈을 찾았다</b><p>${esc(explanation)}</p>${sources}</div>`:
     done?`<fieldset><legend>어느 쪽 효력이 먼저 생길까?</legend>
       <p>잔금일에 입주와 전입신고를 마쳤어. 같은 날 집주인이 근저당 등기를 접수했다면?</p>
       ${sequences.map(([id,label])=>button(label,'settlement-office-answer',id)).join('')}
       ${misses?`<p class="office-notebook-hint" role="status">${misses===1?'계약서 여백에서 당일과 다음 날을 다시 봐요.':'근저당 접수는 당일이에요. 전입신고 효력은 언제 생겼는지 비교해 봐요.'}</p>`:''}</fieldset>`:
     '<p class="office-notebook-hint">남은 기록을 찾으면 두 날짜를 맞춰 볼 수 있어요.</p>';
-  return `<div class="office-notebook"><header><small>내 계약</small><h2 id="panel-title">조사 수첩</h2></header>
-    <div class="office-notebook-body"><ol>${rows}</ol>${puzzle}</div>
-    <footer>${button('방으로 돌아가기','settlement-office-return')}${solved?button('이야기 이어가기','settlement-office-continue','',true):''}</footer></div>`;
+  return clueNotebook({items,found:clues,focus,scene:officeArt,tabAction:'notebook-record-tab',back:'settlement-office-return',
+    page:{title:'조사 수첩',afterList:puzzle,actions:solved?button('이야기 이어가기','settlement-office-continue','',true):''}},esc);
 }
