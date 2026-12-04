@@ -11,6 +11,7 @@ import { originalFuture } from './story-v31.mjs';
 import { housingEpisode } from './episode-data.mjs';
 import { finishEpisodeChapter } from './episode-state.mjs';
 import { housingContractResult } from './housing-score.mjs';
+import { canCombineHousingOffice,housingCombineIds,housingLoanEvidence,housingOfficeEvidence } from './housing-ch1.mjs';
 
 export const rebuttalLayout=item=>!!item?.rebuttal&&
   (Object.hasOwn(rebuttalRounds,item.phase)||item.phase.startsWith('clause'));
@@ -183,7 +184,7 @@ export function createSettlementFlow(api) {
         const hasArtwork=await api.officeArtwork();
         openingOffice=false;
         if(item()?.phase!==phase||!api.near()||api.panel()&&api.panel().kind!=='episode-alley')return;
-        if(hasArtwork){
+        if(hasArtwork||api.chapterV2?.()){
           const officeClues=item().officeClues??[];
           const late=wasLate&&!item().officeClues;
           if(late)revealOriginalFuture('late',{officeClues});
@@ -200,25 +201,39 @@ export function createSettlementFlow(api) {
 
   function officeAction(record,name,value) {
     const {phase,officeClues}=record;
-    if(name==='office-inspect'&&phase==='inspect-office'&&officeEvidence.includes(value)) {
-      if(value==='registry')move(officeClues.includes(value)?'registry-result':'registry-intro');
+    const v2=api.chapterV2?.(),required=v2?housingOfficeEvidence:officeEvidence;
+    if(name==='office-inspect'&&phase==='inspect-office'&&(required.includes(value)||v2&&value==='cup')) {
+      if(!v2&&value==='registry')move(officeClues.includes(value)?'registry-result':'registry-intro');
       else api.show({kind:'settlement-office-paper',id:value,mandatory:true});
     } else if(name==='office-mark'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-paper'&&
-        api.panel().id===value&&officePaperIds.includes(value)) {
+        api.panel().id===value&&(v2?required:officePaperIds).includes(value)) {
       if(!officeClues.includes(value))change({officeClues:[...officeClues,value]});
       api.show({kind:'settlement-office-paper',id:value,mandatory:true});
     } else if(name==='office-notebook'&&phase==='inspect-office'&&officeClues.length) {
       api.show({kind:'settlement-office-notebook',mandatory:true,misses:0});
-    } else if(name==='office-answer'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues)) {
+    } else if(!v2&&name==='office-answer'&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues)) {
       if(value===officeSequenceAnswer)change({officeSolved:true});
       api.show({...api.panel(),misses:api.panel().misses+1});
+    } else if(v2&&phase==='inspect-office'&&api.panel()?.kind==='settlement-office-notebook'&&officeComplete(officeClues,true)&&!record.officeSolved) {
+      const current=api.panel(),picked=current.selected??[];
+      if(name==='office-toggle'&&required.includes(value)) {
+        const selected=picked.includes(value)?picked.filter(id=>id!==value):picked.length<housingCombineIds.length?[...picked,value]:picked;
+        api.show({...current,selected,misses:0});
+        return;
+      }
+      if(name==='office-combine') {
+        if(canCombineHousingOffice(officeClues,picked))change({officeSolved:true});
+        api.show({...current,misses:current.misses+1});
+        return;
+      }
+      if(name==='office-return')move('inspect-office');
     } else if(name==='office-return'&&['inspect-office','registry-intro','registry','registry-result'].includes(phase)) {
       move('inspect-office');
     } else if(name==='office-exit'&&phase==='inspect-office') {
       move('walk-contract');
-    } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues)&&record.officeSolved) {
-      move(firstRebuttal,{rebuttal:startRebuttal()});
-    } else if(name==='office-unavailable'&&phase==='inspect-office') {
+    } else if(name==='office-continue'&&phase==='inspect-office'&&officeComplete(officeClues,v2)&&record.officeSolved) {
+      move(firstRebuttal,{rebuttal:startRebuttal(undefined,v2?['registry_mortgage_line',housingLoanEvidence]:undefined)});
+    } else if(!v2&&name==='office-unavailable'&&phase==='inspect-office') {
       move(officeClues.includes('registry')?'registry-result':'registry-intro',{officeClues:undefined});
     }
   }
@@ -289,7 +304,8 @@ export function createSettlementFlow(api) {
     if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
     if(name==='resume'){resume();return;}
     if(!record||phase==='done')return;
-    if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
+    if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-toggle','office-combine',
+      'office-return','office-exit','office-continue','office-unavailable'].includes(name)) {
       officeAction(record,name,value);
       return;
     }

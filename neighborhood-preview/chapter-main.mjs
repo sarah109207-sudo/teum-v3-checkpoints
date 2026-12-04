@@ -1761,6 +1761,8 @@ function setPanel(next) {
   if(previous!==next?.kind&&['depth-decor','campus-dating'].some(kind=>[previous,next?.kind].includes(kind)))angleSnap=true;
   const trayScroll=previous==='depth-decor'&&next?.kind===previous&&panel.tab===next.tab?
     sheet.querySelector('.tray-scroll')?.scrollLeft:0;
+  const notebookScroll=previous==='settlement-office-notebook'&&next?.kind===previous?
+    sheet.querySelector('.office-notebook-body')?.scrollTop:0;
   if (!open && next) returnFocus=document.activeElement;
   const isPhone=['phone','c3-phone'].includes(next?.kind),enteringPhone=isPhone&&next.kind!==previous;
   const mode=phoneMode(next,authoredPhoneMode),fullPhone=!!mode,wasFullPhone=root.hasAttribute('data-phone-mode');
@@ -1905,6 +1907,7 @@ function setPanel(next) {
   }
   if(panel?.kind==='depth-grid-debug'&&panel.draw)panel.draw(sheet.querySelector('.grid-debug-map'),panel.origin,panel.target,panel.path,panel.grid);
   if(trayScroll)sheet.querySelector('.tray-scroll').scrollLeft=trayScroll;
+  if(notebookScroll)sheet.querySelector('.office-notebook-body').scrollTop=notebookScroll;
   const mini=panel&&panel.kind!=='depth-decor'&&miniLessons[panel.kind];
   if(mini&&!(depthOf(game).mini??[]).includes(panel.kind)) {
     const heading=sheet.querySelector('.panel-head');

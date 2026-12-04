@@ -5,6 +5,7 @@ import { thirdAwards } from './chapter-three-script.mjs';
 import { secondAwards } from './chapter-two-script.mjs';
 import { applyTemptationMeters,temptationMeterDelta,validFreeTime } from './free-time.mjs';
 import { officeEvidence } from './office-investigation.mjs';
+import { housingOfficeEvidence } from './housing-ch1.mjs';
 import { originalFuture } from './story-v31.mjs';
 import { isAidChapter } from './aid-data.mjs';
 import { housingEpisode } from './episode-data.mjs';
@@ -189,7 +190,7 @@ export function settlementSaveShape(item) {
     (item.contractOwner===undefined||item.contractOwner==='player')&&
     (item.moveIn===undefined||['now','later'].includes(item.moveIn))&&
     (item.officeClues===undefined?item.phase!=='inspect-office':Array.isArray(item.officeClues)&&
-      new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)))&&
+      new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)||housingOfficeEvidence.includes(id)))&&
     (item.officeSolved===undefined||typeof item.officeSolved==='boolean')&&
     Number.isInteger(item.shot)&&item.shot>=0&&item.shot<ending.length&&Number.isFinite(item.remaining)&&
     item.remaining>=0&&item.remaining<=startingSeconds&&[null,'stop','go'].includes(item.choice)&&

@@ -15,7 +15,7 @@ import { story } from './story-state.mjs';
 import { incomingMessage } from './settlement-effects.mjs';
 import { phoneHistory,phoneLock,phoneThread } from './phone-presentation.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
-import { officeArt,officeInvestigation,officeNotebook } from './office-investigation.mjs';
+import { housingLawDetails,housingOfficeNotebook,officeArt,officeInvestigation,officeNotebook } from './office-investigation.mjs';
 import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { immunityTitle,temptationChoices,temptations } from './free-time.mjs';
 import { allHiddenPagesRestored,diaryDate } from './diary-state.mjs';
@@ -33,7 +33,7 @@ import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
-import { yuriAtVilla } from './housing-ch1.mjs';
+import { housingLaw,housingOfficeDocs,yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -166,9 +166,21 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       marked:office&&item.officeClues.includes('clause'),conceal:office,
       hint:'잔금일 뒤까지 이어지는 조건을 살펴봐요.',details:rule(clause),controls:office?'':more()},esc);
   };
-  if(panel.kind==='settlement-office')return officeInvestigation(officeArt,item.officeClues,panel.edit,esc);
+  const officeDocs=panel.chapterV2&&panel.kind.startsWith('settlement-office')?
+    housingOfficeDocs(settlementScript.monthly_rent_won,contract.special_clause.big_line):null;
+  if(panel.kind==='settlement-office')return officeInvestigation(officeArt,item.officeClues,panel.edit,esc,officeDocs);
+  if(panel.kind==='settlement-office-notebook'&&officeDocs)return housingOfficeNotebook(item,panel,officeDocs,esc,button);
   if(panel.kind==='settlement-office-notebook')return officeNotebook(item.officeClues,item.officeSolved,panel.misses,
     contract.special_clause.big_line,rule(contract.special_clause),button,esc);
+  if(panel.kind==='settlement-office-paper'&&officeDocs) {
+    const doc=officeDocs.find(({id})=>id===panel.id);
+    if(!doc.clue)return storyScreenFrame(title('부동산 · 책상','책상 위 머그컵'),
+      p('이건 그냥 머그컵이야.'),footer(button('내려놓기','settlement-office-return')));
+    return investigationPaper({label:'부동산 · 게임용 자료',title:doc.title,marked:item.officeClues.includes(doc.id),
+      rows:doc.rows.map(([part,text,clue],index)=>({id:clue?doc.id:doc.id+'-'+index,part,text,clue,action:'settlement-office-mark'})),
+      conceal:true,hint:'잔금일과 권리가 생기는 시점을 확인해요.',
+      details:doc.id==='law'?housingLawDetails(esc,housingLaw):'',putDown:'settlement-office-return'},esc);
+  }
   if(panel.kind==='settlement-office-paper')return panel.id==='clause'?clausePaper(true):flyer('spot_center_flyer',true);
   if(panel.kind==='settlement-tip')return flyer(panel.id);
   if(panel.kind==='settlement-tip-answer') {
