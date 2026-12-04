@@ -87,9 +87,19 @@
 .housing-ending-result { margin: 14px 0 8px; font-size: 1.25rem; }
 
 .housing-task {
+  display:flex; justify-content:space-between; align-items:baseline; gap:7px;
   flex: none; margin: 0; padding: 7px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: #fff9e9; background: #294c40; font-size: .8rem; font-weight: 700;
 }
+.housing-task > span { overflow:hidden; text-overflow:ellipsis; min-width:0; }
+.housing-task-counter { padding:1px 6px; border-radius:5px; background:#faf0d4; color:#244538; white-space:nowrap; }
+.housing-key { padding:18px 4px 8px; }
+.housing-key > strong { font-size:clamp(1.3rem,6.4vw,2rem); line-height:1.55; word-break:keep-all; }
+.housing-key mark { background:#f5e5a1; color:#213b32; padding:1px 2px; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.housing-first-alert { display:grid; grid-template-columns:40px minmax(0,1fr); gap:10px; align-items:center;
+  border:1px solid var(--phone-line); background:var(--phone-surface); padding:12px; border-radius:13px; }
+.housing-first-alert :is(p,del) { display:block; margin:3px 0 0; }
+.housing-first-alert del { text-decoration-color:#ff8478; }
 .housing-world-task { position: absolute; inset: max(176px,calc(160px + env(safe-area-inset-top))) auto auto 14px;
   z-index: 4; max-width: calc(100% - 28px); border-radius: 9px; pointer-events: none; }
 .paper-investigation > header > .housing-task { margin-bottom: 8px; border-radius: 7px; }

@@ -17,6 +17,7 @@
 }
 .alley-top h2 { font-size:1.32rem; margin:2px 0 6px; }
 .alley-top b,.alley-top small { font-size:.79rem; }
+.alley-progress { margin-inline-start:6px; padding:1px 6px; border-radius:6px; background:#ece0c7; white-space:nowrap; }
 .alley-top ol { padding-left:18px; margin:2px 0 0; line-height:1.37; font-size:.81rem; word-break:keep-all; }
 .alley-tools { display:flex; gap:4px; }
 .alley-top button,.alley-exit {

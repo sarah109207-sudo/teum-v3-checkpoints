@@ -26,7 +26,7 @@ import { aidStory,isAidChapter } from './aid-data.mjs';
 import { advanceWallChapter,isWallChapter,sanitizeWallNote,startWallChapter,wallEnding,wallReady,wallStory } from './wall-state.mjs';
 import { wallScreen } from './wall-ui.mjs';
 import { storyScreenEpisode } from './story-screen.mjs';
-import { housingTask } from './housing-beats.mjs';
+import { housingCounter,housingTask } from './housing-beats.mjs';
 import { healthAlleyTarget,housingAlleyTarget } from './small-alley.mjs';
 import { smallAlleyController } from './small-alley-view.mjs';
 import { aidDeck,aidRoundAt } from './aid-rebuttal.mjs';
@@ -1682,6 +1682,7 @@ function housingWalk(phase) {
   };
   if(!target)return false;
   const plan={...episodeAlleyArea(),target,tasks:tasks[target],
+    counter:housingPhones()?housingCounter(settlementOf(game)):undefined,
     continue:()=>settlementWalking(game)?settlementFlow.arrive():settlementFlow.resume()};
   showAlley({...plan,enter:site=>useAlleyDoor(site,plan)});
   return true;
@@ -1886,11 +1887,13 @@ function setPanel(next) {
     const heading=sheet.querySelector('.panel-head,.health-heading');
     heading?.insertAdjacentHTML('beforeend','<button type="button" class="alley-exit" data-action="alley-exit">나가기</button>');
   }
-  const task=isHousingStory(game)?housingTask(game,panel):'';
+  const chapterOneV2=housingPhones()&&!game?.housingRent&&!panel?.chapter;
+  const task=isHousingStory(game)?housingTask(game,panel,chapterOneV2):'';
   housingWorldTask.hidden=!task||!!panel;
   housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
   if(panel&&task) {
-    const markup=`<p class="housing-task">지금 할 일 · ${esc(task)}</p>`;
+    const counter=chapterOneV2?`<b class="housing-task-counter">${housingCounter(settlementOf(game))}</b>`:'';
+    const markup=`<div class="housing-task"><span>지금 할 일 · ${esc(task)}</span>${counter}</div>`;
     if(fullPhone)sheet.querySelector('.future-phone-status').insertAdjacentHTML('afterend',markup);
     else {
       const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header,.rebuttal')??sheet.firstElementChild;

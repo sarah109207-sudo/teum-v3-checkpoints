@@ -13,7 +13,7 @@ import { finalGrade,finalHousingLine,finalNickname,finalPath,finalShareText,thir
 import { finalShot,thirdNames,thirdSafetyNote,thirdStory } from './chapter-three-script.mjs';
 import { story } from './story-state.mjs';
 import { incomingMessage } from './settlement-effects.mjs';
-import { phoneHistory,phoneLock,phoneThread } from './phone-presentation.mjs';
+import { phoneHistory,phoneLock,phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
 import { housingLawDetails,housingOfficeNotebook,officeArt,officeInvestigation,officeNotebook } from './office-investigation.mjs';
 import { futurePhoneIdentity } from './future-phone-profile.mjs';
@@ -33,7 +33,7 @@ import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
-import { housingChapterStart,housingDates,housingLaw,housingOfficeDocs,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
+import { housingChapterStart,housingDates,housingKeyLine,housingLaw,housingOfficeDocs,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
@@ -416,10 +416,14 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'clause':return `${title('계약 자리','계약서에 약속을 덧붙일까?(특약)')}${speech(contract.special_clause.lines[0])}
       ${footer(...contract.special_clause.options.map((option,index)=>action(option.text,'clause',index?'no':'yes')))}`;
     case 'clause-key':return clausePaper();
+    case 'key-line':return storyScreenFrame(title('1장 · 내 방 계약','핵심 한 줄'),
+      `<article class="housing-key"><strong><mark>${esc(housingKeyLine)}</mark></strong>
+        ${housingLawDetails(esc)}</article>`,more('행정복지센터로 가기'));
     case 'receipt':{
       const receipt=settlementScript.s4_center.receipt;
-      if(panel.housingStory)return storyScreenFrame(title('3월 · 행정복지센터','전입신고, 언제 할까?'),
-        p('주소를 지금 옮길지 정해요.'),footer(action('지금','move-in','now'),action('나중에','move-in','later',false)));
+      if(panel.housingStory)return storyScreenFrame(title((panel.chapterV2?housingDates.contract:'3월')+' · 행정복지센터','전입신고, 언제 할까?'),
+        p(panel.chapterV2?'전입신고와 확정일자를 지금 챙길지 정해요.':'주소를 지금 옮길지 정해요.'),
+        footer(action(panel.chapterV2?'지금 하기':'지금','move-in','now'),action('나중에','move-in','later',false)));
       const body=approval.leaseReport?receipt.body:'전입신고 완료 · 확정일자 확인';
       return `${title('조치원읍 행정복지센터',item.late?'[부분 성공] 필요한 서류를 챙김':receipt.title)}
         ${article('게임 속 처리 내역',p(body)+(item.late?p('이미 서명했어요. 등기부의 선순위 권리는 남아 있어요.'):'')+
@@ -429,6 +433,16 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         ${!settlementAppLock(state,'lens')?`<div class="settlement-end-apps">${futureLinks.join('')}</div>`:''}`;
     }
     case 'ending':{
+      if(panel.chapterV2) {
+        const {first}=housingRentStory,notice=housingAlerts(state)[0];
+        if(item.shot===0)return storyScreenFrame(title('1장 끝 · 3년 뒤 내 폰','미래 알림 ①'),
+          `<article class="housing-first-alert" data-resolved="${!!notice.resolved}">${phoneNotice(notice,esc)}</article>`,more('일기 읽기'));
+        if(item.shot===1)return storyScreenFrame(title('1장 끝 · 3년 뒤 내 폰','다시 쓰이는 일기'),
+          rewritePaper({date:housingDates.future,oldLines:[],text:notice.resolved?first.journal:first.originalJournal,signature:'나'},esc),more('다음 장 예고'));
+        return storyScreenFrame(title('1장 끝 · 다음 기록','4월, 첫 월세가 빠져나간다.'),
+          yuriBubble(settlementScript.s5_ending.youth_rent_hint),
+          footer(action('다음 장으로','start-two'),button('청년월세 카드 보기','diary-view-card','youth-rent')));
+      }
       if(panel.housingStory) {
         const {first}=housingRentStory,confirmed=item.moveIn!=='later';
         const summary=housingContractResult(item)==='kept'?first.journal:first.originalJournal;

@@ -6,7 +6,7 @@ export function storyScreenEpisode(panel,game,housingStory=false,chapterV2=false
   for(let current=panel;current;current=current.back) {
     if(current.kind==='housing-rent-story'&&game?.housingRent&&game.housingRent.scene!=='done')return 'housing';
     if(housingStory&&current.kind==='settlement-scene'&&!current.chapter&&
-      (['receipt','ending'].includes(game?.depth?.settlement?.phase)||chapterV2&&game?.depth?.settlement?.phase==='yuri'))return 'housing';
+      (['receipt','ending'].includes(game?.depth?.settlement?.phase)||chapterV2&&['yuri','key-line'].includes(game?.depth?.settlement?.phase)))return 'housing';
     if(current.kind==='wall-story'&&semesterScenes.has(game?.chapterThree?.scene))return 'semester';
     if(current.kind==='health-episode'&&healthScenes.has(game?.health?.phase))return 'health';
   }

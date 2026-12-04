@@ -134,7 +134,8 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
       data-start="${actors.start.id}" data-first="${actors.bounds.first}" data-last="${actors.bounds.last}"
       data-goal="${active.target??''}" data-alley-state="idle">
       <header class="alley-top"><div><small>${active.chapter}장 · ${start}${esc(actors.start.name)} 앞 출발</small><h2 id="panel-title">${named}</h2>
-        <b>오늘 할 일</b><ol>${active.tasks.map(line=>`<li>${esc(line)}</li>`).join('')}</ol></div>
+        <b>${active.counter?'지금':'오늘'} 할 일</b>${active.counter?`<small class="alley-progress">${esc(active.counter)}</small>`:''}
+        <ol>${active.tasks.map(line=>`<li>${esc(line)}</li>`).join('')}</ol></div>
         <div class="alley-tools">
           <button type="button" data-action="alley-phone" aria-label="미래 폰" title="미래 폰"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M11 18h2"/></svg></button>
           <button type="button" data-action="alley-settings" aria-label="설정" title="설정">⚙</button>

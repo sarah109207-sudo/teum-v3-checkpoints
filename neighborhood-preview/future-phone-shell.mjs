@@ -15,7 +15,7 @@ export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aid
   if(!['settlement-intro','settlement-scene'].includes(panel.kind))return null;
   if(panel.chapter===2)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(secondScene)?'future':secondScene==='message'?'present':null;
   if(panel.chapter===3)return ['lockscreen','diary','diary_rewrite','photo','bank','unknown_sender'].includes(thirdScene)?'future':thirdScene==='message'?'present':null;
-  if(chapterV2&&settlementPhase==='reply')return 'future';
+  if(chapterV2&&['reply','ending'].includes(settlementPhase))return 'future';
   if(['portal','message','reply'].includes(settlementPhase))return 'present';
   if(['lock','diary','original-future'].includes(settlementPhase)||settlementPhase==='ending'&&endingPage<3)return 'future';
   return null;

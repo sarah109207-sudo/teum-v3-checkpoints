@@ -33,7 +33,7 @@ const nextPhase={black:'lock',portal:'lock',lock:'diary',diary:'present',present
   'commute-bus':settlementScenes.mentor.enter,'office-journey':'office','registry-intro':'registry',
   'rebut1-trap':'rebut1-pick','rebut1-wrong':'rebut1-pick','rebut1-response':'rebut1-key',
   'rebut2-trap':'rebut2-pick','rebut2-wrong':'rebut2-pick','rebut2-response':'rebut2-key',
-  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice'};
+  'clause-response':'clause-key','clause-key':'sign',late:'rebut1-trap',sign:'office-travel-choice','key-line':'walk-office'};
 
 function splitDialogue(rows) {
   return rows.flatMap(row=>{
@@ -114,7 +114,8 @@ export function createSettlementFlow(api) {
   function revealOriginalFuture(reason,patch) {
     const lessonIds=originalFuture.chapterOne[reason];
     const state=learnFromFailure(api.get(),lessonIds);
-    api.set(settlementPatch(state,{...patch,phase:'original-future',failureReason:reason,line:0,late:true,clause:false}));
+    api.set(settlementPatch(state,{...patch,phase:'original-future',failureReason:reason,line:0,late:true,clause:false,
+      ...(api.chapterV2?.()?{depositDefended:false}:{})}));
     resume();
   }
   function dismissCutIn() {
@@ -261,7 +262,7 @@ export function createSettlementFlow(api) {
       else if(rebuttal.trust===0)revealOriginalFuture(phase);
       else if(rebuttal.verdict==='correct') {
         const next=nextRebuttal(phase)??(approval.specialClause?'clause':'sign');
-        move(next,{rebuttal:startRebuttal(rebuttal)});
+        move(next,{rebuttal:startRebuttal(rebuttal),...(phase==='rebut-pressure'&&api.chapterV2?.()?{depositDefended:true}:{})});
       } else {
         change({rebuttal:updateRebuttal(phase,rebuttal,'retry')});
         resume();
@@ -340,6 +341,7 @@ export function createSettlementFlow(api) {
     if(name!=='next')return;
     if(phase==='original-future'){move('late');return;}
     if(phase==='ending') {
+      if(api.chapterV2?.()&&record.shot<2){change({shot:record.shot+1});resume();return;}
       if(api.housingStory?.()){finish(true);return;}
       const {next}=settlementEndingPage(record.shot);
       if(next===undefined)finish();
@@ -363,7 +365,8 @@ export function createSettlementFlow(api) {
       else move(firstRebuttal,{rebuttal:startRebuttal()});
       return;
     }
-    if(phase==='late'&&record.rebuttal?.trust===0){move('office-travel-choice');return;}
+    if(phase==='late'&&record.rebuttal?.trust===0){move(api.chapterV2?.()?'key-line':'office-travel-choice');return;}
+    if(phase==='sign'&&api.chapterV2?.()){move('key-line');return;}
     if(phase==='rebut1-key'){move(record.late?'office-travel-choice':'rebut-agent',record.late?{}:{rebuttal:startRebuttal()});return;}
     if(phase==='rebut2-key'){move(record.late?'receipt':approval.specialClause?'clause':'sign');return;}
     if(phase==='office'){move(record.late?'rebut2-trap':'receipt');return;}

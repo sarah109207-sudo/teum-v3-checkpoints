@@ -16,7 +16,7 @@ const walks=['walk-yuri','walk-mentor','walk-contract','walk-office'];
 const panels=['reply','yuri','mentor','taeo','inspect-office','registry-intro','registry','registry-result','rebut1-trap','rebut1-pick',
   'rebut1-wrong','rebut1-response','rebut1-key','rebut2-trap','rebut2-pick','rebut2-wrong','rebut2-response','rebut2-key',
   'clause','clause-response','clause-key','original-future','late','sign','commute-train','commute-bus','office-travel-choice',
-  'office-journey','office','receipt','ending','done'];
+  'office-journey','key-line','office','receipt','ending','done'];
 export const settlementPhases=new Set([...starts,...walks,...panels,...Object.keys(rebuttalRounds)]);
 export const settlementOf=state=>state?.depth?.settlement;
 export const settlementActive=state=>!!settlementOf(state)&&settlementOf(state).phase!=='done';
@@ -189,6 +189,7 @@ export function settlementSaveShape(item) {
     (item.failureReason===undefined?item.phase!=='original-future':Object.hasOwn(originalFuture.chapterOne,item.failureReason))&&
     (item.contractOwner===undefined||item.contractOwner==='player')&&
     (item.moveIn===undefined||['now','later'].includes(item.moveIn))&&
+    (item.depositDefended===undefined||typeof item.depositDefended==='boolean')&&
     (item.officeClues===undefined?item.phase!=='inspect-office':Array.isArray(item.officeClues)&&
       new Set(item.officeClues).size===item.officeClues.length&&item.officeClues.every(id=>officeEvidence.includes(id)||housingOfficeEvidence.includes(id)))&&
     (item.officeSolved===undefined||typeof item.officeSolved==='boolean')&&

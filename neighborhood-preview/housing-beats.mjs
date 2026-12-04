@@ -1,4 +1,5 @@
 import story from './teum-housing-rent-story.json' with {type:'json'};
+import { housingOfficeEvidence } from './housing-ch1.mjs';
 
 const chapterTasks=[
   [/^(rebut|clause)/,'증거로 계약 자리의 말을 확인하기'],
@@ -18,13 +19,26 @@ const rentTasks={
   benefits:'현실에서 지금 열린 것 확인하기',participate:'현실에서 의견을 전할 곳 찾기',
 };
 
-export function housingTask(state,panel) {
+export function housingTask(state,panel,chapterV2=false) {
   if(panel?.kind==='housing-rent-story')return rentTasks[state.housingRent?.scene]??'';
   const phase=state.depth?.settlement?.phase;
   if(panel?.chapter||!phase||phase==='black'||phase==='done'||
     panel&&!panel.kind.startsWith('settlement-'))return '';
+  if(chapterV2) {
+    if(phase==='ending')return ['미래 알림의 변화 확인하기','달라진 일기 읽기','다음 장 예고 보기'][Math.min(2,state.depth.settlement.shot)];
+    if(phase==='yuri')return '해든빌 앞에서 유리와 이야기하기';
+    if(phase==='key-line')return '계약 전에 기억할 한 줄 읽기';
+    if(panel?.kind==='settlement-office-notebook')return '잔금일에 무엇이 먼저인지 확인하기';
+    if(['inspect-office','walk-contract'].includes(phase))return '부동산에서 계약 단서 찾기';
+  }
   if(phase==='ending')return rentTasks['second-end'];
   return chapterTasks.find(([match])=>match.test(phase))?.[1]??story.first.goal;
+}
+
+export function housingCounter(record) {
+  const round=['rebut-landlord','rebut-agent','rebut-pressure'].indexOf(record?.phase);
+  if(round!==-1)return `단계 ${round+1}/3`;
+  return `단서 ${record?.officeClues?.length??0}/${housingOfficeEvidence.length}`;
 }
 
 export function housingStartCard(chapter,esc,message=chapter.message) {
