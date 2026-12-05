@@ -73,7 +73,8 @@
 .villa-meeting .dialogue-portrait { width:100%; height:100%; }
 .villa-meeting .dialogue-portrait[data-source="reference-portrait"] { background:transparent; }
 .villa-meeting .dialogue-portrait[data-source="reference-portrait"] canvas { object-fit:contain; object-position:center bottom; }
-.villa-talk p { margin:7px 0; padding:8px 10px; border-radius:9px; background:#f0e8d6; }
+.villa-talk .portrait-bubble { margin:7px 0; padding:3px 8px 3px 4px; border-radius:9px; background:#f0e8d6; }
+.villa-talk p { margin:0; }
 .villa-talk b { font-size:.8rem; color:#29564a; margin-right:5px; }
 .health-content:has(> .story-screen-frame) { gap: 0; padding: 0; overflow: hidden; }
 

@@ -1,4 +1,5 @@
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { mePortraitExpression } from './me-portrait.mjs';
 import { contract,legalURL } from './settlement-data.mjs';
 import { settlementDialoguePage } from './settlement-flow.mjs';
 import { rebuttalStageLabel } from './settlement-effects.mjs';
@@ -62,7 +63,11 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     <a href="${esc(round.src[0][1])}" target="_blank" rel="noopener noreferrer">${esc(source)}</a><time datetime="${esc(round.asof)}">${esc(round.asof)}${round.stageLabel?' 확인':''}</time>${round.src.slice(1).map(([name,url])=>
       `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`).join('')}</footer>`:`<footer class="settlement-source rebut-source"><a href="${legalURL}" target="_blank" rel="noopener noreferrer">${esc(judgment?source.split(' · ')[0]:source)}</a>
     ${judgment?`<a href="${caseURL}" target="_blank" rel="noopener noreferrer">대법원 판결</a>`:''}<time>${rebuttalScript.asof}</time></footer>`;
-  const speech=row=>`<div class="rebut-speech">${row.who===person?'':`<b>${esc(row.who)}</b>`}<p>${esc(row.text)}</p></div>`;
+  const speech=(row,face=row.face)=>{
+    if(row.who==='나')return `<div class="rebut-speech portrait-bubble">${portraitSlot('me',mePortraitExpression(face))}
+      <div><b>나</b><p>${esc(row.text)}</p></div></div>`;
+    return `<div class="rebut-speech">${row.who===person?'':`<b>${esc(row.who)}</b>`}<p>${esc(row.text)}</p></div>`;
+  };
   const loanTag=row=>row&&hasLoanClue(progress)&&(
     round.press[row.id]?.some(line=>line.clue===housingLoanEvidence)||
     round.answer.cards.includes(housingLoanEvidence)&&matchesStatement(round,row.id))?
@@ -115,7 +120,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     const source=round.source??round.finisher?.source;
     const extra=(summary?.explanation?`<p class="rebut-full-explanation">${esc(summary.explanation)}</p>`:'')+
       (evidence.length?`<p class="rebut-evidence"><b>내가 낸 근거</b> ${esc(evidence.join(' + '))}</p>`:'')+
-      (answer&&answer!==reaction?speech(answer):'')+
+      (answer&&answer!==reaction?speech(answer,'단호'):'')+
       (summary&&round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:'')+
       (summary&&source?rule(source,!round.source):'');
     const label=acknowledgement?(correct?'맞는 말을 인정했어요':'이 말은 다시 확인해야 해요'):
@@ -129,7 +134,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       `<div class="rebut-broken-statement"${round.strikeOnCorrect?' data-keep-strike':' aria-hidden="true"'}><del>${esc(selected.text)}</del>${cardCrack}</div>`:'';
 
     body=`${shatter}<div class="rebut-result"${wrong||partial?' data-rebut-miss':''} role="status">${label?`<b class="rebut-result-title">${label}</b>`:''}
-      ${reaction?speech(reaction):''}${summary?`<strong class="rebut-big-line">${esc(summary.term)} = <mark>${esc(summary.phrase)}</mark></strong>`:''}
+      ${reaction?speech(reaction,reaction===answer?'단호':reaction.face):''}${summary?`<strong class="rebut-big-line">${esc(summary.term)} = <mark>${esc(summary.phrase)}</mark></strong>`:''}
       ${extra?`<details class="rebut-explain"><summary>더보기</summary>${extra}</details>`:''}</div>${showResultHint?hintMarkup:''}
       ${footer(action(buttonText,'next','',true))}`;
   } else if(mode==='clause') {

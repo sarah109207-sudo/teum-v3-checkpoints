@@ -123,7 +123,7 @@ async function introPicks(host) {
     assert(await form.locator('.preset-tile').evaluateAll(labels=>labels.every(node=>node.offsetHeight>=44&&node.getBoundingClientRect().right<=innerWidth)));
     await snap(page,'04-'+(index+1)+'-'+id);
     await form.getByRole('button',{name:'내 집에서 시작'}).tap();
-    const profile=page.locator('#overlays [src="/characters/me-default.webp"]');
+    const profile=page.locator('#overlays [src="/characters/portraits/me-default.webp"]');
     await profile.waitFor();
     assert.equal(await page.locator('#preview').getAttribute('data-player-art'),'ClayCast:me-'+id);
     assert.equal(readSave(await page.evaluate(key=>localStorage.getItem(key),saveKey)).personal.preset,id);
@@ -139,7 +139,7 @@ async function introPicks(host) {
     await coach.tap();
     await page.locator('#phone').tap();
     await page.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
-    await page.locator('.handset-home [src="/characters/me-default.webp"]').waitFor();
+    await page.locator('.handset-home [src="/characters/portraits/me-default.webp"]').waitFor();
     assert.deepEqual(errors,[]);
     await page.close();
   }

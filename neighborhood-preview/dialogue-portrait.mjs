@@ -4,10 +4,10 @@ import { clayLook } from './world-clay-style.mjs';
 import { createWorldClay } from './world-clay-cast.mjs';
 import { createPortraitCast } from './settlement-stage.mjs';
 import { settlementMentorName } from './settlement-data.mjs';
-import { mePortraitURL } from './me-portrait.mjs';
+import { mePortraitSlots,mePortraitURL } from './me-portrait.mjs';
 
 const castAliases={career:'sheet-f5',patrol:'sheet-m6'};
-const referencePortraits=new Set(['landlord','broker','yuri']);
+const referencePortraits=new Set(['landlord','broker','yuri','me']);
 const speakerNames=Object.freeze({
   '집주인':'landlord','집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','틈새마트':'boss',
@@ -18,7 +18,7 @@ const speakerNames=Object.freeze({
 export function portraitSlot(sender,slot) {
   const speaker=speakerNames[sender]??sender;
   if(!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(speaker??'')||speaker==='sys')return '';
-  const slots=speaker==='me'?['default','worried','relieved']:['default','flustered','accepted'];
+  const slots=speaker==='me'?mePortraitSlots:['default','flustered','accepted'];
   const expression=slots.includes(slot)?` data-portrait-slot="${slot}"`:'';
   return `<div class="dialogue-portrait" aria-hidden="true" data-speaker="${speaker}"${expression}><canvas width="224" height="284"></canvas></div>`;
 }
@@ -98,8 +98,9 @@ export function portraitStage({playerIllustration=true}={}) {
 
   async function portraitImage(speaker,slot) {
     const fromReference=referencePortraits.has(speaker);
-    const variants=fromReference?Object.fromEntries(['default','flustered','accepted'].map(variant=>
-      [variant,`/characters/portraits/${speaker}-${variant}.webp`])):assets.rebuttalPortraits?.[speaker];
+    const imageURL=expression=>speaker==='me'?mePortraitURL(expression):`/characters/portraits/${speaker}-${expression}.webp`;
+    const variants=fromReference?Object.fromEntries((speaker==='me'?mePortraitSlots:['default','flustered','accepted'])
+      .map(variant=>[variant,imageURL(variant)])):assets.rebuttalPortraits?.[speaker];
     if(!variants)return null;
     const requested=await image(variants[slot]);
     const art=requested??(slot==='default'?null:await image(variants.default));
@@ -114,9 +115,17 @@ export function portraitStage({playerIllustration=true}={}) {
       try {
         const slot=mount.dataset.portraitSlot,expression=mount.closest('[data-face]')?.dataset.face;
         const meSlot=slot??(expression==='surprised'?'worried':expression==='smile'?'relieved':'default');
-        const artImage=speaker==='me'&&playerIllustration?await image(mePortraitURL(meSlot)):null;
-        const prepared=artImage?{canvas:artImage,id:'char-me',source:'char-me',slot:meSlot}:
-          await portraitImage(speaker,slot??(expression==='surprised'?'flustered':expression==='smile'&&referencePortraits.has(speaker)?'accepted':'default'));
+        let prepared;
+        if(speaker==='me'){
+          if(playerIllustration&&mount.closest('.settlement-photo')){
+            const graduation=await image('/characters/me-default.webp');
+            if(graduation)prepared={canvas:graduation,id:'char-me',source:'char-me',slot:'default'};
+          }
+          if(playerIllustration&&!prepared)prepared=await portraitImage(speaker,meSlot);
+        } else {
+          prepared=await portraitImage(speaker,slot??(expression==='surprised'?'flustered':
+            expression==='smile'&&referencePortraits.has(speaker)?'accepted':'default'));
+        }
         const modelExpression=slot==='flustered'?'surprised':slot==='accepted'?'smile':expression;
         const art=prepared??await portrait(key,modelExpression,speaker==='me',Boolean(slot||mount.closest('.final-graduation')));
         if(current!==generation)return;

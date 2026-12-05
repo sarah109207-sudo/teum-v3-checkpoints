@@ -166,6 +166,8 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .dialogue-portrait { position:relative; align-self:stretch; overflow:hidden; background:#e4d8c6; }
 .dialogue-layout:not(:has(.dialogue-portrait)) { grid-template-columns:minmax(0,1fr); }
 .dialogue-portrait canvas { position:absolute; width:100%; height:100%; object-fit:cover; object-position:center 20%; }
+.portrait-bubble { display:grid; grid-template-columns:42px minmax(0,1fr); align-items:center; gap:8px; }
+.portrait-bubble .dialogue-portrait { width:42px; height:45px; border-radius:8px; }
 :is(article,.c2-quote,.cut-bottom):has(> .dialogue-portrait) { display:flex; align-items:center; gap:9px; }
 :is(article,.c2-quote,.cut-bottom) > .dialogue-portrait { flex:0 0 40px; height:48px; align-self:center; border-radius:8px; }
 .cut-bottom:has(> .dialogue-portrait) { justify-content:center; }

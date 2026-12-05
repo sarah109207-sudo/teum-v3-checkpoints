@@ -29,13 +29,14 @@ const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
 const charMeOut=new URL('../reviews/char-me/',import.meta.url);
 const yuriReview=process.env.TEUM_YURI_REVIEW==='1';
 const yuriOut=new URL('../reviews/portraits/',import.meta.url);
+const meReview=process.env.TEUM_ME_PORTRAIT_REVIEW==='1';
 const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
 const rebuttalOut=new URL('../reviews/rebuttal-final/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
 if(charMeReview)await mkdir(charMeOut,{recursive:true});
-if(yuriReview)await mkdir(yuriOut,{recursive:true});
+if(yuriReview||meReview)await mkdir(yuriOut,{recursive:true});
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
@@ -157,6 +158,12 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     if(!demoReview)assert.equal((await state()).rebuttal.verdict,'correct');
     const coach=page.locator('#rebuttal-coach [data-rebut-coach-dismiss]');
     if(await coach.isVisible())await coach.tap();
+    if(meReview&&round==='rebut-landlord'){
+      const details=overlay.locator('.rebut-explain');
+      await details.locator('summary').tap();
+      await details.locator('[data-speaker=me][data-source=reference-portrait][data-resolved-slot=firm]').waitFor();
+      await details.locator('summary').tap();
+    }
     if(rebuttalReview&&!skip&&round==='rebut-landlord'){
       const portrait=overlay.locator('.rebut-reaction [data-source=reference-portrait][data-resolved-slot=accepted]');
       await portrait.waitFor();
@@ -208,6 +215,10 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await hit('episode-open','housing');
     }
     await phase('lock');await phone('future');await text('보증금 반환 소송 상담 예약');
+    if(meReview){
+      const profile=overlay.locator('.future-identity img[src="/characters/portraits/me-default.webp"]');
+      assert(await profile.evaluate(async image=>{await image.decode();return image.naturalWidth>0;}));
+    }
     await hit('housing-phone-switch','present');await phone('present');await snap('01-phone-present');
     await hit('housing-phone-switch','future');await phone('future');await snap('02-phone-future');
     await settle('next');await phase('diary');await text('2월 26일(목) 밤');
@@ -230,6 +241,13 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await phase('yuri');await overlay.locator('.villa-talk p').filter({hasText:'헐 채광 미쳤다, 그냥 하자~'}).first().waitFor();
     assert.equal(await overlay.locator('.villa-meeting img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
     await yuri('.villa-meeting','01-yuri-dialogue');
+    if(meReview){
+      const portraits=overlay.locator('.villa-talk .dialogue-portrait');
+      assert.deepEqual(await portraits.evaluateAll(items=>items.map(node=>[node.clientWidth,node.clientHeight])),
+        [[42,45],[42,45],[42,45]]);
+      await overlay.locator('.villa-talk [data-speaker=me][data-source=reference-portrait][data-resolved-slot=default]').waitFor();
+      await page.screenshot({path:fileURLToPath(new URL('04-me-villa-dialogue.png',yuriOut)),scale:'css'});
+    }
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
     assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
@@ -322,6 +340,12 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await text('같은 날이면 근저당이 먼저');await snap('13-conclusion');
     await settle('office-continue');await phase('rebut-landlord');await step(6);await snap('14-tutorial-rebuttal');
     await present('rebut-landlord','s3','move_in_report');
+    if(meReview){
+      await settle('rebuttal-statement','s1');await settle('rebuttal-press');await settle('rebuttal-press-next');
+      await overlay.locator('.rebut-speech [data-speaker=me][data-source=reference-portrait][data-resolved-slot=worried]').waitFor();
+      await page.screenshot({path:fileURLToPath(new URL('05-me-rebuttal.png',yuriOut)),scale:'css'});
+      await settle('rebuttal-press-next');
+    }
     await present('rebut-agent','s3','fixed_date','move_in_report');
     await present('rebut-pressure','s2','clue_landlord_loan','registry_mortgage_line');
     await settle('clause','yes');await advanceUntil('clause-key');
@@ -330,10 +354,10 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     assert.equal(await overlay.locator('.rebut-source a').first().textContent(),finisher.source.split(' · ')[0]);
     assert.equal(await overlay.locator('.rebut-source a').count(),2);
     assert.equal(await overlay.locator('.rebut-source time').textContent(),rebuttalScript.asof);
-    if(charMeReview&&width===390) {
+    if((charMeReview||meReview)&&width===390) {
       await advanceUntil('sign');
-      await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="char-me"][data-resolved-slot="relieved"]').waitFor();
-      await page.screenshot({path:fileURLToPath(new URL('02-portrait-relieved.png',charMeOut)),scale:'css'});
+      await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="reference-portrait"][data-resolved-slot="relieved"]').waitFor();
+      if(charMeReview)await page.screenshot({path:fileURLToPath(new URL('02-portrait-relieved.png',charMeOut)),scale:'css'});
     }
     await advanceUntil('key-line');
     await text(housingKeyLine);await snap('15-key-line');
@@ -428,7 +452,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     }
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
-    if(!skip&&(yuriReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
+    if(!skip&&(meReview||yuriReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
       await settle('start-two');
       await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
       assert.deepEqual(errors,[]);

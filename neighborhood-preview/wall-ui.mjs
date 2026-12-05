@@ -1,6 +1,7 @@
 import { wallEndingSection } from './wall-ending-ui.mjs';
 import { cardsFor } from './chapter.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
+import { mePortraitExpression } from './me-portrait.mjs';
 import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
 import { wallChapter } from './episode-data.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
@@ -10,7 +11,7 @@ function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
 }
 
-const conversation=(id,name,line,{esc,portrait})=>`<article class="wall-dialogue">${portrait(id,id==='me'?'worried':undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
+const conversation=(id,name,line,{esc,portrait},face)=>`<article class="wall-dialogue">${portrait(id,id==='me'?mePortraitExpression(face):undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
 const bounce=(title,esc)=>`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">${esc(title)}</span></div>`;
 
 const external=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
@@ -61,7 +62,7 @@ export function wallScreen(state,ui) {
       `<article class="wall-paper"><p>${esc(rent.reaction)}</p></article>`+next('양쪽 이유 듣기');
     case 'reasons':return header('양쪽 이유 듣기')+`<section class="wall-reasons">${[0,2].map((offset,index)=>
       `<section aria-label="${index?'청년월세':'일하는 시간'}"><h3>${index?'청년월세':'일하는 시간'}</h3>
-        ${wallStory.reasons.slice(offset,offset+2).map(({id,name,line})=>conversation(id,name,line,ui)).join('')}</section>`).join('')}</section>`+next('그래도 할 수 있는 것');
+        ${wallStory.reasons.slice(offset,offset+2).map(({id,name,line,face})=>conversation(id,name,line,ui,face)).join('')}</section>`).join('')}</section>`+next('그래도 할 수 있는 것');
     case 'actions':{
       const {actions}=wallStory;
       return header('그래도 할 수 있는 것')+

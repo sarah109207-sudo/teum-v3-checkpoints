@@ -12,7 +12,7 @@ test('all three walking looks survive a save alongside the illustrated future ph
     const game=startChapter({date:'2026-12-02',seed:4,profile:{preset:id}});
     const restored=readSave(writeSave(game));
     assert.equal(restored.personal.preset,id);
-    assert.match(futurePhoneIdentity(restored,String),/characters\/me-default\.webp/);
+    assert.match(futurePhoneIdentity(restored,String),/characters\/portraits\/me-default\.webp/);
     const actor=createWorldClay(scene,'me',{profile:restored.personal});
     assert.equal(actor.root.name,'ClayCast:me-'+id);
     const camera=new PerspectiveCamera(42,390/844,.1,20);

@@ -53,7 +53,7 @@ export function settlementLines(item) {
     if(beat.endsWith('-trap'))return splitDialogue([late?{who:'주무관',text:'확정일자 없이 계약서만 갖고 계셨다고요?'}:step.trap]);
     if(beat.endsWith('-wrong'))return splitDialogue([late?{who:'주무관',text:'다른 서류 같네요. 계약서에 날짜를 받는 카드예요.'}:step.wrong_card_reaction]);
     if(beat.endsWith('-response'))return splitDialogue(late?[
-      {who:'나',text:'먼저 설정된 권리가 있는지도 확인해야겠네요.'},
+      {who:'나',face:'단호',text:'먼저 설정된 권리가 있는지도 확인해야겠네요.'},
       {who:'주무관',face:'기본',text:'네. 확정일자도 지금 같이 확인하시죠.'},
     ]:step.after_correct);
   }
@@ -64,7 +64,7 @@ export function settlementLines(item) {
     case 'taeo':return settlementScenes.mentor.script.taeo_cameo.lines;
     case 'registry-intro':return contract.registry.lines;
     case 'registry-result':return [contract.registry.result_line];
-    case 'late':return [{who:'나',text:item.failureReason&&item.failureReason!=='late'?
+    case 'late':return [{who:'나',face:'걱정',text:item.failureReason&&item.failureReason!=='late'?
       originalFuture.signedWithoutEvidence:settlementScript.s3_contract.late_line}];
     case 'clause-response':return splitDialogue(contract.special_clause.after_pick);
     case 'sign':return contract.sign.lines;
