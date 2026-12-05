@@ -192,7 +192,7 @@
 #preview[data-phone-mode] .future-phone-content :is(.panel-head,.episode-app-top,.handset-message-actions,.phone-message-view>header) { border-color: var(--phone-line); }
 #preview[data-phone-mode] .future-phone-content :is(.panel-head h2,.episode-app-screen h2,.phone-message-view h2,.settlement-notices :is(b,p)) { color: var(--phone-text); }
 #preview[data-phone-mode] .future-phone-content :is(.panel-head p,.settlement-label,.health-heading small,.phone-lock-view>header :is(p,span),.future-date,
-  .spine-diary-row small,.spine-calendar-today,.spine-quest-date,.spine-app-list :is(small,time),.spine-restored-album small,.diary-yuri-note>small,
+  .spine-diary-row small,.spine-calendar-today,.spine-quest-date,.spine-app-list :is(small,time),.spine-restored-album small,.diary-yuri-note small,
   .diary-paper-signature,.hanmadi-topic small,.hanmadi-fact time,.hanmadi-note,.handset-thread-incoming small,.episode-chapters small) { color: var(--phone-muted); }
 #preview[data-phone-mode] .future-phone-content .health-heading h2 { color: var(--phone-text); }
 #preview[data-phone-mode] .future-phone-content :is(.paper-investigation,.paper-row button) {

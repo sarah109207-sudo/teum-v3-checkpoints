@@ -111,11 +111,52 @@ function guideRibbon(parent,capacity) {
   };
 }
 
+function avatarOutline(root) {
+  const body=root.getObjectByProperty('isSkinnedMesh',true);
+  const mask=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false,
+    stencilWrite:true,stencilRef:1,stencilZPass:T.ReplaceStencilOp});
+  const edge=new T.MeshBasicMaterial({color:'#2F5D62',toneMapped:false,depthWrite:false,depthFunc:T.GreaterDepth,
+    stencilWrite:true,stencilRef:0,stencilFunc:T.EqualStencilFunc});
+  const offset=new T.Vector2();
+  edge.onBeforeCompile=shader=>{
+    shader.uniforms.outlineOffset={value:offset};
+    shader.vertexShader='uniform vec2 outlineOffset;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\ngl_Position.xy += outlineOffset * gl_Position.w;');
+  };
+  const proxy=new T.SkinnedMesh(body.geometry,mask);
+  proxy.bind(body.skeleton,body.bindMatrix);
+  proxy.matrixAutoUpdate=false;
+  proxy.frustumCulled=false;
+  const scene=new T.Scene();
+  scene.add(proxy);
+  const steps=[[-1,0],[1,0],[0,-1],[0,1]];
+  return {
+    draw(renderer,camera,width,height){
+      proxy.matrix.copy(body.matrixWorld);
+      proxy.matrixWorldNeedsUpdate=true;
+      const autoClear=renderer.autoClear;
+      renderer.autoClear=false;
+      try {
+        // Mark the actual silhouette, then draw offset copies only behind the world depth.
+        proxy.material=mask;
+        renderer.render(scene,camera);
+        proxy.material=edge;
+        for(const [x,y] of steps) {
+          offset.set(x*4/width,y*4/height);
+          renderer.render(scene,camera);
+        }
+      } finally { renderer.autoClear=autoClear; }
+    },
+    dispose(){mask.dispose();edge.dispose();},
+  };
+}
+
 export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcclusion) {
   const layer=group(world);
   layer.visible=false;
   const disposeBoundary=boundaryOverlay(layer,area);
   const player=createWorldClay(layer,'me',{profile,shadow:false});
+  const outline=avatarOutline(player.root);
   const shadow=contact(layer,.56,.36,0,0,.50);
   const showGuide=groundGuide(layer,{scale:1.48});
   const ribbon=guideRibbon(layer,area.segments.length+1);
@@ -124,7 +165,7 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
   const fog=new T.Fog('#e9ede0',30,57);
   const follow=new T.Vector3(),velocity=new T.Vector3(),aim=new T.Vector3(),projected=new T.Vector3();
   const [centerX,centerZ]=area.center;
-  let focused=false,guideKey,guidePath,origin;
+  let focused=false,guideKey,guidePath,origin,outlined=false;
   function draw(renderer,{position,heading,walking,route,goal,door,opening,width,height,delta,elapsed,reduced=false}) {
     const [x,z]=position,y=groundHeight(x,z);
     const aspect=width/height;
@@ -160,10 +201,11 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
     layer.visible=true;
     try {
       world.userData.update(centerX,centerZ,39,0);
-      // The compact alley keeps full-height roofs. Only occlusion of the avatar can fade a building.
       const occlusion=world.userData.occlusion(camera,player.root.position,'alley',elapsed*1000,player.height,defaultPitch);
-      if(occlusion)inspectOcclusion?.(occlusion);
+      if(occlusion)outlined=occlusion.occluded>0;
       renderer.render(world,camera);
+      if(outlined)outline.draw(renderer,camera,width,height);
+      if(occlusion)inspectOcclusion?.({...occlusion,outlined});
     } finally {
       layer.visible=false;world.fog=oldFog;restore();
     }
@@ -176,6 +218,6 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
       projected.set(x,y,z).project(camera);
       return [(projected.x+1)*width/2,(1-projected.y)*height/2];
     },
-    dispose(){player.dispose();disposeBoundary();ribbon.dispose();layer.removeFromParent();},
+    dispose(){outline.dispose();player.dispose();disposeBoundary();ribbon.dispose();layer.removeFromParent();},
   };
 }

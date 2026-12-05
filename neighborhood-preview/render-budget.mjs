@@ -26,7 +26,7 @@ let initialContext;
 export function prepareWebGL() {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=1;
-  const context=canvas.getContext('webgl2',{alpha:true,depth:true,antialias:true,
+  const context=canvas.getContext('webgl2',{alpha:true,depth:true,stencil:true,antialias:true,
     premultipliedAlpha:true,powerPreference:'high-performance'});
   if(context)initialContext={canvas,context};
 }

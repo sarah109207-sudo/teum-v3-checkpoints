@@ -9,7 +9,7 @@ import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlemen
 import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkFreeAlleyWalk,checkOsmEdge,freeWalkReview,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
-import { playHousingStory } from './qa-housing-story.mjs';
+import { finishCapture,playHousingStory } from './qa-housing-story.mjs';
 import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { assertAlleyRetainsRoofs,captureChapterOneFix,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
@@ -32,6 +32,7 @@ const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
 const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
 const charMeOut=new URL('../reviews/char-me/',import.meta.url);
 const yuriReview=process.env.TEUM_YURI_REVIEW==='1';
+const presentationReview=process.env.TEUM_FIX_1206==='1';
 const yuriOut=new URL('../reviews/portraits/',import.meta.url);
 const meReview=process.env.TEUM_ME_PORTRAIT_REVIEW==='1';
 const wallPortraitReview=process.env.TEUM_WALL_PORTRAIT_REVIEW==='1';
@@ -52,7 +53,33 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture?3:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:demoReview&&!yuriReview?'no-preference':'reduce'});
   if(osmAlleyReview)await observeAlleyRenderer(page);
-  if(ch1BugsReview)await watchAlleyRoofs(page);
+  if(ch1BugsReview||presentationReview)await watchAlleyRoofs(page);
+  if(presentationReview)await page.addInitScript(()=>{
+    const people={'나':'me','미래의 나':'me','3년 뒤의 나':'me','유리':'yuri','집주인':'landlord','중개인':'broker','주무관':'clerk'};
+    const pairs=[
+      ['.settlement-speaking','b'],['.villa-talk .portrait-bubble','b'],
+      ['.phone-message-view > header','h2'],['.rebut-person','figcaption'],
+      ['.rebut-cutin','b'],['.rebut-speech.portrait-bubble','b'],['.diary-yuri-note','small'],
+    ];
+    const checked=new Set(),violations=new Set();
+    window.chapterOnePortraitAudit=()=>({checked:[...checked],violations:[...violations]});
+    const audit=()=>{
+      const phase=document.querySelector('#preview')?.dataset.settlementPhase;
+      if(!phase)return;
+      for(const [scope,who] of pairs)for(const bubble of document.querySelectorAll('#overlays '+scope)){
+        const name=bubble.querySelector(who)?.textContent.trim();
+        const expected=people[name];
+        if(!expected)continue;
+        const portraits=[...bubble.querySelectorAll('.dialogue-portrait')].map(node=>node.dataset.speaker);
+        const frame=phase+' '+name;
+        const futureSilhouette=scope==='.phone-message-view > header'&&name==='미래의 나'&&
+          bubble.querySelector('.handset-avatar svg');
+        if(futureSilhouette||portraits.length&&portraits.every(id=>id===expected))checked.add(frame);
+        else violations.add(frame+' / '+portraits.join(','));
+      }
+    };
+    new MutationObserver(audit).observe(document,{childList:true,subtree:true});
+  });
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(26000);
@@ -134,6 +161,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
   async function place(id) {
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
     await hit('alley-place',id);
+    if(presentationReview&&id==='center'){
+      await root.and(page.locator('[data-alley-outlined="true"]')).waitFor();
+      await finishCapture(page,'02-at-the-community-center');
+      await assertAlleyRetainsRoofs(page);
+    }
     if(ch1BugsReview&&id==='center'){
       await page.waitForFunction(door=>{
         const {position,alleyState}=document.querySelector('.small-alley')?.dataset??{};
@@ -450,10 +482,13 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     assert.equal(await overlay.locator('.rebut-source a').first().textContent(),finisher.source.split(' · ')[0]);
     assert.equal(await overlay.locator('.rebut-source a').count(),2);
     assert.equal(await overlay.locator('.rebut-source time').textContent(),rebuttalScript.asof);
-    if((charMeReview||meReview)&&width===390) {
+    if((charMeReview||meReview||presentationReview)&&width===390) {
       await advanceUntil('sign');
       await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="reference-portrait"][data-resolved-slot="relieved"]').waitFor();
+      const yuriLine=overlay.locator('.settlement-dialogue-page').filter({hasText:'근데 여기 채광이 진짜 셀카 존이지 않아?'});
+      await yuriLine.locator('[data-speaker="yuri"][data-source="reference-portrait"]').waitFor();
       if(charMeReview)await page.screenshot({path:fileURLToPath(new URL('02-portrait-relieved.png',charMeOut)),scale:'css'});
+      if(presentationReview)await finishCapture(page,'01-chapter-one-dialogue');
     }
     await advanceUntil('key-line');
     await text(housingKeyLine);await snap('15-key-line');
@@ -547,8 +582,15 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       return;
     }
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
+    await overlay.locator('.diary-yuri-note [data-speaker="yuri"][data-source="reference-portrait"]').waitFor();
+    if(presentationReview){
+      const audit=await page.evaluate(()=>window.chapterOnePortraitAudit());
+      assert.deepEqual(audit.violations,[]);
+      for(const frame of ['message 유리','sign 나','sign 유리','ending 유리'])assert(audit.checked.includes(frame),frame);
+      console.log('Chapter one portrait audit:',audit.checked.sort().join(' / '));
+    }
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
-    if(!skip&&(introV3Capture||wallPortraitReview||meReview||yuriReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
+    if(!skip&&(introV3Capture||wallPortraitReview||meReview||yuriReview||presentationReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
       await settle('start-two');
       await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
       assert.deepEqual(errors,[]);

@@ -79,11 +79,20 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await conditions.count(),4);
   assert.deepEqual(await conditions.locator('b').allTextContents(),['✓','✓',kept?'✓':'✗','?']);
   if(!kept)await conditions.getByText('신청 전에 전입신고부터',{exact:false}).waitFor();
+  const conditionsFit=await conditions.first().evaluate(node=>{
+    const viewport=node.closest('.notebook-list-scroll'),bounds=viewport.getBoundingClientRect();
+    const last=viewport.lastElementChild.getBoundingClientRect();
+    return viewport.scrollHeight<=viewport.clientHeight+1&&last.bottom<=bounds.bottom+1;
+  });
+  assert(conditionsFit,'All four conditions and the explanation fit without scrolling');
   await snap(kept?'06-my-conditions':'06b-move-in-deferred');
+  if(process.env.TEUM_FIX_1206==='1')await finishCapture(page,'03-chapter-two-conditions');
   await go('next');await heading('나중에 하지').waitFor();
   await go('choose',choice);
   assert.equal((await read()).housingRent.choice,choice);
   await heading('4월의 미래 기록').waitFor();
+  await sheet.getByText('다들 된다길래 나도 되는 줄 알았다. 조건은 공고에 다 써 있었는데.',{exact:true}).waitFor();
+  if(process.env.TEUM_FIX_1206==='1')await finishCapture(page,'04-chapter-two-diary');
   assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'2':'0');
   if(process.env.TEUM_INTRO_V3_CAPTURE==='1'&&kept){
     const scorecard=sheet.locator('.housing-scorecard');
@@ -200,4 +209,11 @@ export async function playHousingStory(page,{read,choice}) {
     await assertNoLegacyMap(page);
   }
   console.log(`390px fresh housing chapters 1–3 completed (${choice} → ${result}, ${score}/3)`);
+}
+
+export async function finishCapture(page,name) {
+  const output=new URL('../reviews/fix-1206/',import.meta.url);
+  await mkdir(output,{recursive:true});
+  await page.evaluate(()=>document.fonts.ready);
+  await page.screenshot({path:fileURLToPath(new URL(name+'.png',output)),scale:'css',animations:'disabled'});
 }

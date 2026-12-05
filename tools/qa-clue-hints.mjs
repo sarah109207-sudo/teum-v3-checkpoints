@@ -13,11 +13,13 @@ export async function captureChapterOneFix(page,name) {
 export async function watchAlleyRoofs(page) {
   await page.addInitScript(()=>{
     window.cutawayAlleyFrames=0;
+    window.fadedAlleyFrames=0;
     window.renderedAlleyBuildings=0;
     const check=()=>{
       const root=document.querySelector('#preview[data-small-alley]');
       if(root) {
         if(Number(root.dataset.alleyCutaway)>0)window.cutawayAlleyFrames++;
+        if(Number(root.dataset.alleyFaded)>0)window.fadedAlleyFrames++;
         window.renderedAlleyBuildings=Math.max(window.renderedAlleyBuildings,Number(root.dataset.alleyBuildings)||0);
       }
       requestAnimationFrame(check);
@@ -27,11 +29,13 @@ export async function watchAlleyRoofs(page) {
 }
 
 export async function assertAlleyRetainsRoofs(page) {
-  const {cutawayAlleyFrames,renderedAlleyBuildings}=await page.evaluate(()=>({
-    cutawayAlleyFrames:window.cutawayAlleyFrames,renderedAlleyBuildings:window.renderedAlleyBuildings,
+  const {cutawayAlleyFrames,fadedAlleyFrames,renderedAlleyBuildings}=await page.evaluate(()=>({
+    cutawayAlleyFrames:window.cutawayAlleyFrames,fadedAlleyFrames:window.fadedAlleyFrames,
+    renderedAlleyBuildings:window.renderedAlleyBuildings,
   }));
   assert(renderedAlleyBuildings>0,'The OSM buildings must have been rendered');
   assert.equal(cutawayAlleyFrames,0,'The compact alley must not replace roofs with cutaway sections');
+  assert.equal(fadedAlleyFrames,0,'The compact alley must not fade building walls');
 }
 
 export async function checkTimedClueHints(page,scene,{before,after,width,height}) {

@@ -151,9 +151,7 @@ export function osmStreetScene(haedeunEntrance=null) {
   const hidden=new T.MeshLambertMaterial({visible:false});
   const faded=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.19,depthWrite:false});
   faded.forceSinglePass=true;
-  const alleyFaded=faded.clone();
-  alleyFaded.opacity=.76;
-  const exteriorMaterials=[mat,cut,hidden,faded,alleyFaded],sectionMaterials=[mat,hidden];
+  const exteriorMaterials=[mat,cut,hidden,faded],sectionMaterials=[mat,hidden];
   let haedeun=null;
   scene.userData.haedeunEvening=on=>haedeun?.setEvening(on);
   scene.userData.haedeunVisible=()=>haedeun?.group.visible===true;
@@ -350,7 +348,9 @@ export function osmStreetScene(haedeunEntrance=null) {
     if(count)geometry.addGroup(start,count,materialIndex);
   }
 
+  const opaqueBuildings=new Set();
   function applyOcclusion(tile,obscured) {
+    if(obscuringMode==='alley')obscured=opaqueBuildings;
     const ids=tile.buildings.filter(b=>obscured.has(b.id)).map(b=>b.id);
     const section=ids.length>0&&obscuringMode==='cut';
     if(section) {
@@ -362,7 +362,7 @@ export function osmStreetScene(haedeunEntrance=null) {
     const key=(ids.length?obscuringMode+':'+ids.join('/'):'')+(hero?' haedeun':'');
     if(key===tile.occlusionKey&&!tile.needsGroups)return;
     tile.occlusionKey=key;tile.needsGroups=false;
-    const blockedMaterial={cut:1,bus:2,fade:3,alley:4}[obscuringMode];
+    const blockedMaterial={cut:1,bus:2,fade:3}[obscuringMode];
     const materialFor=id=>obscured.has(id)?blockedMaterial:0;
     setBuildingGroups(tile.shell,materialFor);
     for(const layer of [tile.windows,tile.features])setBuildingGroups(layer,id=>hero&&id===haedeunId?2:materialFor(id));
@@ -379,6 +379,9 @@ export function osmStreetScene(haedeunEntrance=null) {
     cutPlane.constant=position.y+avatarHeight;
     const eye=camera.position,dx=eye.x-position.x,dz=eye.z-position.z,span=Math.hypot(dx,dz)||1;
     const protectedPoints=view==='lens'?[]:[{x:position.x,y:position.y+.83,z:position.z}];
+    if(mode==='alley')for(const offset of [-.23,.23])for(const height of [.18,avatarHeight*.77]) {
+      protectedPoints.push({x:position.x-dz/span*offset,y:position.y+height,z:position.z+dx/span*offset});
+    }
     if(view==='overhead'&&obscuringMode==='cut'||obscuringMode==='bus')for(const offset of [-2.2,0,2.2]) {
       protectedPoints.push({x:position.x+dx/span*1.85-dz/span*offset,y:position.y+.04,z:position.z+dz/span*1.85+dx/span*offset});
     }
@@ -389,10 +392,10 @@ export function osmStreetScene(haedeunEntrance=null) {
         &&protectedPoints.some(p=>blocksView(b,eye,p)))next.add(b.id);
     }
     if(next.size!==obscured.size||[...next].some(id=>!obscured.has(id)))obscured=next;
-    if(haedeun)haedeun.group.visible=!obscured.has(haedeunId)&&Math.hypot(position.x-haedeunEntrance.x,position.z-haedeunEntrance.z)<haedeunRadius;
+    if(haedeun)haedeun.group.visible=(mode==='alley'||!obscured.has(haedeunId))&&Math.hypot(position.x-haedeunEntrance.x,position.z-haedeunEntrance.z)<haedeunRadius;
     for(const tile of tiles.values())if(tile.mesh?.visible)applyOcclusion(tile,obscured);
     return {occluded:obscured.size,cut:obscuringMode==='cut'?obscured.size:0,
-      faded:obscuringMode==='fade'||obscuringMode==='alley'?obscured.size:0,
+      faded:mode==='fade'?obscured.size:0,
       cutHeight:cutPlane.constant,drawn,detailed:detailedCount};
   };
   let lastX=Infinity,lastZ=Infinity,lastRadius=0;

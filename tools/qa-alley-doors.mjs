@@ -9,6 +9,7 @@ import { osmAlleys,osmAlleyRoute } from '../neighborhood-preview/osm-alley.mjs';
 import { alleyBoundaryMessage,alleyLockReason } from '../neighborhood-preview/small-alley.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { serveBuild } from './local-build-server.mjs';
+import { assertAlleyRetainsRoofs,watchAlleyRoofs } from './qa-clue-hints.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
@@ -68,6 +69,7 @@ async function review(episode,state,ids,{edgeKey}={}) {
   assert(readSave(raw),'The review fixture must be a valid game save');
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,
     isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  await watchAlleyRoofs(page);
   await page.addInitScript(({raw,episode})=>{
     localStorage.setItem('teum.intro-seen.v1','1');
     localStorage.setItem('teum.chapter1.test.v1',raw);
@@ -116,6 +118,7 @@ async function review(episode,state,ids,{edgeKey}={}) {
       assert(Math.hypot(approach.position[0]-site.door[0],approach.position[1]-site.door[1])<=.20);
       await map.getByText(site.name+' 문 앞이에요.',{exact:true}).waitFor();
       await noNotice();
+      await assertAlleyRetainsRoofs(page);
       if(locked)assert(await entry.isHidden());
       else await entry.waitFor();
       await page.screenshot({path:fileURLToPath(new URL(episode+'-'+id+'.png',out)),scale:'css'});

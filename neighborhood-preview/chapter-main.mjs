@@ -507,7 +507,7 @@ else {
 }
 
 try {
-  renderer=new T.WebGLRenderer({...takeWebGL(),antialias:true,powerPreference:'high-performance'});
+  renderer=new T.WebGLRenderer({...takeWebGL(),antialias:true,stencil:true,powerPreference:'high-performance'});
   renderer.setPixelRatio(budget.initialRatio);
   root.dataset.renderRatio=String(budget.initialRatio);
   renderer.localClippingEnabled=true;
@@ -1675,10 +1675,11 @@ function hideTownActors() {
 const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
   changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors,
   claimWalkHint:()=>!alley.active?.onWalk&&claimAlleyWalkHint(),
-  inspectOcclusion:testMode?({cut,faded,drawn})=>{
+  inspectOcclusion:testMode?({cut,faded,drawn,outlined})=>{
     root.dataset.alleyCutaway=String(cut);
     root.dataset.alleyFaded=String(faded);
     root.dataset.alleyBuildings=String(drawn);
+    root.dataset.alleyOutlined=String(outlined);
   }:undefined});
 const isAlleyPanel=panel=>panel?.kind==='episode-alley';
 const rentAlleyDoor={investigate:'cafe',brief:'center',work:'cafe',missed:'villa'};

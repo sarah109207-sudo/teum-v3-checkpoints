@@ -117,8 +117,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   const title=(label,name)=>head(label,name,false);
   const article=(tag,body,kind='')=>`<article class="settlement-paper ${kind}"><small>${esc(tag)}</small>${body}</article>`;
   const p=text=>`<p>${esc(text)}</p>`;
-  const yuriBubble=({who,text})=>`<div class="diary-yuri-note"><small>${esc(who)}</small>
-    <div class="phone-bubble">${p(text)}</div></div>`;
+  const yuriBubble=({who,text})=>`<div class="diary-yuri-note portrait-bubble">${portraitSlot(who)}<div><small>${esc(who)}</small>
+    <div class="phone-bubble">${p(text)}</div></div></div>`;
   const label=(text)=>`<p class="settlement-label">${esc(text)}</p>`;
   const arrival=(id,from,lines)=>incomingMessage(id,from,[lines].flat().map(p),esc);
   const thread=(id,from,lines,footer,extra,options={})=>phoneThread({
@@ -492,18 +492,18 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   }
   {
       const {rows,last}=settlementDialoguePage(item);
-      const actor=phase==='sign'&&rows.find(row=>row.who==='나')||rows.find(row=>row.who!=='나')||rows[0];
       const location=stages[phase]??(item.late&&phase.startsWith('rebut2')?'민원 창구':'해든빌 203호');
       const transitions={reply:'길 나서기',yuri:'계약 자리로 가기',mentor:'인사하고 가기',taeo:'유리 만나러 가기',
         'registry-intro':'등기부 펼치기',sign:'센터에 갈까?',office:'처리 내역 보기'};
-      const bubbles=rows.map(row=>{
-        const playerLine=row.who==='나'&&(actor.who!=='나'||row.face!==actor.face);
-        const copy=`${row.who===actor.who?'':`<b>${esc(row.who)}</b>`}${p(row.text)}`;
-        return playerLine?`<div class="settlement-bubble portrait-bubble">${portraitSlot('me',mePortraitExpression(row.face))}<div>${copy}</div></div>`:
-          `<div class="settlement-bubble">${copy}</div>`;
-      }).join('');
-      return `${title(location,actor?.who??'1장 · 정착')}${actor?
-        `<article class="settlement-speaking settlement-dialogue-page">${portrait(actor.who,actor.face)}<div>${bubbles}</div></article>`:''}
+      const turns=[];
+      for(const row of rows) {
+        const lastTurn=turns.at(-1);
+        if(lastTurn?.who===row.who&&lastTurn.face===row.face)lastTurn.lines.push(row.text);
+        else turns.push({...row,lines:[row.text]});
+      }
+      return `${title(location,rows[0]?.who??'1장 · 정착')}${turns.map(turn=>
+        `<article class="settlement-speaking settlement-dialogue-page">${portrait(turn.who,turn.face)}
+          <div><b>${esc(turn.who)}</b>${turn.lines.map(line=>`<div class="settlement-bubble">${p(line)}</div>`).join('')}</div></article>`).join('')}
         ${more(last?transitions[phase]??'계속':'다음')}`;
   }
 }
