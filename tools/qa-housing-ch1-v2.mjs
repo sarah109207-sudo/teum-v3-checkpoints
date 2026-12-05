@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import introTimeline from '../neighborhood-preview/intro-v4b.mjs';
 import { housingCombineIds,housingKeyLine,housingOfficeEvidence } from '../neighborhood-preview/housing-ch1.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { rebuttalRounds,rebuttalScript } from '../neighborhood-preview/settlement-rebuttal.mjs';
@@ -241,7 +242,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await trailer.locator('.intro-gate').tap();
       await trailer.locator('.intro-skip').waitFor();
       await page.waitForFunction(()=>document.querySelector('.intro-trailer video')?.currentTime>.15);
-      assert.equal(await trailer.locator('video').getAttribute('src'),'/intro/intro-v4.mp4');
+      assert.equal(await trailer.locator('video').getAttribute('src'),introTimeline.video);
       await demoSnap('01-opening');
       if(width===390&&!skip)await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();

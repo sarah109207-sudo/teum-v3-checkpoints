@@ -1,4 +1,4 @@
-import timeline from './intro-v4.json';
+import timeline from './intro-v4b.mjs';
 import { demoBadge } from './demo-mode.mjs';
 
 const seenKey='teum.intro-seen.v1';

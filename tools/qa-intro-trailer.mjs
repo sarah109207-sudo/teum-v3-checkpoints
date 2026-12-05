@@ -4,7 +4,7 @@ import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { contractEntry } from '../neighborhood-preview/settlement-route.mjs';
-import timeline from '../neighborhood-preview/intro-v4.json' with {type:'json'};
+import timeline from '../neighborhood-preview/intro-v4b.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -128,7 +128,7 @@ try {
   await demo.locator('#preview[data-settlement-phase=lock]').waitFor();
   assert.equal(await demo.locator('#identity').count(),0);
   assert.deepEqual(errors,[]);
-  console.log('390px Chrome: v4 playback, audio and mute, end button, first-play storage, replay, fallback and demo entry passed.');
+  console.log('390px Chrome: intro playback, audio and mute, end button, first-play storage, replay, fallback and demo entry passed.');
 } finally {
   await browser.close();
   app.close();

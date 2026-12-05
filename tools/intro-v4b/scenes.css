@@ -1,0 +1,73 @@
+.stage[data-revision="shoulder"] .plate {
+  transform-origin: 40% 48%;
+  filter: saturate(.72) sepia(.12) brightness(.78);
+}
+.stage[data-revision="shoulder"] .grade {
+  background:linear-gradient(125deg,#12141708,#12141728 65%,#12141745);
+}
+.stage[data-revision="shoulder"] .phone {left:80px;top:54px;width:266px;height:507px}
+.stage[data-revision="shoulder"] .future .notice {
+  grid-template-columns:19px minmax(0,1fr);
+  padding:9px 7px;
+}
+.stage[data-revision="shoulder"] .future .notice i {width:19px;height:20px}
+.stage[data-revision="shoulder"] .future .notice p {
+  font-size:18px;line-height:1.32;letter-spacing:-.035em;
+}
+.v4b-notice-phrase {white-space:nowrap}
+
+.v4b-filter {position:absolute;pointer-events:none}
+.stage[data-revision] .game {left:5px;right:5px}
+.stage[data-revision] .game-window {border:0;background:none}
+.stage[data-revision] .game-window > img {display:none}
+.v4b-clue,.v4b-rebuttal {display:none}
+.stage[data-revision="clue"] .v4b-clue {
+  display:grid;place-items:center;min-height:244px;
+}
+.v4b-evidence {
+  position:relative;width:96%;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;justify-items:center;
+  padding:17px 6px 13px;border:1px solid var(--line);border-radius:6px;
+  background:var(--card);color:var(--ink);transform:rotate(-2deg);
+  box-shadow:0 2px 8px #12141724;
+}
+.v4b-evidence::before {
+  content:"";position:absolute;left:10px;top:-6px;width:52px;height:16px;
+  background:#d6ccb8df;transform:rotate(-11deg);
+  clip-path:polygon(2% 3%,100% 0,97% 24%,100% 50%,97% 75%,100% 98%,0 100%,3% 74%,0 50%,3% 26%);
+}
+.v4b-evidence-line {
+  display:grid;grid-template-columns:minmax(0,1fr);place-items:center;width:100%;min-height:80px;
+  background:repeating-linear-gradient(var(--paper) 0 18px,#d6ccb867 18px 19px);
+}
+.v4b-evidence mark {
+  padding:2px 3px;background:#f2d96b;color:var(--ink);transform:scaleX(.92);
+  font-size:22px;font-weight:870;line-height:1.25;letter-spacing:-.05em;white-space:nowrap;
+}
+.v4b-evidence b {font-size:15px;font-weight:780;color:var(--teal)}
+.stage[data-revision="rebuttal"] .game {gap:4px}
+.stage[data-revision="rebuttal"] .v4b-rebuttal {display:grid;justify-items:center;gap:7px;padding:1px 0 12px}
+#v4b-portrait {
+  display:block;width:156px;height:183px;object-fit:contain;object-position:50% 100%;
+  filter:url(#v4b-cutout);transform-origin:50% 100%;
+}
+.v4b-remark {
+  position:relative;isolation:isolate;width:95%;display:grid;place-items:center;
+  min-height:57px;border:1px solid var(--line);border-radius:12px;
+  background:var(--card);color:var(--ink);
+}
+.v4b-remark::before {
+  content:"";position:absolute;top:-5px;left:calc(50% - 4px);width:9px;height:9px;
+  border:solid var(--line);border-width:1px 0 0 1px;background:var(--card);transform:rotate(45deg);
+}
+.v4b-remark strong {font-size:23px;line-height:1.2;white-space:nowrap}
+.v4b-crack {
+  position:absolute;inset:0;width:100%;height:100%;
+  opacity:0;pointer-events:none;fill:none;
+}
+.v4b-crack path {stroke:#5b5046;stroke-width:1.1;vector-effect:non-scaling-stroke}
+.v4b-crack path + path {stroke:#fff7e5;stroke-width:1.1}
+.v4b-remark[data-cracked] .v4b-crack {opacity:1}
+.v4b-played {width:100%;display:grid;justify-items:center;padding:6px 0 0}
+.v4b-played .v4b-evidence {gap:4px;padding:10px 6px 7px}
+.v4b-played .v4b-evidence-line {min-height:43px}
+.v4b-played .v4b-evidence b {font-size:14px}
