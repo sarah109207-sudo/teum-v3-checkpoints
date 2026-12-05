@@ -4,7 +4,7 @@ import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { contractEntry } from '../neighborhood-preview/settlement-route.mjs';
-import timeline from '../neighborhood-preview/intro-v4b.mjs';
+import timeline from '../neighborhood-preview/intro-v4c.mjs';
 import { serveBuild } from './local-build-server.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
