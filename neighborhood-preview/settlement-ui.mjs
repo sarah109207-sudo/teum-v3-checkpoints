@@ -440,6 +440,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         if(item.shot===1)return recordNotebook({tab:'diary',title:'다시 쓰이는 일기',kicker:'1장 끝 · 3년 뒤 내 폰',
           body:rewritePaper({date:housingDates.future,oldLines:[],text:notice.resolved?first.journal:first.originalJournal,signature:'나'},esc),
           actions:more('다음 장 예고'),back:null},esc);
+        if(panel.demoMode)return storyScreenFrame(title('1장 끝','2장 예고'),
+          '<p class="demo-preview-line">4월, 첫 월세가 빠져나간다</p>',
+          footer(button('처음부터 다시','demo-restart','',true)));
         return storyScreenFrame(title('1장 끝 · 다음 기록','4월, 첫 월세가 빠져나간다.'),
           yuriBubble(settlementScript.s5_ending.youth_rent_hint),
           footer(action('다음 장으로','start-two'),button('청년월세 카드 보기','diary-view-card','youth-rent')));

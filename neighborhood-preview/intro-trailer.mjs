@@ -1,6 +1,7 @@
 import timeline from './intro-timeline.json';
 import { introFrame } from './intro-clock.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
+import { demoBadge } from './demo-mode.mjs';
 
 const seenKey = 'teum.intro-seen.v1';
 const poster = '/intro/intro-poster.webp';
@@ -8,7 +9,7 @@ const esc = text => String(text).replace(/[&<>]/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;',
 })[character]);
 
-export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
+export function createIntroTrailer({storage, motion, sound, onClose, onOpen, demoMode=false}) {
   let watched = false;
   try { watched = storage?.getItem(seenKey) === '1'; } catch { /* Storage may be disabled. */ }
   let dialog;
@@ -50,7 +51,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen}) {
           <button class="intro-mute" type="button" hidden>소리 끄기</button>
         </div>
         <button class="intro-continue" type="button" hidden>${esc(timeline.title.continue)}</button>
-      </div>`;
+      </div>${demoMode?demoBadge:''}`;
     const current = dialog;
     const find = selector => current.querySelector(selector);
     const video = find('video');

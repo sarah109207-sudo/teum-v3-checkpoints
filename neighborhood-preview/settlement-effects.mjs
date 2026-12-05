@@ -25,7 +25,7 @@ export function incomingMessage(id,from,content,esc,time) {
     <span class="sr-only">입력 중…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></button></div>`;
 }
 
-export function messageArrivals(sheet) {
+export function messageArrivals(sheet,{instant=false}={}) {
   const shown=new Map();
   let waiting,timer;
   const lines=row=>[...row.querySelectorAll('[data-message-line]')];
@@ -61,6 +61,7 @@ export function messageArrivals(sheet) {
   return {
     render() {
       clearTimeout(timer);
+      if(instant)return;
       for(const row of sheet.querySelectorAll('[data-message-arrival]')) {
         const all=lines(row),count=shown.get(row.dataset.messageArrival)??0,pending=count<all.length;
         all.forEach((line,i)=>{line.hidden=i>=count;});
