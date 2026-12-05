@@ -4,6 +4,7 @@ const healthScenes=new Set(['outcome','handoff']);
 
 export function storyScreenEpisode(panel,game,housingStory=false,chapterV2=false) {
   for(let current=panel;current;current=current.back) {
+    if(current.kind==='housing-ch2-demo')return 'housing';
     if(current.kind==='housing-rent-story'&&game?.housingRent&&game.housingRent.scene!=='done')return 'housing';
     if(housingStory&&current.kind==='settlement-scene'&&!current.chapter&&
       (['receipt','ending'].includes(game?.depth?.settlement?.phase)||chapterV2&&['yuri','key-line'].includes(game?.depth?.settlement?.phase)))return 'housing';

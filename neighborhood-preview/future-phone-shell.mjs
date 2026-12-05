@@ -2,6 +2,8 @@ const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digi
 export const phoneTime=()=>clockFormat.format(new Date());
 
 export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,rentScene,rentPaper,secondScene,thirdScene,chapterV2}={}) {
+  if(panel.kind==='housing-ch2-demo')return panel.demo.view==='start'?'present':
+    ['calendar','diary'].includes(panel.demo.view)?'future':null;
   if(panel.kind==='health-episode') {
     if(['lock','message','journal','photo','handoff'].includes(healthPhase))return 'future';
     if(['notice','interruption'].includes(healthPhase))return 'present';
@@ -26,7 +28,7 @@ export function phoneMode(panel,storyMode=()=>null) {
   if(panel.kind==='housing-phone-lesson')return panel.opened?panel.mode:null;
   if(panel.kind==='c3-phone')return 'future';
   if(panel.kind==='phone')return panel.tab==='future'?'future':panel.tab==='dex'?phoneMode(panel.back,storyMode)??'present':'present';
-  if(['health-episode','wall-story','aid-story','housing-rent-story'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);
+  if(['health-episode','wall-story','aid-story','housing-rent-story','housing-ch2-demo'].includes(panel.kind)||panel.kind.startsWith('settlement-'))return storyMode(panel);
   return phoneMode(panel.back,storyMode);
 }
 
