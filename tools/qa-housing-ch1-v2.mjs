@@ -346,7 +346,29 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       assert.match(await stage('lh').getByRole('link').getAttribute('href'),/^https:\/\/apply\.lh\.or\.kr\//);
       await demoSnap('05-other-door');
       await stage('alerts').locator('[data-demo-alert][data-changed]').nth(2).waitFor();
-      assert.equal(await stage('alerts').locator('del:visible').count(),3);
+      const changed=stage('alerts').locator('[data-after]:visible');
+      assert.equal(await changed.locator('del:visible').count(),3);
+      assert.deepEqual(await changed.locator('del').evaluateAll(notices=>notices.map(notice=>{
+        const style=getComputedStyle(notice);
+        return [style.textDecorationLine,style.textDecorationColor];
+      })),Array.from({length:3},()=>['line-through','rgb(255, 184, 172)']));
+      const rentNotice=changed.nth(1).locator('.phone-notice-text');
+      assert.equal(await rentNotice.textContent(),'확인함: 원가구 기준을 넘을 가능성이 커');
+      const rentLayout=await rentNotice.evaluate(notice=>{
+        const range=document.createRange();
+        range.selectNodeContents(notice);
+        const bounds=notice.getBoundingClientRect();
+        const lines=[...range.getClientRects()];
+        return {count:new Set(lines.map(line=>line.y)).size,
+          balanced:lines.at(-1).width>=lines[0].width/3,
+          fits:lines.every(line=>line.right<=bounds.right+.5&&line.bottom<=bounds.bottom+.5)};
+      });
+      assert(rentLayout.fits&&rentLayout.count<=2&&rentLayout.balanced);
+      const education=changed.nth(2);
+      assert.equal(await education.locator('del').textContent(),'휴학 신청 완료');
+      assert.equal(await education.locator('.phone-notice-text').textContent(),'LH 청년 매입임대 신청함');
+      assert.equal(await education.locator('.phone-app-icon').getAttribute('data-icon'),'education');
+      assert.equal(await changed.nth(0).locator('.phone-app-icon').getAttribute('data-icon'),'calendar');
       await demoSnap('06-alerts');
       await stage('photo').waitFor();
       await teaser.locator('[data-demo-scene=photo] [data-graduate=me]').waitFor();

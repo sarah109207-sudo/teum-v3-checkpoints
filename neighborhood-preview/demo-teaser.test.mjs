@@ -26,6 +26,9 @@ test('the preview uses the chapter-one move-in decision without changing the pla
     assert(notices.every(({before,after})=>before.text===after.old));
     assert.equal(notices[0].after.text,'');
     assert.equal(notices[1].after.text,'확인함: 원가구 기준을 넘을 가능성이 커');
+    assert.equal(notices[2].before.text,'휴학 신청 완료');
     assert.equal(notices[2].after.text,'LH 청년 매입임대 신청함');
+    assert.deepEqual(notices.map(({before,after})=>[before.kind,after.kind]),
+      [['calendar','calendar'],['message','message'],['education','education']]);
   }
 });

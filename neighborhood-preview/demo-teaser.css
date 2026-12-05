@@ -131,10 +131,23 @@ p.demo-teaser-intro { margin: 0 0 10px; }
   border-radius: 10px;
   background: #283c37;
 }
+.demo-teaser-alerts .phone-notice-copy { flex: 1; }
 .demo-teaser-alerts .phone-notice-copy :is(b,p,del) { color: #f6f4e8; }
+.demo-teaser-alerts .phone-notice-text {
+  font-size: 15px;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.demo-teaser-alerts .phone-app-icon[data-icon="education"] {
+  --icon-tile: #ede6d8;
+  --icon-main: #2f5d62;
+  --icon-detail: #23474b;
+}
 .demo-teaser-alerts .phone-notice-copy .phone-notice-old {
   color: #f1c0b7 !important;
-  text-decoration-color: #ffb8ac;
+  text-decoration: line-through #ffb8ac;
+  animation: none;
 }
 .demo-teaser-photo .rent-graduation { margin: 12px 0; }
 .demo-teaser-photo [data-graduate="me"] { opacity: .28; filter: blur(3px); transition: opacity .58s, filter .58s; }

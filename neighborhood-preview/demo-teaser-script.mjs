@@ -29,7 +29,8 @@ export function demoTeaserStory(state) {
   ];
   const newTexts=['','확인함: 원가구 기준을 넘을 가능성이 커','LH 청년 매입임대 신청함'];
   const notices=housingRentStory.notices.map((notice,index)=>{
-    const before={...notice,text:index===1?'청년월세: “어차피 난 안 돼” (확인 안 함)':notice.text};
+    const before={...notice,kind:notice.id==='leave'?'education':notice.kind,
+      text:index===1?'청년월세: “어차피 난 안 돼” (확인 안 함)':notice.text};
     return {before,after:{...before,old:before.text,text:newTexts[index]}};
   });
   return {checks,notices};
