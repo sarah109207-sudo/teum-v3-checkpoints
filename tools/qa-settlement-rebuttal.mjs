@@ -83,7 +83,7 @@ async function solve() {
     assert.equal(await page.locator('.rebut-statement').count(),3);
     assert.equal(await page.locator('.rebut-slot').count(),0);
     assert.equal(await page.locator('button.rebut-statement[data-weak]').count(),2);
-    assert.equal(await page.locator('.rebut-statement[data-weak] span').first().evaluate(node=>getComputedStyle(node).textDecorationStyle),'dotted');
+    assert.equal(await page.locator('.rebut-statement[data-weak] span').first().evaluate(node=>getComputedStyle(node).textDecorationLine),'none');
     assert(await page.locator('#settlement-clock').isHidden());
     await portrait('landlord');
     await snap('01-landlord-testimony');
@@ -118,7 +118,7 @@ async function solve() {
     await snap('05-cracked-windows');
     await act('next');
     await phase('rebut-agent');
-    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 1/2단계');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 2/3');
     assert.equal(await page.locator('.rebut-hearts svg').count(),3);
     assert.equal(await page.locator('.rebut-gauge').isVisible(),false);
     assert.equal(await page.locator('#settlement-modal-stats').isVisible(),false);
@@ -152,12 +152,11 @@ async function solve() {
     assert.equal(motion.angle,-5);
     assert(Math.abs(motion.offset)>3);
     await reveal();
-    const droplet=await page.locator('.rebut-sweat').boundingBox();
-    assert(droplet.width>38&&droplet.height>53);
+    assert.equal(await page.locator('.rebut-sweat').count(),0);
     await review('02-broker-reaction');
     await act('next');
     await phase('rebut-pressure');
-    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 2/2단계');
+    assert.equal(await page.locator('.rebut-stage').textContent(),'허점 찾기 3/3');
     const pressure=await now();
     timings.agentP1Ms=Math.round(pressure-agent);
     await statement('s2');
@@ -257,10 +256,13 @@ async function recover() {
     await page.reload();
     await page.locator('#app-loading').waitFor({state:'hidden'});
     await act('next');
+    await phase('original-future');
+    await page.locator('.original-future-lessons .policy-card-learning').first().waitFor();
+    await tap('next');
     await phase('late');
     await tap('next');
-    await phase('office-travel-choice');
-    await page.locator('[data-action="settlement-office-travel"][data-value="walk"]').tap();
+    await phase('key-line');
+    await tap('next');
     await phase('walk-office');
     assert.equal((await saved()).depth.settlement.late,true);
     assert.deepEqual(errors,[]);

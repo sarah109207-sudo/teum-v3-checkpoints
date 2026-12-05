@@ -105,7 +105,7 @@ try {
       await card('min_wage');await card('clue_short_contract');
       if(mode==='flyer')await snap('04-owner-combo');
       await act('submit');
-      await sheet.getByText('사장님 1단계 통과',{exact:true}).waitFor();
+      await sheet.locator('.rebut-result .rebut-big-line').waitFor();
       await sheet.locator('[data-speaker=boss][data-portrait-slot=sweat][data-source="rebuttal-image"][data-resolved-slot="default"]').waitFor();
       assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
       assert.match(await sheet.locator('.rebut-source a').getAttribute('href'),/law\.go\.kr/);

@@ -80,9 +80,7 @@
 .health-clue-list li { padding: 10px; background: #e2ebda; border-radius: 8px; }
 .health-clue-list p { margin: 4px 0 0; line-height: 1.4; }
 .health-bench { flex: 1; min-height: 0; }
-.health-bench .rebuttal { grid-template-rows: 40px minmax(115px, 27%) minmax(0,1fr); }
-.health-bench .rebuttal[data-mode="deck"] { grid-template-rows: 40px minmax(92px, 19%) minmax(0,1fr); }
-.health-bench .rebut-person { background: #b7be94 url('/health/campus-bench.webp') center 49%/cover no-repeat; }
+.health-bench .rebuttal[data-mode="deck"] { grid-template-rows: calc(44px + env(safe-area-inset-top)) min(25%,25dvh,200px) minmax(0,1fr); }
 .health-bench .health-guide-tip { margin-bottom: 7px; }
 .health-bench .health-mascot-tip { padding: 4px 7px; border-radius: 9px; background: #e8eddb; }
 .health-bench .rebut-slots[data-slots="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }

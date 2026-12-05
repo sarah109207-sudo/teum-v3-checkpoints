@@ -21,7 +21,7 @@ export async function playHousingStory(page,{read,choice}) {
   const rebut=(name,value)=>press('settlement-rebuttal-'+name,value);
   const snap=async name=>{
     await verifyPanelFit(sheet.locator('.panel'));
-    assert.equal(await sheet.locator('.housing-task').count(),1);
+    assert.equal(await sheet.locator(':is(.housing-task,.rebut-top)').count(),1);
     assert.doesNotMatch(await sheet.textContent(),/태오|민지/);
     await housingCapture(page,name);
   };
@@ -58,7 +58,11 @@ export async function playHousingStory(page,{read,choice}) {
     await rebut('statement','s1');await rebut('open-deck');await rebut('card',id);await rebut('submit');
     await sheet.locator('.rebut-result').waitFor();
     await sheet.getByText('2026년 기준',{exact:false}).first().waitFor();
-    assert((await sheet.locator('.rebut-source a').count())>0);
+    const disclosure=sheet.locator('.rebut-result .rebut-explain');
+    assert(await disclosure.locator('.rebut-source').isHidden());
+    await disclosure.locator('summary').tap();
+    assert(await disclosure.locator('.rebut-source a').first().isVisible());
+    await disclosure.locator('summary').tap();
     assert.equal((await read()).housingRent.round,index);
     if(kept&&index===0)await snap('04-now-task');
     await rebut('next');

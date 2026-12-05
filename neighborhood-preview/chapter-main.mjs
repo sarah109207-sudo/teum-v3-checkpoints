@@ -1977,7 +1977,8 @@ function setPanel(next) {
   const task=!atDemoStop()&&isHousingStory(game)?housingTask(game,panel?.switchFrom??panel,chapterOneV2):'';
   housingWorldTask.hidden=!task||!!panel;
   housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
-  if(panel&&task) {
+  const rebuttal=sheet.querySelector('.rebuttal');
+  if(panel&&task&&!rebuttal) {
     const counter=chapterOneV2?`<b class="housing-task-counter">${housingCounter(settlementOf(game))}</b>`:'';
     const markup=`<div class="housing-task"><span>지금 할 일 · ${esc(task)}</span>${counter}</div>`;
     if(fullPhone)sheet.querySelector('.future-phone-status').insertAdjacentHTML('afterend',markup);
@@ -1985,14 +1986,15 @@ function setPanel(next) {
       const taskBar=sheet.querySelector('.notebook-tabs');
       taskBar.insertAdjacentHTML('beforebegin',`<p class="notebook-task housing-task">${esc(task)}</p>`);
     } else {
-      const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header,.rebuttal')??sheet.firstElementChild;
+      const taskArea=sheet.querySelector('.story-screen-frame,.paper-investigation > header')??sheet.firstElementChild;
       taskArea.insertAdjacentHTML('afterbegin',markup);
     }
   }
   if(chapterOneV2&&(housingLessonStep===5&&['settlement-office','settlement-office-paper'].includes(panel?.kind)||
     housingLessonStep===6&&panel?.kind==='settlement-rebuttal'&&officePhase==='rebut-landlord')){
-    const lessonTarget=sheet.querySelector('.clue-notebook .notebook-task,.office-investigation>header,.paper-investigation>header,.rebuttal>.housing-task');
-    lessonTarget?.insertAdjacentHTML('afterend',housingLessonHint(housingLessonStep,esc));
+    if(rebuttal)rebuttal.querySelector('.rebut-lower').insertAdjacentHTML('afterbegin',housingLessonHint(housingLessonStep,esc));
+    else sheet.querySelector('.clue-notebook .notebook-task,.office-investigation>header,.paper-investigation>header')
+      ?.insertAdjacentHTML('afterend',housingLessonHint(housingLessonStep,esc));
   }
   if(fullPhone) {
     const back=sheet.querySelector('.panel-head .close');

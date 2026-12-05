@@ -128,7 +128,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await settle('rebuttal-submit');
     const ruling=rebuttalRounds[round];
     if(ruling.finisher){
-      await text('특약 제안');
+      await page.getByRole('button',{name:'약속 한 줄 넣기(특약)',exact:true}).waitFor();
       if(!demoReview)assert.equal((await state()).rebuttal.finisher,true);
       await settle('rebuttal-next');
       return;
