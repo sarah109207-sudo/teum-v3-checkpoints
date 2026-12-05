@@ -8,60 +8,50 @@
   height: 100%;
   max-width: none;
   max-height: none;
-  background: #07090c;
-  color: #fff9ed;
+  background: #121417;
+  color: #f8f3e8;
   font-family: system-ui, sans-serif;
 }
-
-.intro-trailer::backdrop { background: #07090c; }
+.intro-trailer::backdrop { background: #121417; }
 .intro-trailer [hidden] { display: none !important; }
-.intro-trailer .intro-screen {
+.intro-screen {
   position: relative;
-  isolation: isolate;
+  top: 50%;
+  transform: translateY(-50%);
   width: min(100%, 56.25dvh);
-  height: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 100%;
   margin-inline: auto;
-  container-type: inline-size;
-  overflow: hidden;
-  background: #07090c;
+  isolation: isolate;
+  background: #121417;
 }
-
-.intro-screen video,
-.intro-fallback,
-.intro-fallback img {
+.intro-screen video,.intro-fallback,.intro-fallback img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-
-.intro-static:not([data-stage="gate"]):not([data-stage="fallback"]) .intro-screen {
-  background: #07090c url('/intro/intro-poster.webp') center / contain no-repeat;
-}
-.intro-static video { opacity: 0; }
-
 .intro-trailer button {
   min-height: 44px;
-  border: 1px solid #fffae93d;
-  border-radius: 100px;
-  padding: 9px 16px;
-  color: #fff9ed;
+  border: 1px solid #d6ccb8;
+  border-radius: 22px;
+  padding: 8px 12px;
+  color: #f8f3e8;
+  background: #1e2733;
   font: 650 .875rem/1.35 system-ui, sans-serif;
-  background: #111a21e6;
   cursor: pointer;
   word-break: keep-all;
 }
-.intro-trailer button:focus-visible { outline: 2px solid #ffe0aa; outline-offset: 3px; }
+.intro-trailer button:focus-visible { outline: 2px solid #f2d96b; outline-offset: 3px; }
 .intro-trailer .intro-gate {
   position: absolute;
   inset: 0;
   width: 100%;
   border: 0;
   border-radius: 0;
-  background: #07090c;
-  padding: 24px;
-  font-size: clamp(14px, 4.25cqw, 19px);
+  font-size: clamp(16px, 4.25vw, 20px);
+  background: #121417;
 }
 .intro-gate:focus-visible { outline-offset: -6px; }
 .intro-fallback .intro-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
@@ -70,128 +60,17 @@
   inset: max(12px, env(safe-area-inset-top)) 12px auto;
   display: flex;
   justify-content: space-between;
-}
-.intro-mute { margin-left: auto; }
-.intro-lock {
-  position: absolute;
-  inset: 15% 7% auto;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid #cedbe96b;
-  border-radius: 22px;
-  background: #0f1e30ba;
-  box-shadow: 0 8px 40px #0b101e80;
-}
-.intro-clock {
-  display: block;
-  text-align: center;
-  font-size: clamp(30px, 11cqw, 65px);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -.06em;
-}
-.intro-notices { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 5px; }
-.intro-notices li {
-  display: flex;
   align-items: center;
-  gap: 9px;
-  min-width: 0;
-  padding: 7px 9px;
-  border-radius: 12px;
-  color: #1a2835;
-  background: #eaf0f8eb;
-  animation: intro-notice-in .23s ease-out both;
-}
-.intro-notices .phone-app-icon { flex: 0 0 32px; width: 32px; height: 32px; }
-.intro-notices .phone-notice-copy { min-width: 0; font-size: clamp(11px, 3.1cqw, 17px); line-height: 1.35; }
-.intro-notices .phone-notice-text { padding: 0; margin: 2px 0 0; word-break: keep-all; }
-@keyframes intro-notice-in { from { opacity: 0; transform: translateY(-5px); } }
-
-.intro-title-card {
-  position: absolute;
-  inset: 50% 0 auto;
-  aspect-ratio: 9 / 16;
-  transform: translateY(-50%);
-}
-.intro-title-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.intro-title {
-  position: absolute;
-  margin: 0;
-  inset-inline: 8px;
-  text-align: center;
-  font-weight: 850;
-  letter-spacing: -.045em;
-  white-space: nowrap;
-  color: #23474b;
-}
-.intro-picture-overlay {
-  position: absolute;
-  inset: 50% 0 auto;
-  aspect-ratio: 9 / 16;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-.intro-band {
-  position: absolute;
-  inset: 66.667% 0 auto;
-  transform: translateY(-50%);
-  display: flex;
-  justify-content: center;
-  padding: 8px 10px;
-  margin: 0;
-  background: #0a1018ba;
-  color: #fff9ed;
-  font-size: clamp(22px, 7.44cqw, 52px);
-  font-weight: 850;
-  line-height: 1.25;
-  letter-spacing: -.025em;
-  white-space: nowrap;
-  overflow: clip;
-}
-.intro-band > * { flex: none; width: max-content; margin: 0; font: inherit; }
-.intro-diary {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(100%, 56.25dvh);
-  aspect-ratio: 9 / 16;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.intro-diary p {
-  position: absolute;
-  inset: var(--diary-y) var(--diary-right) auto var(--diary-left);
-  transform: translateY(-53%);
-  margin: 0;
-  color: #342920;
-  font: 400 clamp(12px, 4.5cqw, 32px)/1 "Gaegu Diary", "궁서", cursive;
-  white-space: nowrap;
-  text-align: center;
-}
-.intro-static .intro-diary p {
-  inset-inline: 8px;
-  color: #fff9ed;
-  font-size: clamp(22px, 7cqw, 38px);
-  text-shadow: 0 1px 3px #0b1018;
-}
-.intro-static .intro-diary[data-struck] p { text-decoration: line-through #ef8585; }
-.intro-title { top: 13%; display: grid; }
-.intro-subtitle { inset-block-start: 33%; color: #1e2733; background: transparent; }
-.intro-trailer:has(.intro-title-card:not([hidden])) .intro-continue {
-  bottom: max(4%, calc(env(safe-area-inset-bottom) + 10px));
-}
-.intro-title strong { font-size: clamp(56px, 21cqw, 134px); line-height: 1.1; }
-.intro-trailer .intro-continue {
-  position: absolute;
-  bottom: max(7%, calc(env(safe-area-inset-bottom) + 14px));
-  left: 50%;
-  transform: translateX(-50%);
-  background: #f6e8cd;
-  color: #203630;
-  white-space: nowrap;
+  gap: 8px;
+  z-index: 1;
 }
 .intro-trailer[data-stage="end"] .intro-controls { display: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .intro-notices li { animation: none; }
+.intro-trailer .intro-continue {
+  /* The matching label is included in the game export. This button makes it interactive. */
+  position: absolute;
+  inset: 85.94% 13.33% auto;
+  min-height: max(44px, 7.5%);
+  color: transparent;
+  border: 0;
+  background: transparent;
 }

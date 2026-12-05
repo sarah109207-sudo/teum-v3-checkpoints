@@ -84,6 +84,21 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal((await read()).housingRent.choice,choice);
   await heading('4월의 미래 기록').waitFor();
   assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'2':'0');
+  if(process.env.TEUM_INTRO_V3_CAPTURE==='1'&&kept){
+    const scorecard=sheet.locator('.housing-scorecard');
+    assert.equal(await scorecard.locator('del').count(),2);
+    const crop=await page.addStyleTag({content:`
+      .housing-scorecard > article:nth-child(n+3){display:none}
+      .housing-scorecard .phone-notice-copy del{
+        animation:none;text-decoration:line-through #a4433c 2px
+      }
+    `});
+    assert(await scorecard.locator('del:visible').evaluateAll(lines=>
+      lines.length===2&&lines.every(line=>getComputedStyle(line).textDecorationLine==='line-through')));
+    await scorecard.screenshot({path:fileURLToPath(new URL('../reviews/intro-v3/source/game-notices.png',import.meta.url)),scale:'device'});
+    await crop.evaluate(node=>node.remove());
+    return;
+  }
   await go('next');await heading('현실의 벽').waitFor();
   if(kept)await snap('07-start-three');
   await go('next');

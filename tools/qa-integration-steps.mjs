@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import timeline from '../neighborhood-preview/intro-timeline.json' with {type:'json'};
+import timeline from '../neighborhood-preview/intro-v3.json' with {type:'json'};
 import {aidRoundAt} from '../neighborhood-preview/aid-rebuttal.mjs';
 import {wallStory} from '../neighborhood-preview/wall-state.mjs';
 
@@ -33,14 +33,14 @@ export async function enterHousingFromFirstHome(page,snapshot) {
 }
 
 export async function playTrailerFromStart(page,snapshot) {
-  const gate=page.getByRole('button',{name:timeline.gate,exact:true});
+  const gate=page.locator('.intro-trailer .intro-gate');
   const video=page.locator('.intro-trailer video');
   await gate.waitFor();
   await snapshot('01-trailer-start');
   await gate.tap();
   await page.waitForFunction(()=>document.querySelector('.intro-trailer video').currentTime>.15);
   assert.equal(await video.evaluate(node=>node.muted),false);
-  const ending=page.getByRole('button',{name:timeline.title.continue,exact:true});
+  const ending=page.locator('.intro-trailer .intro-continue');
   await ending.waitFor({timeout:35000});
   assert(Math.abs(await video.evaluate(node=>node.duration)-timeline.duration)<.05);
   await snapshot('02-trailer-title');

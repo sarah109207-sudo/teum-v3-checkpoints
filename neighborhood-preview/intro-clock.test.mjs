@@ -4,6 +4,24 @@ import test from 'node:test';
 import { introFrame } from './intro-clock.mjs';
 
 const timeline = JSON.parse(readFileSync(new URL('./intro-timeline.json', import.meta.url)));
+const current = JSON.parse(readFileSync(new URL('./intro-v3.json', import.meta.url)));
+
+test('the desk intro specifies three one-second game cuts within the 20-second film',()=>{
+  assert.equal(current.duration,20);
+  assert.deepEqual(current.cuts.map(({key,end,start})=>[key,end-start]),
+    [['clue',1],['crack',1],['notices',1]]);
+  assert(current.yearEnd-current.yearStart<=1.5);
+  assert(current.pressAt>=15&&current.pressAt<current.duration);
+  assert.equal(current.frames.length,6);
+});
+
+test('only two future notices appear, after the two present notices have been dismissed',()=>{
+  const dismissed=current.present.filter(notice=>notice.swipe);
+  assert.deepEqual(dismissed.map(notice=>notice.app),['지원 안내','중개인']);
+  assert(dismissed.every(notice=>notice.swipe>notice.at&&notice.swipe<5));
+  assert.equal(current.future.length,2);
+  assert(current.future.every(notice=>notice.at>current.yearEnd&&notice.at<9));
+});
 
 test('trailer captions switch on the new edit boundaries and each holds for at least two seconds', () => {
   assert.deepEqual(timeline.captions.map(({start,end})=>[start,end]),[[0,3],[6,8],[8,11],[17,19]]);
