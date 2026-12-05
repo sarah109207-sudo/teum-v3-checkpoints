@@ -90,7 +90,9 @@ try {
   await snap('04-result');
   if(!before) {
     const result=rebut.locator('.rebut-result');
-    assert.equal(await result.locator('.rebut-big-line mark').textContent(),round.big_line);
+    const headline=result.locator('.rebut-big-line');
+    assert.equal(await headline.locator('mark').textContent(),'보증금을 돌려받는 순서표');
+    assert.equal(await headline.textContent()+'. '+await result.locator('.rebut-full-explanation').textContent(),round.big_line);
     assert.equal(await result.locator(':scope > .rebut-speech').count(),1);
     assert.equal(await result.locator(':scope > .rebut-speech b').count(),0);
     assert.equal(await result.locator('details').count(),1);

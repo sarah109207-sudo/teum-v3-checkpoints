@@ -4,6 +4,7 @@ import { settlementDialoguePage } from './settlement-flow.mjs';
 import { rebuttalStageLabel } from './settlement-effects.mjs';
 import { housingLoanEvidence } from './housing-ch1.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
+import { rebuttalSummary } from './rebuttal-summary.mjs';
 import { canAcknowledge,canPresent,canSubmitEvidence,hasLoanClue,matchesStatement,pressLine,pressureNote,rebuttalCards,rebuttalDeck,
   rebuttalHint,rebuttalReaction,rebuttalRounds,rebuttalScript,requiredEvidence } from './settlement-rebuttal.mjs';
 
@@ -106,14 +107,16 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
           `<button type="button" class="primary" data-action="settlement-rebuttal-submit" disabled>${remaining<0?'낼 카드 1장만 골라 주세요':remaining+'장 더 골라 주세요'}</button>`)}`;
   } else if(mode==='result') {
     const reply=acknowledgement&&correct?selected?.acknowledgement_react??null:rebuttalReaction(phase,progress.verdict,round);
-    const mainLine=correct&&round.big_line&&!round.needs_source&&(!acknowledgement||round.allowAcknowledgement)?round.big_line:'';
+    const summary=correct&&(!acknowledgement||round.allowAcknowledgement)?rebuttalSummary(phase,round):null;
     const answer=correct&&!acknowledgement&&round.break_line;
     const reaction=reply??(round.readAnswerAloud?answer:null);
     const evidence=correct&&!acknowledgement?progress.hand.map(cardTitle).filter(Boolean):[];
-    const extra=(evidence.length?`<p class="rebut-evidence"><b>내가 낸 근거</b> ${esc(evidence.join(' + '))}</p>`:'')+
+    const source=round.source??round.finisher?.source;
+    const extra=(summary?.explanation?`<p class="rebut-full-explanation">${esc(summary.explanation)}</p>`:'')+
+      (evidence.length?`<p class="rebut-evidence"><b>내가 낸 근거</b> ${esc(evidence.join(' + '))}</p>`:'')+
       (answer&&answer!==reaction?speech(answer):'')+
-      (mainLine&&round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:'')+
-      (mainLine?rule(round.source):'');
+      (summary&&round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:'')+
+      (summary&&source?rule(source,!round.source):'');
     const label=acknowledgement?(correct?'맞는 말을 인정했어요':'이 말은 다시 확인해야 해요'):
       correct?'':partial?'두 조건을 함께 확인해요':
       progress.verdict==='statement'?'근거와 맞는 말을 골라요.':'고른 말에 맞는 근거를 찾아요.';
@@ -125,7 +128,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       `<div class="rebut-broken-statement"${round.strikeOnCorrect?' data-keep-strike':' aria-hidden="true"'}><del>${esc(selected.text)}</del>${cardCrack}</div>`:'';
 
     body=`${shatter}<div class="rebut-result"${wrong||partial?' data-rebut-miss':''} role="status">${label?`<b class="rebut-result-title">${label}</b>`:''}
-      ${reaction?speech(reaction):''}${mainLine?`<strong class="rebut-big-line"><mark>${esc(mainLine)}</mark></strong>`:''}
+      ${reaction?speech(reaction):''}${summary?`<strong class="rebut-big-line">${esc(summary.term)} = <mark>${esc(summary.phrase)}</mark></strong>`:''}
       ${extra?`<details class="rebut-explain"><summary>더보기</summary>${extra}</details>`:''}</div>${showResultHint?hintMarkup:''}
       ${footer(action(buttonText,'next','',true))}`;
   } else if(mode==='clause') {

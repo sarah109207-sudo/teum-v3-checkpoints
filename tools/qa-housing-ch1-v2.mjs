@@ -136,7 +136,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await settle('rebuttal-next');
       return;
     }
-    await overlay.getByText(ruling.big_line,{exact:true}).first().waitFor();
+    const summary=overlay.locator('.rebut-big-line');
+    const explanation=overlay.locator('.rebut-explain > .rebut-full-explanation');
+    await summary.waitFor();
+    assert.equal((await summary.textContent())+'. '+(await explanation.textContent()),ruling.big_line);
+    assert(await explanation.isHidden());
     const source=overlay.locator('.rebut-source').first();
     assert.equal(await source.locator('a').first().textContent(),ruling.source);
     assert.equal(await source.locator('time').textContent(),rebuttalScript.asof);

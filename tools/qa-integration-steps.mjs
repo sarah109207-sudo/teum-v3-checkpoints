@@ -82,7 +82,8 @@ export async function playV31Finale(page,{read,snapshot}) {
     } else assert(await page.locator('#scene-coach').isHidden());
     await rebut('open-deck');
     await rebut('card','clue_'+id);await rebut('submit');
-    await sheet.getByText(round.big_line,{exact:true}).waitFor();
+    await sheet.locator('.rebut-big-line').waitFor();
+    assert.equal(await sheet.locator('.rebut-full-explanation').textContent(),round.big_line);
     assert.equal(await sheet.locator('.rebut-source a').first().getAttribute('href'),round.src[0][1]);
     await rebut('next');
   }

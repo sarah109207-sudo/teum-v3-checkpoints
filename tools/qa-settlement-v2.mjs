@@ -581,7 +581,9 @@ async function play(route) {
       };
       const verifyRule=async id=>{
         const round=rebuttalRounds[id];
-        await page.getByText(round.big_line,{exact:true}).waitFor();
+        const summary=page.locator('.rebut-big-line');
+        await summary.waitFor();
+        assert.equal(await summary.textContent()+'. '+await page.locator('.rebut-full-explanation').textContent(),round.big_line);
         const source=page.locator('.rebut-source');
         assert.equal(await source.locator('a').first().getAttribute('href'),legalURL);
         assert.equal(await source.locator('a').first().textContent(),round.source);

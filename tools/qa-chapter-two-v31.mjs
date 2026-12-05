@@ -79,7 +79,8 @@ async function play(choice) {
         await select(round.statements[0].id);
       }
       await present('clue_'+id);
-      assert.equal(await impact().locator('.rebut-big-line').textContent(),round.big_line);
+      assert.equal(await impact().locator('.rebut-full-explanation').textContent(),round.big_line);
+      assert.match(await impact().locator('.rebut-big-line').textContent(),/^.+ = .+/);
       assert.equal(await impact().locator('del').count(),1);
       assert.equal(await impact().locator('time').textContent(),'2026-12-02 확인');
       if(choice==='apply'&&i===0)await snapshot(page,'02-correcting-the-claim');

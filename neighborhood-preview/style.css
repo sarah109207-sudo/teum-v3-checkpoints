@@ -1396,6 +1396,7 @@ button.rebut-statement[aria-expanded="true"]{
 .rebut-source{margin-top:7px;flex-wrap:wrap}
 .rebuttal .rebut-source{border-color:var(--rebut-line);color:var(--rebut-muted);font-size:12px}
 .rebut-explain summary{display:list-item;min-height:44px;color:var(--rebut-teal);font-weight:750;font-size:12px;padding-block:13px;cursor:pointer}
+.rebut-full-explanation{margin:0 0 8px;font-size:15px;line-height:1.45;word-break:keep-all}
 .rebut-evidence{margin:3px 0 8px;color:var(--rebut-muted);font-size:12px;line-height:1.4}
 .rebut-flying{display:none;position:absolute;z-index:4;left:50%;top:52%;max-width:90%;padding:9px 13px;white-space:nowrap;pointer-events:none;border:1px solid var(--rebut-line);border-radius:10px;background:var(--rebut-card);color:var(--rebut-ink);font-weight:800;box-shadow:0 2px 8px #1e27331f}
 .rebut-broken-statement{

@@ -113,7 +113,9 @@ try {
     for(const animation of [...node.getAnimations(),...node.parentElement.getAnimations()])animation.finish();
   });
   await page.locator('#rebuttal-success-toast').waitFor({state:'hidden'});
-  assert.equal(await root.locator('.rebut-big-line mark').textContent(),round.big_line);
+  const headline=root.locator('.rebut-big-line');
+  assert.equal(await headline.locator('mark').textContent(),'이 집에 산다는 공식 기록');
+  assert.equal(await headline.textContent()+'. '+await root.locator('.rebut-full-explanation').textContent(),round.big_line);
   assert.equal(await stars(),2);
   await snap('06-passed');
   await root.locator('.rebut-explain summary').tap();
