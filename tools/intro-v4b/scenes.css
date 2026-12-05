@@ -5,7 +5,10 @@
 .stage[data-revision="shoulder"] .grade {
   background:linear-gradient(125deg,#12141708,#12141728 65%,#12141745);
 }
-.stage[data-revision="shoulder"] .phone {left:80px;top:54px;width:266px;height:507px}
+.stage[data-revision="shoulder"] .phone {
+  inset-inline:0;top:54px;width:266px;height:507px;margin-inline:auto;transform-origin:center;
+}
+.stage[data-revision="shoulder"] .caption {bottom:11px}
 .stage[data-revision="shoulder"] .future .notice {
   grid-template-columns:19px minmax(0,1fr);
   padding:9px 7px;

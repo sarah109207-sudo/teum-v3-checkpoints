@@ -11,7 +11,7 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const path=url=>fileURLToPath(url);
 const reviews=new URL('../../reviews/',import.meta.url);
 const previous=new URL('intro-v4b/',reviews);
-const output=new URL('intro-v4c/',reviews);
+const output=new URL((process.env.TEUM_INTRO_REVIEW??'intro-v4c')+'/',reviews);
 const work=new URL('source/',output);
 const target=file=>path(new URL(file,output));
 const ffmpeg=process.env.TEUM_FFMPEG??path(new URL('../../../qa/teum-trailer/package/ffmpeg.exe',import.meta.url));
@@ -78,6 +78,19 @@ try{
   assert.equal(await page.locator('.caption').textContent(),'3년 뒤, 나.');
   assert.deepEqual(await page.locator('.v4c-next p').allTextContents(),timeline.future.map(item=>item.text));
   assert(await page.locator('.v4c-next p').evaluateAll(rows=>rows.every(node=>node.scrollWidth<=node.clientWidth+1)));
+  for(const at of [5.14,6.14,6.58,7.30,9.125]) {
+    await draw(at);
+    const framing=await page.evaluate(()=>{
+      const room=document.querySelector('.stage').getBoundingClientRect();
+      const phone=document.querySelector('.phone').getBoundingClientRect();
+      const caption=document.querySelector('.caption');
+      return {offset:(phone.left+phone.right-room.left-room.right)/2,
+        visible:phone.left>=room.left&&phone.right<=room.right,
+        captionGap:caption.hidden?null:caption.getBoundingClientRect().top-phone.bottom};
+    });
+    const impactTolerance=at<5.19?3:1;
+    assert(Math.abs(framing.offset)<impactTolerance&&framing.visible&&(framing.captionGap??4)>=4,JSON.stringify({at,...framing}));
+  }
 
   for(const {at,name} of timeline.frames){
     await draw(Math.round(at*fps)/fps);
