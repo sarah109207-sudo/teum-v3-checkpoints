@@ -1,0 +1,22 @@
+{
+  "duration": 20,
+  "skipAfter": 1,
+  "pressAt": 18.25,
+  "gate": "화면을 눌러 시작",
+  "title": "틈",
+  "subtitle": "놓칠 뻔한 3년 뒤, 미리 살아 보기",
+  "video": "/intro/intro-v4.mp4",
+  "poster": "/intro/intro-v4-poster.webp",
+  "captions": [
+    {"start": 5, "end": 9, "text": "3년 뒤, 나."},
+    {"start": 9.25, "end": 15, "text": "미리 겪으면, 막을 수 있다."}
+  ],
+  "frames": [
+    {"at": 2.84, "name": "01-2026-notices"},
+    {"at": 8.50, "name": "02-2029-notices"},
+    {"at": 9.78, "name": "03-clue-in-phone"},
+    {"at": 10.73, "name": "04-crack-in-phone"},
+    {"at": 11.97, "name": "05-same-notices-crossed"},
+    {"at": 19.10, "name": "06-title"}
+  ]
+}

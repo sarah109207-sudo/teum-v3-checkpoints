@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import timeline from '../neighborhood-preview/intro-v3.json' with {type:'json'};
+import timeline from '../neighborhood-preview/intro-v4.json' with {type:'json'};
 import {aidRoundAt} from '../neighborhood-preview/aid-rebuttal.mjs';
 import {wallStory} from '../neighborhood-preview/wall-state.mjs';
 

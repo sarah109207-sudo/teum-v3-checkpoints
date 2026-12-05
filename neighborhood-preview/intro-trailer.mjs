@@ -1,8 +1,8 @@
-import timeline from './intro-v3.json';
+import timeline from './intro-v4.json';
 import { demoBadge } from './demo-mode.mjs';
 
 const seenKey='teum.intro-seen.v1';
-const poster='/intro/intro-v3-poster.webp';
+const {poster}=timeline;
 
 export function createIntroTrailer({storage,sound,onClose,onOpen,demoMode=false}) {
   let watched=false;
@@ -79,7 +79,7 @@ export function createIntroTrailer({storage,sound,onClose,onOpen,demoMode=false}
 
     function start() {
       gate.hidden=fallback.hidden=true;
-      if(!video.getAttribute('src'))video.src='/intro/intro-v3.mp4';
+      if(!video.getAttribute('src'))video.src=timeline.video;
       mute.hidden=false;
       syncMute();
       current.dataset.stage='playing';
