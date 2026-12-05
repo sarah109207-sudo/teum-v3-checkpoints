@@ -118,8 +118,16 @@ if(!stillsOnly){
     ]);
     const list=kind+'.ffconcat';
     await writeFile(new URL(list,work),`ffconcat version 1.0\nfile '${prefix}'\nduration ${cut}\nfile '${tail}'\n`);
+    const final=target('intro-v4c-'+kind+'.mp4');
+    const master=kind==='game'?target('source/game-master.mp4'):final;
     await encode(['-f','concat','-safe','0','-i',list,'-i',input,'-map','0:v:0','-map','1:a:0',
-      '-c','copy','-movflags','+faststart',target('intro-v4c-'+kind+'.mp4')]).done;
+      '-c','copy','-movflags','+faststart',master]).done;
+    if(kind==='game'){
+      // Limit short bitrate peaks so the mobile player can keep its buffer filled.
+      await encode(['-i',master,'-map','0:v:0','-map','0:a:0','-c:v','libx264','-preset','slow',
+        '-crf','19','-maxrate','1050k','-bufsize','650k','-g','48','-pix_fmt','yuv420p',
+        '-c:a','copy','-movflags','+faststart',final]).done;
+    }
   }));
   const game=target('intro-v4c-game.mp4');
   const deployed=new URL('../../neighborhood-preview/public'+timeline.video,import.meta.url);
@@ -127,5 +135,5 @@ if(!stillsOnly){
   await Promise.all(timeline.frames.map(({at,name})=>encode([
     '-ss',String(Math.round(at*fps)/fps),'-i',game,'-frames:v','1',target(name+'.png'),
   ]).done));
-  console.log('Edited frames 69–221 and copied the original track and shots 3–6.');
+  console.log('Edited frames 69–221, kept the original audio, and encoded the game export for streaming.');
 }
