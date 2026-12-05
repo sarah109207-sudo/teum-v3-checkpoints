@@ -37,6 +37,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const factIndex=panel.chapterV2?factRounds.indexOf(phase):-1;
   const stage=factIndex>=0?`허점 찾기 ${factIndex+1}/${factRounds.length}`:round?.stageLabel??rebuttalStageLabel(phase);
   const selected=round?.statements.find(row=>row.id===progress.selected);
+  const cracking=correct&&!acknowledgement&&selected&&selected.truth!==true;
+  const portrait=wrong||partial||cracking?'flustered':correct?'accepted':'default';
   const action=(label,name,value='',primary=false)=>button(label,'settlement-rebuttal-'+name,value,primary);
   const next=label=>footer(button(label,'settlement-next','',true));
   const cardTitle=id=>cards[id]?.title;
@@ -119,7 +121,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     const buttonText=correct?(phase==='rebut-pressure'?clauseAction:'다음'):progress.trust===0?
       (panel.round?trustName==='나'?'결과 확인':trustName+'에게 듣기':'유리에게 듣기'):
       (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'다른 말 고르기';
-    const shatter=correct&&!acknowledgement&&selected&&selected.truth!==true?
+    const shatter=cracking?
       `<div class="rebut-broken-statement"${round.strikeOnCorrect?' data-keep-strike':' aria-hidden="true"'}><del>${esc(selected.text)}</del>${cardCrack}</div>`:'';
 
     body=`${shatter}<div class="rebut-result"${wrong||partial?' data-rebut-miss':''} role="status">${label?`<b class="rebut-result-title">${label}</b>`:''}
@@ -146,7 +148,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     (progress.partial&&index===0?'broken':progress.cracked&&index===0||progress.partial&&index===1?'cracked':'whole');
   const paneState=index=>correct||phase.startsWith('clause')?'broken':priorPane(index);
   const title=mode==='clause'?'계약서에 약속을 덧붙일까?(특약)':clauseTitle;
-  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${panel.scene?` data-rebut-scene="${esc(panel.scene)}"`:''}${hint?' data-has-hint':''}>
+  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${panel.scene?` data-rebut-scene="${esc(panel.scene)}"`:''}${hint?' data-has-hint':''}${cracking?' data-rebut-crack':''}>
     <div class="rebut-top">
       <h2 class="rebut-stage" id="panel-title">${esc(stage)}</h2>
       <div class="rebut-gauge" hidden><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
@@ -159,8 +161,8 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
         </button></aside>`:''}
     </div>
     <figure class="rebut-person" aria-label="${person}">
-      <div class="rebut-portrait rebut-base">${portraitSlot(actor,partial?'flustered':'default')}</div>
-      ${correct&&!acknowledgement?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'sweat')}</div>`:''}
+      <div class="rebut-portrait rebut-base">${portraitSlot(actor,portrait)}</div>
+      ${correct&&!acknowledgement?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'accepted')}</div>`:''}
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">

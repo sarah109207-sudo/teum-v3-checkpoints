@@ -139,18 +139,20 @@ async function solve() {
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
     await snap('06-priority-combo');
     await act('submit');
-    const sweat=page.locator('.rebut-reaction [data-portrait-slot=sweat][data-resolved-slot=default][data-portrait-shade=true]');
-    await sweat.waitFor({state:'attached'});
-    const motion=await sweat.evaluate(node=>{
-      const effect=node.getAnimations().find(animation=>animation.animationName==='rebut-flinch');
-      const {duration,delay}=effect.effect.getTiming();
-      effect.pause();effect.currentTime=delay+65;
-      const matrix=new DOMMatrix(getComputedStyle(node).transform);
-      return {duration,angle:Math.round(Math.atan2(matrix.b,matrix.a)*180/Math.PI),offset:matrix.e};
+    const upset=page.locator('.rebut-base [data-resolved-slot=flustered][data-source=reference-portrait]');
+    const accepted=page.locator('.rebut-reaction [data-resolved-slot=accepted][data-source=reference-portrait]');
+    await upset.waitFor({state:'attached'});
+    await accepted.waitFor({state:'attached'});
+    const change=await accepted.evaluate(node=>{
+      const portrait=node.closest('.rebut-reaction');
+      const effect=portrait.getAnimations().find(animation=>animation.animationName==='rebut-show');
+      const {duration}=effect.effect.getTiming();
+      effect.pause();effect.currentTime=165;
+      const cracking=getComputedStyle(portrait).visibility;
+      effect.finish();
+      return {duration,cracking,passed:getComputedStyle(portrait).visibility};
     });
-    assert.equal(motion.duration,300);
-    assert.equal(motion.angle,-5);
-    assert(Math.abs(motion.offset)>3);
+    assert.deepEqual(change,{duration:540,cracking:'hidden',passed:'visible'});
     await reveal();
     assert.equal(await page.locator('.rebut-sweat').count(),0);
     await review('02-broker-reaction');
@@ -307,7 +309,7 @@ async function proceedWithoutLoanClue() {
   const {page,errors,tap,act,phase,review,saved,chooseCard,statement}=await open('reduce');
   try {
     await statement('s3');await act('open-deck');await chooseCard('move_in_report');await act('submit');
-    const reaction=page.locator('.rebut-reaction [data-portrait-slot=sweat][data-portrait-shade=true]');
+    const reaction=page.locator('.rebut-reaction [data-resolved-slot=accepted][data-source=reference-portrait]');
     await reaction.waitFor();
     assert.equal(await page.locator('.rebut-sweat').isVisible(),false);
     assert.equal(await page.locator('.rebut-flash').isVisible(),false);

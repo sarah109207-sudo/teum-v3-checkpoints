@@ -7,6 +7,7 @@ import { settlementMentorName } from './settlement-data.mjs';
 import { mePortraitURL } from './me-portrait.mjs';
 
 const castAliases={career:'sheet-f5',patrol:'sheet-m6'};
+const referencePortraits=new Set(['landlord','broker']);
 const speakerNames=Object.freeze({
   '집주인':'landlord','집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','틈새마트':'boss',
@@ -17,7 +18,7 @@ const speakerNames=Object.freeze({
 export function portraitSlot(sender,slot) {
   const speaker=speakerNames[sender]??sender;
   if(!/^[a-zA-Z][a-zA-Z0-9-]*$/.test(speaker??'')||speaker==='sys')return '';
-  const slots=speaker==='me'?['default','worried','relieved']:['default','flustered','sweat'];
+  const slots=speaker==='me'?['default','worried','relieved']:['default','flustered','accepted'];
   const expression=slots.includes(slot)?` data-portrait-slot="${slot}"`:'';
   return `<div class="dialogue-portrait" aria-hidden="true" data-speaker="${speaker}"${expression}><canvas width="224" height="284"></canvas></div>`;
 }
@@ -96,11 +97,13 @@ export function portraitStage({playerIllustration=true}={}) {
   }
 
   async function portraitImage(speaker,slot) {
-    const variants=assets.rebuttalPortraits?.[speaker];
+    const fromReference=referencePortraits.has(speaker);
+    const variants=fromReference?Object.fromEntries(['default','flustered','accepted'].map(variant=>
+      [variant,`/characters/portraits/${speaker}-${variant}.webp`])):assets.rebuttalPortraits?.[speaker];
     if(!variants)return null;
     const requested=await image(variants[slot]);
     const art=requested??(slot==='default'?null:await image(variants.default));
-    return art?{canvas:art,id:speaker,source:'rebuttal-image',slot:requested?slot:'default'}:null;
+    return art?{canvas:art,id:speaker,source:fromReference?'reference-portrait':'rebuttal-image',slot:requested?slot:'default'}:null;
   }
 
   async function show(container,profile) {
@@ -113,8 +116,9 @@ export function portraitStage({playerIllustration=true}={}) {
         const meSlot=slot??(expression==='surprised'?'worried':expression==='smile'?'relieved':'default');
         const artImage=speaker==='me'&&playerIllustration?await image(mePortraitURL(meSlot)):null;
         const prepared=artImage?{canvas:artImage,id:'char-me',source:'char-me',slot:meSlot}:
-          await portraitImage(speaker,slot??(expression==='surprised'?'flustered':'default'));
-        const art=prepared??await portrait(key,slot?undefined:expression,speaker==='me',Boolean(slot||mount.closest('.final-graduation')));
+          await portraitImage(speaker,slot??(expression==='surprised'?'flustered':expression==='smile'&&referencePortraits.has(speaker)?'accepted':'default'));
+        const modelExpression=slot==='flustered'?'surprised':slot==='accepted'?'smile':expression;
+        const art=prepared??await portrait(key,modelExpression,speaker==='me',Boolean(slot||mount.closest('.final-graduation')));
         if(current!==generation)return;
         const canvas=mount.firstElementChild,ctx=canvas.getContext('2d');
         const scaleX=canvas.width/art.canvas.width,scaleY=canvas.height/art.canvas.height;
@@ -122,18 +126,6 @@ export function portraitStage({playerIllustration=true}={}) {
         const width=art.canvas.width*scale,height=art.canvas.height*scale;
         ctx.clearRect(0,0,canvas.width,canvas.height);
         ctx.drawImage(art.canvas,(canvas.width-width)/2,0,width,height);
-        if(slot==='sweat'){
-          ctx.save();
-          ctx.globalCompositeOperation='source-atop';
-          const shade=ctx.createLinearGradient(0,0,0,canvas.height*.56);
-          shade.addColorStop(0,'rgba(37, 53, 78, .64)');
-          shade.addColorStop(.58,'rgba(42, 56, 79, .45)');
-          shade.addColorStop(1,'rgba(42, 56, 79, 0)');
-          ctx.fillStyle=shade;
-          ctx.fillRect(0,0,canvas.width,canvas.height*.56);
-          ctx.restore();
-          mount.dataset.portraitShade='true';
-        }
         mount.dataset.source=art.source??(speaker==='boss'?'world-avatar':'character-sheet');
         mount.dataset.model=art.id;
         if(slot||prepared)mount.dataset.resolvedSlot=art.slot??'default';

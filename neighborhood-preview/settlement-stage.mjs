@@ -43,7 +43,7 @@ export function createPortraitCast(parent,role,options) {
     model.root.name='StoryCast:boss';
     return model;
   }
-  if(role==='mentor')return portraitMentor(parent);
+  if(role==='mentor')return portraitMentor(parent,options);
   const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan',proxy:'sheet-m5',hr:'sheet-f5'}[role]??role;
   const tint=outfitTints[role];
   const model=createProjectedCast(parent,key,tint&&!options?.originalFabric?{...options,outfitTint:tint}:options);
@@ -62,8 +62,8 @@ export function createSettlementMentor(parent) {
   return createWorldClay(parent,'mentor',{shadow:false});
 }
 
-function portraitMentor(parent) {
-  const model=createProjectedCast(parent,'sheet-m1',{shadow:false});
+function portraitMentor(parent,options) {
+  const model=createProjectedCast(parent,'sheet-m1',{...options,shadow:false});
   const {root}=model,deep=clay('#344845'),cream=clay('#e8dbc0'),canvas=clay('#a95e43');
   oval(root,deep,[.260,.24,.11],[0,1.017,.112]);
   for(const side of [-1,1]) {
