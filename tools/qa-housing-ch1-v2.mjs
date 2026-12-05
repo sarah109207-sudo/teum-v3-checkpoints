@@ -10,6 +10,7 @@ import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkFreeAlleyWalk,checkOsmEdge,freeWalkReview,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
 import { playHousingStory } from './qa-housing-story.mjs';
+import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { assertAlleyRetainsRoofs,captureChapterOneFix,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
 
@@ -100,8 +101,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   const yuri=async (selector,name,slot='default')=>{
-    await overlay.locator(`${selector} [data-speaker="yuri"][data-source="reference-portrait"][data-resolved-slot="${slot}"]`).waitFor();
-    if(yuriReview&&!demoReview)await page.screenshot({path:fileURLToPath(new URL(name+'.png',yuriOut)),scale:'css'});
+    const portrait=overlay.locator(`${selector} [data-speaker="yuri"][data-source="reference-portrait"][data-resolved-slot="${slot}"]`);
+    await portrait.waitFor();
+    if(!yuriReview)return;
+    await assertYuriPortrait(portrait,slot);
+    if(!demoReview||slot==='accepted')await page.screenshot({path:fileURLToPath(new URL(name+'.png',yuriOut)),scale:'css'});
   };
   const notebookShot=async name=>{
     if(!unifiedReview)return;
@@ -285,7 +289,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await hit('housing-phone-switch','present');await phone('present');await snap('01-phone-present');
     await hit('housing-phone-switch','future');await phone('future');await snap('02-phone-future');
     await settle('next');await phase('message');await text('너 내일 방 계약이지? 나도 같이 갈게ㅋㅋ');
-    await yuri('.handset-avatar','02-yuri-message-profile');
+    await yuri('.handset-avatar','09-yuri-v2-message-profile');
     if(demoReview){
       assert.equal(await overlay.locator('.settlement-typing:visible,[data-message-arrival][aria-busy=true]').count(),0);
       assert.equal(await overlay.locator('[data-message-line]:visible').count(),
@@ -297,7 +301,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     if(skip){assert.equal(await page.locator('.small-alley:visible').count(),0);return;}
     await phase('yuri');await overlay.locator('.villa-talk p').filter({hasText:'헐 채광 미쳤다, 그냥 하자~'}).first().waitFor();
     assert.equal(await overlay.locator('.villa-meeting img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
-    await yuri('.villa-meeting','01-yuri-dialogue');
+    await yuri('.villa-meeting','08-yuri-v2-dialogue');
     if(meReview){
       const portraits=overlay.locator('.villa-talk .dialogue-portrait');
       assert.deepEqual(await portraits.evaluateAll(items=>items.map(node=>[node.clientWidth,node.clientHeight])),
@@ -425,6 +429,12 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await snap('12-combine');await settle('office-combine');
     await text('같은 날이면 근저당이 먼저');await snap('13-conclusion');
     await settle('office-continue');await phase('rebut-landlord');await step(5,'06-statement');await snap('14-tutorial-rebuttal');
+    if(yuriReview&&!demoReview){
+      await settle('rebuttal-statement','s2');await settle('rebuttal-open-deck');
+      await settle('rebuttal-card','move_in_report');await settle('rebuttal-submit');
+      await yuri('.rebut-cutin','11-yuri-v2-cutin','flustered');
+      await settle('rebuttal-dismiss-cutin');await settle('rebuttal-next');
+    }
     await present('rebut-landlord','s3','move_in_report');
     if(meReview){
       await settle('rebuttal-statement','s1');await settle('rebuttal-press');await settle('rebuttal-press-next');
@@ -511,7 +521,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await demoSnap('06-alerts');
       await stage('photo').waitFor();
       await teaser.locator('[data-demo-scene=photo] [data-graduate=me] [data-source="char-me"][data-resolved-slot="default"]').waitFor();
-      await yuri('[data-demo-scene=photo] [data-graduate=yuri]','03-yuri-graduation','accepted');
+      await yuri('[data-demo-scene=photo] [data-graduate=yuri]','12-yuri-v2-demo-photo','accepted');
       await text(housingKeyLine);
       await restart.waitFor({timeout:15000});
       assert.equal(await progress.getAttribute('value'),'30');

@@ -98,7 +98,8 @@ export function portraitStage({playerIllustration=true}={}) {
 
   async function portraitImage(speaker,slot) {
     const fromReference=referencePortraits.has(speaker);
-    const imageURL=expression=>speaker==='me'?mePortraitURL(expression):`/characters/portraits/${speaker}-${expression}.webp`;
+    const artwork=speaker==='yuri'?'yuri-v2':speaker;
+    const imageURL=expression=>speaker==='me'?mePortraitURL(expression):`/characters/portraits/${artwork}-${expression}.webp`;
     const variants=fromReference?Object.fromEntries((speaker==='me'?mePortraitSlots:['default','flustered','accepted'])
       .map(variant=>[variant,imageURL(variant)])):assets.rebuttalPortraits?.[speaker];
     if(!variants)return null;

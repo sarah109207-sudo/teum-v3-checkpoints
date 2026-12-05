@@ -1925,7 +1925,7 @@ function setPanel(next) {
   root.toggleAttribute('data-alley-room',!!panel&&!!alleyRoom&&!isAlleyPanel(panel));
   root.toggleAttribute('data-housing-focus',focusHousingStory(game));
   syncFollowButton();
-  const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter};
+  const housingUi={esc,head:settlementHead,button:settlementButton,footer:settlementFooter,portrait:portraitSlot};
   const content=panel?isAlleyPanel(panel)?alley.markup(esc):
     panel.kind==='notebook-records'?notebookRecords(panel):
     panel.kind==='housing-phone-lesson'?housingPhoneLesson(game,panel,housingUi):

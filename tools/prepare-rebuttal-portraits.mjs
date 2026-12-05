@@ -10,6 +10,8 @@ const sheets=[
   {actor:'landlord',file:'portrait-landlord.png',centers:[368,1092,1817]},
   {actor:'broker',file:'portrait-agent.png',centers:[395,1087,1769]},
   {actor:'yuri',file:'portrait-yuri.png',centers:[371,1083,1798]},
+  {actor:'yuri-v2',file:'portrait-yuri-v2.png',centers:[389,1093,1796],
+    backdropPockets:[[190,398],[400,398]]},
   {actor:'me',file:'portrait-me.png',centers:[275,818,1361,1904],crop:[532,675,36],threshold:12,
     slots:['default','worried','firm','relieved']},
 ];
@@ -17,10 +19,10 @@ const slots=['default','flustered','accepted'];
 try {
   await mkdir(target,{recursive:true});
   const page=await browser.newPage();
-  for(const {actor,file,centers,crop:bounds=[568,720,0],threshold=19,slots:expressions=slots} of sheets) {
+  for(const {actor,file,centers,crop:bounds=[568,720,0],threshold=19,slots:expressions=slots,backdropPockets=[]} of sheets) {
     if(process.argv[2]&&actor!==process.argv[2])continue;
     const source=await readFile(new URL(file,references));
-    const portraits=await page.evaluate(async ({data,centers,bounds,threshold})=>{
+    const portraits=await page.evaluate(async ({data,centers,bounds,threshold,backdropPockets})=>{
       const sheet=new Image();
       sheet.src='data:image/png;base64,'+data;
       await sheet.decode();
@@ -52,6 +54,8 @@ try {
           pending.push(index);
         }
         visit(0);
+        // The hair encloses two separate patches of the original backdrop.
+        for(const [x,y] of backdropPockets)visit(y*width+x);
         for(let head=0;head<pending.length;head++){
           const index=pending[head],x=index%width;
           if(x>0)visit(index-1);
@@ -69,7 +73,7 @@ try {
         webCtx.drawImage(crop,0,0,web.width,web.height);
         return web.toDataURL('image/webp',.9).split(',')[1];
       });
-    },{data:source.toString('base64'),centers,bounds,threshold});
+    },{data:source.toString('base64'),centers,bounds,threshold,backdropPockets});
     for(const [index,slot] of expressions.entries()){
       const filename=actor+'-'+slot+'.webp';
       const bytes=Buffer.from(portraits[index],'base64');

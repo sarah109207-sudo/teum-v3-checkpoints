@@ -60,7 +60,7 @@ export function housingAcknowledgePractice(button) {
     ${button('인정','housing-lesson-acknowledge','',true)}</aside>`;
 }
 
-export function housingPhoneLesson(state,panel,{esc,button,footer}) {
+export function housingPhoneLesson(state,panel,{esc,button,footer,portrait}) {
   const {step,replay,opened,mode}=panel;
   const act=(label,name,value='',primary=true)=>button(label,'housing-lesson-'+name,value,primary);
   const title=text=>`<h2 id="panel-title">${text}</h2>`;
@@ -82,7 +82,7 @@ export function housingPhoneLesson(state,panel,{esc,button,footer}) {
         panel.practice==='card'?footer(act('이 카드로 바로잡기','practice-submit')):''));
   }
   if(!opened)return content(`<small>${housingDates.prologue}</small>`+title('내 폰이 울렸다')+footer(act('폰 열기','open')));
-  if(step<=1||mode==='present')return phoneThread({id:'housing-lesson-yuri',from:'유리',
+  if(step<=1||mode==='present')return phoneThread({id:'housing-lesson-yuri',from:'유리',portrait:portrait('yuri'),
     date:housingDates.present,time:'23:42',subtitle:'지금 내 폰',lines:[`<p>${esc(housingYuriMessage)}</p>`],footer:''},esc);
   return phoneLock({title:'밤',clock:'11:42',date:housingDates.future,battery:'3%',notices:housingPrologueAlerts(state),
     profile:futurePhoneIdentity(state,esc),swipe:false,

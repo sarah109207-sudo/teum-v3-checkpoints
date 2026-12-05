@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { housingRentStory } from '../neighborhood-preview/housing-rent-state.mjs';
 import { verifyPanelFit } from './qa-integration-steps.mjs';
+import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { assertNoLegacyMap,chapterAlley,enterAlleyPlace,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
 
 export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
@@ -179,8 +180,9 @@ export async function playHousingStory(page,{read,choice}) {
   const yuriPhoto=sheet.locator('.rent-graduation [data-graduate=yuri] [data-source=reference-portrait][data-resolved-slot=accepted]');
   await yuriPhoto.waitFor();
   if(process.env.TEUM_YURI_REVIEW==='1'){
+    await assertYuriPortrait(yuriPhoto,'accepted');
     await yuriPhoto.locator('xpath=ancestor::figure').scrollIntoViewIfNeeded();
-    await page.screenshot({path:fileURLToPath(new URL('../reviews/portraits/03-yuri-graduation.png',import.meta.url)),scale:'css'});
+    await page.screenshot({path:fileURLToPath(new URL('../reviews/portraits/10-yuri-v2-graduation.png',import.meta.url)),scale:'css'});
   }
   assert.equal(await sheet.locator('[data-graduate=me]').getAttribute('data-partial')!==null,!kept);
   await snap(kept?'11-ending-notices':'11b-ending-deferred');
