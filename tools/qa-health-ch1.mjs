@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
+import { healthRounds,objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
 import { assertAlleyRetainsRoofs,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { serveBuild } from './local-build-server.mjs';
@@ -13,9 +13,11 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
+const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
 const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
 const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
-const out=ch1BugsReview?new URL('../reviews/ch1-bugs/health-run/',import.meta.url):
+const out=rebuttalReview?new URL('../reviews/rebuttal-final/',import.meta.url):
+  ch1BugsReview?new URL('../reviews/ch1-bugs/health-run/',import.meta.url):
   notebookReview?new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/health/`,import.meta.url):
   smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
   new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
@@ -45,7 +47,8 @@ async function play(result,{mascot=false,editor=false}={}) {
       const bounds=await labels.boundingBox();
       assert(bounds.y+bounds.height<=844);
     }
-    if(name)await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:unifiedReview?'device':'css',animations:'disabled'});
+    if(name&&(!rebuttalReview||name.startsWith('08-health-rebuttal')||name.startsWith('09-health-rebuttal')))
+      await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:unifiedReview?'device':'css',animations:'disabled'});
   };
   const next=()=>press('health-next');
   const willKeep=result==='kept';
@@ -206,6 +209,16 @@ async function play(result,{mascot=false,editor=false}={}) {
     if(smallMapReview)await enterAlleyPlace(page,'bench');
     await expectText('허점 찾기 1/3');
     assert.equal(await sheet.locator('.health-bench [data-health-guide]').getAttribute('data-health-guide'),guide);
+    const person=sheet.locator('.rebut-person');
+    assert(await person.evaluate(node=>node.offsetHeight<=innerHeight/3&&
+      getComputedStyle(node,'::before').backgroundImage.includes('/health/campus-bench.webp')));
+    assert(await sheet.locator('.rebut-lower').evaluate(node=>
+      Math.abs(node.getBoundingClientRect().bottom-
+        document.querySelector('.health-contact').getBoundingClientRect().top)<2));
+    if(rebuttalReview&&capture){
+      await person.locator('.rebut-base [data-source]').waitFor();
+      await snap('08-health-rebuttal-testimony');
+    }
 
     const stack=async ids=>{
       await rebut('statement','s1');
@@ -226,6 +239,14 @@ async function play(result,{mascot=false,editor=false}={}) {
       if(sceneCapture)await snap('05-senior-stage-1');
       await rebut('submit');
       await expectText('어? 피부양자도 돼?');
+      const explanation=sheet.locator('.rebut-explain > .rebut-full-explanation');
+      assert.equal(await explanation.textContent(),healthRounds[0].big_line);
+      assert(await explanation.isHidden());
+      assert.equal(await sheet.locator('.rebut-source a').first().getAttribute('href'),healthRounds[0].src[0][1]);
+      if(rebuttalReview&&capture){
+        await person.locator('.rebut-reaction [data-source]').waitFor();
+        await snap('09-health-rebuttal-passed');
+      }
       await rebut('next');
       await expectText('허점 찾기 2/3');
       await stack(['national_health_checkup']);

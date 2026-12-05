@@ -41,6 +41,7 @@
 .health-mascot-large { display: block; align-self: center; width: min(69%, 245px); max-height: 39dvh; object-fit: contain; }
 
 .health-content:has(> :is(.health-room-layout, .health-bench, .paper-investigation)) { padding: 0; }
+.health-bench { flex: 1; min-height: 0; }
 .health-room-layout { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; flex: 1; min-height: 0; }
 .health-room-top {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

@@ -1311,7 +1311,7 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .rebuttal:has(.rebut-cutin) .rebut-person .rebut-portrait{inset:50px 0 0;height:calc(100% - 50px)}
 .rebut-portrait{position:absolute;inset:7px 0 0;margin:auto;width:min(100%,224px);height:calc(100% - 7px)}
 .rebut-portrait .dialogue-portrait{height:100%;background:transparent;
-  mask-image:linear-gradient(to bottom,var(--rebut-ink) 77%,transparent 100%);
+  mask-image:linear-gradient(to bottom,var(--rebut-ink) 76%,transparent 94%);
 }
 .rebut-portrait canvas{object-fit:contain;object-position:center bottom}
 .rebut-person figcaption{z-index:1;position:absolute;bottom:8px;left:14px;padding:4px 8px;border-radius:6px;

@@ -210,6 +210,8 @@ async function recover() {
     await statement('s2');
     await act('open-deck');
     await chooseCard('move_in_report');
+    await page.clock.install({time:0});
+    await page.clock.pauseAt(1000);
     await act('submit');
     await page.locator('[data-heart=lost]').waitFor();
     const cutIn=page.locator('.rebut-cutin');
@@ -227,10 +229,12 @@ async function recover() {
       const hearts=document.querySelector('.rebut-hearts').getBoundingClientRect();
       const deck=document.querySelector('.rebut-deck').getBoundingClientRect();
       button.click();
-      return [!!yuri,rect.top>=hearts.bottom,rect.bottom<deck.top];
+      return {checks:[!!yuri,rect.top>=hearts.bottom,rect.bottom<deck.top],
+        positions:{cutIn:[rect.top,rect.bottom],hearts:hearts.bottom,deck:deck.top}};
     });
-    assert.deepEqual(placement,[true,true,true]);
+    assert.deepEqual(placement.checks,[true,true,true],JSON.stringify(placement.positions));
     await cutIn.waitFor({state:'detached'});
+    await page.clock.resume();
     await act('close-deck');
     await page.getByText(/집주인이 그날 전입신고/).waitFor();
     await page.getByText('카드는 맞았어요! 형광펜 친 문장을 골라 보세요',{exact:true}).waitFor();

@@ -27,10 +27,13 @@ const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
 const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
 const charMeOut=new URL('../reviews/char-me/',import.meta.url);
+const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
+const rebuttalOut=new URL('../reviews/rebuttal-final/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
 if(charMeReview)await mkdir(charMeOut,{recursive:true});
+if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
@@ -147,6 +150,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     if(!demoReview)assert.equal((await state()).rebuttal.verdict,'correct');
     const coach=page.locator('#rebuttal-coach [data-rebut-coach-dismiss]');
     if(await coach.isVisible())await coach.tap();
+    if(rebuttalReview&&!skip&&round==='rebut-landlord'){
+      const portrait=overlay.locator('.rebut-reaction [data-source=reference-portrait][data-resolved-slot=accepted]');
+      await portrait.waitFor();
+      await page.screenshot({path:fileURLToPath(new URL('07-landlord-passed.png',rebuttalOut)),scale:'css'});
+    }
     await settle('rebuttal-next');
   };
   try {
