@@ -20,7 +20,7 @@ export function investigationHints(sheet,always) {
     }
     const show=always()||remaining===0||scene.hasAttribute('data-hotspot-edit');
     scene.toggleAttribute('data-clue-hints',show);
-    if(show||document.hidden){pause();return;}
+    if(show||document.hidden||scene.querySelector('[data-clue-spotlight]')){pause();return;}
     if(timer!==undefined)return;
     started=performance.now();
     timer=setTimeout(()=>{
@@ -30,5 +30,6 @@ export function investigationHints(sheet,always) {
   }
 
   document.addEventListener('visibilitychange',sync);
+  new MutationObserver(sync).observe(sheet,{subtree:true,attributes:true,attributeFilter:['data-clue-spotlight']});
   return sync;
 }

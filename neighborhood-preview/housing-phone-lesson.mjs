@@ -36,7 +36,8 @@ export function housingTutorialFocus(step,panel,rebuttal) {
     return guide('.alley-place[data-alley-next][style]','장소를 누르거나 끌어서 걸어.');
   }
   if(step===4&&panel?.kind==='settlement-office')
-    return guide(action('settlement-office-inspect','registry'),'등기부를 눌러 살펴봐.');
+    return {...guide('.office-hotspot.clue-target'+action('settlement-office-inspect','registry'),
+      '반짝이는 곳을 눌러 단서를 찾아'),once:'investigate-spot'};
   if(step===4&&panel?.kind==='settlement-office-paper'){
     const clue='[data-paper-line][data-paper-clue][data-action]';
     if(panel.id==='cup')return guide(action('settlement-office-return'),'다른 물건도 살펴봐.');

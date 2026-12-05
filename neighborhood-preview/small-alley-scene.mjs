@@ -2,6 +2,7 @@ import * as T from 'three';
 import { block,clay,group,object,oval } from './model.mjs';
 import { createStoryPlayer } from './world-clay-cast.mjs';
 import { alleyBounds,alleyDistance,alleyRoute } from './small-alley.mjs';
+import { followAlleyZoom } from './alley-camera.mjs';
 
 const cream=clay('#e5d4b7'),trim=clay('#f5e2c4'),windowGlass=clay('#52757a'),foundation=clay('#b6a78e');
 const soil=clay('#c2c69f'),road=clay('#c4ac90'),path=clay('#edd8b6'),plant=clay('#819361');
@@ -128,7 +129,7 @@ export function createAlleyScene(places,origin) {
     return [(projected.x+1)*width/2,(1-projected.y)*height/2];
   };
   let viewportWidth,viewportHeight;
-  function draw(renderer,{position,heading,walking,goal,door,opening,width,height,delta,elapsed}) {
+  function draw(renderer,{position,heading,walking,goal,door,opening,width,height,delta,elapsed,zoom=1}) {
     if(width!==viewportWidth||height!==viewportHeight) {
       viewportWidth=width;viewportHeight=height;
       const halfWidth=Math.max(5.72,3.6*width/height);
@@ -137,6 +138,7 @@ export function createAlleyScene(places,origin) {
       Object.assign(camera,{left:-halfWidth,right:halfWidth,top:centerY+visibleY/2,bottom:centerY-visibleY/2,near:.1,far:65});
       camera.updateProjectionMatrix();
     }
+    followAlleyZoom(camera,zoom,width,height,projected.set(position[0],.075+player.height*.52,position[1]));
     player.root.position.set(position[0],.075,position[1]);
     player.root.rotation.y=heading;
     player.animate(delta,elapsed,walking);

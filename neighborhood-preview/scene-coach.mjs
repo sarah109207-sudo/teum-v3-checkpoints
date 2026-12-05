@@ -7,7 +7,7 @@ const phoneSteps=[
   ['.episode-app[data-value="housing"]','주거를 눌러 시작해.'],
 ];
 const hints={
-  'investigate-spot':['.office-hotspot[data-found=false]','눌러 봐'],
+  'investigate-spot':['.office-hotspot.clue-target[data-value="registry"]','반짝이는 곳을 눌러 단서를 찾아'],
   'investigate-paper':['.paper-investigation .paper-lines','수상한 줄을 눌러 봐'],
   'investigate-saved':['.paper-inspect-note','단서는 ‘내 카드’에 모여'],
   'diary-change':['.diary-rewrite-page .diary-paper-now','바로잡으면 미래가 바뀌어'],
@@ -21,15 +21,27 @@ export function sceneCoach(root,seen) {
   const layer=root.querySelector('#scene-coach');
   const svg=layer.querySelector(':scope > svg'),hand=layer.querySelector('.coach-hand');
   const bubble=layer.querySelector('[data-scene-next]'),skip=layer.querySelector('[data-scene-skip]');
-  let active=null,phoneStep=0,layoutFrame,tutorial;
+  let active=null,phoneStep=0,layoutFrame,tutorial,brightClue;
+
+  function lightClue(node) {
+    if(brightClue===node)return;
+    brightClue?.removeAttribute('data-clue-spotlight');
+    brightClue=node;
+    brightClue?.setAttribute('data-clue-spotlight','');
+  }
 
   function paint(scroll=false) {
     if(!active)return;
     const [selector,line]=tutorial?[tutorial.selector,`${tutorial.step+1}/${tutorial.count} · ${tutorial.line}`]:
       active==='future-home'?phoneSteps[phoneStep]:hints[active];
     if(scroll)root.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const firstClue=active==='investigate-spot'||tutorial?.once==='investigate-spot';
+    lightClue(firstClue?root.querySelector(selector):null);
     const point=coachAnchor(root,selector);
-    if(!point){
+    const artwork=brightClue?.closest('[data-investigation-view]')?.getBoundingClientRect();
+    const clue=brightClue?.getBoundingClientRect();
+    const clipped=artwork&&(clue.left<artwork.left||clue.right>artwork.right||clue.top<artwork.top||clue.bottom>artwork.bottom);
+    if(!point||clipped){
       layer.hidden=true;
       if(tutorial&&selector.includes('[style]'))layoutFrame=requestAnimationFrame(()=>paint());
       return;
@@ -48,6 +60,7 @@ export function sceneCoach(root,seen) {
     cancelAnimationFrame(layoutFrame);
     active=null;
     tutorial=null;
+    lightClue(null);
     layer.hidden=true;
     svg.replaceChildren();
     delete layer.dataset.sceneCoach;
@@ -98,6 +111,7 @@ export function sceneCoach(root,seen) {
     layout:()=>paint(),
     sync({home=false,phase,kind,chapter,solved,rewritten,lesson}) {
       if(lesson){
+        if(lesson.once&&(!root.querySelector(lesson.selector)||!seen.claim(lesson.once))){close();return;}
         if(active!=='housing-tutorial')close();
         active='housing-tutorial';tutorial=lesson;
         cancelAnimationFrame(layoutFrame);

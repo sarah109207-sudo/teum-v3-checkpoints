@@ -13,6 +13,7 @@ import './tutorial-coach.css';
 import './future-phone.css';
 import './health.css';
 import './clue-hints.css';
+import './investigation-view.css';
 import './story-screen.css';
 import './clue-notebook.css';
 import './small-alley.css';

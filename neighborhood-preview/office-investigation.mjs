@@ -42,7 +42,7 @@ export function officeInvestigation(art,clues,edit,esc,docs) {
   }).join('');
   return `<div class="office-investigation" data-clue-search="office:${count}"${edit?' data-hotspot-edit':''}>
     <header><h2 id="panel-title">부동산 실내 조사</h2><small>단서 ${progress}</small></header>
-    <div class="office-illustration"><div class="office-art">
+    <div class="office-illustration" data-investigation-view><div class="office-art" data-investigation-art>
       <img src="${esc(art)}" alt="저녁 햇빛이 스미는 부동산 실내. 책상에 서류가 놓여 있고 벽 게시판에 전단지가 붙어 있어요." draggable="false">${spots}
       ${edit?'<output class="office-coordinates" data-hotspot-coordinates aria-live="polite">그림을 탭하면 좌표가 나와요</output>':''}
     </div></div>

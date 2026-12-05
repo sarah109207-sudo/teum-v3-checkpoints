@@ -144,10 +144,17 @@ export async function checkSmallMap(page,route) {
   if(tightAlleyReview){
     await chapterAlley(page,'housing',1,{origin:route,frame:'housing-1-'+route});
     if(smallMapFrames&&route==='rent') {
-      const pin=map.locator('[data-value="office"]');
-      const before=await pin.getAttribute('style');
+      const ground=await map.locator('.alley-map').evaluate(node=>{
+        for(const y of [650,570,490])for(const x of [63,182,324]){
+          if(document.elementFromPoint(x,y)===node)return {x,y};
+        }
+        throw new Error('No open ground for zoom');
+      });
+      await page.mouse.move(ground.x,ground.y);
+      await page.mouse.wheel(0,-550);
+      await map.and(page.locator('[data-zoom="200"]')).waitFor();
       await page.mouse.wheel(0,550);
-      assert.equal(await pin.getAttribute('style'),before,'Wheel keeps the alley camera fixed');
+      await map.and(page.locator('[data-zoom="100"]')).waitFor();
       await checkAlleyEnds(page,'housing');
     }
     return;

@@ -7,6 +7,7 @@ import { groundHeight } from './town.mjs';
 import { groundGuide } from './guide-arrows.mjs';
 import { osmAlleyRoute } from './osm-alley.mjs';
 import { alleyDistance } from './small-alley.mjs';
+import { followAlleyZoom } from './alley-camera.mjs';
 
 function boundaryOverlay(parent,area) {
   const {left,right,first,last,walkableSegments,center}=area;
@@ -166,7 +167,7 @@ export function createOsmAlleyScene(world,area,hideTownActors,inspectOcclusion) 
   const follow=new T.Vector3(),velocity=new T.Vector3(),aim=new T.Vector3(),projected=new T.Vector3();
   const [centerX,centerZ]=area.center;
   let focused=false,guideKey,guidePath,origin,outlined=false;
-  function draw(renderer,{position,heading,walking,route,goal,door,opening,width,height,delta,elapsed,reduced=false}) {
+  function draw(renderer,{position,heading,walking,route,goal,door,opening,width,height,delta,elapsed,reduced=false,zoom=1}) {
     const [x,z]=position,y=groundHeight(x,z);
     const aspect=width/height;
     if(camera.aspect!==aspect){camera.aspect=aspect;camera.updateProjectionMatrix();}
@@ -181,6 +182,7 @@ export function createOsmAlleyScene(world,area,hideTownActors,inspectOcclusion) 
       follow.z+Math.cos(defaultCameraYaw)*flat);
     camera.lookAt(follow);
     camera.updateMatrixWorld();
+    followAlleyZoom(camera,zoom,width,height,projected.set(x,y+player.height*.52,z));
     player.root.position.set(x,y,z);
     player.root.rotation.y=walking?heading:defaultCameraYaw;
     player.animate(delta,elapsed,walking,false,null,{lift:.26});

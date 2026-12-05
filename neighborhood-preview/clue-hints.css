@@ -13,6 +13,11 @@
   opacity: .86;
   animation: clue-glint 2.4s ease-in-out infinite;
 }
+[data-clue-search]:has([data-clue-spotlight]) .clue-target:not([data-clue-spotlight]) .clue-mark {
+  opacity: 0;
+  animation: none;
+}
+[data-clue-spotlight] .clue-mark { opacity: 1; animation: none; }
 .clue-collected .clue-mark {
   border-radius: 50%;
   background: #bac1b7;

@@ -52,6 +52,7 @@ import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine,investigationCoordinates } from './paper-investigation.mjs';
 import { investigationHints } from './clue-hints.mjs';
+import { investigationView } from './investigation-view.mjs';
 import { availableOfficeArtwork,housingNotebookItems,officeArt } from './office-investigation.mjs';
 import { housingOfficeDocs } from './housing-ch1.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
@@ -179,6 +180,7 @@ const clueHintsKey='teum.clue-hints-always.v1';
 let alwaysClueHints=false;
 try {alwaysClueHints=safeStorage()?.getItem(clueHintsKey)==='1';} catch { /* Use the timed hints. */ }
 const syncClueHints=investigationHints(sheet,()=>alwaysClueHints);
+const syncInvestigationView=investigationView(sheet,()=>gameplayHelp.scene.layout());
 let alleyStick=true,walkHintSeen=false;
 try {
   alleyStick=safeStorage()?.getItem(alleyStickKey)!=='0';
@@ -1972,6 +1974,8 @@ function setPanel(next) {
     if(teaser)runDemoTeaser(teaser);
   }
   syncClueHints();
+  syncInvestigationView();
+  alley.syncGestures();
   const showRoomArt=!!alleyRoom&&!fullPhone&&['settlement-scene','housing-rent-story'].includes(panel?.kind);
   sheet.toggleAttribute('data-alley-art',showRoomArt);
   if(showRoomArt)sheet.style.setProperty('--alley-room-art',`url("${alleyRoom.art}")`);
@@ -2054,12 +2058,13 @@ function setPanel(next) {
       const rehearsal=panel?.kind==='housing-phone-lesson'&&panel.replay;
       const lesson=(rehearsal||chapterOneV2)&&housingTutorialFocus(rehearsal?panel.step:housingLessonStep,panel,testimony);
       const lessonOwnsScene=chapterOneV2&&(panel?.entryHome||panel?.kind?.startsWith('settlement-office'));
+      const firstOffice=panel?.kind==='settlement-office'&&!settlement?.officeClues?.length;
       gameplayHelp.scene.sync({
         lesson:lesson&&{...lesson,skip:()=>housingLessonAction('skip'),
           enforce:rehearsal||panel.kind==='housing-phone-lesson'||lesson.enforce},
         home:useAidStory&&!lessonOwnsScene&&panel?.entryHome&&panel.section==='home',
         phase:!useAidStory||lessonOwnsScene?undefined:settlement?.phase,
-        kind:!useAidStory||lessonOwnsScene?undefined:panel?.kind,chapter:panel?.chapter,
+        kind:firstOffice?'settlement-office':!useAidStory||lessonOwnsScene?undefined:panel?.kind,chapter:panel?.chapter,
         solved:!!sheet.querySelector('.paper-investigation [data-paper-clue][aria-pressed=true]'),
         rewritten:settlement?.late===false,
       });

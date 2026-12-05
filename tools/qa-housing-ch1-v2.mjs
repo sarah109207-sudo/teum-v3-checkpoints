@@ -14,6 +14,7 @@ import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { assertAlleyRetainsRoofs,captureChapterOneFix,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
 import { captureSharpPortrait,inspectSharpPortrait,portraitSharpReview } from './qa-portrait-sharp.mjs';
+import { captureAlleyZoom,verifyAlleyPinch,verifyOfficeZoom,zoomReview } from './qa-scene-zoom.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -119,7 +120,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
           label.bottom<=rect.top||rect.bottom<=label.top;
       });
     }));
-    if(!yuriReview&&!walkingLookReview)await page.screenshot({path:fileURLToPath(new URL(`${width}-${name}.png`,demoOut)),scale:'css'});
+    if(!yuriReview&&!walkingLookReview&&!zoomReview)await page.screenshot({path:fileURLToPath(new URL(`${width}-${name}.png`,demoOut)),scale:'css'});
   };
   const demoStored=()=>page.evaluate(()=>({local:{...localStorage},session:{...sessionStorage}}));
   const phone=async mode=>{
@@ -204,6 +205,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await alleyCapture(page,'housing-office-route');
     }
     await page.locator(`.small-alley[data-selected="${id}"] [data-action="alley-enter"]`).waitFor();
+    if(zoomReview&&id==='office'&&!skip)await captureAlleyZoom(page);
     if(osmAlleyReview&&id==='office'&&!skip)await alleyCapture(page,'housing-office-door');
     await hit('alley-enter');
   }
@@ -380,6 +382,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
     await step(3,'04-walk');
+    if(zoomReview&&!skip)await verifyAlleyPinch(page);
     if(demoReview&&tutorialCheck){
       const map=page.locator('.small-alley');
       const ground=await map.locator('.alley-map').evaluate(node=>{
@@ -413,6 +416,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     }
     if(ch1BugsReview) {
       const scene=overlay.locator('.office-investigation');
+      await settle('office-notebook');await settle('office-return');
       await checkTimedClueHints(page,scene,{before:'02-clues-before',after:'03-clues-after',width:8,height:10});
       await settle('office-exit');
       await hit('alley-settings');
@@ -432,6 +436,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       assert.equal(await scene.getAttribute('data-clue-hints'),null);
       console.log('390px housing: 8×10 markers, 10-second hint and persistent always-on setting passed.');
     }
+    if(zoomReview&&!skip)await verifyOfficeZoom(page);
     await settle('office-notebook');await notebookCount(0,'01-empty');
     assert(await button('settlement-office-combine-start').isDisabled());
     for(const tab of ['conditions','diary','cards','clues']) {
@@ -659,7 +664,8 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
-    if(demoReview)await page.screenshot({path:fileURLToPath(new URL(width+'-diagnostic.png',demoOut)),scale:'css'}).catch(()=>{});
+    if(zoomReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/zoom/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
+    else if(demoReview)await page.screenshot({path:fileURLToPath(new URL(width+'-diagnostic.png',demoOut)),scale:'css'}).catch(()=>{});
     else if(notebookReview)await page.screenshot({path:fileURLToPath(new URL('diagnostic.png',notebookOut)),scale:'device'}).catch(()=>{});
     else await snap('diagnostic').catch(()=>{});
     throw error;
@@ -672,7 +678,7 @@ try {
   await play();
   if(demoReview) {
     if(tutorialCheck)await play({skip:true});
-    else if(!charMeReview&&!yuriReview&&!walkingLookReview)await play({width:1080,height:1920});
+    else if(!charMeReview&&!yuriReview&&!walkingLookReview&&!zoomReview)await play({width:1080,height:1920});
   } else if(!clockOnly) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});

@@ -2,6 +2,7 @@ import { alleyBoundaryMessage,alleyBounds,alleyDistance,alleyDoorMs,alleyLockRea
 import { createAlleyScene } from './small-alley-scene.mjs';
 import { osmAlleys,osmAlleyRoute,osmAlleyStart,osmAlleyStep } from './osm-alley.mjs';
 import { createOsmAlleyScene } from './osm-alley-scene.mjs';
+import { bindSceneGestures,clampSceneZoom } from './scene-gestures.mjs';
 
 const stickRadius=26,stickDeadZone=5;
 
@@ -9,6 +10,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
   const moveKeys=new Set();
   let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup,labelSizes=[];
   let drag=null,physical=[0,0],draggedGround=false,atBoundary=false,backdropPainted=false;
+  let zoom=1,inputMap,unbindInput;
   function prepare({episode,chapter,origin}) {
     if(actors?.episode!==episode||actors?.origin!==origin) {
       actors?.art.dispose();
@@ -18,6 +20,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
         art:area?createOsmAlleyScene(world,area,hideTownActors,inspectOcclusion):createAlleyScene(places,origin)};
     }
     if(actors.chapter!==chapter) {
+      zoom=1;
       actors.chapter=chapter;
       actors.start=world?osmAlleyStart(episode,chapter,origin):alleyStart(episode,chapter,origin);
       actors.position=[...actors.start.door];
@@ -42,6 +45,17 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     moveKeys.clear();
     releaseStick();
     showBoundary(false);
+  }
+  function syncGestures() {
+    const map=sheet.querySelector('.alley-map');
+    if(map===inputMap)return;
+    unbindInput?.();
+    inputMap=map;
+    if(!map){unbindInput=null;return;}
+    const adjust=factor=>{if(!door)zoom=clampSceneZoom(zoom*factor);};
+    unbindInput=bindSceneGestures(map,{pinch:adjust,pinchStart:releaseStick,wheel:adjust,doubleTap:()=>{
+      if(!door)zoom=zoom===1?2:1;
+    }});
   }
   const spots=()=>actors.places;
   const available=id=>!alleyLockReason(active.episode,active.chapter,id);
@@ -133,6 +147,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     const state=door?'door':travel.length?'walking':manual?'manual':arrived?'arrival':'idle';
     if(scene.dataset.alleyState!==state)scene.dataset.alleyState=state;
     scene.dataset.selected=selected?.id??'';
+    scene.dataset.zoom=String(Math.round(zoom*100));
     const at=actors.position.map(value=>value.toFixed(2)).join(',');
     if(scene.dataset.position!==at)scene.dataset.position=at;
     const button=scene.querySelector('[data-action="alley-enter"]');
@@ -150,7 +165,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
         node,site:spots().find(item=>item.id===node.dataset.value),
         halfW:node.offsetWidth/2,halfH:node.offsetHeight/2,top,
       }));
-    } else if(!world)return;
+    }
     const packed=[];
     if(world) {
       const [x,z]=actors.position;
@@ -203,7 +218,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     const goal=selected??spots().find(site=>site.id===active.target);
     const arrows=actors.art.draw(renderer,{position:actors.position,heading,walking:moving,route:travel,
       goal:door||arrived?.id===goal?.id?null:goal,
-      door:door?.site.id,opening:progress,width,height,delta,elapsed:time/1000,reduced:haltMotion()});
+      door:door?.site.id,opening:progress,width,height,delta,elapsed:time/1000,reduced:haltMotion(),zoom});
     const map=sheet.querySelector('.small-alley');
     if(map) {
       placeLabels(map,width,height);
@@ -260,7 +275,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
       width,height,delta:0,elapsed:time/1000});
     backdropPainted=true;
   }
-  return {enterPlan,place,enter,key,stick,render,backdrop,markup,resetInput,
+  return {enterPlan,place,enter,key,stick,render,backdrop,markup,resetInput,syncGestures,
     invalidateBackdrop(){backdropPainted=false;},
     sizeChanged(){lastMarkup=null;backdropPainted=false;},get active(){return active;},get position(){return actors?.position;},
     get arriving(){return arrived?.id;},clear(){actors?.art.dispose();active=actors=null;resetInput();}};
