@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { housingRentStory } from '../neighborhood-preview/housing-rent-state.mjs';
 import { verifyPanelFit } from './qa-integration-steps.mjs';
 import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
+import { captureSharpPortrait,portraitSharpReview } from './qa-portrait-sharp.mjs';
 import { assertNoLegacyMap,chapterAlley,enterAlleyPlace,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
 
 export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
@@ -59,6 +60,7 @@ export async function playHousingStory(page,{read,choice}) {
     await rebut('statement','s1');await rebut('open-deck');await rebut('card',id);await rebut('submit');
     await sheet.locator('.rebut-result').waitFor();
     await sheet.locator('.rebut-reaction [data-speaker=yuri][data-source=reference-portrait][data-resolved-slot=accepted]').waitFor();
+    if(portraitSharpReview&&index===0)await captureSharpPortrait(page,'yuri','03-yuri');
     const disclosure=sheet.locator('.rebut-result .rebut-explain');
     assert(await disclosure.locator('.rebut-source').isHidden());
     await disclosure.locator('summary').tap();

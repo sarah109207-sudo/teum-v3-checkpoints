@@ -13,6 +13,7 @@ import { finishCapture,playHousingStory } from './qa-housing-story.mjs';
 import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { assertAlleyRetainsRoofs,captureChapterOneFix,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
+import { captureSharpPortrait,inspectSharpPortrait,portraitSharpReview } from './qa-portrait-sharp.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -53,7 +54,7 @@ if(introV3Capture)await mkdir(introV3Out,{recursive:true});
 if(walkingLookReview)await mkdir(walkingLookOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture||walkingLookReview&&!demoReview?3:1,isMobile:true,hasTouch:true,
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture||portraitSharpReview||walkingLookReview&&!demoReview?3:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:demoReview&&!yuriReview?'no-preference':'reduce'});
   if(osmAlleyReview)await observeAlleyRenderer(page);
   if(ch1BugsReview||presentationReview)await watchAlleyRoofs(page);
@@ -270,6 +271,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await step(5,'06-acknowledge');
       await lesson('acknowledge');
     }
+    if(portraitSharpReview&&round==='rebut-landlord'){
+      await page.locator('#scene-coach[data-scene-coach="housing-tutorial"]').waitFor({state:'hidden'});
+      await captureSharpPortrait(page,'landlord','01-landlord');
+    }
+    if(portraitSharpReview&&round==='rebut-agent')await captureSharpPortrait(page,'broker','02-broker');
     await settle('rebuttal-next');
   };
   try {
@@ -512,11 +518,13 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     assert.equal(await overlay.locator('.rebut-source a').first().textContent(),finisher.source.split(' · ')[0]);
     assert.equal(await overlay.locator('.rebut-source a').count(),2);
     assert.equal(await overlay.locator('.rebut-source time').textContent(),rebuttalScript.asof);
-    if((charMeReview||meReview||presentationReview)&&width===390) {
+    if((charMeReview||meReview||presentationReview||portraitSharpReview)&&width===390) {
       await advanceUntil('sign');
       await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="reference-portrait"][data-resolved-slot="relieved"]').waitFor();
       const yuriLine=overlay.locator('.settlement-dialogue-page').filter({hasText:'근데 여기 채광이 진짜 셀카 존이지 않아?'});
       await yuriLine.locator('[data-speaker="yuri"][data-source="reference-portrait"]').waitFor();
+      if(portraitSharpReview)for(const speaker of ['me','yuri'])
+        await inspectSharpPortrait(overlay.locator(`.settlement-dialogue-page [data-speaker="${speaker}"][data-source="reference-portrait"]`));
       if(charMeReview)await page.screenshot({path:fileURLToPath(new URL('02-portrait-relieved.png',charMeOut)),scale:'css'});
       if(presentationReview)await finishCapture(page,'01-chapter-one-dialogue');
     }
@@ -620,7 +628,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       console.log('Chapter one portrait audit:',audit.checked.sort().join(' / '));
     }
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
-    if(!skip&&(introV3Capture||wallPortraitReview||meReview||yuriReview||presentationReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
+    if(!skip&&(introV3Capture||wallPortraitReview||meReview||yuriReview||portraitSharpReview||presentationReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
       await settle('start-two');
       await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
       assert.deepEqual(errors,[]);
