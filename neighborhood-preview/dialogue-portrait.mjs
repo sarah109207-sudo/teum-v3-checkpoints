@@ -29,7 +29,7 @@ function portraitDensity(canvas) {
   return Math.min(2,Math.max(1,Math.ceil(Math.max(width,height)*(globalThis.devicePixelRatio||1))));
 }
 
-export function portraitStage({playerIllustration=true}={}) {
+export function portraitStage({playerIllustration=true,canRender=()=>true}={}) {
   let renderer, generation=0;
   const frames=new Map(),images=new Map();
   const opaqueBottoms=new WeakMap();
@@ -160,6 +160,7 @@ export function portraitStage({playerIllustration=true}={}) {
             expression==='smile'&&referencePortraits.has(speaker)?'accepted':'default'));
         }
         const modelExpression=slot==='flustered'?'surprised':slot==='accepted'?'smile':expression;
+        if(!prepared&&!canRender())return;
         const art=prepared??await portrait(key,modelExpression,speaker==='me',
           Boolean(slot||mount.closest('.rebut-portrait,.final-graduation')),density);
         if(current!==generation)return;
@@ -174,7 +175,7 @@ export function portraitStage({playerIllustration=true}={}) {
         ctx.drawImage(art.canvas,(canvas.width-width)/2,top,width,height);
         mount.dataset.source=art.source??(speaker==='boss'?'world-avatar':'character-sheet');
         mount.dataset.model=art.id;
-        if(slot||prepared)mount.dataset.resolvedSlot=art.slot??'default';
+        if(slot||prepared)mount.dataset.resolvedSlot=art.slot??slot??'default';
         if(__TEUM_PORTRAIT_AUDIT__&&art.staffBadge)mount.dataset.staffBadge='true';
       } catch(error) {
         if(current!==generation)return;

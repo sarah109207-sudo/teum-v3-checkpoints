@@ -123,10 +123,9 @@ try {
     fracture.y+fracture.height<=card.y+card.height);
   assert(await root.locator('.rebut-result').isVisible());
   assert(await root.locator('[data-action="settlement-rebuttal-next"]').isVisible());
-  await portrait('flustered');
   await portrait('accepted','reaction');
-  assert(await root.locator('.rebut-base').isVisible());
-  assert(await root.locator('.rebut-reaction').isHidden());
+  assert(await root.locator('.rebut-reaction').isVisible());
+  assert.equal(await root.locator('.rebut-person [data-portrait-slot="flustered"]').count(),0);
   await snap('05-crack');
   await crack.evaluate(node=>{
     const person=node.closest('.rebuttal').querySelector('.rebut-person');
@@ -135,7 +134,7 @@ try {
   });
   await page.locator('#rebuttal-success-toast').waitFor({state:'hidden'});
   assert(await root.locator('.rebut-reaction').isVisible());
-  assert(await root.locator('.rebut-base').isHidden());
+  assert.equal(await root.locator('.rebut-base').count(),0);
   const headline=root.locator('.rebut-big-line');
   assert.equal(await headline.locator('mark').textContent(),broker?'보증금을 돌려받는 순서표':'이 집에 산다는 공식 기록');
   assert.equal(await headline.textContent()+'. '+await root.locator('.rebut-full-explanation').textContent(),round.big_line);

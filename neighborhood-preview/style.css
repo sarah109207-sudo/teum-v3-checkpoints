@@ -1310,7 +1310,6 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 .rebut-portrait canvas{object-fit:contain;object-position:center bottom}
 .rebut-person figcaption{z-index:1;position:absolute;bottom:8px;left:14px;padding:4px 8px;border-radius:6px;
   background:var(--rebut-pressed);color:var(--rebut-card);font-weight:750;font-size:12px}
-.rebut-person:has(.rebut-reaction) .rebut-base{visibility:hidden}
 .rebut-lower{min-height:0;overflow:auto;overscroll-behavior:contain;padding:8px 14px max(12px,env(safe-area-inset-bottom));background:var(--rebut-sheet);box-shadow:inset 0 1px var(--rebut-line)}
 .rebut-lower>header{display:flex;align-items:center;justify-content:space-between;gap:7px;margin-bottom:7px}
 .rebut-lower h3{font-size:17px;line-height:1.2;margin:0;word-break:keep-all}
@@ -1398,8 +1397,6 @@ button.rebut-statement[aria-expanded="true"]{
 .rebut-flash{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:rebut-shatter var(--rebut-glass-time,540ms) ease-out both}
 .rebut-flash path{fill:none;stroke:color-mix(in srgb,var(--rebut-ink) 52%,var(--rebut-line));stroke-width:1px;
   stroke-linecap:round;vector-effect:non-scaling-stroke;filter:drop-shadow(0 1px var(--rebut-card))}
-.rebuttal[data-rebut-crack] .rebut-reaction{animation:rebut-show var(--rebut-glass-time,540ms) steps(1,end) both}
-.rebuttal[data-rebut-crack] .rebut-base{animation:rebut-hide var(--rebut-glass-time,540ms) steps(1,end) both}
 .rebuttal:is([data-effect="card"],[data-effect="statement"]) .rebut-flying{display:block;animation:rebut-reject .44s both}
 .rebuttal :is([data-heart="lost"]) svg{animation:rebut-heart .37s both}
 @keyframes rebut-shatter{0%{opacity:0;clip-path:circle(4% at 48% 48%)}20%{opacity:1}50%{opacity:.8;clip-path:circle(78% at 48% 48%)}100%{opacity:0;visibility:hidden;clip-path:circle(84% at 48% 48%)}}
@@ -1407,8 +1404,6 @@ button.rebut-statement[aria-expanded="true"]{
   0%,78%{opacity:1;max-height:8em}
   100%{opacity:0;visibility:hidden;max-height:0;padding-block:0;margin-bottom:0;border-width:0}
 }
-@keyframes rebut-show{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
-@keyframes rebut-hide{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
 @keyframes rebut-reject{0%{transform:translate(-50%,35px);opacity:1}45%{transform:translate(-42%,0) rotate(-5deg);opacity:1}100%{transform:translate(-115%,55px) rotate(-13deg);opacity:0}}
 @keyframes rebut-heart{0%{transform:scale(1.2)}60%{transform:scale(.86) rotate(-9deg)}100%{transform:scale(1)}}
 [data-reduced-motion="true"] .rebuttal *{animation:none!important}

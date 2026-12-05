@@ -36,11 +36,13 @@ import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
 import { demoTeaserScreen } from './demo-teaser.mjs';
-import { housingChapterStart,housingDates,housingKeyLine,housingLaw,housingOfficeDocs,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
+import { housingChapterStart,housingDates,housingKeyLine,housingLaw,housingOfficeDocs,housingPhoneClock,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
 const cardNames={jeonip:'전입신고',fixed_date:'확정일자'};
 const stages={yuri:'해든빌 앞 골목',mentor:'틈새마트 앞',taeo:'틈새마트 앞',office:'민원 창구'};
+const stageTitles={yuri:'유리와 함께',mentor:'골목에서 만난 선배',taeo:'골목에서 만난 동기',
+  'registry-intro':'등기부 확인',sign:'계약 끝',office:'민원 창구',late:'늦어진 계약'};
 
 export function changedFutureNotice(state,panel) {
   const item=settlementOf(state);
@@ -346,7 +348,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
       break;
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;
     case 'portal':return wallPortal(more('알림 지우기'),esc);
-    case 'lock':return phoneLock({title:panel.chapterV2?'밤':'오후',clock:panel.chapterV2?'11:42':'3:12',
+    case 'lock':return phoneLock({title:panel.chapterV2?'밤':'오후',clock:panel.chapterV2?housingPhoneClock:'3:12',
       date:panel.chapterV2?housingDates.future:'2029년 2월 18일 일요일',battery:'3%',
       profile:futurePhoneIdentity(state,esc),notices:panel.chapterV2?housingPrologueAlerts(state):
         panel.housingStory?housingAlerts(state):opening.lockscreen.notifications,
@@ -371,9 +373,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'message':return thread('1/opening',opening.message.from,panel.chapterV2?[housingYuriMessage]:firstMessage(),
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
       {date:panel.chapterV2?housingDates.present:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true,
-        subtitle:panel.chapterV2?'지금 내 폰':undefined,time:panel.chapterV2?'23:42':undefined});
+        subtitle:panel.chapterV2?'지금 내 폰':undefined,time:panel.chapterV2?housingPhoneClock:undefined});
     case 'reply':{
-      if(panel.chapterV2)return phoneThread({id:'housing-future-text',from:'미래의 나',date:housingDates.future,time:'23:42',
+      if(panel.chapterV2)return phoneThread({id:'housing-future-text',from:'미래의 나',date:housingDates.future,time:housingPhoneClock,
         lines:[p(housingChapterStart.message)],subtitle:'3년 뒤 내 폰',footer:more('계약 준비하기')},esc);
       const {rows}=settlementDialoguePage(item);
       return thread('1/reply/'+item.choice+'/'+item.line,opening.message.from,rows.map(row=>row.text),more(),undefined,
@@ -502,9 +504,9 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
         if(lastTurn?.who===row.who&&lastTurn.face===row.face)lastTurn.lines.push(row.text);
         else turns.push({...row,lines:[row.text]});
       }
-      return `${title(location,rows[0]?.who??'1장 · 정착')}${turns.map(turn=>
+      return `${title(location,stageTitles[phase]??'1장 · 정착')}${turns.map(turn=>
         `<article class="settlement-speaking settlement-dialogue-page">${portrait(turn.who,turn.face)}
-          <div><b>${esc(turn.who)}</b>${turn.lines.map(line=>`<div class="settlement-bubble">${p(line)}</div>`).join('')}</div></article>`).join('')}
+          <div>${turn.lines.map((line,index)=>`<div class="settlement-bubble">${index===0?`<b>${esc(turn.who)}</b>`:''}${p(line)}</div>`).join('')}</div></article>`).join('')}
         ${more(last?transitions[phase]??'계속':'다음')}`;
   }
 }

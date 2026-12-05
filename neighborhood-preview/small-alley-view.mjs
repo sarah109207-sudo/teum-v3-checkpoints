@@ -6,7 +6,7 @@ import { bindSceneGestures,clampSceneZoom } from './scene-gestures.mjs';
 
 const stickRadius=26,stickDeadZone=5;
 
-export function smallAlleyController({sheet,settings,changePanel,haltMotion,world,hideTownActors,claimWalkHint,inspectOcclusion}) {
+export function smallAlleyController({sheet,settings,changePanel,haltMotion,world,hideTownActors,claimWalkHint,inspectOcclusion,usePlaceList}) {
   const moveKeys=new Set();
   let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup,labelSizes=[];
   let drag=null,physical=[0,0],draggedGround=false,atBoundary=false,backdropPainted=false;
@@ -28,11 +28,11 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     }
   }
   function enterPlan(plan) {
-    prepare(plan);
+    if(!usePlaceList())prepare(plan);
     active=plan;travel=[];selected=null;arrived=null;door=null;lastMarkup=null;resetInput();
     draggedGround=false;
-    actors.art.resetRoute?.();
-    changePanel({kind:'episode-alley',mandatory:true});
+    actors?.art.resetRoute?.();
+    changePanel({kind:'episode-alley',mandatory:true,placeList:usePlaceList()});
   }
   function releaseStick() {
     const pointer=drag;
@@ -57,7 +57,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
       if(!door)zoom=zoom===1?2:1;
     }});
   }
-  const spots=()=>actors.places;
+  const spots=()=>usePlaceList()?alleyPlaces[active.episode]:actors.places;
   const available=id=>!alleyLockReason(active.episode,active.chapter,id);
   const occupant=()=>spots().find(site=>alleyDistance(site.door,actors.position)<.36);
   const notify=text=>{
@@ -79,6 +79,12 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     if(!site)return;
     hideWalkHint();
     if(!available(id)){notify(alleyLockReason(active.episode,active.chapter,id));return;}
+    if(usePlaceList()){
+      arrived=site;
+      active.onWalk?.();
+      active.enter(site);
+      return;
+    }
     selected=site;arrived=null;
     travel=world?osmAlleyRoute(actors.area,actors.position,site):alleyRoute(actors.position,site.door);
     actors.art.resetRoute?.();
@@ -95,7 +101,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     syncStatus();
   }
   function key(id,down) {
-    if(!settings()||!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(id))return false;
+    if(usePlaceList()||!settings()||!['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].includes(id))return false;
     if(down&&!door) {
       if(!moveKeys.size)takeManualControl();
       moveKeys.add(id);
@@ -234,6 +240,16 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
   }
   function markup(esc) {
     const named=active.episode==='housing'?'계약 골목':'검진 골목';
+    if(usePlaceList())return `<div class="alley-list">
+      <h2 id="panel-title">${named}</h2>
+      <p>이 브라우저에서는 WebGL을 사용할 수 없어요. 장소 목록으로 이동할 수 있어요.</p>
+      <ol>${active.tasks.map(line=>`<li>${esc(line)}</li>`).join('')}</ol>
+      <button type="button" class="primary" data-action="alley-list" aria-controls="alley-list-options" aria-expanded="false">장소 목록</button>
+      <div id="alley-list-options" data-alley-list-options hidden>
+        ${spots().filter(site=>available(site.id)).map(site=>`<button type="button" data-action="alley-place" data-value="${site.id}"
+          ${site.id===active.target?'data-alley-next':''}>${esc(site.name)} <small>${site.id===active.target?'다음 장소 · ':''}들어가기</small></button>`).join('')}
+      </div>
+    </div>`;
     const start=active.episode==='housing'&&active.chapter===1&&active.origin==='commute'?'통학 · ':active.episode==='housing'&&active.chapter===1&&active.origin==='dorm'?'기숙사 · ':'';
     const enabled=settings();
     return `<div class="small-alley" data-map-art="${world?'osm':'simple'}" data-episode="${active.episode}" data-chapter="${active.chapter}"
@@ -254,7 +270,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
           return `<button type="button" class="alley-place" data-action="alley-place" data-value="${site.id}"
             ${site.id===active.target?'data-alley-next':''}${locked?' data-locked':''}>
             ${locked?'<span aria-hidden="true">🔒</span> ':''}<b>${esc(site.name)}</b>
-            ${locked?`<small>${esc(locked)}</small>`:site.id===active.target?'<small>다음에 갈 곳</small>':''}
+            ${!locked&&site.id===active.target?'<small>다음에 갈 곳</small>':''}
             </button>`;
         }).join('')}
       </div>

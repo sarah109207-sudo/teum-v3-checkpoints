@@ -41,7 +41,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const stage=factIndex>=0?`허점 찾기 ${factIndex+1}/${factRounds.length}`:round?.stageLabel??rebuttalStageLabel(phase);
   const selected=round?.statements.find(row=>row.id===progress.selected);
   const cracking=correct&&!acknowledgement&&selected&&selected.truth!==true;
-  const portrait=wrong||partial||cracking?'flustered':correct?'accepted':'default';
+  const portrait=correct?'accepted':wrong||partial||acknowledgement?'flustered':'default';
   const action=(label,name,value='',primary=false)=>button(label,'settlement-rebuttal-'+name,value,primary);
   const next=label=>footer(button(label,'settlement-next','',true));
   const cardTitle=id=>cards[id]?.title;
@@ -170,8 +170,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
         </button></aside>`:''}
     </div>
     <figure class="rebut-person" aria-label="${person}">
-      <div class="rebut-portrait rebut-base">${portraitSlot(actor,portrait)}</div>
-      ${correct&&!acknowledgement?`<div class="rebut-portrait rebut-reaction">${portraitSlot(actor,'accepted')}</div>`:''}
+      <div class="rebut-portrait ${correct?'rebut-reaction':'rebut-base'}">${portraitSlot(actor,portrait)}</div>
       <figcaption>${person}</figcaption>
     </figure>
     <section class="rebut-lower">

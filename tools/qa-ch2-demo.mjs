@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chapterTwoEvidence,chapterTwoJournal,chapterTwoSource } from '../neighborhood-preview/housing-ch2-demo-data.mjs';
+import { captureFinal,checkPassedPortrait,finalOut } from './qa-final-fix.mjs';
 
-export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false}={}) {
-  const output=new URL(mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
+export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false}={}) {
+  const output=finalFixReview?finalOut:new URL(mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
   await mkdir(output,{recursive:true});
   const overlay=page.locator('#overlays');
   const panel=overlay.locator('.panel.housing-ch2-demo');
@@ -14,7 +15,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   const rebut=(action,value)=>locate('settlement-rebuttal-'+action,value).tap();
   const text=value=>overlay.getByText(value,{exact:true}).first().waitFor();
   const snap=async (name,mergeName)=>{
-    if(capture&&(!mergeReview||mergeName))await page.screenshot({
+    if(capture&&!finalFixReview&&(!mergeReview||mergeName))await page.screenshot({
       path:fileURLToPath(new URL((mergeReview?mergeName:name)+'.png',output)),scale:'css',
       animations:name==='09-diary'?'disabled':'allow'});
   };
@@ -88,15 +89,18 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   for(const policy of ['rent_public','rent_limit']){
     await rebut('statement','s1');await rebut('open-deck');await rebut('card',policy);await rebut('submit');
     await panel.locator('.rebut-result').waitFor();
+    if(finalFixReview)await checkPassedPortrait(panel);
     await rebut('next');
   }
   await rebut('statement','s1');await rebut('acknowledge');
   await text('맞는 말을 인정했어요');
+  if(finalFixReview)await checkPassedPortrait(panel);
   await rebut('next');
   await text('확인한 조건 5/6');
   await match('income','exception');
   await text('확인한 조건 6/6');
   await fit();
+  if(finalFixReview)await captureFinal(page,'07-chapter-two-conditions');
   await snap('04-conditions-completed','02-conditions');
   await text('현실의 벽');
   await panel.locator('.wall-bouncing-card').waitFor();
@@ -147,6 +151,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   assert.equal(await panel.locator('progress').getAttribute('value'),'30');
   if(mergeReview){
     await snap('03-ending','03-ending');
+    if(finalFixReview)await captureFinal(page,'10-ending');
     await restart.tap();
     await page.locator('.intro-trailer[open] .intro-gate').waitFor();
   }

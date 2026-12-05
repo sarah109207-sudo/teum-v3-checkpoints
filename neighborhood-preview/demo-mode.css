@@ -10,6 +10,10 @@
   pointer-events: none;
 }
 
+body:has(> .demo-badge) :is(vercel-live-feedback,vercel-toolbar,[data-vercel-toolbar],iframe[src^="https://vercel.live/_next-live/"]) {
+  display: none !important;
+}
+
 @media (max-width: 620px) {
   body:has(> .demo-badge) {
     align-content: start;

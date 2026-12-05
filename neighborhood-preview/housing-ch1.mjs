@@ -4,6 +4,7 @@ export const yuriAtVilla=[
   ['유리','좋아. 셀카는 나중에, 서류 먼저.'],
 ];
 
+export const housingPhoneClock='23:42';
 export const housingDates={
   prologue:'2월 26일(목) 밤',
   present:'2026.02.26 · 목요일',

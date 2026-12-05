@@ -16,12 +16,16 @@ const hints={
 };
 const investigationIds=['investigate-spot','investigate-paper','investigate-saved'];
 const passiveIds=['investigate-saved','diary-change'];
+const sceneText='#panel-title,.housing-lesson-content > small,.future-phone-status,.phone-lock-view > header,'+
+  '.phone-notice-copy,.phone-message-view > header,.alley-top,.rebut-big-line,.rebut-speech,.rebut-statement,'+
+  '.rebut-slot-instruction,.housing-lesson-practice p,.paper-investigation > header';
 
 export function sceneCoach(root,seen) {
   const layer=root.querySelector('#scene-coach');
   const svg=layer.querySelector(':scope > svg'),hand=layer.querySelector('.coach-hand');
   const bubble=layer.querySelector('[data-scene-next]'),skip=layer.querySelector('[data-scene-skip]');
-  let active=null,phoneStep=0,layoutFrame,tutorial,brightClue;
+  let active=null,phoneStep=0,layoutFrame,tutorial,brightClue,collapsingCard;
+  const trackCard=new ResizeObserver(()=>paint());
 
   function lightClue(node) {
     if(brightClue===node)return;
@@ -37,6 +41,12 @@ export function sceneCoach(root,seen) {
     if(scroll)root.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
     const firstClue=active==='investigate-spot'||tutorial?.once==='investigate-spot';
     lightClue(firstClue?root.querySelector(selector):null);
+    const nextCard=root.querySelector('.rebut-broken-statement:not([data-keep-strike])');
+    if(nextCard!==collapsingCard){
+      trackCard.disconnect();
+      collapsingCard=nextCard;
+      if(collapsingCard)trackCard.observe(collapsingCard);
+    }
     const point=coachAnchor(root,selector);
     const artwork=brightClue?.closest('[data-investigation-view]')?.getBoundingClientRect();
     const clue=brightClue?.getBoundingClientRect();
@@ -51,7 +61,9 @@ export function sceneCoach(root,seen) {
     layer.dataset.sceneStep=tutorial?tutorial.step+1:active==='future-home'?phoneStep+1:1;
     bubble.toggleAttribute('disabled',!!tutorial);
     bubble.textContent=line;
-    positionCoach(root,point,bubble,hand,skip);
+    const obstacles=[...root.querySelectorAll(sceneText)].filter(node=>node.getClientRects().length)
+      .map(node=>node.getBoundingClientRect());
+    positionCoach(root,point,bubble,hand,skip,{below:tutorial?.below,obstacles});
     paintSpotlight(svg,root,'scene-coach-mask',[point]);
   }
 
@@ -61,6 +73,8 @@ export function sceneCoach(root,seen) {
     active=null;
     tutorial=null;
     lightClue(null);
+    trackCard.disconnect();
+    collapsingCard=null;
     layer.hidden=true;
     svg.replaceChildren();
     delete layer.dataset.sceneCoach;

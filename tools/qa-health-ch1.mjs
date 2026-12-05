@@ -8,6 +8,7 @@ import { assertAlleyRetainsRoofs,ch1BugsReview,checkTimedClueHints,watchAlleyRoo
 import { serveBuild } from './local-build-server.mjs';
 import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkAlleyEnds,checkOsmEdge,enterAlleyPlace,observeAlleyRenderer,osmAlleyReview,smallMapOut,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
+import { captureFinal,checkPassedPortrait,finalFixReview,finalOut,recordConsoleErrors } from './qa-final-fix.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
@@ -16,7 +17,7 @@ const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
 const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
 const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
 const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
-const out=rebuttalReview?new URL('../reviews/rebuttal-final/',import.meta.url):
+const out=finalFixReview?finalOut:rebuttalReview?new URL('../reviews/rebuttal-final/',import.meta.url):
   ch1BugsReview?new URL('../reviews/ch1-bugs/health-run/',import.meta.url):
   notebookReview?new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/health/`,import.meta.url):
   smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
@@ -30,6 +31,7 @@ async function play(result,{mascot=false,editor=false}={}) {
   if(ch1BugsReview)await watchAlleyRoofs(page);
   page.setDefaultTimeout(26000);
   page.on('pageerror',error=>errors.push(error.message));
+  if(finalFixReview)page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   const sheet=page.locator('#overlays');
   const action=(name,value)=>sheet.locator(`[data-action="${name}"]${value?`[data-value="${value}"]`:''}`);
   const press=(name,value)=>action(name,value).tap();
@@ -47,7 +49,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       const bounds=await labels.boundingBox();
       assert(bounds.y+bounds.height<=844);
     }
-    if(name&&(!rebuttalReview||name.startsWith('08-health-rebuttal')||name.startsWith('09-health-rebuttal')))
+    if(!finalFixReview&&name&&(!rebuttalReview||name.startsWith('08-health-rebuttal')||name.startsWith('09-health-rebuttal')))
       await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:unifiedReview?'device':'css',animations:'disabled'});
   };
   const next=()=>press('health-next');
@@ -70,9 +72,12 @@ async function play(result,{mascot=false,editor=false}={}) {
     const spots=objectsInHealthRoom(phase);
     await art.locator('img').evaluate(img=>img.decode());
     const bounds=await art.boundingBox();
+    const stage=sheet.locator('.health-room-stage');
+    const stageBounds=await stage.boundingBox();
     const footer=await sheet.locator('.health-room-footer').boundingBox();
     assert(Math.abs(bounds.width/bounds.height-9/16)<.001);
-    assert(bounds.y+bounds.height<=footer.y+.5,'Room text and actions stay below the picture');
+    assert.equal(await stage.evaluate(node=>getComputedStyle(node).overflow),'hidden');
+    assert(stageBounds.y+stageBounds.height<=footer.y+.5,'Room text and actions stay below the visible picture');
     for(const spot of spots) {
       const box=await action('health-object',spot.id).boundingBox();
       const x=box.x+box.width/2,y=box.y+box.height/2;
@@ -239,6 +244,10 @@ async function play(result,{mascot=false,editor=false}={}) {
       if(sceneCapture)await snap('05-senior-stage-1');
       await rebut('submit');
       await expectText('어? 피부양자도 돼?');
+      if(finalFixReview){
+        await checkPassedPortrait(sheet);
+        await captureFinal(page,'11-health-senior-accepted');
+      }
       const explanation=sheet.locator('.rebut-explain > .rebut-full-explanation');
       assert.equal(await explanation.textContent(),healthRounds[0].big_line);
       assert(await explanation.isHidden());
@@ -252,10 +261,12 @@ async function play(result,{mascot=false,editor=false}={}) {
       await stack(['national_health_checkup']);
       await rebut('submit');
       await expectText('일반검진은 본인부담이 없어요. 공짜예요.');
+      if(finalFixReview)await checkPassedPortrait(sheet);
       await rebut('next');
       await rebut('statement','s1');
       await rebut('acknowledge');
       await expectText('맞는 말을 인정했어요');
+      if(finalFixReview)await checkPassedPortrait(sheet);
       assert.equal(await sheet.locator('[data-heart="alive"]').count(),3);
       await rebut('next');
       if(smallMapReview)await enterAlleyPlace(page,'clinic',{prefix:osmAlleyReview&&capture?'health-clinic':undefined});
@@ -324,14 +335,16 @@ async function play(result,{mascot=false,editor=false}={}) {
 try {
   await mkdir(out,{recursive:true});
   if(storyScreenReviewEnabled)await mkdir(storyScreenReview,{recursive:true});
-  if(tightAlleyReview)for(const result of ['kept','partial','missed'])await play(result);
+  if(finalFixReview)await play('kept');
+  else if(tightAlleyReview)for(const result of ['kept','partial','missed'])await play(result);
   else if(smallMapReview)await play('kept');
   else {
     for(const result of ['kept','partial','missed'])await play(result);
     await play('kept',{mascot:true});
     await play('kept',{editor:true});
   }
-  assert.deepEqual(errors,[]);
+  if(finalFixReview)await recordConsoleErrors('health',errors);
+  else assert.deepEqual(errors,[]);
 } finally {
   await browser.close();
   app.close();

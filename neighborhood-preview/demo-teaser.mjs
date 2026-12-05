@@ -14,7 +14,7 @@ export function demoTeaserScreen(state,esc,{startAt='conditions'}={}) {
     <progress max="${demoTeaserMs/1000}" value="0" aria-label="예고 재생 시간"></progress>
     <div class="demo-teaser-scroll">
       <section class="demo-teaser-scene" data-demo-scene="conditions" aria-labelledby="demo-rent-title">
-        <div class="demo-teaser-kicker"><span>2장 · 4월 · 내 방</span><span>확인한 조건 <output data-demo-checked>0/7</output></span></div>
+        <div class="demo-teaser-kicker"><span>2장 · 4월 · 내 방</span><span>확인한 조건 <output data-demo-checked>0/${checks.length}</output></span></div>
         <h3 id="demo-rent-title">청년월세 조건표 대조</h3>
         <p class="demo-teaser-intro">4월, 첫 월세가 빠져나간다.</p>
         <article class="demo-teaser-paper">
@@ -90,7 +90,7 @@ export function runDemoTeaser(node) {
     }
     if(frame.seconds!==prior.seconds)progress.value=frame.seconds;
     if(frame.checked!==prior.checked) {
-      checked.textContent=frame.checked+'/7';
+      checked.textContent=frame.checked+'/'+marks.length;
       for(const [index,mark] of marks.entries()) {
         const shown=index<frame.checked,pass=mark.dataset.demoCheck==='pass';
         mark.toggleAttribute('data-checked',shown);

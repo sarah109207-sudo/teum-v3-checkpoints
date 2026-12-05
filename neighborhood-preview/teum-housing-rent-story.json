@@ -5,7 +5,7 @@
   "notices": [
     {"id":"deposit","app":"캘린더","kind":"calendar","text":"보증금 반환 소송 상담 예약"},
     {"id":"application","app":"청년월세 지원","kind":"message","text":"청년월세: 신청 안 함","replacement":"신청은 했다."},
-    {"id":"leave","app":"학사지원","kind":"calendar","text":"휴학 신청 완료","replacement":"이의신청 준비 · 다른 제도 알아보기"}
+    {"id":"leave","app":"학사지원","kind":"education","text":"휴학 신청 완료","replacement":"이의신청 준비 · 다른 제도 알아보기"}
   ],
   "first": {
     "month":"3월",

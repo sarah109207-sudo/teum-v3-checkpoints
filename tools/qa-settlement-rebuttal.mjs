@@ -138,20 +138,14 @@ async function solve() {
     assert.equal(await page.locator('.rebut-slot.filled').count(),2);
     await snap('06-priority-combo');
     await act('submit');
-    const upset=page.locator('.rebut-base [data-resolved-slot=flustered][data-source=reference-portrait]');
     const accepted=page.locator('.rebut-reaction [data-resolved-slot=accepted][data-source=reference-portrait]');
-    await upset.waitFor({state:'attached'});
-    await accepted.waitFor({state:'attached'});
-    const change=await accepted.evaluate(node=>{
-      const portrait=node.closest('.rebut-reaction');
-      const effect=portrait.getAnimations().find(animation=>animation.animationName==='rebut-show');
-      const {duration}=effect.effect.getTiming();
-      effect.pause();effect.currentTime=165;
-      const cracking=getComputedStyle(portrait).visibility;
-      effect.finish();
-      return {duration,cracking,passed:getComputedStyle(portrait).visibility};
+    await accepted.waitFor();
+    assert.equal(await page.locator('.rebut-person [data-portrait-slot=flustered]').count(),0);
+    const duration=await page.locator('.rebut-broken-statement .rebut-flash').evaluate(node=>{
+      const effect=node.getAnimations().find(animation=>animation.animationName==='rebut-shatter');
+      return effect.effect.getTiming().duration;
     });
-    assert.deepEqual(change,{duration:540,cracking:'hidden',passed:'visible'});
+    assert.equal(duration,540);
     await reveal();
     assert.equal(await page.locator('.rebut-sweat').count(),0);
     await review('02-broker-reaction');

@@ -16,6 +16,7 @@ import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
 import { captureSharpPortrait,inspectSharpPortrait,portraitSharpReview } from './qa-portrait-sharp.mjs';
 import { captureAlleyZoom,verifyAlleyPinch,verifyOfficeZoom,zoomReview } from './qa-scene-zoom.mjs';
 import { verifyChapterTwoDemo } from './qa-ch2-demo.mjs';
+import { captureFinal,checkPassedPortrait,checkTutorialFrame,finalFixReview,noWebGLReview,recordConsoleErrors } from './qa-final-fix.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -29,7 +30,7 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
-const chapterTwoMergeReview=process.env.TEUM_CH2_MERGE_REVIEW==='1';
+const chapterTwoMergeReview=finalFixReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
 const tutorialCheck=process.env.TEUM_TUTORIAL_CHECK==='1';
@@ -91,6 +92,13 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
   });
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  if(finalFixReview||noWebGLReview)page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  if(noWebGLReview)await page.addInitScript(()=>{
+    const getContext=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function (type,...options) {
+      return type.startsWith('webgl')?null:getContext.call(this,type,...options);
+    };
+  });
   page.setDefaultTimeout(26000);
   const overlay=page.locator('#overlays'),root=page.locator('#preview');
   const button=(action,value)=>overlay.locator(`[data-action="${action}"]${value===undefined?'':`[data-value="${value}"]`}`).first();
@@ -107,6 +115,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     assert.equal(await current.locator('svg g[stroke] rect').count(),1);
     assert(await current.locator('[data-scene-skip]').isEnabled());
     assert(await current.locator('[data-scene-next]').evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+    if(finalFixReview&&!noWebGLReview)await checkTutorialFrame(current,i);
     if(tutorialCheck&&frame&&!skip){
       await page.screenshot({path:fileURLToPath(new URL(`${demoReview?'demo':'test'}-${frame}.png`,tutorialOut)),scale:'css'});
     }
@@ -169,6 +178,13 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     }
   };
   async function place(id) {
+    if(noWebGLReview){
+      const menu=button('alley-list');
+      assert.equal(await menu.getAttribute('aria-expanded'),'false');
+      await menu.tap();
+      await button('alley-place',id).tap();
+      return;
+    }
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
     const before=await page.locator('.small-alley').getAttribute('data-position');
     await hit('alley-place',id);
@@ -231,6 +247,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     }
     await settle('rebuttal-submit');
     const ruling=rebuttalRounds[round];
+    if(finalFixReview&&!noWebGLReview)await checkPassedPortrait(overlay);
     if(ruling.finisher){
       await page.getByRole('button',{name:'약속 한 줄 넣기(특약)',exact:true}).waitFor();
       if(!demoReview)assert.equal((await state()).rebuttal.finisher,true);
@@ -259,7 +276,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
           }
         }
       });
-      await overlay.locator('.rebut-base [data-resolved-slot=flustered]').waitFor({state:'attached'});
+      await overlay.locator('.rebut-reaction [data-resolved-slot=accepted]').waitFor();
       await page.screenshot({path:fileURLToPath(new URL('game-crack.png',introV3Out)),scale:'device'});
       await page.emulateMedia({reducedMotion:'reduce'});
     }
@@ -276,8 +293,19 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     }
     if(await button('housing-lesson-acknowledge').isVisible()){
       await step(5,'06-acknowledge');
+      if(finalFixReview&&chapterTwo&&!noWebGLReview) {
+        await overlay.locator('.rebut-broken-statement').waitFor({state:'hidden'});
+        await page.waitForFunction(()=>{
+          const hole=document.querySelector('#scene-coach svg g[stroke] rect');
+          const button=document.querySelector('[data-action="housing-lesson-acknowledge"]');
+          const top=document.querySelector('#preview').getBoundingClientRect().top;
+          return Math.abs(Number(hole?.getAttribute('y'))-(button.getBoundingClientRect().top-top-5))<2;
+        });
+        await captureFinal(page,'04-landlord-accepted');
+      }
       await lesson('acknowledge');
     }
+    if(finalFixReview&&chapterTwo&&!noWebGLReview&&round==='rebut-agent')await captureFinal(page,'05-broker-accepted');
     if(portraitSharpReview&&round==='rebut-landlord'){
       await page.locator('#scene-coach[data-scene-coach="housing-tutorial"]').waitFor({state:'hidden'});
       await captureSharpPortrait(page,'landlord','01-landlord');
@@ -307,7 +335,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
           };
         }
       },previous);
-      const query=chapterTwoMergeReview?'?demo=1':'?demo=1&test=1&chapter=3&preview=chapter2&hotspot_edit=1';
+      const query=chapterTwoMergeReview||noWebGLReview?'?demo=1':'?demo=1&test=1&chapter=3&preview=chapter2&hotspot_edit=1';
       await page.goto(app.url+query);
       previousStorage=await demoStored();
       const trailer=page.locator('.intro-trailer[open]');
@@ -316,7 +344,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await page.waitForFunction(()=>document.querySelector('.intro-trailer video')?.currentTime>.15);
       assert.equal(await trailer.locator('video').getAttribute('src'),introTimeline.video);
       await demoSnap('01-opening');
-      if(width===390&&!skip)await trailer.locator('.intro-continue').tap({timeout:33000});
+      if(width===390&&!skip&&!noWebGLReview)await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
       await trailer.waitFor({state:'hidden'});
       started=performance.now();
@@ -345,6 +373,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await hit('episode-open','housing');
     }
     await phase('lock');await step(0,'01-open');
+    if(finalFixReview&&chapterTwo&&!noWebGLReview)await captureFinal(page,'01-tutorial-open');
     if(skip){
       await coach.locator('[data-scene-skip]').tap();
       await phone('future');
@@ -355,6 +384,22 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await phone('future');
     }
     await text('보증금 반환 소송 상담 예약');
+    if(finalFixReview&&!noWebGLReview){
+      assert.equal(await overlay.locator('.future-phone-status time').textContent(),'23:42');
+      assert.equal(await overlay.locator('.phone-lock-view .phone-clock').textContent(),'23:42');
+      const notice=app=>overlay.locator('.settlement-notices').getByText(app,{exact:true}).locator('xpath=../..');
+      assert.equal(await notice('학사지원').locator('[data-icon]').getAttribute('data-icon'),'education');
+      assert.equal(await notice('캘린더').locator('[data-icon]').getAttribute('data-icon'),'calendar');
+      assert.equal(await page.evaluate(()=>{
+        const toolbar=document.createElement('vercel-live-feedback');
+        toolbar.style.cssText='display:block;position:fixed;width:44px;height:44px';
+        document.body.append(toolbar);
+        const display=getComputedStyle(toolbar).display;
+        toolbar.remove();
+        return display;
+      }),'none');
+      if(chapterTwo)await captureFinal(page,'02-phone-clock-and-notices');
+    }
     if(meReview){
       const profile=overlay.locator('.future-identity img[src="/characters/portraits/me-default.webp"]');
       assert(await profile.evaluate(async image=>{await image.decode();return image.naturalWidth>0;}));
@@ -388,6 +433,24 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
     await step(3,'04-walk');
+    if(finalFixReview&&!noWebGLReview){
+      const locked=overlay.locator('.alley-place[data-locked]');
+      assert.equal(await locked.locator('small').count(),0);
+      assert.equal(await locked.filter({hasText:'카페'}).textContent().then(value=>value.trim()),'🔒 카페');
+      assert(await overlay.locator('[data-alley-notice]').isHidden());
+      if(chapterTwo)await captureFinal(page,'03-locked-place');
+      await locked.filter({hasText:'카페'}).tap();
+      await overlay.getByRole('status').filter({hasText:'4월, 청년월세 조건을 알아볼 때 들러요.'}).waitFor();
+    }
+    if(noWebGLReview){
+      await button('alley-list').tap();
+      assert.deepEqual(await overlay.locator('[data-alley-list-options] button').evaluateAll(buttons=>
+        buttons.map(node=>node.firstChild.textContent.trim())),['해든빌','부동산','주민센터']);
+      await captureFinal(page,'09-no-webgl-place-list');
+      await button('alley-place','villa').tap();
+      await overlay.getByRole('heading',{name:'해든빌',exact:true}).waitFor();
+      await hit('alley-exit');
+    }
     if(zoomReview&&!skip)await verifyAlleyPinch(page);
     if(demoReview&&tutorialCheck){
       const map=page.locator('.small-alley');
@@ -408,7 +471,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await touch('touchEnd');
       await client.detach();
     }
-    assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
+    if(!noWebGLReview)assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
     if(freeWalkReview&&!skip)await checkFreeAlleyWalk(page);
     if(osmAlleyReview) {
       await chapterAlley(page,'housing',1,{frame:'housing-overview'});
@@ -529,6 +592,12 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     assert.equal(await overlay.locator('.rebut-source a').first().textContent(),finisher.source.split(' · ')[0]);
     assert.equal(await overlay.locator('.rebut-source a').count(),2);
     assert.equal(await overlay.locator('.rebut-source time').textContent(),rebuttalScript.asof);
+    if(finalFixReview&&!noWebGLReview){
+      await advanceUntil('sign');
+      assert.equal(await overlay.locator('#panel-title').textContent(),'계약 끝');
+      assert(await overlay.locator('.settlement-dialogue-page .settlement-bubble > b').count()>0);
+      if(chapterTwo)await captureFinal(page,'06-contract-end');
+    }
     if((charMeReview||meReview||presentationReview||portraitSharpReview)&&width===390) {
       await advanceUntil('sign');
       await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="reference-portrait"][data-resolved-slot="relieved"]').waitFor();
@@ -544,6 +613,12 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     await overlay.locator('.housing-law summary').tap();
     assert.equal(await overlay.locator('.housing-law a:visible').count(),3);
     await settle('next');await place('center');await advanceUntil('receipt');
+    if(noWebGLReview){
+      await text('전입신고, 언제 할까?');
+      await recordConsoleErrors('no-webgl',errors);
+      console.log('WebGL unavailable: opened Haedeun, inspected the office, and reached the community center.');
+      return;
+    }
     const deferredMove=chapterTwo&&chapterTwoDemoChoice==='other';
     await settle('move-in',deferredMove?'later':'now');await phase('ending');
     const resolved=await overlay.locator('.housing-first-alert').getAttribute('data-resolved');
@@ -559,10 +634,11 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     }
     if(demoReview&&chapterTwo){
       await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove,movedIn:!deferredMove,
-        mergeReview:chapterTwoMergeReview});
+        mergeReview:chapterTwoMergeReview,finalFixReview});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
-      assert.deepEqual(errors,[]);
+      if(finalFixReview)await recordConsoleErrors('chapter-two',errors);
+      else assert.deepEqual(errors,[]);
       return;
     }
     await settle('next');
@@ -582,10 +658,11 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
         assert.equal(await progress.getAttribute('value'),time);
         await pause.tap();
       }
-      await stage('conditions').getByText('7/7',{exact:true}).waitFor();
-      assert.equal(await stage('conditions').locator('[data-demo-check=pass][data-checked]').count(),5);
+      await stage('conditions').getByText('6/6',{exact:true}).waitFor();
+      assert.equal(await stage('conditions').locator('[data-demo-check=pass][data-checked]').count(),4);
       assert.equal(await stage('conditions').locator('[data-demo-check=miss][data-checked]').count(),2);
       await demoSnap('03-conditions');
+      if(finalFixReview)await captureFinal(page,'08-preview-six-conditions');
       await stage('wall').getByText('나 혼자 버는데, 서류엔 안 나와?',{exact:true}).waitFor();
       const find=stage('wall').getByRole('button',{name:'다른 문 찾기'});
       await find.waitFor();
@@ -642,8 +719,9 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await page.locator('.intro-trailer[open] .intro-gate').waitFor();
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
-      assert.deepEqual(errors,[]);
-      console.log(`${width}×${height} demo: chapter one, alert and diary, seven conditions, wall, other door, three alert changes, clear graduation photo, restart and no storage access.`);
+      if(finalFixReview)await recordConsoleErrors('preview-only',errors);
+      else assert.deepEqual(errors,[]);
+      console.log(`${width}×${height} demo: chapter one, alert and diary, six conditions, wall, other door, three alert changes, clear graduation photo, restart and no storage access.`);
       return;
     }
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
@@ -686,7 +764,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
-    if(chapterTwoMergeReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-merge/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
+    if(finalFixReview||noWebGLReview)await captureFinal(page,'diagnostic').catch(()=>{});
+    else if(chapterTwoMergeReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-merge/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(zoomReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/zoom/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(chapterTwoDemoReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-demo/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(demoReview)await page.screenshot({path:fileURLToPath(new URL(width+'-diagnostic.png',demoOut)),scale:'css'}).catch(()=>{});
@@ -700,11 +779,11 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
 
 try {
   await play();
-  if(demoReview) {
+  if(demoReview&&!noWebGLReview) {
     if(chapterTwoMergeReview)await play({chapterTwo:false});
     else if(tutorialCheck)await play({skip:true});
     else if(!charMeReview&&!yuriReview&&!walkingLookReview&&!zoomReview&&!chapterTwoDemoReview)await play({width:1080,height:1920});
-  } else if(!clockOnly) {
+  } else if(!demoReview&&!clockOnly) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});
   }

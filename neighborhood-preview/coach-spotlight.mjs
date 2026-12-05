@@ -18,22 +18,32 @@ export function paintSpotlight(svg,root,id,holes) {
     <g fill="none" stroke="#fffdf2" stroke-width="2" stroke-dasharray="3 4">${shapes}</g>`;
 }
 
-export function positionCoach(root,anchor,bubble,hand,skip) {
-  const {width,height}=root.getBoundingClientRect();
-  const topLimit=skip.getBoundingClientRect().bottom-root.getBoundingClientRect().top+8;
+export function positionCoach(root,anchor,bubble,hand,skip,{below:preferBelow=false,obstacles=[]}={}) {
+  const frame=root.getBoundingClientRect(),{width,height}=frame;
+  const topLimit=skip.getBoundingClientRect().bottom-frame.top+8;
   const handSize=hand.offsetHeight,gap=9;
   const needed=bubble.offsetHeight+handSize+2*gap;
   const above=anchor.y-topLimit,below=height-anchor.y-anchor.height-10;
-  const putAbove=above>=needed||above>below;
   const clamp=(value,min,max)=>Math.min(Math.max(min,max),Math.max(min,value));
   const middle=anchor.x+anchor.width/2;
-  const handY=putAbove?anchor.y-handSize-gap:anchor.y+anchor.height+gap;
-  const bubbleY=putAbove?handY-gap-bubble.offsetHeight:handY+handSize+gap;
-  hand.style.left=clamp(middle-handSize/2,8,width-handSize-8)+'px';
-  hand.style.top=clamp(handY,topLimit,height-handSize-9)+'px';
+  const handX=clamp(middle-handSize/2,8,width-handSize-8);
+  const bubbleX=clamp(middle-bubble.offsetWidth/2,12,width-bubble.offsetWidth-12);
+  const textBounds=obstacles.filter(rect=>rect.right>frame.left+bubbleX&&rect.left<frame.left+bubbleX+bubble.offsetWidth);
+  const room=bubble.offsetHeight+handSize+gap;
+  const rectAbove=anchor.y-needed,rectBelow=anchor.y+anchor.height+gap;
+  const aboveSlots=[rectAbove,...textBounds.map(rect=>rect.top-frame.top-room-gap).filter(y=>y<rectAbove)].sort((a,b)=>b-a);
+  const belowSlots=[rectBelow,...textBounds.map(rect=>rect.bottom-frame.top+gap).filter(y=>y>rectBelow)].sort((a,b)=>a-b);
+  const fits=y=>y>=topLimit&&y+room<=height-9&&textBounds.every(rect=>
+    y+room<=rect.top-frame.top||y>=rect.bottom-frame.top);
+  const top=aboveSlots.find(fits),bottom=belowSlots.find(fits);
+  const putAbove=top!==undefined&&(bottom===undefined||!preferBelow&&rectAbove-top<=bottom-rectBelow)||
+    top===undefined&&bottom===undefined&&(above>=needed||above>below);
+  const groupY=clamp(putAbove?top??rectAbove:bottom??rectBelow,topLimit,height-room-9);
+  hand.style.left=handX+'px';
+  hand.style.top=(putAbove?groupY+bubble.offsetHeight+gap:groupY)+'px';
   hand.toggleAttribute('data-points-up',!putAbove);
-  bubble.style.left=clamp(middle-bubble.offsetWidth/2,12,width-bubble.offsetWidth-12)+'px';
-  bubble.style.top=clamp(bubbleY,topLimit,height-bubble.offsetHeight-9)+'px';
+  bubble.style.left=bubbleX+'px';
+  bubble.style.top=(putAbove?groupY:groupY+handSize+gap)+'px';
 }
 
 const rebuttalSteps=[

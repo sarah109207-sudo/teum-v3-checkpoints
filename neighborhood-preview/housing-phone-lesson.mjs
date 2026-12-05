@@ -1,4 +1,4 @@
-import { housingDates,housingYuriMessage } from './housing-ch1.mjs';
+import { housingDates,housingPhoneClock,housingYuriMessage } from './housing-ch1.mjs';
 import { housingPrologueAlerts } from './housing-score.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
 import { investigationPaper } from './paper-investigation.mjs';
@@ -17,7 +17,7 @@ export function housingTutorialFocus(step,panel,rebuttal) {
   const guide=(selector,line,enforce=false)=>({step,count:housingLessonDone,selector,line,enforce});
   const replay=panel?.kind==='housing-phone-lesson'&&panel.replay;
   if(panel?.kind==='housing-phone-lesson'){
-    if(step===0||step<3&&!panel.opened)return guide(lessonAction('open'),'폰을 눌러 열어 봐.');
+    if(step===0||step<3&&!panel.opened)return {...guide(lessonAction('open'),'폰을 눌러 열어 봐.'),below:true};
     if(step===1||step===2&&panel.mode!=='future')
       return guide(action('housing-phone-switch','future'),'3년 뒤 폰으로 바꿔 봐.');
     if(step===2)return guide(lessonAction('notice','deposit'),'미래 알림을 눌러 봐.');
@@ -33,6 +33,7 @@ export function housingTutorialFocus(step,panel,rebuttal) {
     }
   }
   if(step===3&&panel?.kind==='episode-alley'){
+    if(panel.placeList)return guide('[data-action="alley-list"]','장소 목록에서 부동산을 찾아.');
     return guide('.alley-place[data-alley-next][style]','장소를 누르거나 끌어서 걸어.');
   }
   if(step===4&&panel?.kind==='settlement-office')
@@ -84,8 +85,8 @@ export function housingPhoneLesson(state,panel,{esc,button,footer,portrait}) {
   }
   if(!opened)return content(`<small>${housingDates.prologue}</small>`+title('내 폰이 울렸다')+footer(act('폰 열기','open')));
   if(step<=1||mode==='present')return phoneThread({id:'housing-lesson-yuri',from:'유리',portrait:portrait('yuri'),
-    date:housingDates.present,time:'23:42',subtitle:'지금 내 폰',lines:[`<p>${esc(housingYuriMessage)}</p>`],footer:''},esc);
-  return phoneLock({title:'밤',clock:'11:42',date:housingDates.future,battery:'3%',notices:housingPrologueAlerts(state),
+    date:housingDates.present,time:housingPhoneClock,subtitle:'지금 내 폰',lines:[`<p>${esc(housingYuriMessage)}</p>`],footer:''},esc);
+  return phoneLock({title:'밤',clock:housingPhoneClock,date:housingDates.future,battery:'3%',notices:housingPrologueAlerts(state),
     profile:futurePhoneIdentity(state,esc),swipe:false,
     noticeButton:(notice,html)=>`<button type="button" class="housing-lesson-notice" data-action="housing-lesson-notice" data-value="${esc(notice.id)}">${html}</button>`},esc);
 }
