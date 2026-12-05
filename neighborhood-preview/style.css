@@ -1459,8 +1459,8 @@ button.rebut-statement[aria-expanded="true"]{
 .settlement-photo .graduation-yuri { position:relative; height:127px; width:100px; }
 .graduation-yuri > .settlement-face { position:absolute; inset:0; }
 .graduation-yuri .dialogue-portrait { width:100%; height:116px; position:absolute; inset:auto 0 0; -webkit-mask-image:radial-gradient(ellipse at 52% 61%,black 43%,transparent 74%); mask-image:radial-gradient(ellipse at 52% 61%,black 43%,transparent 74%); }
-.graduation-yuri .dialogue-portrait[data-source="char-me"] { background:transparent; mask-image:none; }
-.graduation-yuri .dialogue-portrait[data-source="char-me"] canvas { object-fit:contain; }
+.graduation-yuri .dialogue-portrait:is([data-source="char-me"],[data-source="reference-portrait"]) { background:transparent; mask-image:none; }
+.graduation-yuri .dialogue-portrait:is([data-source="char-me"],[data-source="reference-portrait"]) canvas { object-fit:contain; }
 .graduation-cap { position:absolute; top:11px; left:26px; width:49px; height:16px; background:#302e3b; transform:skewX(-22deg) rotate(-6deg); }
 .graduation-cap::after { content:""; position:absolute; top:7px; right:3px; height:24px; border-right:2px solid #c39a48; transform:skewX(22deg); }
 .graduation-gown { position:absolute; bottom:-7px; left:10px; width:82px; height:41px; border-radius:50% 50% 0 0; border-top:5px solid #a88e5a; background:#3e3b4a; }

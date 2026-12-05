@@ -101,7 +101,7 @@ export function finalGraduation(esc) {
     <div class="graduation-back" aria-label="뒷줄의 누군가가 같은 폰을 들고 있어요">
       ${portraitSlot('sheet-m6')}<i class="graduation-phone" aria-hidden="true"></i>
     </div><div class="graduation-front">${[['yuri','유리'],['me','나'],['taeo','태오'],['minji','민지']].map(([id,name])=>
-      `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id)}
+      `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id,id==='yuri'?'accepted':undefined)}
         <i class="graduation-gown" aria-hidden="true"></i><i class="graduation-cap" aria-hidden="true"></i><small>${esc(name)}</small></div>`
     ).join('')}</div></div><figcaption>2029 졸업식 · 유리, 나, 태오, 민지</figcaption></figure>`;
 }
@@ -339,7 +339,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'yuri':
       if(panel.chapterV2)return storyScreenFrame(title(housingDates.contract+' · 해든빌 앞','유리와 함께'),
         housingStartCard(housingChapterStart,esc)+`<div class="villa-meeting"><img src="/scenes/haedeun-yuri.webp" alt="해든빌 벽돌 외벽과 현관">
-          ${portrait('유리','웃음')}</div><div class="villa-talk">${yuriAtVilla.map(([who,line])=>
+          ${portrait('유리')}</div><div class="villa-talk">${yuriAtVilla.map(([who,line])=>
             `<p><b>${esc(who)}</b> ${esc(line)}</p>`).join('')}</div>`,more('부동산으로 가기'));
       // The archived meeting still uses the original dialogue pager.
       break;
@@ -518,7 +518,7 @@ export function settlementPhoneBonus(state,screen,esc,useAidStory=false) {
   const final=wallEnding(state);
   if(screen==='gallery'&&final)return wallGraduation(state,wallStory.endings[final].photo,{esc,portrait:portraitSlot});
   if(screen==='gallery')return `<figure class="settlement-photo" ${episodePhoto(state)}><div class="settlement-photo-scene"><div class="graduation-yuri">
-    ${portraitSlot('yuri')}<i class="graduation-cap"></i><i class="graduation-gown"></i></div><div class="graduation-space">
+    ${portraitSlot('yuri','accepted')}<i class="graduation-cap"></i><i class="graduation-gown"></i></div><div class="graduation-space">
       ${isAidChapter(state)&&state.chapterTwo.choice==='apply'?'<i class="graduation-shoulder" aria-hidden="true"></i>':''}<small>내 자리</small></div></div><figcaption>2029 졸업식 · 유리</figcaption></figure>`;
   return '';
 }

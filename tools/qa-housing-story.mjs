@@ -57,10 +57,13 @@ export async function playHousingStory(page,{read,choice}) {
   for(const [index,id] of ['rent_public','rent_limit'].entries()) {
     await rebut('statement','s1');await rebut('open-deck');await rebut('card',id);await rebut('submit');
     await sheet.locator('.rebut-result').waitFor();
-    await sheet.getByText('2026년 기준',{exact:false}).first().waitFor();
+    await sheet.locator('.rebut-reaction [data-speaker=yuri][data-source=reference-portrait][data-resolved-slot=accepted]').waitFor();
     const disclosure=sheet.locator('.rebut-result .rebut-explain');
     assert(await disclosure.locator('.rebut-source').isHidden());
     await disclosure.locator('summary').tap();
+    const rule=disclosure.locator('.rebut-full-explanation');
+    assert(await rule.isVisible());
+    assert.match(await rule.textContent(),/2026년 기준/);
     assert(await disclosure.locator('.rebut-source a').first().isVisible());
     await disclosure.locator('summary').tap();
     assert.equal((await read()).housingRent.round,index);
@@ -143,6 +146,12 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await sheet.locator('[data-result-cut]').getAttribute('data-episode-photo'),score);
   assert.equal(await sheet.locator('[data-alert][data-resolved]').count(),Number(score));
   await sheet.locator('[data-graduate=me] [data-source=char-me][data-resolved-slot=default]').waitFor();
+  const yuriPhoto=sheet.locator('.rent-graduation [data-graduate=yuri] [data-source=reference-portrait][data-resolved-slot=accepted]');
+  await yuriPhoto.waitFor();
+  if(process.env.TEUM_YURI_REVIEW==='1'){
+    await yuriPhoto.locator('xpath=ancestor::figure').scrollIntoViewIfNeeded();
+    await page.screenshot({path:fileURLToPath(new URL('../reviews/portraits/03-yuri-graduation.png',import.meta.url)),scale:'css'});
+  }
   assert.equal(await sheet.locator('[data-graduate=me]').getAttribute('data-partial')!==null,!kept);
   await snap(kept?'11-ending-notices':'11b-ending-deferred');
   await go('next');await heading('지금 열린 것').waitFor();

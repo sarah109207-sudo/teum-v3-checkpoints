@@ -9,12 +9,14 @@ const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME});
 const sheets=[
   {actor:'landlord',file:'portrait-landlord.png',centers:[368,1092,1817]},
   {actor:'broker',file:'portrait-agent.png',centers:[395,1087,1769]},
+  {actor:'yuri',file:'portrait-yuri.png',centers:[371,1083,1798]},
 ];
 const slots=['default','flustered','accepted'];
 try {
   await mkdir(target,{recursive:true});
   const page=await browser.newPage();
   for(const {actor,file,centers} of sheets) {
+    if(process.argv[2]&&actor!==process.argv[2])continue;
     const source=await readFile(new URL(file,references));
     const portraits=await page.evaluate(async ({data,centers})=>{
       const sheet=new Image();

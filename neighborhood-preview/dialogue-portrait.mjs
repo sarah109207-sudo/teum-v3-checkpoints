@@ -7,7 +7,7 @@ import { settlementMentorName } from './settlement-data.mjs';
 import { mePortraitURL } from './me-portrait.mjs';
 
 const castAliases={career:'sheet-f5',patrol:'sheet-m6'};
-const referencePortraits=new Set(['landlord','broker']);
+const referencePortraits=new Set(['landlord','broker','yuri']);
 const speakerNames=Object.freeze({
   '집주인':'landlord','집주인 아주머니':'landlord','민원 주무관':'clerk','주무관':'clerk','정 교수님':'prof','유리':'yuri',
   '민지':'minji','태오':'taeo','사장님':'boss','편의점 사장님':'boss','틈새마트':'boss',

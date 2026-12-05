@@ -26,6 +26,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
   const round=panel.round??rebuttalRounds[phase],mode=round?progress.mode:phase;
   const cards=panel.cards??rebuttalCards,trustLabel=round?.trustLabel??(panel.chapter===2||panel.chapter===3?'유리의 신뢰':'내 판단');
   const trustName=round?.trustName??'유리';
+  const trustActor=round?.trustActor??'yuri';
   const correct=mode==='result'&&progress.verdict==='correct';
   const acknowledgement=mode==='result'&&progress.response==='acknowledge';
   const wrong=mode==='result'&&['statement','card'].includes(progress.verdict);
@@ -158,7 +159,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
         `<span data-pane="${paneState(index)}" data-prior-pane="${priorPane(index)}">${windowPane}</span>`).join('')}</div></div>
       <div class="rebut-trust"><b hidden>${esc(trustLabel)}</b><div class="rebut-hearts" aria-label="${esc(trustLabel)} ${progress.trust}점">${[0,1,2].map(index=>
         `<span data-heart="${index<progress.trust?'alive':index===progress.trust&&wrong?'lost':'empty'}">${heart}</span>`).join('')}</div></div>
-      ${panel.cutIn?`<aside class="rebut-cutin" aria-live="polite">${portraitSlot(round?.trustActor??'yuri','default')}
+      ${panel.cutIn?`<aside class="rebut-cutin" aria-live="polite">${portraitSlot(trustActor,trustActor==='yuri'?'flustered':'default')}
         <button type="button" data-action="settlement-rebuttal-dismiss-cutin" title="말풍선 닫기">
           <b>${esc(trustName)}</b><span>${esc(panel.cutIn)}</span><i aria-hidden="true">×</i>
         </button></aside>`:''}

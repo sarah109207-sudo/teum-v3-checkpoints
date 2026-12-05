@@ -9,7 +9,7 @@ const won=value=>value.toLocaleString('ko-KR')+'원';
 const link=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
 
 export function wallGraduation(state,photo,{esc,portrait}) {
-  const graduate=id=>`<div class="graduation-yuri" data-graduate="${id}">${portrait(id)}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i></div>`;
+  const graduate=id=>`<div class="graduation-yuri" data-graduate="${id}">${portrait(id,id==='yuri'?'accepted':undefined)}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i></div>`;
   return `<figure class="settlement-photo wall-photo" data-position="${esc(photo)}" ${episodePhoto(state)}>
     <div class="settlement-photo-scene">${graduate('yuri')}${photo==='가운데'?graduate('me'):'<div class="graduation-space"><span>내 자리</span></div>'}
       ${graduate('taeo')}${photo==='가장자리'?graduate('me'):''}</div>

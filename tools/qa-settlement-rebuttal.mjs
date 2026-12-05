@@ -224,7 +224,7 @@ async function recover() {
     await review('03-yuri-cutin-and-deck');
     const placement=await cutIn.getByRole('button').evaluate(button=>{
       const bubble=button.closest('.rebut-cutin');
-      const yuri=bubble.querySelector('[data-speaker="yuri"][data-resolved-slot="default"]');
+      const yuri=bubble.querySelector('[data-speaker="yuri"][data-source="reference-portrait"][data-resolved-slot="flustered"]');
       const rect=bubble.getBoundingClientRect();
       const hearts=document.querySelector('.rebut-hearts').getBoundingClientRect();
       const deck=document.querySelector('.rebut-deck').getBoundingClientRect();
