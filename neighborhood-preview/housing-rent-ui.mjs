@@ -57,7 +57,7 @@ export function housingRentSecondScreen(state,ui,panel={}) {
     }
     case 'round':{
       const round=housingRentRounds[data.round];
-      return rebuttalOverlay({phase:round.id,rebuttal:data.rebuttal},{round,cards:rentDeck,
+      return rebuttalOverlay({phase:round.id,rebuttal:data.rebuttal},{round,cards:rentDeck,scene:'cafe',
         coaching:round.statements[0].truth&&data.rebuttal.mode==='testimony'?
           '<p class="housing-rebut-hint">맞는 말이면 [인정]을 눌러요.</p>':''},{esc,footer,button});
     }

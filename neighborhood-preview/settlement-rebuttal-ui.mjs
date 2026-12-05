@@ -146,7 +146,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     (progress.partial&&index===0?'broken':progress.cracked&&index===0||progress.partial&&index===1?'cracked':'whole');
   const paneState=index=>correct||phase.startsWith('clause')?'broken':priorPane(index);
   const title=mode==='clause'?'계약서에 약속을 덧붙일까?(특약)':clauseTitle;
-  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${round?.stageLabel?' data-aid-rebuttal':''}${hint?' data-has-hint':''}>
+  return `<div class="rebuttal" data-round="${phase}" data-mode="${mode}" data-effect="${esc(motion)}"${panel.scene?` data-rebut-scene="${esc(panel.scene)}"`:''}${hint?' data-has-hint':''}>
     <div class="rebut-top">
       <h2 class="rebut-stage" id="panel-title">${esc(stage)}</h2>
       <div class="rebut-gauge" hidden><b>틈</b><div class="rebut-panes" aria-label="틈 유리창 3칸">${[0,1,2].map(index=>
@@ -166,7 +166,7 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
     <section class="rebut-lower">
       ${mode==='deck'?'<header class="rebut-deck-heading"><button type="button" data-action="settlement-rebuttal-close-deck">← 다른 말 고르기</button><h3>내 카드</h3></header>':
         !round?`<header><h3>${title}</h3></header>`:''}
-      ${panel.coaching??''}${body}
+      ${panel.coaching?`<aside class="rebut-coaching">${panel.coaching}</aside>`:''}${body}
     </section>
     ${motion&&progress.hand.length?`<div class="rebut-flying" aria-hidden="true">${esc(progress.hand.map(cardTitle).join(' + '))}</div>`:''}
   </div>`;

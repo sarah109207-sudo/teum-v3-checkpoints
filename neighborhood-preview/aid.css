@@ -21,15 +21,6 @@
 .aid-story .aid-message-investigate .paper { padding: 11px; }
 .aid-message-investigate h3 { margin: 4px 0 0; }
 
-[data-aid-rebuttal] .rebut-statement,
-[data-aid-rebuttal] .rebut-speech {
-  background: var(--rebut-card);
-  color: var(--rebut-ink);
-  border-radius: 14px 14px 14px 4px;
-  padding: 7px 11px;
-}
-[data-aid-rebuttal] .rebut-result .rebut-speech { margin: 6px 0; }
-[data-aid-rebuttal] .rebut-big-line { font-size: 17px; line-height: 1.45; }
 .aid-rebut-strike { color: #74453d; text-decoration-thickness: 2px; text-decoration-color: #a8483e; }
 
 .aid-band {

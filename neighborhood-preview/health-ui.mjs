@@ -83,7 +83,7 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
       const round=healthRounds[progress.round];
       const coaching=round.mascot&&['testimony','deck'].includes(progress.rebuttal.mode)?guide(round.mascot):'';
       return `<section class="health-bench" aria-label="${esc(healthStory.bench)}">
-        ${rebuttalOverlay({phase:round.id,rebuttal:progress.rebuttal},{round,cards:healthDeck,coaching},{esc,button,footer})}</section>`;
+        ${rebuttalOverlay({phase:round.id,rebuttal:progress.rebuttal},{round,cards:healthDeck,coaching,scene:'campus'},{esc,button,footer})}</section>`;
     }
     case 'checkup':return header(healthStory.checkup.caption,healthStory.checkup.title)+
       `<img class="health-checkup-cut" src="/health/checkup.webp" alt="검진 접수 창구에서 안내서를 건네는 손">`+next('2주 뒤, 내 방으로');
