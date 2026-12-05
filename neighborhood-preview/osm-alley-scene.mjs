@@ -9,13 +9,13 @@ import { osmAlleyRoute } from './osm-alley.mjs';
 import { alleyDistance } from './small-alley.mjs';
 
 function boundaryOverlay(parent,area) {
-  const {left,right,first,last,segments,center}=area;
-  const count=segments.length;
+  const {left,right,first,last,walkableSegments,center}=area;
+  const count=walkableSegments.length;
   const material=new T.ShaderMaterial({
     transparent:true,depthWrite:false,
     uniforms:{
-      edges:{value:segments.map(({a,b})=>new T.Vector4(...a,...b))},
-      widths:{value:segments.map(({line})=>line.width)},
+      edges:{value:walkableSegments.map(({a,b})=>new T.Vector4(...a,...b))},
+      widths:{value:walkableSegments.map(({line})=>line.width)},
     },
     vertexShader:`
       varying vec2 ground;
@@ -123,7 +123,6 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
   const camera=new T.PerspectiveCamera(57,1,.08,84);
   const fog=new T.Fog('#e9ede0',30,57);
   const follow=new T.Vector3(),velocity=new T.Vector3(),aim=new T.Vector3(),projected=new T.Vector3();
-  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-.083),pointer=new T.Vector2(),hit=new T.Vector3();
   const [centerX,centerZ]=area.center;
   let focused=false,guideKey,guidePath,origin;
   function draw(renderer,{position,heading,walking,route,goal,door,opening,width,height,delta,elapsed,reduced=false}) {
@@ -176,10 +175,6 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
     project(x,y,z,width,height){
       projected.set(x,y,z).project(camera);
       return [(projected.x+1)*width/2,(1-projected.y)*height/2];
-    },
-    ground(x,y,width,height){
-      ray.setFromCamera(pointer.set(x*2/width-1,1-y*2/height),camera);
-      return ray.ray.intersectPlane(plane,hit)?[hit.x,hit.z]:null;
     },
     dispose(){player.dispose();disposeBoundary();ribbon.dispose();layer.removeFromParent();},
   };

@@ -123,8 +123,6 @@ export function createAlleyScene(places,profile,origin) {
   const arrows=Array.from({length:33},()=>object(scene,arrowGeometry,arrowPaint));
   const strips=Array.from({length:3},()=>object(scene,routeStrip,glowPaint));
   const quaternion=new T.Quaternion(),rotation=new T.Euler();
-  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),0);
-  const screenPoint=new T.Vector2(),hit=new T.Vector3();
   const project=(x,y,z,width,height)=>{
     projected.set(x,y,z).project(camera);
     return [(projected.x+1)*width/2,(1-projected.y)*height/2];
@@ -162,8 +160,5 @@ export function createAlleyScene(places,profile,origin) {
     });
     renderer.render(scene,camera);
   }
-  return {draw,project,dispose(){player.dispose();for(const {wall} of Object.values(doors))wall.dispose();},ground(x,y,width,height){
-    ray.setFromCamera(screenPoint.set(x/width*2-1,1-y/height*2),camera);
-    return ray.ray.intersectPlane(plane,hit)?[hit.x,hit.z]:null;
-  }};
+  return {draw,project,dispose(){player.dispose();for(const {wall} of Object.values(doors))wall.dispose();}};
 }

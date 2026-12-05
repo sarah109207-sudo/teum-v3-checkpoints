@@ -51,6 +51,28 @@ test('tapping a second doorway redirects from the moving character and can retur
   }
 });
 
+test('all nine doorway aprons are exempt from the episode boundary but keep wall collision',()=>{
+  for(const [episode,area] of Object.entries(osmAlleys))for(const site of area.places) {
+    const [x,z]=site.door;
+    const length=alleyDistance(site.door,site.facade);
+    const dx=(site.facade[0]-x)/length,dz=(site.facade[1]-z)/length;
+    const label=episode+'/'+site.id;
+    for(const across of [-.45,0,.45]) {
+      const target=[x+dx*.30-dz*across,z+dz*.30+dx*across];
+      assert(osmAlleyContains(area,target),label);
+      const step=osmAlleyStep(area,site.door,target[0]-x,target[1]-z);
+      assert.equal(step.limited,false,label);
+      if(!obstructionBetween(site.door,target))assert(alleyDistance(step.position,target)<.001,label);
+      else assert(alleyDistance(step.position,target)>.001,label);
+      assert.equal(terrainObstacle(...step.position),'',label);
+    }
+    const intoFacade=[x+dx*(length+.3),z+dz*(length+.3)];
+    const step=osmAlleyStep(area,site.door,intoFacade[0]-x,intoFacade[1]-z);
+    assert(!step.limited,label);
+    assert(!terrainObstacle(...step.position),label);
+  }
+});
+
 test('manual movement reaches but never crosses the excluded area in either episode',()=>{
   for(const [episode,direction] of [['housing',-1],['health',1]]) {
     const area=osmAlleys[episode],start=osmAlleyStart(episode,1).door;

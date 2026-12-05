@@ -35,6 +35,11 @@ function path(points,width) {
   return {points,lengths,width};
 }
 
+function pathSegments(line) {
+  return line.points.slice(1).flatMap((b,i)=>line.lengths[i+1]>line.lengths[i]?
+    [{a:line.points[i],b,line,offset:line.lengths[i],length:line.lengths[i+1]-line.lengths[i]}]:[]);
+}
+
 function makeAlley(episode,{spine,sites}) {
   const main=path(spine,1.06);
   const places=alleyPlaces[episode].map(site=>{
@@ -42,13 +47,15 @@ function makeAlley(episode,{spine,sites}) {
     const approach=path([spine[anchor.join],...(anchor.via??[]),anchor.door],.51);
     return {...site,...anchor,building:anchor.facade,approach};
   });
-  const segments=[main,...places.map(site=>site.approach)].flatMap(line=>
-    line.points.slice(1).flatMap((b,i)=>line.lengths[i+1]>line.lengths[i]?
-      [{a:line.points[i],b,line,offset:line.lengths[i],length:line.lengths[i+1]-line.lengths[i]}]:[]));
+  const segments=[main,...places.map(site=>site.approach)].flatMap(pathSegments);
+  // Doorways have a walkable apron up to the facade. Terrain collision still
+  // stops the avatar at the actual wall, independently of the episode boundary.
+  const walkableSegments=segments.concat(places.flatMap(({door,facade,approach})=>
+    pathSegments(path([door,facade],approach.width))));
   const points=segments.flatMap(({a,b})=>[a,b]);
   const left=Math.min(...points.map(p=>p[0])),right=Math.max(...points.map(p=>p[0]));
   const first=Math.min(...points.map(p=>p[1])),last=Math.max(...points.map(p=>p[1]));
-  return {main,places,segments,left,right,first,last,center:[(left+right)/2,(first+last)/2]};
+  return {main,places,segments,walkableSegments,left,right,first,last,center:[(left+right)/2,(first+last)/2]};
 }
 
 export const osmAlleys=Object.fromEntries(Object.entries(layouts).map(([id,layout])=>[id,makeAlley(id,layout)]));
@@ -57,7 +64,7 @@ export function osmAlleyStart(episode,chapter,origin) {
 }
 
 export function osmAlleyContains(area,point) {
-  return area.segments.some(({a,b,line})=>alleyDistance(point,onSegment(point,a,b).point)<=line.width);
+  return area.walkableSegments.some(({a,b,line})=>alleyDistance(point,onSegment(point,a,b).point)<=line.width);
 }
 
 export function osmAlleyStep(area,point,dx,dz) {

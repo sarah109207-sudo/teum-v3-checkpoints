@@ -4359,11 +4359,6 @@ sheet.addEventListener('submit',event=>{
 for(const eventName of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
   sheet.addEventListener(eventName,event=>{if(isAlleyPanel(panel))alley.stick(event);});
 sheet.addEventListener('click',event=>{
-  if(isAlleyPanel(panel)&&event.target.matches('.alley-map')){
-    const bounds=event.target.getBoundingClientRect();
-    alley.ground(event.clientX-bounds.left,event.clientY-bounds.top,width,height);
-    return;
-  }
   const art=event.target.closest('[data-hotspot-edit] :is(.office-art,.health-room-art)');
   if(art) {
     art.querySelector('[data-hotspot-coordinates]').textContent=investigationCoordinates(event,art);
