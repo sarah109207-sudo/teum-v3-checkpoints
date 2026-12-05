@@ -47,22 +47,15 @@ try {
   const action=(name)=>page.locator('#overlays [data-action="'+name+'"]');
   await page.goto(app.url+'?test=1');
   await page.locator('#app-loading').waitFor({state:'hidden'});
-  await page.locator('#preview[data-player-model=unified-clay][data-player-art="ClayCast:me-oat"]').waitFor();
+  await page.locator('#preview[data-player-model=unified-clay][data-player-art="ClayCast:me-teal-hoodie"]').waitFor();
   await page.locator('#map-intro').waitFor({state:'hidden'});
   await page.locator('#phone').tap();
   await action('player-settings').tap();
-  await action('edit-preset').tap();
-  const picker=page.locator('#edit-preset .preset-picker');
-  assert.equal(await picker.getAttribute('data-preset-style'),'unified-clay');
-  assert.equal(await picker.getByRole('radio').count(),3);
-  assert(await picker.getByRole('radio',{name:'오트 니트',exact:true}).isChecked());
-  await picker.locator('label').filter({hasText:'초록 재킷'}).tap();
-  await page.locator('#edit-preset button[type=submit]').tap();
-  await page.waitForFunction(()=>document.querySelector('#preview').dataset.playerArt==='ClayCast:me-moss');
+  assert.equal(await action('edit-preset').count(),0);
   while(await page.locator('#overlays .close').isVisible())await page.locator('#overlays .close').tap();
   await page.reload();
-  await page.waitForFunction(()=>document.querySelector('#preview').dataset.playerArt==='ClayCast:me-moss');
-  assert.equal(await actor.getAttribute('data-player-preset'),'moss');
+  await page.waitForFunction(()=>document.querySelector('#preview').dataset.playerArt==='ClayCast:me-teal-hoodie');
+  assert.equal(await actor.getAttribute('data-player-preset'),'f3');
   await page.keyboard.down('ArrowDown');
   try {await page.locator('#preview[data-walking=true]').waitFor();}
   finally {await page.keyboard.up('ArrowDown');}

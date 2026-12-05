@@ -32,6 +32,8 @@ const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
 const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
 const charMeOut=new URL('../reviews/char-me/',import.meta.url);
 const yuriReview=process.env.TEUM_YURI_REVIEW==='1';
+const walkingLookReview=process.env.TEUM_ME_3D_REVIEW==='1';
+const walkingLookOut=new URL('../reviews/me-3d/',import.meta.url);
 const presentationReview=process.env.TEUM_FIX_1206==='1';
 const yuriOut=new URL('../reviews/portraits/',import.meta.url);
 const meReview=process.env.TEUM_ME_PORTRAIT_REVIEW==='1';
@@ -48,9 +50,10 @@ if(charMeReview)await mkdir(charMeOut,{recursive:true});
 if(yuriReview||meReview||wallPortraitReview)await mkdir(yuriOut,{recursive:true});
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
 if(introV3Capture)await mkdir(introV3Out,{recursive:true});
+if(walkingLookReview)await mkdir(walkingLookOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
-  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture?3:1,isMobile:true,hasTouch:true,
+  const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture||walkingLookReview&&!demoReview?3:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:demoReview&&!yuriReview?'no-preference':'reduce'});
   if(osmAlleyReview)await observeAlleyRenderer(page);
   if(ch1BugsReview||presentationReview)await watchAlleyRoofs(page);
@@ -115,7 +118,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
           label.bottom<=rect.top||rect.bottom<=label.top;
       });
     }));
-    if(!yuriReview)await page.screenshot({path:fileURLToPath(new URL(`${width}-${name}.png`,demoOut)),scale:'css'});
+    if(!yuriReview&&!walkingLookReview)await page.screenshot({path:fileURLToPath(new URL(`${width}-${name}.png`,demoOut)),scale:'css'});
   };
   const demoStored=()=>page.evaluate(()=>({local:{...localStorage},session:{...sessionStorage}}));
   const phone=async mode=>{
@@ -160,7 +163,26 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
   };
   async function place(id) {
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
+    const before=await page.locator('.small-alley').getAttribute('data-position');
     await hit('alley-place',id);
+    if(walkingLookReview&&!demoReview&&!skip&&(id==='office'||id==='center')){
+      await page.waitForFunction(start=>{
+        const map=document.querySelector('.small-alley');
+        const preview=document.querySelector('#preview');
+        if(map?.dataset.alleyState!=='walking'||preview.dataset.alleyOutlined!=='false')return false;
+        const [x,z]=map.dataset.position.split(',').map(Number);
+        const [sx,sz]=start.split(',').map(Number);
+        return Math.hypot(x-sx,z-sz)>.65;
+      },before);
+      const shot=id==='office'?'03-walking-wide':'02-walking-close';
+      const [x,y]=(await root.getAttribute('data-alley-avatar-center')).split(',').map(Number);
+      const clip=id==='office'?undefined:{
+        x:Math.round(Math.min(width-130,Math.max(0,x*width-65))),
+        y:Math.round(Math.min(height-150,Math.max(0,y*height-75))),
+        width:130,height:150,
+      };
+      await page.screenshot({path:fileURLToPath(new URL(shot+'.png',walkingLookOut)),clip,scale:clip?'device':'css'});
+    }
     if(presentationReview&&id==='center'){
       await root.and(page.locator('[data-alley-outlined="true"]')).waitFor();
       await finishCapture(page,'02-at-the-community-center');
@@ -296,6 +318,14 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       if(introV3Capture)await page.addStyleTag({content:
         '.housing-task,.notebook-task,.demo-badge,#friend-shortcut,#fps-readout,.osm-credit,#housing-world-task{visibility:hidden!important}'});
       await page.locator('#identity select[name=housing]').selectOption(origin);
+      if(walkingLookReview&&!skip){
+        const form=page.locator('#identity');
+        const image=form.locator('figure.identity-look > img');
+        assert.equal(await form.getByRole('radio').count(),0);
+        assert.equal(await form.locator('[name=housing] option').count(),3);
+        assert(await image.evaluate(async node=>{await node.decode();return node.naturalWidth>0;}));
+        await page.screenshot({path:fileURLToPath(new URL('01-selection.png',walkingLookOut)),scale:'css'});
+      }
       started=performance.now();
       await page.locator('#identity button[type=submit]').tap();
       await hit('episode-open','housing');
@@ -634,7 +664,7 @@ try {
   await play();
   if(demoReview) {
     if(tutorialCheck)await play({skip:true});
-    else if(!charMeReview&&!yuriReview)await play({width:1080,height:1920});
+    else if(!charMeReview&&!yuriReview&&!walkingLookReview)await play({width:1080,height:1920});
   } else if(!clockOnly) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});

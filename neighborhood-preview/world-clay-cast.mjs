@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { playerGait } from './player-gait.mjs';
-import { castLooks, clayLook } from './world-clay-style.mjs';
+import { castLooks,clayLook,storyPlayerLook } from './world-clay-style.mjs';
 
 export const clayHeight=1.89;
 
@@ -51,6 +51,11 @@ function sculpt(look,simple) {
     const part=geometry.clone();
     matrix.compose(position.fromArray(point),quaternion.setFromEuler(angle.fromArray(turn)),normalizedScale.fromArray(size));
     part.applyMatrix4(matrix);
+    if(joint==='head'&&look.headScale) {
+      const scale=look.headScale;
+      part.scale(scale,scale,scale);
+      part.translate(0,jointPositions.head[1]*(1-scale),0);
+    }
     const count=part.attributes.position.count;
     const colors=new Float32Array(count*3),indices=new Uint16Array(count*4),weights=new Float32Array(count*4);
     color.set(tint);
@@ -151,6 +156,26 @@ function sculpt(look,simple) {
   }
 
   switch(look.extra){
+    case 'story-player': {
+      const yellow='#f1b642',cream='#f2dec0',strap='#264649';
+      const band=new T.TorusGeometry(.247,.025,6,20,Math.PI);
+      piece(band,'head',cream,[0,1.642,-.008],[1.03,1.08,1]);
+      band.dispose();
+      for(const side of [-1,1]){
+        detail('head',cream,[side*.249,1.611,.016],[.056,.098,.076]);
+        detail('head',yellow,[side*.302,1.610,.018],[.018,.070,.054]);
+      }
+      for(const [y,z] of [[1.784,.210],[1.748,.222]])
+        detail('head',yellow,[.160,y,z],[.043,.013,.016],[0,.28,.57]);
+      oval('body',yellow,[0,.755,.002],[.216,.026,.145]);
+      detail('body',strap,[.004,1.027,.151],[.022,.258,.025],[0,0,-.61]);
+      detail('body',strap,[.010,1.007,-.155],[.022,.268,.025],[0,0,-.66]);
+      detail('body',strap,[.151,1.213,.013],[.045,.030,.123],[0,0,-.42]);
+      oval('body',look.coat,[-.239,.807,.130],[.128,.120,.086],[0,0,-.17]);
+      detail('body',trim,[-.246,.865,.178],[.123,.057,.061],[0,0,-.17]);
+      detail('body',cream,[-.249,.845,.235],[.020,.020,.009]);
+      break;
+    }
     case 'glasses':
       for(const side of [-1,1]){
         const x=.084*side;
@@ -197,15 +222,15 @@ function sculpt(look,simple) {
   return geometry;
 }
 
-export function createWorldClay(parent,id,{profile,seated=false,shadow=true}={}) {
-  const simple=id==='me',look=simple?clayLook(profile?.preset):castLooks[id];
+export function createWorldClay(parent,id,{profile,seated=false,shadow=true,playerLook}={}) {
+  const simple=id==='me',look=simple?playerLook??clayLook(profile?.preset):castLooks[id];
   if(!look)throw new Error('Unlisted clay cast member: '+id);
   const key=simple?'me-'+look.id:id;
   let geometry=geometryCache.get(key);
   if(!geometry){geometry=sculpt(look,simple);geometryCache.set(key,geometry);}
   const root=new T.Group(),rig=new T.Group();
   root.name='ClayCast:'+key;
-  root.userData.actorHeight=clayHeight*(look.scale??1);
+  root.userData.actorHeight=(look.height??clayHeight)*(look.scale??1);
   root.userData.modelMode='unified-clay';
   root.userData.castRole=id;
   root.add(rig);
@@ -277,4 +302,8 @@ export function createWorldClay(parent,id,{profile,seated=false,shadow=true}={})
     bodyMesh.skeleton.dispose();
     root.removeFromParent();
   }};
+}
+
+export function createStoryPlayer(parent,{shadow=true}={}) {
+  return createWorldClay(parent,'me',{shadow,playerLook:storyPlayerLook});
 }

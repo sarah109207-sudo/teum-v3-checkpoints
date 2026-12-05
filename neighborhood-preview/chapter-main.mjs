@@ -1672,14 +1672,15 @@ function hideTownActors() {
     restoreMobility();
   };
 }
-const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
+const alley=smallAlleyController({sheet,settings:()=>alleyStick,
   changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors,
   claimWalkHint:()=>!alley.active?.onWalk&&claimAlleyWalkHint(),
-  inspectOcclusion:testMode?({cut,faded,drawn,outlined})=>{
+  inspectOcclusion:testMode?({cut,faded,drawn,outlined,avatar})=>{
     root.dataset.alleyCutaway=String(cut);
     root.dataset.alleyFaded=String(faded);
     root.dataset.alleyBuildings=String(drawn);
     root.dataset.alleyOutlined=String(outlined);
+    root.dataset.alleyAvatarCenter=[avatar.x,avatar.y].join(',');
   }:undefined});
 const isAlleyPanel=panel=>panel?.kind==='episode-alley';
 const rentAlleyDoor={investigate:'cafe',brief:'center',work:'cafe',missed:'villa'};
@@ -4744,7 +4745,6 @@ sheet.addEventListener('click',event=>{
   }
   else if (name==='edit-finances') setPanel({kind:'finances'});
   else if (name==='edit-profile') setPanel({kind:'edit-profile',back:panel});
-  else if (name==='edit-preset') setPanel({kind:'preset',back:panel});
   else if (name==='rent-check') continueRentCheck();
   else if (name==='rent-retry') showRentRetry(panel,rentRetryFields(game));
   else if (name==='rent-answer') answerRent(['age','monthlyIncome'].includes(panel.field) ? null : value);
@@ -4940,11 +4940,6 @@ sheet.addEventListener('submit',event=>{
     const personal=normalizeProfile(readProfile(event.target,game.personal));
     game={...game,personal,brain:{...game.brain,profile:{...game.brain.profile,name:personal.name,age:personal.age,region:personal.region,face:personal.face}}};
     save();setPanel(panel.back);return;
-  }
-  if(event.target.id==='edit-preset') {
-    event.preventDefault();
-    game={...game,personal:normalizeProfile({...game.personal,preset:event.target.elements.preset.value})};
-    addPlayer(game.personal);save();setPanel(panel.back);return;
   }
   if(event.target.id!=='identity')return;
   event.preventDefault();

@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { block, clay, group } from './model.mjs';
 import { contact } from './scenes.mjs';
-import { createWorldClay } from './world-clay-cast.mjs';
+import { createStoryPlayer } from './world-clay-cast.mjs';
 import { defaultCameraYaw, defaultPitch, easeCameraFollow } from './world-camera.mjs';
 import { groundHeight } from './town.mjs';
 import { groundGuide } from './guide-arrows.mjs';
@@ -151,11 +151,11 @@ function avatarOutline(root) {
   };
 }
 
-export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcclusion) {
+export function createOsmAlleyScene(world,area,hideTownActors,inspectOcclusion) {
   const layer=group(world);
   layer.visible=false;
   const disposeBoundary=boundaryOverlay(layer,area);
-  const player=createWorldClay(layer,'me',{profile,shadow:false});
+  const player=createStoryPlayer(layer,{shadow:false});
   const outline=avatarOutline(player.root);
   const shadow=contact(layer,.56,.36,0,0,.50);
   const showGuide=groundGuide(layer,{scale:1.48});
@@ -205,14 +205,14 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcc
       if(occlusion)outlined=occlusion.occluded>0;
       renderer.render(world,camera);
       if(outlined)outline.draw(renderer,camera,width,height);
-      if(occlusion)inspectOcclusion?.({...occlusion,outlined});
+      if(occlusion&&inspectOcclusion)inspectOcclusion({...occlusion,outlined,avatar:player.projectedBounds(camera)});
     } finally {
       layer.visible=false;world.fog=oldFog;restore();
     }
     return arrows;
   }
   return {
-    draw,
+    draw,playerHeight:player.height,
     resetRoute(){guideKey=null;guidePath=null;},
     project(x,y,z,width,height){
       projected.set(x,y,z).project(camera);

@@ -7,7 +7,7 @@ import { playerGait } from './player-gait.mjs';
 import { createProjectedPlayer } from './projected-player.mjs';
 import { createProjectedCast } from './projected-cast.mjs';
 import { clayWardrobe, playerPreset } from './player-presets.mjs';
-import { createWorldClay } from './world-clay-cast.mjs';
+import { createStoryPlayer } from './world-clay-cast.mjs';
 
 const clipNames={
   idle:['idle','breath','breathing','stand','standing','대기'],
@@ -184,7 +184,7 @@ export function createOriginalClayPlayer(parent,profile) {
 }
 
 export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
-  if(mode==='clay')return createWorldClay(parent,'me',{profile});
+  if(mode==='clay')return createStoryPlayer(parent);
   const root=group(parent);
   const preset=mode!=='existing'?playerPreset(profile?.preset):null;
   if(preset&&assets.cast?.figures[preset.cast]) {

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { block,clay,group,object,oval } from './model.mjs';
-import { createWorldClay } from './world-clay-cast.mjs';
+import { createStoryPlayer } from './world-clay-cast.mjs';
 import { alleyBounds,alleyDistance,alleyRoute } from './small-alley.mjs';
 
 const cream=clay('#e5d4b7'),trim=clay('#f5e2c4'),windowGlass=clay('#52757a'),foundation=clay('#b6a78e');
@@ -71,7 +71,7 @@ function facade(scene,site) {
   return {hinge,wall};
 }
 
-export function createAlleyScene(places,profile,origin) {
+export function createAlleyScene(places,origin) {
   const scene=new T.Scene();
   scene.background=new T.Color('#e2d6bc');
   scene.add(new T.HemisphereLight('#fff3dc','#b3bcc0',2.00));
@@ -113,7 +113,7 @@ export function createAlleyScene(places,profile,origin) {
     block(shelter,paint,[1.1,.13,1.92],[0,1.83,0],.06);
     block(shelter,cream,[.45,.10,1.3],[.17,.45,0],.03);
   }
-  const player=createWorldClay(scene,'me',{profile,shadow:false});
+  const player=createStoryPlayer(scene,{shadow:false});
   const foot=oval(scene,shade,[.43,.01,.30],[0,.068,0]);
   const camera=new T.OrthographicCamera(),projected=new T.Vector3();
   camera.position.set(.65,18,middle+7.5);camera.lookAt(0,0,middle);

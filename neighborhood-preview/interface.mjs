@@ -14,7 +14,6 @@ import { isSecondV2 } from './chapter-two-v2.mjs';
 import { secondStory } from './chapter-two-script.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
-import { clayLook,clayLookImage,clayLooks } from './world-clay-style.mjs';
 import { chapterTwoCards,minimumWageAt } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { policyDate,seoulDay } from './policy-clock.mjs';
@@ -107,15 +106,6 @@ function licenseField(license,disabled=false) {
   return `<label class="license-field">운전면허<select name="license" ${disabled?'disabled':''}>${licenseOptions.map(value=>`<option ${license===value?'selected':''}>${value}</option>`).join('')}</select></label>`;
 }
 
-function presetPicker(current) {
-  const selected=clayLook(current).id;
-  return `<fieldset class="preset-picker" data-preset-style="unified-clay"><legend>내 모습</legend>
-    <div class="preset-row">${clayLooks.map(({id,label})=>`<label class="preset-tile">
-      <input type="radio" name="preset" value="${id}" ${id===selected?'checked':''}>
-      <img class="preset-thumb" src="${clayLookImage(id)}" width="144" height="144" alt="">
-      <b>${esc(label)}</b></label>`).join('')}</div></fieldset>`;
-}
-
 const housingOptions=[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']];
 const profileSelect=(profile,name,label,values)=>`<label>${label}<select name="${name}">${values.map(([value,text])=>
   `<option value="${esc(value)}" ${profile[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
@@ -140,7 +130,8 @@ function identity(test=false) {
     <form class="identity identity-start" id="identity" autocomplete="off">
     <p class="identity-school"><span>학교</span><strong>${esc(schoolChoice.kus)}</strong></p>
     ${profileSelect(sample,'housing','사는 곳',housingOptions)}
-    ${presetPicker(sample.preset)}
+    <figure class="identity-look"><figcaption>내 모습</figcaption>
+      <img src="/characters/me-selection.webp" width="320" height="637" alt="청록색 후드와 크림색 헤드폰 차림의 나"></figure>
     <details class="identity-more"><summary>더 입력하기</summary>${additionalProfileFields(sample)}
     <p id="fallback" hidden>세종 체험 구역에서 시작해요.</p>
     ${test?button('테스트 설정','friend-settings'):''}</details>
@@ -497,13 +488,11 @@ export function overlayContent(state, panel, map) {
     ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="reduced-motion" aria-pressed="${!!panel.reduceMotion}">움직임 줄이기 <span>${panel.reduceMotion?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="long-trip-prompt" aria-pressed="${!transitOf(state).skipLongTripPrompt}">장거리 이동 방법 묻기 <span>${transitOf(state).skipLongTripPrompt?'꺼짐':'켜짐'}</span></button>
-    ${button('내 모습 바꾸기','edit-preset')}
     ${button('저장 백업 코드 복사','save-copy')}${button('붙여 넣어 불러오기','save-import')}${button('처음부터 다시','save-reset')}
     ${button('정보','app-info')}
     ${panel.test?button('테스트 끝내기','friend-end'):''}</div>
     <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}<p class="friend-copy-status" role="status" hidden></p>
     <textarea class="friend-copy-text" aria-label="저장 백업 코드" readonly hidden></textarea>`;
-  if (kind === 'preset') return `${head('내 폰','내 모습 바꾸기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if(kind==='map-places')return mapPlaces(map);
   if(kind==='near-actions')return `${head('','주변에서 할 일')}<div class="phone-list">${panel.actions.map((item,i)=>button(item.label,'near-action',i)).join('')}</div>`;

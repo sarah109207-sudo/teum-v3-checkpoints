@@ -14,7 +14,10 @@ export function clayLook(preset) {
   return clayLooks.find(look=>look.id===id)??clayLooks[0];
 }
 
-export const clayLookImage=preset=>'/characters/look-'+clayLook(preset).id+'.webp';
+export const storyPlayerLook=Object.freeze({
+  id:'teal-hoodie',hair:'bob',ink:'#62412d',coat:'#2F5D62',shirt:'#f2dec0',pants:'#513729',
+  detail:'hood',extra:'story-player',headScale:1.07,height:2.02,
+});
 
 // In-game colors track the default portrait slot. The source portraits remain
 // usable at dialogue scale, while the shared sculpt keeps faces clear at street scale.

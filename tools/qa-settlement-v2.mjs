@@ -1072,8 +1072,8 @@ async function reviewOnboarding() {
     await page.goto(new URL('?test=1',app.url).href);
     await page.locator('#app-loading').waitFor({state:'hidden'});
     const identity=page.locator('#identity'),more=identity.locator('details');
-    assert.deepEqual(await identity.locator('input[name=preset]').evaluateAll(inputs=>inputs.map(input=>input.value)),
-      clayLooks.map(({id})=>id));
+    assert.equal(await identity.locator('input[name=preset]').count(),0);
+    assert.equal(await identity.locator('.identity-look img').getAttribute('src'),'/characters/me-selection.webp');
     assert(!await identity.locator('[name=region]').isVisible());
     await snap('16-first-profile');
     await more.locator('summary').tap();
@@ -1102,7 +1102,7 @@ async function reviewOnboarding() {
     await snap('18-icon-labels');
     await page.locator('[data-label-visible]').first().waitFor({state:'hidden'});
     const personal=(await state()).personal;
-    assert.equal(personal.preset,'moss');
+    assert.equal(personal.preset,'');
     assert.equal(personal.school,'고려대 세종캠퍼스');
     for(const key of ['region','status','department','schoolYear','name','license'])assert.equal(personal[key],'모름',key);
     for(const key of ['age','monthlyIncome','assets'])assert.equal(personal[key],null,key);
