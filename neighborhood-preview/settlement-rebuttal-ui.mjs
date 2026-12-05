@@ -113,16 +113,18 @@ export function rebuttalOverlay(item,panel,{esc,footer,button}) {
       (mainLine&&round.caution_line&&!round.caution_needs_source?`<p class="rebut-note">${esc(round.caution_line)}</p>`:'')+
       (mainLine?rule(round.source):'');
     const label=acknowledgement?(correct?'맞는 말을 인정했어요':'이 말은 다시 확인해야 해요'):
-      correct?'':partial?'두 조건을 함께 확인해요':trustLabel+'가 흔들려요';
+      correct?'':partial?'두 조건을 함께 확인해요':
+      progress.verdict==='statement'?'근거와 맞는 말을 골라요.':'고른 말에 맞는 근거를 찾아요.';
+    const showResultHint=hint?.direct||matched||progress.rightCardsWrongStatement;
     const buttonText=correct?(phase==='rebut-pressure'?clauseAction:'다음'):progress.trust===0?
       (panel.round?trustName==='나'?'결과 확인':trustName+'에게 듣기':'유리에게 듣기'):
       (partial||matched&&progress.verdict!=='statement')?'카드 다시 고르기':'다른 말 고르기';
     const shatter=correct&&!acknowledgement&&selected&&selected.truth!==true?
       `<div class="rebut-broken-statement"${round.strikeOnCorrect?' data-keep-strike':' aria-hidden="true"'}><del>${esc(selected.text)}</del>${cardCrack}</div>`:'';
 
-    body=`${shatter}<div class="rebut-result" role="status">${label?`<b class="rebut-result-title">${label}</b>`:''}
+    body=`${shatter}<div class="rebut-result"${wrong||partial?' data-rebut-miss':''} role="status">${label?`<b class="rebut-result-title">${label}</b>`:''}
       ${reaction?speech(reaction):''}${mainLine?`<strong class="rebut-big-line"><mark>${esc(mainLine)}</mark></strong>`:''}
-      ${extra?`<details class="rebut-explain"><summary>더보기</summary>${extra}</details>`:''}</div>${hintMarkup}
+      ${extra?`<details class="rebut-explain"><summary>더보기</summary>${extra}</details>`:''}</div>${showResultHint?hintMarkup:''}
       ${footer(action(buttonText,'next','',true))}`;
   } else if(mode==='clause') {
     body=speech(contract.special_clause.lines[0])+`<div class="rebut-clause-picks">${contract.special_clause.options.map((option,index)=>
