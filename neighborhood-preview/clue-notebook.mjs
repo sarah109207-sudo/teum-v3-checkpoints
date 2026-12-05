@@ -67,10 +67,11 @@ export function clueNotebook({
   </div>`;
 }
 
-export function recordNotebook({tab,title,kicker='',preview='',body='',actions='',back='close',backLabel,scene,listLabel},esc) {
+export function recordNotebook({tab,title,kicker='',preview='',body='',actions='',back='close',backLabel,scene,listLabel,
+  tabAction='notebook-record-tab'},esc) {
   const photo=preview?notebookPhoto(preview):`<article class="notebook-paper-card notebook-record-cover">
     ${icon(tabs.find(([id])=>id===tab)[2])}${kicker?`<small>${esc(kicker)}</small>`:''}<h2 id="panel-title">${esc(title)}</h2></article>`;
-  return clueNotebook({scene,tab,back,backLabel,tabAction:'notebook-record-tab',
+  return clueNotebook({scene,tab,back,backLabel,tabAction,
     page:{title,listLabel,preview:photo,body,actions,visibleTitle:!preview}},esc);
 }
 

@@ -3,10 +3,10 @@ import { housingGraduation } from './housing-rent-ending-ui.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
 import { demoLhSource,demoLhStart,demoRentSource,demoTeaserFrame,demoTeaserMs,demoTeaserStory } from './demo-teaser-script.mjs';
 
-export function demoTeaserScreen(state,esc) {
+export function demoTeaserScreen(state,esc,{startAt='conditions'}={}) {
   const {checks,notices}=demoTeaserStory(state);
   const room='/health/spring-room.webp';
-  return `<div class="demo-teaser" data-demo-teaser>
+  return `<div class="demo-teaser" data-demo-teaser data-start-at="${startAt}">
     <header class="demo-teaser-head">
       <div><span class="demo-teaser-badge">예고</span><h2 id="panel-title">앞으로의 이야기</h2></div>
       <button class="demo-teaser-pause" type="button" data-demo-pause>일시정지</button>
@@ -77,7 +77,7 @@ export function runDemoTeaser(node) {
   const pause=node.querySelector('[data-demo-pause]');
   const scroll=node.querySelector('.demo-teaser-scroll');
   const footer=node.querySelector('.demo-teaser-actions');
-  let elapsed=0,lastTime=performance.now(),prior={},paused=false;
+  let elapsed=node.dataset.startAt==='lh'?demoLhStart:0,lastTime=performance.now(),prior={},paused=false;
   const resetClock=()=>{lastTime=performance.now();};
   function draw() {
     const frame=demoTeaserFrame(elapsed);
