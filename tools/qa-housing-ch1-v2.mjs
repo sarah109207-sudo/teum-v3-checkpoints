@@ -25,9 +25,12 @@ const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
+const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
+const charMeOut=new URL('../reviews/char-me/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
+if(charMeReview)await mkdir(charMeOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
@@ -306,6 +309,11 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     assert.equal(await overlay.locator('.rebut-source a').first().textContent(),finisher.source.split(' · ')[0]);
     assert.equal(await overlay.locator('.rebut-source a').count(),2);
     assert.equal(await overlay.locator('.rebut-source time').textContent(),rebuttalScript.asof);
+    if(charMeReview&&width===390) {
+      await advanceUntil('sign');
+      await overlay.locator('.dialogue-portrait[data-speaker="me"][data-source="char-me"][data-resolved-slot="relieved"]').waitFor();
+      await page.screenshot({path:fileURLToPath(new URL('02-portrait-relieved.png',charMeOut)),scale:'css'});
+    }
     await advanceUntil('key-line');
     await text(housingKeyLine);await snap('15-key-line');
     await overlay.locator('.housing-law summary').tap();
@@ -371,7 +379,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       assert.equal(await changed.nth(0).locator('.phone-app-icon').getAttribute('data-icon'),'calendar');
       await demoSnap('06-alerts');
       await stage('photo').waitFor();
-      await teaser.locator('[data-demo-scene=photo] [data-graduate=me]').waitFor();
+      await teaser.locator('[data-demo-scene=photo] [data-graduate=me] [data-source="char-me"][data-resolved-slot="default"]').waitFor();
       await text(housingKeyLine);
       await restart.waitFor({timeout:15000});
       assert.equal(await progress.getAttribute('value'),'30');
@@ -385,6 +393,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       assert.equal(await teaser.locator('button:visible').count(),1);
       assert.equal(await stage('photo').locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
       await demoSnap('07-ending');
+      if(charMeReview&&width===390)await page.screenshot({path:fileURLToPath(new URL('01-graduation.png',charMeOut)),scale:'css'});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
       await restart.tap();
@@ -423,8 +432,9 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
 
 try {
   await play();
-  if(demoReview)await play({width:1080,height:1920});
-  else if(!clockOnly) {
+  if(demoReview) {
+    if(!charMeReview)await play({width:1080,height:1920});
+  } else if(!clockOnly) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});
   }

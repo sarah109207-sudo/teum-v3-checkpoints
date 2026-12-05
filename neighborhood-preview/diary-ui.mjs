@@ -215,7 +215,7 @@ export function diaryPhone(state,panel,{esc,button}) {
     case 'lens':content=`<p class="spine-empty">${esc(panel.lensHint??'장소 근처에서 카메라의 초점을 맞춰요.')}</p><div class="spine-app-list">${lensScenes.filter(scene=>scene.chapter<=diaryChapter(state)).map(scene=>
       `<article><b>${esc(scene.place)}</b>${diary.lens[scene.id]?`<p>${esc(scene.future_view)}</p>`:''}${button('렌즈 들기','diary-lens',scene.id)}</article>`).join('')}</div>`;break;
     case 'gallery':
-      content=state.housingRent?.result?housingGraduation(state,esc):diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
+      content=state.housingRent?.result?housingGraduation(housingScore(state)):diaryPage(state,'d7_accident').result==='avoided'?`<article class="future-paper spine-restored-album"><small>다시 채워진 계절</small>
         ${mysteryPhoto(true)}<div class="spine-photo-index"><span>겨울 · 함께 도착한 아침</span><span>봄 · 새 학기 첫날</span><span>여름 · 종강 모임</span></div>
         <p>${esc(diaryText(state,diaryEntry('d7_accident')))}</p></article>`:futurePanel(state,'gallery');
       break;

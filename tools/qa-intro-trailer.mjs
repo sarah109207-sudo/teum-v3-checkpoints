@@ -62,7 +62,7 @@ try {
   assert.equal(await video.evaluate(node=>node.muted),false);
   const caption=shell.locator('.intro-caption'),diary=shell.locator('.intro-diary');
   const singleLine=locator=>locator.evaluate(node=>node.getBoundingClientRect().width+1>=node.scrollWidth);
-  const bandFits=locator=>locator.evaluate(band=>{
+  const bandFits=(locator,placement=2/3)=>locator.evaluate((band,placement)=>{
     const style=getComputedStyle(band);
     const box=band.getBoundingClientRect();
     const line=band.firstElementChild.getBoundingClientRect();
@@ -71,8 +71,8 @@ try {
       && line.left>=box.left+parseFloat(style.paddingLeft)-1
       && line.right<=box.right-parseFloat(style.paddingRight)+1
       && Math.abs(line.height-parseFloat(style.lineHeight))<1
-      && Math.abs(box.top+box.height/2-picture.top-picture.height*2/3)<1;
-  });
+      && Math.abs(box.top+box.height/2-picture.top-picture.height*placement)<1;
+  },placement);
   for(const [time,appCount] of [[3.3,1],[4.3,2],[5.3,3]]){
     await seek(video,time);
     assert.deepEqual(await shell.locator('.intro-notices b').allTextContents(),timeline.lock.notices.slice(0,appCount).map(item=>item.app));
@@ -118,7 +118,15 @@ try {
   await seek(video,19.25);
   assert(await diary.isHidden());
   assert(await shell.locator('.intro-title').isVisible());
-  assert(await bandFits(shell.locator('.intro-subtitle')));
+  assert(await bandFits(shell.locator('.intro-subtitle'),.33));
+  const titleCard=shell.locator('.intro-title-card');
+  await titleCard.locator('img').evaluate(image=>image.decode());
+  assert.equal(await titleCard.locator('img').getAttribute('src'),'/characters/me-hero.webp');
+  assert(await titleCard.evaluate(card=>{
+    const art=card.getBoundingClientRect();
+    const title=card.querySelector('.intro-title').getBoundingClientRect();
+    return title.top>art.top&&title.bottom<art.top+art.height*.4;
+  }));
   await snap(page,'08-title-crack');
   await seek(video,timeline.duration-.5);
   await video.evaluate(node=>node.play());
@@ -136,9 +144,8 @@ try {
   assert.equal(await page.evaluate(()=>localStorage.getItem('teum.intro-seen.v1')),'1');
   await page.addInitScript(raw=>localStorage.setItem('teum.chapter1.test.v1',raw),writeSave(walking));
   await page.reload();
-  await page.locator('#phone').tap();
-  await page.getByRole('button',{name:'미래 폰 홈',exact:true}).tap();
-  await page.getByRole('button',{name:'설정',exact:true}).tap();
+  await page.locator('#app-loading').waitFor({state:'hidden'});
+  await page.locator('[data-action=alley-settings]').tap();
   await page.getByRole('button',{name:'시작 영상 다시 보기',exact:true}).tap();
   await gate.waitFor();
   await gate.tap();
@@ -187,6 +194,9 @@ try {
   assert(await still.shell.locator('.intro-caption').isVisible());
   assert.equal(await still.video.evaluate(node=>getComputedStyle(node).opacity),'0');
   await snap(reduced,'11-reduced-motion');
+  await seek(still.video,19.25);
+  assert(await still.shell.locator('.intro-title-card').isVisible());
+  await still.shell.locator('.intro-title-card img').evaluate(image=>image.decode());
   assert.deepEqual(errors,[]);
   console.log('390px Chrome passed: caption timing and fit, three notices, message, diary and strike, title, decoded audio and mute, music credits, skip, one-time playback, settings replay, blocked video recovery and reduced motion.');
 }finally{

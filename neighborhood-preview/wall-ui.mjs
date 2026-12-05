@@ -10,7 +10,7 @@ function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
 }
 
-const conversation=(id,name,line,{esc,portrait})=>`<article class="wall-dialogue">${portrait(id)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
+const conversation=(id,name,line,{esc,portrait})=>`<article class="wall-dialogue">${portrait(id,id==='me'?'worried':undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
 const bounce=(title,esc)=>`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">${esc(title)}</span></div>`;
 
 const external=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;

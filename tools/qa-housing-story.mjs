@@ -108,6 +108,10 @@ export async function playHousingStory(page,{read,choice}) {
     assert.equal((await read()).housingRent.rebuttal.trust,3);
     await go('next');await heading('양쪽 이유 듣기').waitFor();
     assert.equal(await sheet.locator('.wall-reasons .wall-dialogue').count(),4);
+    const worried=sheet.locator('.wall-reasons [data-speaker="me"][data-source="char-me"][data-resolved-slot="worried"]');
+    await worried.waitFor();
+    if(process.env.TEUM_CHAR_ME_REVIEW==='1')await page.screenshot({path:fileURLToPath(
+      new URL('../reviews/char-me/03-portrait-worried.png',import.meta.url)),scale:'css'});
     await go('next');await heading('그래도 할 수 있는 것').waitFor();
     await go('appeal');
     await sheet.locator('[data-wall-appeal]').waitFor();
@@ -138,6 +142,8 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),score);
   assert.equal(await sheet.locator('[data-result-cut]').getAttribute('data-episode-photo'),score);
   assert.equal(await sheet.locator('[data-alert][data-resolved]').count(),Number(score));
+  await sheet.locator('[data-graduate=me] [data-source=char-me][data-resolved-slot=default]').waitFor();
+  assert.equal(await sheet.locator('[data-graduate=me]').getAttribute('data-partial')!==null,!kept);
   await snap(kept?'11-ending-notices':'11b-ending-deferred');
   await go('next');await heading('지금 열린 것').waitFor();
   assert.equal(await sheet.locator('a[href*="bokjiro.go.kr"]').count(),1);

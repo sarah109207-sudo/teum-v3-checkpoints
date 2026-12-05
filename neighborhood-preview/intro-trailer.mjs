@@ -40,7 +40,10 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen, dem
         <div class="intro-diary" hidden style="--diary-left:${timeline.diary.page.left * 100}%; --diary-right:${(1 - timeline.diary.page.right) * 100}%; --diary-y:${timeline.diary.page.baseline * 100}%">
           <p>${esc(timeline.diary.text)}</p>
         </div>
-        <div class="intro-title" hidden><strong>${esc(timeline.title.text)}</strong></div>
+        <div class="intro-title-card" hidden>
+          <img src="/characters/me-hero.webp" alt="" fetchpriority="low" decoding="async">
+          <div class="intro-title"><strong>${esc(timeline.title.text)}</strong></div>
+        </div>
         <div class="intro-picture-overlay">
           <p class="intro-caption intro-band" hidden><span></span></p>
           <div class="intro-message intro-band" hidden aria-label="미래 폰 문자"><p>${esc(timeline.message.text)}</p></div>
@@ -66,7 +69,7 @@ export function createIntroTrailer({storage, motion, sound, onClose, onOpen, dem
     const message = find('.intro-message');
     const subtitle = find('.intro-subtitle');
     const diary = find('.intro-diary');
-    const title = find('.intro-title');
+    const title = find('.intro-title-card');
     const next = find('.intro-continue');
     const previousFocus = document.activeElement;
     let skipTimer;

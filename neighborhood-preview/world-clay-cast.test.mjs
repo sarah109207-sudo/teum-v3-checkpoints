@@ -6,13 +6,13 @@ import { futurePhoneIdentity } from './future-phone-profile.mjs';
 import { createWorldClay } from './world-clay-cast.mjs';
 import { castLooks, clayLook, clayLooks } from './world-clay-style.mjs';
 
-test('all three looks survive a save and use the same look in world and future phone',()=>{
+test('all three walking looks survive a save alongside the illustrated future phone profile',()=>{
   const scene=new Group();
   for(const {id} of clayLooks){
     const game=startChapter({date:'2026-12-02',seed:4,profile:{preset:id}});
     const restored=readSave(writeSave(game));
     assert.equal(restored.personal.preset,id);
-    assert.match(futurePhoneIdentity(restored,String),new RegExp('look-'+id+'\\.webp'));
+    assert.match(futurePhoneIdentity(restored,String),/characters\/me-default\.webp/);
     const actor=createWorldClay(scene,'me',{profile:restored.personal});
     assert.equal(actor.root.name,'ClayCast:me-'+id);
     const camera=new PerspectiveCamera(42,390/844,.1,20);

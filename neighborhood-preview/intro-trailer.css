@@ -107,6 +107,13 @@
 .intro-notices .phone-notice-text { padding: 0; margin: 2px 0 0; word-break: keep-all; }
 @keyframes intro-notice-in { from { opacity: 0; transform: translateY(-5px); } }
 
+.intro-title-card {
+  position: absolute;
+  inset: 50% 0 auto;
+  aspect-ratio: 9 / 16;
+  transform: translateY(-50%);
+}
+.intro-title-card img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .intro-title {
   position: absolute;
   margin: 0;
@@ -115,7 +122,7 @@
   font-weight: 850;
   letter-spacing: -.045em;
   white-space: nowrap;
-  text-shadow: 0 1px 2px #000, 0 2px 12px #000, 0 0 22px #000;
+  color: #23474b;
 }
 .intro-picture-overlay {
   position: absolute;
@@ -168,7 +175,11 @@
   text-shadow: 0 1px 3px #0b1018;
 }
 .intro-static .intro-diary[data-struck] p { text-decoration: line-through #ef8585; }
-.intro-title { top: 42%; display: grid; gap: 2px; }
+.intro-title { top: 13%; display: grid; }
+.intro-subtitle { inset-block-start: 33%; color: #1e2733; background: transparent; }
+.intro-trailer:has(.intro-title-card:not([hidden])) .intro-continue {
+  bottom: max(4%, calc(env(safe-area-inset-bottom) + 10px));
+}
 .intro-title strong { font-size: clamp(56px, 21cqw, 134px); line-height: 1.1; }
 .intro-trailer .intro-continue {
   position: absolute;

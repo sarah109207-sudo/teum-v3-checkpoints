@@ -125,7 +125,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   },esc);
   const diary=opening.diary;
   const time=`<strong data-settlement-clock>${countdownText(item?.remaining??0)}</strong>`;
-  const portrait=(who,face)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who])}</div>`;
+  const portrait=(who,face,slot)=>`<div class="settlement-face" data-face="${face==='당황'?'surprised':face==='웃음'?'smile':'plain'}">${portraitSlot(actors[who],slot)}</div>`;
   const speech=(row,showName=true)=>`<article class="settlement-speaking">${portrait(row.who,row.face)}<div>${showName?`<b>${esc(row.who)}</b>`:''}${p(row.text)}</div></article>`;
   const futureLinks=[['gallery','사진첩'],['lens','미래 렌즈']].map(([app,name])=>{
     const lock=settlementAppLock(state,app);
@@ -492,13 +492,14 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   }
   {
       const {rows,last}=settlementDialoguePage(item);
-      const actor=rows.find(row=>row.who!=='나')??rows[0];
+      const actor=phase==='sign'&&rows.find(row=>row.who==='나')||rows.find(row=>row.who!=='나')||rows[0];
+      const expression=actor?.who==='나'?(phase==='late'?'worried':phase==='sign'?'relieved':undefined):undefined;
       const location=stages[phase]??(item.late&&phase.startsWith('rebut2')?'민원 창구':'해든빌 203호');
       const transitions={reply:'길 나서기',yuri:'계약 자리로 가기',mentor:'인사하고 가기',taeo:'유리 만나러 가기',
         'registry-intro':'등기부 펼치기',sign:'센터에 갈까?',office:'처리 내역 보기'};
       const bubbles=rows.map(row=>`<div class="settlement-bubble">${row.who===actor.who?'':`<b>${esc(row.who)}</b>`}${p(row.text)}</div>`).join('');
       return `${title(location,actor?.who??'1장 · 정착')}${actor?
-        `<article class="settlement-speaking settlement-dialogue-page">${portrait(actor.who,actor.face)}<div>${bubbles}</div></article>`:''}
+        `<article class="settlement-speaking settlement-dialogue-page">${portrait(actor.who,actor.face,expression)}<div>${bubbles}</div></article>`:''}
         ${more(last?transitions[phase]??'계속':'다음')}`;
   }
 }
