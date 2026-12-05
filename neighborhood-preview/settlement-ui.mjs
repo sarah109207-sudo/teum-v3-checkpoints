@@ -183,8 +183,7 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
   if(panel.kind==='settlement-tip-answer') {
     const spot=settlementSpots[panel.id];
     return `<h2 id="panel-title" class="sr-only">꿀팁 감별 결과</h2><button type="button" class="road-answer-card"
-      data-action="road-dismiss"><span role="status">${esc(spot.after)}</span>
-      ${panel.correct?'<small>미래 안정도 +2</small>':''}<i aria-hidden="true">×</i></button>`;
+      data-action="road-dismiss"><span role="status">${esc(spot.after)}</span><i aria-hidden="true">×</i></button>`;
   }
   if(panel.chapter===3) {
     const scene=thirdView(state),data=state.chapterThree,route=finalPath(state);

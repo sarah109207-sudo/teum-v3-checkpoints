@@ -127,14 +127,13 @@ export async function playThirdV2(page,{key,withFlyer,career='job',capture=false
       return timing;
     });
     assert.deepEqual(delays['rebut-shatter'],[0,540]);
-    assert(delays['rebut-flinch'][0]+delays['rebut-flinch'][1]<=600);
+    assert.deepEqual(delays['rebut-show'],[0,540]);
     await sheet.locator('.rebut-flash').waitFor();
     await feelFrame(page,'01-rebuttal');
     await sheet.locator('.rebuttal').evaluate(element=>element.getAnimations({subtree:true}).forEach(animation=>animation.play()));
   }
   if(reduceMotion) {
-    await page.locator('#rebuttal-success-toast').waitFor();
-    assert.match(await page.locator('#rebuttal-success-toast').textContent(),/^미래 안정도 \+\d+%$/);
+    assert.equal(await page.getByText(/^미래 안정도 \+\d+%$/).count(),0);
     assert.equal(await sheet.locator('.rebut-hit-banner').isVisible(),false);
     assert.equal(await sheet.locator('.rebut-flash').isVisible(),false);
     assert.equal(await sheet.locator('.rebut-reaction .dialogue-portrait').evaluate(node=>getComputedStyle(node).animationName),'none');

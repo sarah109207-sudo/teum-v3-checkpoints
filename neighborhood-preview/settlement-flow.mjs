@@ -3,7 +3,7 @@ import { diaryOf,diaryPatch,markDiaryChapter,restoreDiaryPage } from './diary-st
 import { housingKind } from './housing-story.mjs';
 import { approval,cardIds,contract,ending,freeQuestIds,leaseReportCardId,opening,partialEnding,roadSpotsForLeg,settlementScenes,settlementScript } from './settlement-data.mjs';
 import { acceptFreeQuest,arriveAtContract,awardSettlementStability,countdownText,elapseSettlement,queueRoadSpots,settlementActive,settlementOf,settlementPatch,
-  settlementStability,settlementWalking } from './settlement-state.mjs';
+  settlementWalking } from './settlement-state.mjs';
 import { canPresent,firstRebuttal,nextRebuttal,rebuttalRounds,startRebuttal,trustCutIn,updateRebuttal } from './settlement-rebuttal.mjs';
 import { centerJourney } from './settlement-route.mjs';
 import { officeComplete,officeEvidence,officePaperIds,officeSequenceAnswer } from './office-investigation.mjs';
@@ -124,7 +124,7 @@ export function createSettlementFlow(api) {
     cutIn=null;
     api.hideCutIn?.();
   }
-  function resume(effect,stabilityGain) {
+  function resume(effect) {
     clearTimeout(timer);
     if(!rebuttalLayout(item()))dismissCutIn();
     if(!settlementActive(api.get()))return false;
@@ -159,7 +159,7 @@ export function createSettlementFlow(api) {
     api.show({kind:phase==='inspect-office'?'settlement-office':cinematic?'settlement-travel':rebuttalLayout(item())?'settlement-rebuttal':
       openingStages.has(phase)?'settlement-intro':'settlement-scene',
       mandatory:true,effect,cutIn,startedAt:cinematic?performance.now():null,cinematic});
-    if(effect==='correct')api.rebuttalImpact?.(stabilityGain);
+    if(effect==='correct')api.rebuttalImpact?.();
     const endingPage=phase==='ending'?settlementEndingPage(shot):null;
     const duration=commuteTimes[phase]??(phase==='black'?2000:phase==='lock'?12000:phase==='diary'?14000:phase==='present'?1500:
       !housing&&endingPage?.next?(ending[endingPage.next].t-ending[endingPage.first].t)*1000:0);
@@ -289,10 +289,9 @@ export function createSettlementFlow(api) {
     const award=next.evidence.length>rebuttal.evidence.length?'loan':
       next.verdict==='correct'?{'rebut-landlord':'landlord','rebut-agent':'broker'}[phase]:null;
     const effect=action==='submit'&&next.mode==='result'?next.verdict:undefined;
-    const stabilityBefore=effect==='correct'?settlementStability(api.get()):0;
     change({rebuttal:next},true,award);
     if(effect==='correct'&&phase==='rebut-landlord')api.learn?.('rebuttal');
-    resume(effect,effect==='correct'?settlementStability(api.get())-stabilityBefore:undefined);
+    resume(effect);
   }
 
   function action(name,value) {

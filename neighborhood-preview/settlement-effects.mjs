@@ -1,6 +1,5 @@
 export const flashMs=100;
 export const glassMs=540;
-export const rebuttalToastMs=2000;
 const typingMs=500;
 
 const stages={

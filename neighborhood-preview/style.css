@@ -1064,10 +1064,6 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
 #stability-announcement strong { display:block; color:#ffe29d; }
 #preview:has(#overlays[data-kind="settlement-rebuttal"]) #stability-announcement { top:calc(95px + env(safe-area-inset-top)); }
 #preview:has(.rebut-cutin) #stability-announcement { top:calc(113px + env(safe-area-inset-top)); }
-#preview:has(#rebuttal-success-toast:not([hidden])) #stability-announcement:not([data-unlock]) { visibility:hidden; }
-#rebuttal-success-toast { position:absolute;z-index:15;top:calc(53px + env(safe-area-inset-top));left:50%;translate:-50%;
-  max-width:calc(100% - 26px);width:max-content;margin:0;padding:6px 12px;border:1px solid #a8b996;border-radius:10px;
-  background:#264b3e;color:#fff5dc;font-size:.87rem;font-weight:800;pointer-events:none; }
 #preview:has(#overlays[data-kind="settlement-travel"]) #stability-announcement { visibility:hidden; }
 #preview:has([data-label-visible]) .settlement-hint{bottom:calc(146px + env(safe-area-inset-bottom))}
 #preview[data-settlement] #actions [data-chapter^="settlement-"] { min-height:44px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1261,7 +1257,6 @@ button:focus-visible, #world:focus-visible { outline: 2px solid #f9efce; outline
   #first-ui-tip,#paper-reopen,#run,#thought,#road-offer,#settlement-pin,.osm-credit){
   visibility:hidden;pointer-events:none;
 }
-#preview[data-episode-world]:has(#overlays .rebuttal) > #rebuttal-success-toast:not([hidden]){visibility:visible}
 .rebuttal{
   --rebut-paper:#ede6d8;--rebut-card:#f8f3e8;--rebut-line:#d6ccb8;
   --rebut-ink:#1e2733;--rebut-muted:#6b6558;--rebut-teal:#2f5d62;
@@ -1458,7 +1453,6 @@ button.rebut-statement[aria-expanded="true"]{
 .rebut-coach-hand svg{display:block;width:100%;height:100%;fill:#fff5d4;stroke:#3e594a;stroke-width:1.4}
 .rebut-coach-hand.toward-hearts{rotate:-90deg}
 #rebuttal-coach:not([data-coach-step]) :is(aside,.rebut-coach-hand){display:none}
-#preview:has(#rebuttal-coach:not([hidden])) #rebuttal-success-toast{z-index:17}
 .settlement-photo { margin:8px 0; padding:9px; border:1px solid #c2bba8; background:#fffaf0; border-radius:8px; }
 .settlement-photo-scene { position:relative; display:flex; justify-content:center; align-items:end; gap:18px; overflow:hidden; height:151px; background:radial-gradient(ellipse at 58% 22%,#eee0bc,#a0b8aa 92%); }
 .settlement-photo figcaption { padding-top:6px; font-size:.76rem; color:#526459; }

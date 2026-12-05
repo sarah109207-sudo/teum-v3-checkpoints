@@ -5430,8 +5430,7 @@ function settlementCutInDismiss(){
     if(restoreFocus)(sheet.querySelector('.rebut-lower .primary:not(:disabled), .rebut-statement[aria-expanded="true"]')??
       sheet.querySelector('.panel'))?.focus({preventScroll:true});
 }
-function settlementImpact(stabilityGain=0) {
-  feedback.rebuttalSuccess(stabilityGain);
+function settlementImpact() {
   if(reduced.matches)return;
   const active=panel;
   root.style.setProperty('--rebut-glass-time',glassMs+'ms');
@@ -5460,7 +5459,7 @@ function showThirdScene(options={}) {
     if(!settlementOf(game)?.realOpen?.seen){setPanel({kind:'real-open-intro',back:next});return;}
   }
   setPanel(next);hud();
-  if(options.effect==='correct')settlementImpact(options.stabilityGain);
+  if(options.effect==='correct')settlementImpact();
   if(!travel)return;
   const advance=()=>{
     if(panel!==next)return;
@@ -5475,7 +5474,7 @@ function thirdAction(name,value) {
   if(name==='rebuttal-dismiss-cutin') {
     clearTimeout(thirdCutInTimer);settlementCutInDismiss();return;
   }
-  const previous=game,before=game.chapterThree,round=thirdViewRound(game),next=advanceThirdV2(game,name,value);
+  const before=game.chapterThree,round=thirdViewRound(game),next=advanceThirdV2(game,name,value);
   if(next===game)return;
   game=next;save({quietFeedback:true});
   const after=game.chapterThree;
@@ -5487,9 +5486,7 @@ function thirdAction(name,value) {
     clearTimeout(thirdCutInTimer);thirdCutInTimer=setTimeout(settlementCutInDismiss,2500);
   }
   const effect=hit?after.rebuttal.verdict:undefined;
-  const stabilityGain=effect==='correct'?
-    settlementStability(advanceThirdV2(game,'rebuttal-next'))-settlementStability(previous):undefined;
-  showThirdScene({effect,cutIn,stabilityGain});
+  showThirdScene({effect,cutIn});
 }
 
 function startThirdChapter() {
@@ -5558,7 +5555,7 @@ function showSecondScene(options={}) {
   } else if(view==='inside'&&!scene.id.startsWith('ending/'))leave(true);
   setPanel({kind,chapter:2,round,cards:secondDeck,storyScene,mandatory:data.phase!=='complete',
     startedAt:travel?performance.now():null,busCut,...options});
-  if(options.effect==='correct')settlementImpact(options.stabilityGain);
+  if(options.effect==='correct')settlementImpact();
   if(!travel){hud();return;}
   const active=panel;
   const advance=()=>{
@@ -5574,7 +5571,7 @@ function secondAction(name,value) {
   if(name==='rebuttal-dismiss-cutin') {
     clearTimeout(secondCutInTimer);settlementCutInDismiss();return;
   }
-  const previous=game,before=game.chapterTwo,next=advanceSecondV2(game,name,value);
+  const before=game.chapterTwo,next=advanceSecondV2(game,name,value);
   if(next===game)return;
   game=next;save({quietFeedback:true});
   const after=game.chapterTwo;
@@ -5586,9 +5583,7 @@ function secondAction(name,value) {
     cutIn=after.rebuttal.trust?trust.on_loss[trust.start-after.rebuttal.trust-1]:trust.on_zero.match(/"([^"]+)"/)?.[1];
     clearTimeout(secondCutInTimer);secondCutInTimer=setTimeout(settlementCutInDismiss,2500);
   }
-  const stabilityGain=effect==='correct'?
-    settlementStability(advanceSecondV2(game,'rebuttal-next'))-settlementStability(previous):undefined;
-  showSecondScene({effect,cutIn,stabilityGain});
+  showSecondScene({effect,cutIn});
 }
 
 function openWageCalculator() {

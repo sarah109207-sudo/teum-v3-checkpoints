@@ -1,5 +1,4 @@
 import { settlementOf,settlementStability,settlementStabilityFeedback } from './settlement-state.mjs';
-import { rebuttalToastMs } from './settlement-effects.mjs';
 import { isAidChapter } from './aid-data.mjs';
 
 const numberFormat=new Intl.NumberFormat('ko-KR');
@@ -19,20 +18,13 @@ const noticeVisual={
 export function createFeedback(root,reduced,{unlockSound}={}) {
   const rail=root.querySelector('#status-rail'),notice=root.querySelector('#street-notice');
   const modal=root.querySelector('#settlement-modal-stats'),stabilityNotice=root.querySelector('#stability-announcement');
-  const rebuttalToast=root.querySelector('#rebuttal-success-toast');
   const numbers={
     money:{node:rail.querySelector('[data-stat=money] output'),mirror:modal.querySelector('[data-modal-money]'),format:gameWon},
     stability:{node:rail.querySelector('[data-stat=stability] output'),mirror:modal.querySelector('[data-modal-stability]'),format:value=>value+'%'},
     energy:{node:rail.querySelector('[data-stat=energy] output'),format:value=>String(value)},
   };
   let clock,noticeKey='',expires=0,priority=0;
-  let previousStabilityState,meterClock,rebuttalClock;
-  function rebuttalSuccess(delta) {
-    rebuttalToast.textContent=`미래 안정도 +${Math.round(delta)}%`;
-    rebuttalToast.hidden=false;
-    clearTimeout(rebuttalClock);
-    rebuttalClock=setTimeout(()=>{rebuttalToast.hidden=true;},rebuttalToastMs);
-  }
+  let previousStabilityState,meterClock;
   function paint(stat,value) {
     const next=stat.format(value);
     if(stat.node.textContent!==next)stat.node.textContent=next;
@@ -79,7 +71,6 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
   function clearNotices() {
     dismiss();
     stabilityNotice.hidden=true;clearTimeout(meterClock);
-    rebuttalToast.hidden=true;clearTimeout(rebuttalClock);
   }
   function animate(t) {
     for(const stat of Object.values(numbers)) {
@@ -129,5 +120,5 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
     else if(energyDelta)announce(energyDelta>0?'체력이 회복됐어요.':'체력이 줄었어요.','energy',
       {hint:energyDelta>0?'쉬고 나면 다시 움직이기 쉬워요.':undefined});
   }
-  return {announce,dismiss,clearNotices,animate,update,rebuttalSuccess};
+  return {announce,dismiss,clearNotices,animate,update};
 }

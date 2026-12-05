@@ -109,10 +109,9 @@ async function solve() {
     await chooseCard('move_in_report');
     const stabilityBefore=settlementStability(await saved());
     await act('submit');
-    const successToast=page.locator('#rebuttal-success-toast');
-    await successToast.waitFor();
-    assert.equal(await successToast.textContent(),`미래 안정도 +${Math.round(settlementStability(await saved())-stabilityBefore)}%`);
-    if(headerReview)await uxShot(page,'08-success-toast');
+    assert.equal(await page.getByText(/^미래 안정도 \+\d+%$/).count(),0);
+    assert(settlementStability(await saved())>stabilityBefore);
+    if(headerReview)await uxShot(page,'08-score-notice-hidden');
     await reveal();
     assert.equal(await page.locator('[data-pane=broken]').count(),3);
     await snap('05-cracked-windows');
