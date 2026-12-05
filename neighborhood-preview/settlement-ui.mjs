@@ -34,6 +34,7 @@ import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
 import { housingStartCard } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
+import { demoTeaserScreen } from './demo-teaser.mjs';
 import { housingChapterStart,housingDates,housingKeyLine,housingLaw,housingOfficeDocs,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
 
 const actors={'유리':'yuri','나':'me',[settlementMentorName]:'mentor','태오':'taeo','집주인':'landlord','중개인':'broker','주무관':'clerk','사장님':'boss','임대인 대리인':'proxy','인사 담당자':'hr'};
@@ -439,10 +440,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
           `<article class="housing-first-alert" data-resolved="${!!notice.resolved}">${phoneNotice(notice,esc)}</article>`,more('일기 읽기'));
         if(item.shot===1)return recordNotebook({tab:'diary',title:'다시 쓰이는 일기',kicker:'1장 끝 · 3년 뒤 내 폰',
           body:rewritePaper({date:housingDates.future,oldLines:[],text:notice.resolved?first.journal:first.originalJournal,signature:'나'},esc),
-          actions:more('다음 장 예고'),back:null},esc);
-        if(panel.demoMode)return storyScreenFrame(title('1장 끝','2장 예고'),
-          '<p class="demo-preview-line">4월, 첫 월세가 빠져나간다</p>',
-          footer(button('처음부터 다시','demo-restart','',true)));
+          actions:more(panel.demoMode?'앞으로의 이야기':'다음 장 예고'),back:null},esc);
+        if(panel.demoMode)return demoTeaserScreen(state,esc);
         return storyScreenFrame(title('1장 끝 · 다음 기록','4월, 첫 월세가 빠져나간다.'),
           yuriBubble(settlementScript.s5_ending.youth_rent_hint),
           footer(action('다음 장으로','start-two'),button('청년월세 카드 보기','diary-view-card','youth-rent')));

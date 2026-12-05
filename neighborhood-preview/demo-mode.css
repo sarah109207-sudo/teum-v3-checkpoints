@@ -20,11 +20,3 @@
     height: calc(100dvh - 22px - env(safe-area-inset-bottom));
   }
 }
-
-.demo-preview-line {
-  margin: 10px 0 4px;
-  font-size: clamp(1rem, 2.25vw, 1.45rem);
-  font-weight: 700;
-  line-height: 1.5;
-  word-break: keep-all;
-}

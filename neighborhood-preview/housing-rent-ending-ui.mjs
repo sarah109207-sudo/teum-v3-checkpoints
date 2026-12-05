@@ -14,8 +14,8 @@ export function housingScorecard(state,esc) {
     ${housingAlerts(state).map(alert=>`<article data-alert="${alert.id}"${alert.resolved?' data-resolved':''}>${phoneNotice(alert,esc)}</article>`).join('')}</div>`;
 }
 
-export function housingGraduation(state,esc) {
-  const score=housingScore(state),result=housingResult(score);
+export function housingGraduation(score) {
+  const result=housingResult(score);
   const mySeat=result==='missed'?'<div class="graduation-space" aria-label="빈 자리"><small>내 자리</small></div>':
     `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me')}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
   return `<figure class="settlement-photo rent-graduation" data-episode-photo="${score}" data-result-cut="${result}">
@@ -35,7 +35,7 @@ export function rentEndingScreen(state,{esc,head,button,footer}) {
       return recordNotebook({tab:'diary',title:'미래 폰 알림 결과',preview:housingScorecard(state,esc),
       body:`<h3 class="housing-ending-result">${resultLabels[result]}</h3>`+
       rewritePaper({date:third.month,oldLines:score?[third.old]:[],text:journal,lesson:chapterJournal(housingEpisode.id,2),signature:'나'},esc)+
-      housingGraduation(state,esc)+
+      housingGraduation(score)+
       `<div class="notebook-journal"><p>${esc(housingAlerts(state)[0].resolved?housingRentStory.first.journal:housingRentStory.first.originalJournal)}</p>
         <p>${esc(second.journal)}</p></div>`,actions:next('지금 열린 것'),back:null},esc);
     }

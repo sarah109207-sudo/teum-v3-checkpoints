@@ -17,6 +17,7 @@ import './story-screen.css';
 import './clue-notebook.css';
 import './small-alley.css';
 import './demo-mode.css';
+import './demo-teaser.css';
 import heroMap from './character-assets/projection/wrap-web.webp?url';
 import mobileMap from './character-assets/projection/wrap-mobile.webp?url';
 import worldAssets from 'teum-world-assets';

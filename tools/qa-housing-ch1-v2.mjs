@@ -24,7 +24,7 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
-const demoOut=new URL('../reviews/demo-mode/',import.meta.url);
+const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
@@ -318,16 +318,51 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await notebookShot('housing-diary');
     await snap('17-ending-diary');await settle('next');
     if(demoReview){
-      await text('2장 예고');await text('4월, 첫 월세가 빠져나간다');
-      assert.equal(await overlay.locator('button:visible').count(),1);
+      const teaser=overlay.locator('[data-demo-teaser]');
+      const stage=id=>teaser.locator(`[data-demo-scene="${id}"]:visible`);
+      const progress=teaser.locator('progress');
+      const pause=teaser.locator('[data-demo-pause]');
+      const began=performance.now();
+      await text('앞으로의 이야기');await text('4월, 첫 월세가 빠져나간다.');await text('예고');
       const restart=button('demo-restart');
+      assert(await restart.isHidden());
+      if(width===1080){
+        await pause.tap();
+        const time=await progress.getAttribute('value');
+        await new Promise(resolve=>setTimeout(resolve,1150));
+        assert.equal(await progress.getAttribute('value'),time);
+        await pause.tap();
+      }
+      await stage('conditions').getByText('7/7',{exact:true}).waitFor();
+      assert.equal(await stage('conditions').locator('[data-demo-check=pass][data-checked]').count(),5);
+      assert.equal(await stage('conditions').locator('[data-demo-check=miss][data-checked]').count(),2);
+      await demoSnap('03-conditions');
+      await stage('wall').getByText('나 혼자 버는데, 서류엔 안 나와?',{exact:true}).waitFor();
+      const find=stage('wall').getByRole('button',{name:'다른 문 찾기'});
+      await find.waitFor();
+      await demoSnap('04-wall');
+      if(width===1080)await find.tap();
+      await stage('lh').getByRole('heading',{name:'부모님 소득을 안 보는 문'}).waitFor();
+      assert.match(await stage('lh').getByRole('link').getAttribute('href'),/^https:\/\/apply\.lh\.or\.kr\//);
+      await demoSnap('05-other-door');
+      await stage('alerts').locator('[data-demo-alert][data-changed]').nth(2).waitFor();
+      assert.equal(await stage('alerts').locator('del:visible').count(),3);
+      await demoSnap('06-alerts');
+      await stage('photo').waitFor();
+      await teaser.locator('[data-demo-scene=photo] [data-graduate=me]').waitFor();
+      await text(housingKeyLine);
+      await restart.waitFor({timeout:15000});
+      assert.equal(await progress.getAttribute('value'),'30');
+      if(width===390)assert(performance.now()-began>=29500,'Uninterrupted preview should play for 30 seconds');
       assert(await restart.evaluate(node=>{
         const bounds=node.getBoundingClientRect();
         return bounds.left>=0&&bounds.right<=innerWidth&&bounds.bottom<=innerHeight;
       }));
       await page.keyboard.press('Escape');
-      await text('2장 예고');
-      await demoSnap('03-chapter-two-preview');
+      await stage('photo').waitFor();
+      assert.equal(await teaser.locator('button:visible').count(),1);
+      assert.equal(await stage('photo').locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
+      await demoSnap('07-ending');
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
       await restart.tap();
@@ -335,7 +370,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
       assert.deepEqual(errors,[]);
-      console.log(`${width}×${height} demo: ${width===390?'full trailer':'trailer skip'}, prologue, all 6 clues, 3 rebuttals, alert, diary, preview stop, restart, no storage access.`);
+      console.log(`${width}×${height} demo: chapter one, alert and diary, seven conditions, wall, other door, three alert changes, clear graduation photo, restart and no storage access.`);
       return;
     }
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');

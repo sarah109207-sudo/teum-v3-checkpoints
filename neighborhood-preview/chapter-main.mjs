@@ -121,6 +121,7 @@ import { alleyTipAnchor,centerJourney,centerJourneyPose,contractEntry,mentorMeet
 import { iconLabels } from './icon-labels.mjs';
 import { gameplayLearning } from './gameplay-learning.mjs';
 import { demoStorage,isDemoMode } from './demo-mode.mjs';
+import { runDemoTeaser } from './demo-teaser.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
@@ -1950,6 +1951,10 @@ function setPanel(next) {
     healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
+  if(atDemoStop()) {
+    const teaser=sheet.querySelector('[data-demo-teaser]');
+    if(teaser)runDemoTeaser(teaser);
+  }
   syncClueHints();
   const showRoomArt=!!alleyRoom&&!fullPhone&&['settlement-scene','housing-rent-story'].includes(panel?.kind);
   sheet.toggleAttribute('data-alley-art',showRoomArt);
