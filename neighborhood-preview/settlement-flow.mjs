@@ -134,6 +134,10 @@ export function createSettlementFlow(api) {
       move('yuri',{mentorSeen:true});
       return true;
     }
+    if(pending.phase==='lock'&&api.chapterV2?.()&&api.needsPhoneLesson?.()){
+      api.phoneLesson();
+      return true;
+    }
     if(api.chapterV2?.()&&['walk-mentor','walk-yuri','mentor','taeo','commute-train','commute-bus'].includes(pending.phase)){
       move('yuri',{mentorSeen:true});
       return true;
@@ -290,7 +294,6 @@ export function createSettlementFlow(api) {
       next.verdict==='correct'?{'rebut-landlord':'landlord','rebut-agent':'broker'}[phase]:null;
     const effect=action==='submit'&&next.mode==='result'?next.verdict:undefined;
     change({rebuttal:next},true,award);
-    if(effect==='correct'&&phase==='rebut-landlord')api.learn?.('rebuttal');
     resume(effect);
   }
 
@@ -313,6 +316,7 @@ export function createSettlementFlow(api) {
     }
     if(name==='resume-free'&&phase==='done'&&record.free===value&&freeQuestIds.includes(value)){api.free(value);return;}
     if(name==='resume'){resume();return;}
+    if(name==='lesson-next'&&phase==='lock'){move('diary');return;}
     if(name==='lesson-next'&&phase==='phone-lesson'){move('yuri',{mentorSeen:true});return;}
     if(!record||phase==='done')return;
     if(record.officeClues&&['office-inspect','office-mark','office-notebook','office-answer','office-combine-start','office-toggle','office-combine',
@@ -362,7 +366,7 @@ export function createSettlementFlow(api) {
     const page=settlementDialoguePage(record);
     if(!page.last){change({line:page.next});resume();return;}
     if(phase==='reply'){
-      if(api.chapterV2?.()){move(api.needsPhoneLesson?.()?'phone-lesson':'yuri',{mentorSeen:true});return;}
+      if(api.chapterV2?.()){move('yuri',{mentorSeen:true});return;}
       move(housingKind(api.get().personal)==='commute'?'commute-train':api.alley?.()?'walk-yuri':settlementScenes.mentor.enter);
       return;
     }

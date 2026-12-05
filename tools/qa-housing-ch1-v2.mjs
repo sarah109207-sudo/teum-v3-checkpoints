@@ -24,6 +24,8 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
+const tutorialCheck=process.env.TEUM_TUTORIAL_CHECK==='1';
+const tutorialOut=new URL('../reviews/tutorial-check/',import.meta.url);
 const demoOut=new URL('../reviews/demo-teaser/',import.meta.url);
 const charMeReview=process.env.TEUM_CHAR_ME_REVIEW==='1';
 const charMeOut=new URL('../reviews/char-me/',import.meta.url);
@@ -38,6 +40,7 @@ const rebuttalOut=new URL('../reviews/rebuttal-final/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
+if(tutorialCheck)await mkdir(tutorialOut,{recursive:true});
 if(charMeReview)await mkdir(charMeOut,{recursive:true});
 if(yuriReview||meReview||wallPortraitReview)await mkdir(yuriOut,{recursive:true});
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
@@ -58,7 +61,18 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
   const lesson=(action,value)=>hit('housing-lesson-'+action,value);
   const phase=(phase)=>page.locator(`#preview[data-settlement-phase="${phase}"]`).waitFor();
   const text=(name)=>overlay.getByText(name,{exact:true}).first().waitFor();
-  const step=(i)=>overlay.locator(`[data-housing-lesson-step="${i}"]`).waitFor();
+  const coach=page.locator('#scene-coach[data-scene-coach="housing-tutorial"]');
+  const step=async (i,frame)=>{
+    const current=coach.and(page.locator(`[data-scene-step="${i+1}"]`));
+    await current.waitFor();
+    assert.match(await current.locator('[data-scene-next]').textContent(),new RegExp('^'+(i+1)+'/6 · '));
+    assert.equal(await current.locator('svg g[stroke] rect').count(),1);
+    assert(await current.locator('[data-scene-skip]').isEnabled());
+    assert(await current.locator('[data-scene-next]').evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+    if(tutorialCheck&&frame&&!skip){
+      await page.screenshot({path:fileURLToPath(new URL(`${demoReview?'demo':'test'}-${frame}.png`,tutorialOut)),scale:'css'});
+    }
+  };
   const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')).depth.settlement);
   const demoSnap=async name=>{
     const badge=page.locator('.intro-trailer[open] .demo-badge').or(page.locator('body > .demo-badge')).last();
@@ -142,6 +156,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await settle('rebuttal-statement',statement);
     await overlay.locator('[data-action="settlement-rebuttal-open-deck"],.rebut-deck').first().waitFor();
     if(await button('settlement-rebuttal-open-deck').isVisible())await settle('rebuttal-open-deck');
+    if(round==='rebut-landlord')await step(5,'06-card');
     for(const id of cards)await settle('rebuttal-card',id);
     if(introV3Capture&&round==='rebut-landlord'){
       await page.screenshot({path:fileURLToPath(new URL('game-crack-before.png',introV3Out)),scale:'device'});
@@ -192,6 +207,10 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await portrait.waitFor();
       await page.screenshot({path:fileURLToPath(new URL('07-landlord-passed.png',rebuttalOut)),scale:'css'});
     }
+    if(await button('housing-lesson-acknowledge').isVisible()){
+      await step(5,'06-acknowledge');
+      await lesson('acknowledge');
+    }
     await settle('rebuttal-next');
   };
   try {
@@ -222,17 +241,21 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await trailer.locator('.intro-gate').tap();
       await trailer.locator('.intro-skip').waitFor();
       await page.waitForFunction(()=>document.querySelector('.intro-trailer video')?.currentTime>.15);
-      assert.equal(await trailer.locator('video').getAttribute('src'),'/intro/intro-v3.mp4');
+      assert.equal(await trailer.locator('video').getAttribute('src'),'/intro/intro-v4.mp4');
       await demoSnap('01-opening');
-      if(width===390)await trailer.locator('.intro-continue').tap({timeout:33000});
+      if(width===390&&!skip)await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
       await trailer.waitFor({state:'hidden'});
       started=performance.now();
       assert.equal(await page.locator('#identity').count(),0);
       assert.equal(await page.locator('#friend-shortcut:visible,#fps-readout:visible').count(),0);
     } else {
-      await markIntroSeen(page);
+      if(!tutorialCheck)await markIntroSeen(page);
       await page.goto(app.url+'?test=1'+(simple?'&alley_art=simple':''));
+      if(tutorialCheck){
+        await page.locator('.intro-gate').tap();
+        await page.locator('.intro-skip').tap();
+      }
       if(introV3Capture)await page.addStyleTag({content:
         '.housing-task,.notebook-task,.demo-badge,#friend-shortcut,#fps-readout,.osm-credit,#housing-world-task{visibility:hidden!important}'});
       await page.locator('#identity select[name=housing]').selectOption(origin);
@@ -240,14 +263,26 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       await page.locator('#identity button[type=submit]').tap();
       await hit('episode-open','housing');
     }
-    await phase('lock');await phone('future');await text('보증금 반환 소송 상담 예약');
+    await phase('lock');await step(0,'01-open');
+    if(skip){
+      await coach.locator('[data-scene-skip]').tap();
+      await phone('future');
+      assert(await coach.isHidden());
+    }else{
+      await lesson('open');await phone('present');await step(1,'02-switch');
+      await hit('housing-phone-switch','future');await step(2,'03-notice');
+      await phone('future');
+    }
+    await text('보증금 반환 소송 상담 예약');
     if(meReview){
       const profile=overlay.locator('.future-identity img[src="/characters/portraits/me-default.webp"]');
       assert(await profile.evaluate(async image=>{await image.decode();return image.naturalWidth>0;}));
     }
+    if(skip)await settle('next');
+    else await lesson('notice','deposit');
+    await phase('diary');await text('2월 26일(목) 밤');
     await hit('housing-phone-switch','present');await phone('present');await snap('01-phone-present');
     await hit('housing-phone-switch','future');await phone('future');await snap('02-phone-future');
-    await settle('next');await phase('diary');await text('2월 26일(목) 밤');
     await settle('next');await phase('message');await text('너 내일 방 계약이지? 나도 같이 갈게ㅋㅋ');
     await yuri('.handset-avatar','02-yuri-message-profile');
     if(demoReview){
@@ -257,13 +292,8 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     }
     await settle('reply','go');await phase('reply');
     await phone('future');await text('내일 그 방, 그냥 계약하지 마.');
-    await settle('next');await phase('phone-lesson');await step(0);
-    if(skip){await lesson('skip');await phase('yuri');assert.equal(await page.locator('.small-alley:visible').count(),0);return;}
-    await snap('03-tutorial-open');await lesson('open');await step(1);await snap('04-tutorial-switch');
-    await hit('housing-phone-switch','future');await step(2);await snap('05-tutorial-notice');
-    await lesson('notice','deposit');await step(3);await snap('06-tutorial-message');
-    await lesson('message');await step(4);await snap('07-tutorial-diary');
-    await lesson('diary');await text('계약 날로');await lesson('continue');
+    await settle('next');await phase('yuri');
+    if(skip){assert.equal(await page.locator('.small-alley:visible').count(),0);return;}
     await phase('yuri');await overlay.locator('.villa-talk p').filter({hasText:'헐 채광 미쳤다, 그냥 하자~'}).first().waitFor();
     assert.equal(await overlay.locator('.villa-meeting img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
     await yuri('.villa-meeting','01-yuri-dialogue');
@@ -276,13 +306,33 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     }
     await snap('08-yuri-at-haedeun');
     await settle('next');await phase('walk-contract');
+    await step(3,'04-walk');
+    if(demoReview&&tutorialCheck){
+      const map=page.locator('.small-alley');
+      const ground=await map.locator('.alley-map').evaluate(node=>{
+        for(const y of [650,570,490])for(const x of [63,182,324]){
+          if(document.elementFromPoint(x,y)===node)return {x,y};
+        }
+        throw new Error('No open ground for the walking gesture');
+      });
+      const client=await page.context().newCDPSession(page);
+      const touch=(type,point)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+      await touch('touchStart',ground);await touch('touchEnd');
+      assert(await coach.isVisible(),'Tapping the ground does not finish the walking lesson');
+      const before=await map.getAttribute('data-position');
+      await touch('touchStart',ground);await touch('touchMove',{x:ground.x+46,y:ground.y});
+      await map.and(page.locator(`[data-position]:not([data-position="${before}"])`)).waitFor();
+      await coach.waitFor({state:'hidden'});
+      await touch('touchEnd');
+      await client.detach();
+    }
     assert.equal(await page.locator('.small-alley').getAttribute('data-start'),'villa');
     if(freeWalkReview&&!skip)await checkFreeAlleyWalk(page);
     if(osmAlleyReview) {
       await chapterAlley(page,'housing',1,{frame:'housing-overview'});
       await checkOsmEdge(page,'housing');
     }
-    await place('office');await phase('inspect-office');await step(5);await snap('09-tutorial-evidence');
+    await place('office');await phase('inspect-office');await step(4,'05-investigate');await snap('09-tutorial-evidence');
     assert.equal(await overlay.locator('.office-hotspot').count(),7);await snap('10-office');
     if(demoReview){
       assert.equal(await overlay.locator('[data-hotspot-edit]').count(),0);
@@ -324,6 +374,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     if(!demoReview)assert.equal((await state()).officeClues.length,0);
     for(const id of housingOfficeEvidence) {
       await settle('office-inspect',id);
+      if(id==='registry')await step(4,'05-document');
       if(introV3Capture&&id==='registry'){
         await page.screenshot({path:fileURLToPath(new URL('game-clue-before.png',introV3Out)),scale:'device'});
       }
@@ -372,7 +423,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     await notebookCount(6,'04-ready-to-combine');
     await snap('12-combine');await settle('office-combine');
     await text('같은 날이면 근저당이 먼저');await snap('13-conclusion');
-    await settle('office-continue');await phase('rebut-landlord');await step(6);await snap('14-tutorial-rebuttal');
+    await settle('office-continue');await phase('rebut-landlord');await step(5,'06-statement');await snap('14-tutorial-rebuttal');
     await present('rebut-landlord','s3','move_in_report');
     if(meReview){
       await settle('rebuttal-statement','s1');await settle('rebuttal-press');await settle('rebuttal-press-next');
@@ -493,9 +544,25 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
       return;
     }
     await hit('housing-phone-switch','present');await hit('player-settings');
-    await lesson('replay');await step(0);await snap('19-tutorial-replay');
-    await lesson('skip');await text('폰 튜토리얼 다시 보기');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('teum.test.housing-phone-lesson.v2')),'7');
+    await hit('play-guide');await lesson('replay');await step(0);await snap('19-tutorial-replay');
+    if(tutorialCheck){
+      const saved=()=>page.evaluate(()=>localStorage.getItem('teum.chapter1.test.v1'));
+      const before=await saved();
+      await lesson('open');await step(1);
+      await hit('housing-phone-switch','future');await step(2);await lesson('notice','deposit');
+      await step(3);await lesson('walk');await step(4);await lesson('inspect');
+      await step(4);await lesson('evidence','registry');await step(5);await lesson('practice-claim');
+      await lesson('practice-card');await lesson('practice-submit');await lesson('acknowledge');
+      assert.equal(await saved(),before);
+    }else await coach.locator('[data-scene-skip]').tap();
+    await text('플레이 방법');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('teum.test.housing-tutorial.v3')),'6');
+    if(tutorialCheck){
+      await hit('close');await hit('save-reset');await hit('save-reset-confirm');
+      await page.locator('#identity button[type=submit]').tap();
+      await hit('episode-open','housing');
+      await phase('lock');await step(0);
+    }
     assert.deepEqual(errors,[]);
     if(osmAlleyReview)await assertNoLegacyMap(page);
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
@@ -513,7 +580,8 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
 try {
   await play();
   if(demoReview) {
-    if(!charMeReview&&!yuriReview)await play({width:1080,height:1920});
+    if(tutorialCheck)await play({skip:true});
+    else if(!charMeReview&&!yuriReview)await play({width:1080,height:1920});
   } else if(!clockOnly) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});

@@ -478,14 +478,13 @@ export function overlayContent(state, panel, map) {
       ${Object.entries(soundChannels).map(([id,label])=>`<label class="sound-level" for="sound-${id}"><span>${label}</span><output for="sound-${id}">${sound[id]}%</output><input type="range" id="sound-${id}" data-sound-volume="${id}" min="0" max="100" value="${sound[id]}" aria-label="${label}" aria-valuetext="${sound[id]}%"></label>`).join('')}
       </div>`;
   }
-  if (kind === 'play-guide') return playGuide({head});
+  if (kind === 'play-guide') return playGuide({head,replay:panel.housingPhones?footer(button('튜토리얼 다시 하기','housing-lesson-replay','',true)):''});
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
     ${canOpenRealBenefits(state)?button(realOpenLink,'real-open'):''}
     ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
     ${button('시작 영상 다시 보기','intro-replay')}
     ${button('플레이 방법','play-guide')}
-    ${panel.housingPhones?button('폰 튜토리얼 다시 보기','housing-lesson-replay'):''}
     <fieldset class="reader-options"><legend>건강편 안내자</legend><div class="panel-buttons">
     ${Object.entries(healthGuideLabels).map(([id,label])=>`<button class="soft" type="button" data-action="health-guide" data-value="${id}"
       aria-pressed="${(panel.healthGuide??defaultHealthGuide)===id}">${esc(label)}</button>`).join('')}</div></fieldset>

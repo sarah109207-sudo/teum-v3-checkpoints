@@ -4,8 +4,8 @@ const cards=[
   ['future','미래가 바뀐다','일기와 사진첩에서 달라진 미래를 봐.','옛 문장이 지워지고 다시 쓰인 일기'],
 ];
 
-export function playGuide({head}) {
+export function playGuide({head,replay=''}) {
   return head('설정','플레이 방법')+`<ol class="play-guide-cards">${cards.map(([id,title,line,alt])=>
     `<li><img src="/tutorial/${id}.webp" width="108" height="88" alt="${alt}">
-      <div><h3>${title}</h3><p>${line}</p></div></li>`).join('')}</ol>`;
+      <div><h3>${title}</h3><p>${line}</p></div></li>`).join('')}</ol>`+replay;
 }

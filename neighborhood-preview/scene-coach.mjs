@@ -21,17 +21,23 @@ export function sceneCoach(root,seen) {
   const layer=root.querySelector('#scene-coach');
   const svg=layer.querySelector(':scope > svg'),hand=layer.querySelector('.coach-hand');
   const bubble=layer.querySelector('[data-scene-next]'),skip=layer.querySelector('[data-scene-skip]');
-  let active=null,phoneStep=0,layoutFrame;
+  let active=null,phoneStep=0,layoutFrame,tutorial;
 
   function paint(scroll=false) {
     if(!active)return;
-    const [selector,line]=active==='future-home'?phoneSteps[phoneStep]:hints[active];
+    const [selector,line]=tutorial?[tutorial.selector,`${tutorial.step+1}/${tutorial.count} · ${tutorial.line}`]:
+      active==='future-home'?phoneSteps[phoneStep]:hints[active];
     if(scroll)root.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
     const point=coachAnchor(root,selector);
-    if(!point){layer.hidden=true;return;}
+    if(!point){
+      layer.hidden=true;
+      if(tutorial&&selector.includes('[style]'))layoutFrame=requestAnimationFrame(()=>paint());
+      return;
+    }
     layer.hidden=false;
     layer.dataset.sceneCoach=active;
-    layer.dataset.sceneStep=active==='future-home'?phoneStep+1:1;
+    layer.dataset.sceneStep=tutorial?tutorial.step+1:active==='future-home'?phoneStep+1:1;
+    bubble.toggleAttribute('disabled',!!tutorial);
     bubble.textContent=line;
     positionCoach(root,point,bubble,hand,skip);
     paintSpotlight(svg,root,'scene-coach-mask',[point]);
@@ -39,7 +45,9 @@ export function sceneCoach(root,seen) {
 
   function close() {
     if(!active)return;
+    cancelAnimationFrame(layoutFrame);
     active=null;
+    tutorial=null;
     layer.hidden=true;
     svg.replaceChildren();
     delete layer.dataset.sceneCoach;
@@ -48,6 +56,7 @@ export function sceneCoach(root,seen) {
   }
 
   function advance() {
+    if(tutorial)return;
     if(active==='future-home'&&phoneStep<phoneSteps.length-1){phoneStep++;paint(true);return;}
     if(active==='future-home') {
       root.querySelector(phoneSteps.at(-1)[0])?.focus({preventScroll:true});
@@ -57,13 +66,20 @@ export function sceneCoach(root,seen) {
   }
 
   function dismiss() {
+    const skipTutorial=tutorial?.skip;
     if(investigationIds.includes(active))investigationIds.forEach(id=>seen.claim(id));
     close();
+    skipTutorial?.();
   }
   bubble.addEventListener('click',advance);
   skip.addEventListener('click',dismiss);
   root.addEventListener('click',event=>{
     if(!active||layer.hidden||layer.contains(event.target))return;
+    if(tutorial){
+      if(!tutorial.enforce||event.target.closest(tutorial.selector))return;
+      event.preventDefault();event.stopImmediatePropagation();
+      return;
+    }
     const [selector]=active==='future-home'?phoneSteps[phoneStep]:hints[active];
     const hits=event.target.closest(selector)&&!passiveIds.includes(active);
     if(hits&&(active!=='future-home'||phoneStep===phoneSteps.length-1))return;
@@ -80,7 +96,15 @@ export function sceneCoach(root,seen) {
     visible:()=>!layer.hidden,
     dismiss,
     layout:()=>paint(),
-    sync({home=false,phase,kind,chapter,solved,rewritten}) {
+    sync({home=false,phase,kind,chapter,solved,rewritten,lesson}) {
+      if(lesson){
+        if(active!=='housing-tutorial')close();
+        active='housing-tutorial';tutorial=lesson;
+        cancelAnimationFrame(layoutFrame);
+        paint(true);
+        return;
+      }
+      if(tutorial)close();
       const paper=kind==='settlement-office-paper'||!chapter&&kind==='settlement-scene'&&['registry','registry-result'].includes(phase);
       const id=home?'future-home':kind==='settlement-office'?'investigate-spot':
         paper?(solved?'investigate-saved':'investigate-paper'):

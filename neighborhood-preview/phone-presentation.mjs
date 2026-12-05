@@ -60,11 +60,14 @@ export function phoneNotice({app,text,old,kind},esc) {
     `<del class="phone-notice-old">${esc(old)}</del>`:''}${text?`<p class="phone-notice-text">${esc(text)}</p>`:''}</div>`;
 }
 
-export function phoneLock({title,clock,date,battery,profile='',notices,footer,swipe=true},esc) {
+export function phoneLock({title,clock,date,battery,profile='',notices,footer='',swipe=true,noticeButton},esc) {
   return `<div class="settlement-lock phone-lock-view handset-view">
     <header>${date?`<p>${esc(date)}</p>`:''}<h2 id="panel-title"${clock?' class="phone-clock"':''}>${esc(clock??title)}</h2>
     ${clock?`<span>${esc(title)}</span>`:''}${battery?'<span class="handset-low-power">저전력 모드</span>':''}${profile}</header>
-    <div class="settlement-notices" aria-label="잠금화면 알림">${notices.map((notice,i)=>`<article style="--notice-index:${i}">${phoneNotice(notice,esc)}</article>`).join('')}</div>
+    <div class="settlement-notices" aria-label="잠금화면 알림">${notices.map((notice,i)=>{
+      const markup=phoneNotice(notice,esc);
+      return noticeButton?noticeButton(notice,markup):`<article style="--notice-index:${i}">${markup}</article>`;
+    }).join('')}</div>
     <div class="phone-bottom handset-unlock"${swipe?' data-phone-unlock':''}>
       ${swipe?'<small aria-hidden="true">↑ 밀어서 열기</small>':''}${footer}</div></div>`;
 }

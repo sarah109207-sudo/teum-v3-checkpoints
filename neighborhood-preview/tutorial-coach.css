@@ -75,6 +75,13 @@
 .coach-hand[data-points-up] { rotate: 0deg; }
 .coach-hand svg { display: block; width: 100%; height: 100%; fill: #fff5d4; stroke: #3e594a; stroke-width: 1.4; }
 
+#preview #scene-coach[data-scene-coach="housing-tutorial"] [data-scene-next] {
+  max-width: calc(100% - 24px);
+  font-size: .83rem;
+  white-space: nowrap;
+  opacity: 1;
+  pointer-events: none;
+}
 .play-guide-cards { display: grid; gap: 10px; margin: 0; padding: 5px 0 10px; list-style: none; }
 .play-guide-cards li {
   display: grid;

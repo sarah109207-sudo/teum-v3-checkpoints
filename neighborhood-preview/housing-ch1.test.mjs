@@ -23,7 +23,8 @@ test('all six records are required and only law, date and loan combine',()=>{
 });
 
 test('only a direct action advances the corresponding lesson',()=>{
-  const actions=['open','switch','notice','message','diary','evidence','rebuttal'];
+  const actions=['open','switch','notice','walk','evidence','rebuttal'];
+  assert.equal(housingLessonDone,6);
   assert.equal(actions.reduce((step,action)=>nextHousingLesson(step,action),0),housingLessonDone);
   assert.equal(nextHousingLesson(1,'notice'),1);
   assert.equal(nextHousingLesson(housingLessonDone,'open'),housingLessonDone);

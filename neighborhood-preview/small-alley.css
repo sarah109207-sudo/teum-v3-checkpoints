@@ -1,4 +1,4 @@
-#preview[data-small-alley] > :not(#world,#overlays) { visibility:hidden; pointer-events:none; }
+#preview[data-small-alley] > :not(#world,#overlays,#scene-coach) { visibility:hidden; pointer-events:none; }
 #preview[data-episode-world] > :not(#world,#overlays,#scene-coach,#rebuttal-coach,#future-phone-notice,#friend-shortcut) {
   visibility:hidden; pointer-events:none;
 }

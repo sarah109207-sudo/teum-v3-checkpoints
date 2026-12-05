@@ -70,6 +70,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     actors.art.resetRoute?.();
     notify('');
     resetInput();
+    active.onWalk?.();
   }
   function enter() {
     const site=arrived??occupant();
@@ -195,6 +196,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
     }
     showBoundary(limited);
     const moving=alleyDistance(prev,actors.position)>.001;
+    if(moving&&(draggedGround&&drag||moveKeys.size))active.onWalk?.();
     if(moving)heading=Math.atan2(actors.position[0]-prev[0],actors.position[1]-prev[1]);
     arrived=travel.length?null:occupant();
     const progress=door?door.duration?Math.min(1,(time-door.start)/door.duration):1:0;
