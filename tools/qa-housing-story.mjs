@@ -113,13 +113,20 @@ export async function playHousingStory(page,{read,choice}) {
     assert.equal(await sheet.locator('.wall-reasons .wall-dialogue').count(),4);
     const firm=sheet.locator('.wall-reasons [data-speaker=me][data-source=reference-portrait][data-resolved-slot=firm]');
     await firm.waitFor();
-    if(process.env.TEUM_ME_PORTRAIT_REVIEW==='1'){
+    for(const [speaker,name] of [['center-clerk','담당자'],['cafe-owner','사장님']]){
+      const row=sheet.locator('.wall-reasons .wall-dialogue').filter({has:page.getByText(name,{exact:true})});
+      await row.locator(`[data-speaker=${speaker}][data-source=reference-portrait][data-resolved-slot=default]`).waitFor();
+    }
+    const wallPortraitReview=process.env.TEUM_WALL_PORTRAIT_REVIEW==='1';
+    if(wallPortraitReview||process.env.TEUM_ME_PORTRAIT_REVIEW==='1'){
       const frames=await sheet.locator('.wall-reasons .dialogue-portrait').evaluateAll(items=>
         items.map(node=>[node.clientWidth,node.clientHeight,
           node.getBoundingClientRect().left-node.closest('.wall-dialogue').getBoundingClientRect().left]));
       assert(frames[0][0]>0&&frames[0][1]>0);
       assert.deepEqual(frames,Array.from({length:4},()=>frames[0]));
-      await page.screenshot({path:fileURLToPath(new URL('../reviews/portraits/06-me-both-sides.png',import.meta.url)),scale:'css'});
+      if(wallPortraitReview)assert.deepEqual(frames[0].slice(0,2),[54,68]);
+      const file=wallPortraitReview?'07-wall-clerk-and-owner.png':'06-me-both-sides.png';
+      await page.screenshot({path:fileURLToPath(new URL('../reviews/portraits/'+file,import.meta.url)),scale:'css'});
     }
     if(process.env.TEUM_CHAR_ME_REVIEW==='1')await page.screenshot({path:fileURLToPath(
       new URL('../reviews/char-me/03-portrait-firm.png',import.meta.url)),scale:'css'});

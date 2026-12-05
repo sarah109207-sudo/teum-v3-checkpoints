@@ -4,7 +4,7 @@ import { mePortraitExpression } from './me-portrait.mjs';
 import { phoneNotice,phoneThread } from './phone-presentation.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
 import { housingStartCard } from './housing-beats.mjs';
-import { wallStory } from './wall-state.mjs';
+import { wallPortraits,wallStory } from './wall-state.mjs';
 import { recordNotebook } from './clue-notebook.mjs';
 
 export const housingExternal=([title,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(title)} ↗</a>`;
@@ -17,7 +17,7 @@ export function rentWallScreen(state,{esc,head,button,footer}) {
   const next=label=>footer(button(label,'housing-rent-next','',true));
   const heading=title=>head('3장 · '+third.month,title,false);
   const stage=(title,content,actions)=>storyScreenFrame(heading(title),content,actions);
-  const speak=({id,name,line,face})=>`<article class="wall-dialogue">${portraitSlot(id,id==='me'?mePortraitExpression(face):undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
+  const speak=({id,name,line,face})=>`<article class="wall-dialogue">${portraitSlot(wallPortraits[id]??id,id==='me'?mePortraitExpression(face):undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
   const [hours,income]=rent.numbers[0];
   const applied=data.choice==='now';
   switch(data.scene){

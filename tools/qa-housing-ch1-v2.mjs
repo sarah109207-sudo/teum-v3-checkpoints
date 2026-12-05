@@ -30,13 +30,14 @@ const charMeOut=new URL('../reviews/char-me/',import.meta.url);
 const yuriReview=process.env.TEUM_YURI_REVIEW==='1';
 const yuriOut=new URL('../reviews/portraits/',import.meta.url);
 const meReview=process.env.TEUM_ME_PORTRAIT_REVIEW==='1';
+const wallPortraitReview=process.env.TEUM_WALL_PORTRAIT_REVIEW==='1';
 const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
 const rebuttalOut=new URL('../reviews/rebuttal-final/',import.meta.url);
 await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
 if(charMeReview)await mkdir(charMeOut,{recursive:true});
-if(yuriReview||meReview)await mkdir(yuriOut,{recursive:true});
+if(yuriReview||meReview||wallPortraitReview)await mkdir(yuriOut,{recursive:true});
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844}={}) {
@@ -452,7 +453,7 @@ async function play({skip=false,origin='월세',width=390,height=844}={}) {
     }
     await text('4월, 첫 월세가 빠져나간다.');await snap('18-ending-preview');
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
-    if(!skip&&(meReview||yuriReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
+    if(!skip&&(wallPortraitReview||meReview||yuriReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
       await settle('start-two');
       await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
       assert.deepEqual(errors,[]);

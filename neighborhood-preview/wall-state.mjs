@@ -8,6 +8,7 @@ import { housingEpisode } from './episode-data.mjs';
 import { enterEpisodeChapter,episodeCardLocked,finishEpisodeChapter,rememberEpisodeNote } from './episode-state.mjs';
 
 export const wallStory=story;
+export const wallPortraits={clerk:'center-clerk',boss:'cafe-owner'};
 export const isWallChapter=state=>state?.chapterThree?.version===story.version;
 export const wallReady=state=>story.enabled&&isAidChapter(state)&&state.chapterTwo.phase==='complete';
 const scenes=['job','job-cards','job-wall','rent-message','rent-brief','rent-wall','reasons','actions','portal','write','posted','receipt','lessons','cards','benefits','participate','makers'];

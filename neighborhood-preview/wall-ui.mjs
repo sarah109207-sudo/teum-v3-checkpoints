@@ -2,7 +2,7 @@ import { wallEndingSection } from './wall-ending-ui.mjs';
 import { cardsFor } from './chapter.mjs';
 import { phoneLock,phoneThread } from './phone-presentation.mjs';
 import { mePortraitExpression } from './me-portrait.mjs';
-import { isWallChapter,keptFromEarlierChapters,wallStory } from './wall-state.mjs';
+import { isWallChapter,keptFromEarlierChapters,wallPortraits,wallStory } from './wall-state.mjs';
 import { wallChapter } from './episode-data.mjs';
 import { episodeCardLocked } from './episode-state.mjs';
 import { episodeEntryNotice } from './episode-ui.mjs';
@@ -11,7 +11,7 @@ function wallSource([label,url],esc) {
   return `<p class="wall-source"><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a><time datetime="${wallStory.asof}">${wallStory.asof}</time></p>`;
 }
 
-const conversation=(id,name,line,{esc,portrait},face)=>`<article class="wall-dialogue">${portrait(id,id==='me'?mePortraitExpression(face):undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
+const conversation=(id,name,line,{esc,portrait},face)=>`<article class="wall-dialogue">${portrait(wallPortraits[id]??id,id==='me'?mePortraitExpression(face):undefined)}<div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
 const bounce=(title,esc)=>`<div class="wall-rejection" role="status"><span class="wall-bouncing-card">${esc(title)}</span></div>`;
 
 const external=([label,url],esc)=>`<a class="wall-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
