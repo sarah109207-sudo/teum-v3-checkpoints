@@ -51,6 +51,7 @@ import { rentEndingScreen } from './housing-rent-ending-ui.mjs';
 import { createIntroTrailer } from './intro-trailer.mjs';
 import { animateDiaryPaper } from './diary-paper.mjs';
 import { inspectPaperLine,investigationCoordinates } from './paper-investigation.mjs';
+import { investigationHints } from './clue-hints.mjs';
 import { availableOfficeArtwork,housingNotebookItems,officeArt } from './office-investigation.mjs';
 import { housingOfficeDocs } from './housing-ch1.mjs';
 import { thirdDeck,thirdFlyer,thirdNames,thirdRules } from './chapter-three-script.mjs';
@@ -165,6 +166,10 @@ const compactOsmArt=smallMapEnabled&&!(testMode&&params.get('alley_art')==='simp
 const housingChapterV2=!(testMode&&(params.get('housing_ch1')==='legacy'||!smallMapEnabled));
 const alleyStickKey='teum.alley-stick.v1';
 const alleyWalkHintKey='teum.alley-walk-hint.v1';
+const clueHintsKey='teum.clue-hints-always.v1';
+let alwaysClueHints=false;
+try {alwaysClueHints=safeStorage()?.getItem(clueHintsKey)==='1';} catch { /* Use the timed hints. */ }
+const syncClueHints=investigationHints(sheet,()=>alwaysClueHints);
 let alleyStick=true,walkHintSeen=false;
 try {
   alleyStick=safeStorage()?.getItem(alleyStickKey)!=='0';
@@ -1653,7 +1658,12 @@ function hideTownActors() {
   };
 }
 const alley=smallAlleyController({sheet,settings:()=>alleyStick,profile:()=>game?.personal,
-  changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors,claimWalkHint:claimAlleyWalkHint});
+  changePanel:setPanel,haltMotion:()=>reduced.matches,world:compactOsmArt?street:null,hideTownActors,claimWalkHint:claimAlleyWalkHint,
+  inspectOcclusion:testMode?({cut,faded,drawn})=>{
+    root.dataset.alleyCutaway=String(cut);
+    root.dataset.alleyFaded=String(faded);
+    root.dataset.alleyBuildings=String(drawn);
+  }:undefined});
 const isAlleyPanel=panel=>panel?.kind==='episode-alley';
 const rentAlleyDoor={investigate:'cafe',brief:'center',work:'cafe',missed:'villa'};
 
@@ -1908,7 +1918,7 @@ function setPanel(next) {
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
-      notebookScene:alleyRoom?.art||(selectedAlleyEpisode==='health'?healthRoom.scenes.room.image:undefined),
+      alwaysClueHints,notebookScene:alleyRoom?.art||(selectedAlleyEpisode==='health'?healthRoom.scenes.room.image:undefined),
       housingStory:isHousingStory(game),housingFocus:focusHousingStory(game),housingPhones:housingPhones(),smallMapEnabled,alleyStick},mapState()):'';
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
@@ -1926,6 +1936,7 @@ function setPanel(next) {
     healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
+  syncClueHints();
   const showRoomArt=!!alleyRoom&&!fullPhone&&['settlement-scene','housing-rent-story'].includes(panel?.kind);
   sheet.toggleAttribute('data-alley-art',showRoomArt);
   if(showRoomArt)sheet.style.setProperty('--alley-room-art',`url("${alleyRoom.art}")`);
@@ -4386,6 +4397,12 @@ sheet.addEventListener('click',event=>{
     try {safeStorage()?.setItem(alleyStickKey,alleyStick?'1':'0');} catch { /* Apply for this session. */ }
     action.setAttribute('aria-pressed',String(alleyStick));
     action.querySelector('span').textContent=alleyStick?'끄기':'켜기';
+  }
+  else if(name==='clue-hints-setting'&&panel.kind==='player-settings') {
+    alwaysClueHints=!alwaysClueHints;
+    try {safeStorage()?.setItem(clueHintsKey,alwaysClueHints?'1':'0');} catch { /* Apply for this session. */ }
+    action.setAttribute('aria-pressed',String(alwaysClueHints));
+    action.querySelector('span').textContent=alwaysClueHints?'켜짐':'꺼짐';
   }
   else if(panel.kind==='housing-rent-story'&&name.startsWith('housing-rent-'))housingRentAction(name.slice(13),value);
   else if(panel.kind==='housing-rent-story'&&name.startsWith('settlement-rebuttal-'))housingRentAction(name.slice(20),value);

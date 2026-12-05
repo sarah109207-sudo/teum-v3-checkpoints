@@ -8,6 +8,8 @@ import { markIntroSeen } from './intro-fixture.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkFreeAlleyWalk,checkOsmEdge,freeWalkReview,observeAlleyRenderer,osmAlleyReview } from './qa-small-alley.mjs';
 import { playHousingStory } from './qa-housing-story.mjs';
+import { assertAlleyRetainsRoofs,captureChapterOneFix,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
+import { osmAlleys } from '../neighborhood-preview/osm-alley.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -27,6 +29,7 @@ async function play({skip=false,origin='월세'}={}) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
     serviceWorkers:'block',reducedMotion:'reduce'});
   if(osmAlleyReview)await observeAlleyRenderer(page);
+  if(ch1BugsReview)await watchAlleyRoofs(page);
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   page.setDefaultTimeout(26000);
@@ -75,6 +78,16 @@ async function play({skip=false,origin='월세'}={}) {
   async function place(id) {
     await page.locator('.small-alley .alley-place[style][data-value="'+id+'"]').waitFor();
     await hit('alley-place',id);
+    if(ch1BugsReview&&id==='center'){
+      await page.waitForFunction(door=>{
+        const {position,alleyState}=document.querySelector('.small-alley')?.dataset??{};
+        if(!position||alleyState!=='walking')return false;
+        const p=position.split(',').map(Number);
+        return Math.hypot(p[0]-door[0],p[1]-door[1])<2.8;
+      },osmAlleys.housing.places.find(site=>site.id==='center').door);
+      await captureChapterOneFix(page,'01-walking-to-center');
+      await assertAlleyRetainsRoofs(page);
+    }
     if(osmAlleyReview&&id==='office'&&!skip) {
       await page.waitForFunction(()=>Number(document.querySelector('.small-alley')?.dataset.guideArrows)>0);
       await alleyCapture(page,'housing-office-route');
@@ -143,6 +156,27 @@ async function play({skip=false,origin='월세'}={}) {
     }
     await place('office');await phase('inspect-office');await step(5);await snap('09-tutorial-evidence');
     assert.equal(await overlay.locator('.office-hotspot').count(),7);await snap('10-office');
+    if(ch1BugsReview) {
+      const scene=overlay.locator('.office-investigation');
+      await checkTimedClueHints(page,scene,{before:'02-clues-before',after:'03-clues-after',width:8,height:10});
+      await settle('office-exit');
+      await hit('alley-settings');
+      const setting=button('clue-hints-setting');
+      assert.equal(await setting.getAttribute('aria-pressed'),'false');
+      await setting.tap();
+      assert.equal(await setting.getAttribute('aria-pressed'),'true');
+      await hit('close');
+      await page.reload();
+      await place('office');
+      await scene.and(page.locator('[data-clue-hints]')).waitFor({timeout:1500});
+      assert.equal(await page.evaluate(()=>localStorage.getItem('teum.clue-hints-always.v1')),'1');
+      await settle('office-exit');
+      await hit('alley-settings');await setting.tap();
+      assert.equal(await setting.getAttribute('aria-pressed'),'false');
+      await hit('close');await place('office');
+      assert.equal(await scene.getAttribute('data-clue-hints'),null);
+      console.log('390px housing: 8×10 markers, 10-second hint and persistent always-on setting passed.');
+    }
     await settle('office-notebook');await notebookCount(0,'01-empty');
     assert(await button('settlement-office-combine-start').isDisabled());
     for(const tab of ['conditions','diary','cards','clues']) {

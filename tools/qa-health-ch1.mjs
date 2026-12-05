@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { objectsInHealthRoom } from '../neighborhood-preview/health-data.mjs';
 import { markIntroSeen } from './intro-fixture.mjs';
+import { assertAlleyRetainsRoofs,ch1BugsReview,checkTimedClueHints,watchAlleyRoofs } from './qa-clue-hints.mjs';
 import { serveBuild } from './local-build-server.mjs';
 import { assertStoryScreen,captureStoryScreen,storyScreenReview,storyScreenReviewEnabled } from './qa-story-screen-layout.mjs';
 import { alleyCapture,assertNoLegacyMap,chapterAlley,checkAlleyEnds,checkOsmEdge,enterAlleyPlace,observeAlleyRenderer,osmAlleyReview,smallMapOut,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
@@ -14,7 +15,8 @@ const app=await serveBuild(process.argv[2]??'dist');
 const phoneReview=process.env.TEUM_HEALTH_PHONE_REVIEW==='1';
 const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
 const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
-const out=notebookReview?new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/health/`,import.meta.url):
+const out=ch1BugsReview?new URL('../reviews/ch1-bugs/health-run/',import.meta.url):
+  notebookReview?new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-notebook'}/health/`,import.meta.url):
   smallMapReview?new URL('health-run/',smallMapOut):storyScreenReviewEnabled?new URL('health-run/',storyScreenReview):
   new URL(phoneReview?'../reviews/phone-real/':'../reviews/scene-style/',import.meta.url);
 const errors=[];
@@ -23,6 +25,7 @@ async function play(result,{mascot=false,editor=false}={}) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:notebookReview?3:1,isMobile:true,hasTouch:true,
     reducedMotion:'reduce',serviceWorkers:'block'});
   if(tightAlleyReview||osmAlleyReview)await observeAlleyRenderer(page);
+  if(ch1BugsReview)await watchAlleyRoofs(page);
   page.setDefaultTimeout(26000);
   page.on('pageerror',error=>errors.push(error.message));
   const sheet=page.locator('#overlays');
@@ -163,6 +166,8 @@ async function play(result,{mascot=false,editor=false}={}) {
     assert(await sheet.locator('.health-contact').isVisible());
     assert.equal(await sheet.locator('.health-room-footer [data-health-guide]').getAttribute('data-health-guide'),guide);
     await checkRoom('room');
+    if(ch1BugsReview&&capture)await checkTimedClueHints(page,sheet.locator('.health-room-layout'),
+      {before:'04-health-clues-before',after:'05-health-clues-after',width:5,height:5});
     if(editor) {
       await expectText('단서 0/3');
       if(!phoneReview)await snap('06-hotspot-editor');
@@ -234,6 +239,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await rebut('next');
       if(smallMapReview)await enterAlleyPlace(page,'clinic',{prefix:osmAlleyReview&&capture?'health-clinic':undefined});
       await expectText('건강검진');
+      if(ch1BugsReview&&capture)await assertAlleyRetainsRoofs(page);
       await next();
       if(smallMapReview)await enterAlleyPlace(page,'room');
       await expectText('검진 2주 뒤');
@@ -287,6 +293,7 @@ async function play(result,{mascot=false,editor=false}={}) {
       await page.locator('.small-alley[data-episode="health"]').waitFor();
       await assertNoLegacyMap(page);
     }
+    if(ch1BugsReview&&capture)await assertAlleyRetainsRoofs(page);
     console.log(`390px health prologue and chapter one passed: ${result} (${guide})`);
   } finally {
     await page.close();

@@ -63,12 +63,13 @@ export function healthScreen(progress,panel,{esc,button,footer,playerName='나',
       const marker=item=>{
         const collected=progress.clues.includes(item.clue);
         const pointer=item.id==='phone'&&!collected&&progress.phase==='room';
-        return `<button type="button" class="health-hotspot" data-action="health-object" data-value="${esc(item.id)}" aria-label="${esc(item.label)}"
-          style="--hx:${item.x}%;--hy:${item.y}%"${collected?' data-collected':item.type!=='miss'?' data-spark':''}${pointer?' data-first':''}><span aria-hidden="true"></span></button>`;
+        const paint=collected?'clue-collected':item.type==='miss'?'':'clue-target';
+        return `<button type="button" class="health-hotspot ${paint}" data-action="health-object" data-value="${esc(item.id)}" aria-label="${esc(item.label)}"
+          style="--hx:${item.x}%;--hy:${item.y}%"${collected?' data-collected':item.type!=='miss'?' data-spark':''}${pointer?' data-first':''}><span class="clue-mark" aria-hidden="true"></span></button>`;
       };
       const hint=object?(object.type==='miss'?object.text:`단서 획득! · ${healthDeck[object.clue].title} · ${object.text}`):'';
       const editor=panel.edit?'<output class="office-coordinates" data-hotspot-coordinates aria-live="polite">그림을 탭하면 좌표가 나와요</output>':'';
-      return `<div class="health-room-layout"${panel.edit?' data-hotspot-edit':''}><div class="health-room-top">${header(scene.time,scene.label)}
+      return `<div class="health-room-layout" data-clue-search="health:${progress.phase}:${progress.clues.length}"${panel.edit?' data-hotspot-edit':''}><div class="health-room-top">${header(scene.time,scene.label)}
         <div><b aria-live="polite">단서 ${found}/3</b>${button('조사 수첩','health-notebook')}</div></div>
         <div class="health-room-stage"><figure class="health-room-art">
           <img src="${esc(scene.image)}" alt="${esc(scene.label)} · ${esc(scene.time)}" draggable="false">

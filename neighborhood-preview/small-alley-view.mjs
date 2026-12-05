@@ -5,7 +5,7 @@ import { createOsmAlleyScene } from './osm-alley-scene.mjs';
 
 const stickRadius=26,stickDeadZone=5;
 
-export function smallAlleyController({sheet,settings,profile,changePanel,haltMotion,world,hideTownActors,claimWalkHint}) {
+export function smallAlleyController({sheet,settings,profile,changePanel,haltMotion,world,hideTownActors,claimWalkHint,inspectOcclusion}) {
   const moveKeys=new Set();
   let active,actors,travel=[],selected,arrived,door,heading=0,lastMarkup,labelSizes=[];
   let drag=null,physical=[0,0],draggedGround=false,limitAt=-Infinity,backdropPainted=false;
@@ -15,7 +15,7 @@ export function smallAlleyController({sheet,settings,profile,changePanel,haltMot
       const area=world?osmAlleys[episode]:null;
       const places=area?.places??alleyPlaces[episode];
       actors={episode,origin,preset:profile()?.preset,places,area,bounds:area??alleyBounds(places),
-        art:area?createOsmAlleyScene(world,area,profile(),hideTownActors):createAlleyScene(places,profile(),origin)};
+        art:area?createOsmAlleyScene(world,area,profile(),hideTownActors,inspectOcclusion):createAlleyScene(places,profile(),origin)};
     }
     if(actors.chapter!==chapter) {
       actors.chapter=chapter;

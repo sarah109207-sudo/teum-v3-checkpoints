@@ -111,7 +111,7 @@ function guideRibbon(parent,capacity) {
   };
 }
 
-export function createOsmAlleyScene(world,area,profile,hideTownActors) {
+export function createOsmAlleyScene(world,area,profile,hideTownActors,inspectOcclusion) {
   const layer=group(world);
   layer.visible=false;
   const disposeBoundary=boundaryOverlay(layer,area);
@@ -161,7 +161,9 @@ export function createOsmAlleyScene(world,area,profile,hideTownActors) {
     layer.visible=true;
     try {
       world.userData.update(centerX,centerZ,39,0);
-      world.userData.occlusion(camera,player.root.position,'overhead',elapsed*1000,player.height,defaultPitch);
+      // The compact alley keeps full-height roofs. Only occlusion of the avatar can fade a building.
+      const occlusion=world.userData.occlusion(camera,player.root.position,'alley',elapsed*1000,player.height,defaultPitch);
+      if(occlusion)inspectOcclusion?.(occlusion);
       renderer.render(world,camera);
     } finally {
       layer.visible=false;world.fog=oldFog;restore();

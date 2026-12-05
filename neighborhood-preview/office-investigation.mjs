@@ -35,11 +35,12 @@ export function officeInvestigation(art,clues,edit,esc,docs) {
   const progress=docs?`${count}/${total}`:`${count} / ${total}`;
   const spots=(docs??hotspots).map(({id,label,x,y})=>{
     const found=clues.includes(id);
-    return `<button type="button" class="office-hotspot" data-action="settlement-office-inspect" data-value="${id}"
+    const paint=found?'clue-collected':id==='cup'?'':'clue-target';
+    return `<button type="button" class="office-hotspot ${paint}" data-action="settlement-office-inspect" data-value="${id}"
       aria-label="${esc(label+(found?' · 조사 완료':''))}" data-found="${found}" style="--spot-x:${x}%;--spot-y:${y}%">
-      <i aria-hidden="true"></i>${docs?`<span aria-hidden="true">${esc(label)}</span>`:''}</button>`;
+      <i class="clue-mark" aria-hidden="true"></i>${docs?`<span aria-hidden="true">${esc(label)}</span>`:''}</button>`;
   }).join('');
-  return `<div class="office-investigation"${edit?' data-hotspot-edit':''}>
+  return `<div class="office-investigation" data-clue-search="office:${count}"${edit?' data-hotspot-edit':''}>
     <header><h2 id="panel-title">부동산 실내 조사</h2><small>단서 ${progress}</small></header>
     <div class="office-illustration"><div class="office-art">
       <img src="${esc(art)}" alt="저녁 햇빛이 스미는 부동산 실내. 책상에 서류가 놓여 있고 벽 게시판에 전단지가 붙어 있어요." draggable="false">${spots}

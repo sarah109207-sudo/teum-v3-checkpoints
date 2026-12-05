@@ -35,22 +35,18 @@
 .office-art .office-hotspot {
   position:absolute; left:var(--spot-x); top:var(--spot-y); translate:-50% -50%;
   width:44px; height:44px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:transparent;
+  --clue-mark-size:8px; --clue-mark-height:10px;
 }
-.office-hotspot i {
-  width:16px; height:20px; background:#fff1a8; filter:drop-shadow(0 0 4px #f8c267);
-  clip-path:polygon(50% 0,62% 34%,100% 50%,62% 64%,50% 100%,39% 64%,0 50%,39% 34%);
-  animation:office-glint 2.3s ease-in-out infinite;
-}
-.office-hotspot[data-found=true] i { width:9px; height:9px; border-radius:50%; background:#b5b9b3; clip-path:none; animation:none; filter:none; box-shadow:0 0 0 2px #344037b3; }
+.office-hotspot[data-found=true] .clue-mark { height:var(--clue-mark-size); }
 .office-hotspot:focus-visible { outline:2px solid #fff8de; outline-offset:-4px; background:#3c493d55; }
 .office-hotspot > span {
+  visibility:hidden;
   position:absolute; top:33px; left:50%; translate:-50% 0; z-index:1; pointer-events:none;
   padding:2px 5px; border-radius:5px; color:#fff6e3; background:#172921ed; font-size:.7rem; white-space:nowrap;
 }
+.office-hotspot:focus-visible > span,[data-hotspot-edit] .office-hotspot > span { visibility:visible; }
 .office-hotspot[data-found=true] > span { background:#434e48ed }
 .office-coordinates { position:absolute; top:8px; right:8px; padding:6px 9px; border-radius:8px; background:#263e33; color:#fff4dd; pointer-events:none; }
-@keyframes office-glint { 50% { transform:scale(.72); opacity:.65; } }
-[data-reduced-motion=true] .office-hotspot i { animation:none; }
 
 .clue-notebook fieldset { display:grid; gap:7px; margin:6px 0; padding:9px; min-width:0; border:1px solid var(--line); border-radius:7px; }
 .clue-notebook legend { padding-inline:4px; font-weight:750; }
