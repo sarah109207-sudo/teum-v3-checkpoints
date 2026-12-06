@@ -449,7 +449,7 @@ export function overlayContent(state, panel, map) {
     <div class="transport-picks">${button('전입신고와 확정일자 확인하기','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity(!!panel.test);
   if (kind === 'app-info') return panel.render({head});
-  if (kind === 'save-upgrade') return `${head('기기 저장','게임이 새로 바뀌었어요',false)}<p>처음부터 시작할게요.</p>
+  if (kind === 'save-upgrade') return `${head('기기 저장','게임이 업데이트됐어요',false)}<p>처음부터 시작할게요.</p>
     ${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}${footer(button('처음부터 시작','save-reset-confirm','',true))}`;
   if (kind === 'save-recovery') return `${head('기기 저장','저장을 복구할 수 없어요',false)}<div class="transport-picks">
     ${button('처음부터','save-reset-confirm')}${button('백업 불러오기','save-import','',true)}</div>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}`;

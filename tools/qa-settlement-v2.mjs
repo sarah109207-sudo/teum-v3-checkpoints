@@ -37,6 +37,7 @@ if(integrationReview)playUrl.searchParams.set('detail','1');
 if(housingRentReview&&!smallMapReview)playUrl.searchParams.set('small_map','0');
 if(smallMapReview)playUrl.searchParams.set('alley_art','simple');
 if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_version','semester');
+if(housingRentReview)playUrl.searchParams.set('housing_version','legacy');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
     ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});

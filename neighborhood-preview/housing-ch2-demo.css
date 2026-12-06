@@ -10,6 +10,10 @@
 .housing-ch2-demo :is(.future-phone-tools button,.housing-phone-switch) { display: none; }
 .housing-ch2-demo .story-screen-frame > .panel-head h2 { font-size: 1.3rem; }
 .housing-ch2-demo .housing-scorecard { margin-block: 4px 12px; }
+#preview:has(.housing-ch2-demo [data-clue-search^="ch2-room:"])
+  #scene-coach[data-scene-coach="chapter-two"] .coach-skip {
+  top: max(80px, calc(env(safe-area-inset-top) + 50px));
+}
 .ch2-demo-hotspot .clue-mark { --clue-mark-size: 6px; --clue-mark-height: 6px; }
 .housing-ch2-demo .notebook-tabs button:disabled { opacity: .56; cursor: default; }
 

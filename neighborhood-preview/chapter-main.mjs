@@ -47,6 +47,7 @@ import { healthNotebookItems,healthScreen } from './health-ui.mjs';
 import { advanceHousingRent,housingRentChapter,housingRentStory,startHousingRent } from './housing-rent-state.mjs';
 import { housingRentSecondScreen,rentNotebookItems } from './housing-rent-ui.mjs';
 import { advanceChapterTwoDemo,chapterTwoDemoStart } from './housing-ch2-demo-state.mjs';
+import { chapterTwoRoomTask } from './housing-ch2-demo-data.mjs';
 import { chapterTwoDemoFocus,housingCh2DemoScreen } from './housing-ch2-demo-ui.mjs';
 import './housing-ch2-demo.css';
 import { rentWallScreen } from './housing-rent-wall-ui.mjs';
@@ -174,6 +175,7 @@ const testSecondFlyer=params.get('no_flyer')!=='1';
 const useAidStory=aidStory.enabled&&!(testMode&&params.get('chapter2_version')==='2');
 const useHousingRent=housingRentStory.enabled&&!(testMode&&(params.has('chapter')||
   params.get('chapter2_version')==='2'||params.get('housing_version')==='semester'));
+const legacyHousingRent=testMode&&params.get('housing_version')==='legacy';
 const smallMapEnabled=!(testMode&&params.get('small_map')==='0');
 const compactOsmArt=smallMapEnabled&&!(testMode&&params.get('alley_art')==='simple');
 const housingChapterV2=!(testMode&&(params.get('housing_ch1')==='legacy'||!smallMapEnabled));
@@ -1704,6 +1706,7 @@ function episodeAlleyArea() {
   if(!game||!smallMapEnabled)return null;
   if(selectedAlleyEpisode==='health'&&game.health)return {episode:'health',chapter:1,stage:game.health.phase};
   if(!useHousingAlley())return null;
+  if(game.housingChapterTwo)return {episode:'housing',chapter:2,stage:'chapter-two',origin:housingKind(game.personal)};
   const rent=game.housingRent;
   return {episode:'housing',chapter:rent?housingRentChapter(rent.scene):1,
     stage:rent?.scene??settlementOf(game)?.phase,origin:housingPhones()&&!rent?'rent':housingKind(game.personal)};
@@ -1727,6 +1730,7 @@ function returnToAlley() {
 
 function openEpisodeAlley(area) {
   if(alley.active?.episode===area.episode&&alley.active.stage===area.stage){returnToAlley();return;}
+  if(area.episode==='housing'&&area.stage==='chapter-two'){showHousingChapterTwo();return;}
   if(area.episode==='housing'&&housingAlleyTarget[area.stage]){housingWalk(area.stage);return;}
   if(area.episode==='housing'&&rentAlleyDoor[area.stage]){rentWalk(area.stage);return;}
   if(area.episode==='health'&&healthAlleyTarget[area.stage]){
@@ -1811,7 +1815,7 @@ function authoredPhoneMode(candidate) {
     healthPhase:game?.health?.phase,settlementPhase:settlement?.phase,
     endingPage:settlement?.phase==='ending'&&!isHousingStory(game)?settlementEndingPage(settlement.shot).page:undefined,
     aidScene:game?.chapterTwo?.scene,wallScene:game?.chapterThree?.scene,
-    rentScene:game?.housingRent?.scene,rentPaper:game?.housingRent?.paper,
+    rentScene:game?.housingRent?.scene,rentPaper:game?.housingRent?.paper,housingChapterTwoView:game?.housingChapterTwo?.view,
     chapterV2:housingPhones(),
     secondScene:candidate.chapter===2&&isSecondV2(game)?secondView(game).type:undefined,
     thirdScene:candidate.chapter===3&&isThirdV2(game)?thirdView(game).type:undefined,
@@ -1943,7 +1947,7 @@ function setPanel(next) {
       <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
     panel.kind==='housing-rent-story'?
     housingRentSecondScreen(game,housingUi,panel)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
-    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,panel.demo,housingUi,demoMode):
+    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,game.housingChapterTwo,housingUi,demoMode):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:hotspotEdit},
       {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name,ownedCards:game.cards}):
@@ -2061,7 +2065,7 @@ function setPanel(next) {
       if(panel!==current)return;
       const rehearsal=panel?.kind==='housing-phone-lesson'&&panel.replay;
       const lesson=(rehearsal||chapterOneV2)&&housingTutorialFocus(rehearsal?panel.step:housingLessonStep,panel,testimony);
-      const chapterTwoHint=panel?.kind==='housing-ch2-demo'&&chapterTwoDemoFocus(panel.demo);
+      const chapterTwoHint=panel?.kind==='housing-ch2-demo'&&chapterTwoDemoFocus(game.housingChapterTwo);
       const lessonOwnsScene=chapterOneV2&&(panel?.entryHome||panel?.kind?.startsWith('settlement-office'));
       const firstOffice=panel?.kind==='settlement-office'&&!settlement?.officeClues?.length;
       gameplayHelp.scene.sync({
@@ -4436,11 +4440,11 @@ sheet.addEventListener('click',event=>{
   const action=event.target.closest('[data-action]');if(!action||!panel) return;
   const {action:name,value}=action.dataset;
   if(demoMode&&name==='demo-ch2'&&panel.kind==='settlement-scene'&&settlementOf(game)?.phase==='ending'&&settlementOf(game).shot===1) {
-    setPanel({kind:'housing-ch2-demo',demo:chapterTwoDemoStart(game),mandatory:true});
+    settlementFlow.action('start-two');
     return;
   }
   if(panel.kind==='housing-ch2-demo') {
-    if(name==='demo-restart')location.reload();
+    if(name==='demo-restart')resetSave();
     else if(name==='clue-notebook-select')chapterTwoDemoAction('evidence',value);
     else if(name.startsWith('ch2-demo-'))chapterTwoDemoAction(name.slice(9),value);
     else if(name.startsWith('settlement-rebuttal-'))chapterTwoDemoAction(name.slice(20),value);
@@ -4589,7 +4593,8 @@ sheet.addEventListener('click',event=>{
   else if(name==='resume-housing-story') {
     if(game.housingRent?.scene==='done')return;
     selectAlleyEpisode('housing');
-    if(game.housingRent)showHousingRent();
+    if(game.housingChapterTwo)showHousingChapterTwo();
+    else if(game.housingRent)showHousingRent();
     else if(settlementActive(game))settlementFlow.resume();
     else startSecondChapter();
   }
@@ -5005,7 +5010,7 @@ function loadBackup(form) {
   try {
     const storage=safeStorage();
     if(!storage)throw new Error('Storage unavailable');
-    storage.setItem(key,needsSettlementRestart(raw)?raw:writeSave(imported));
+    storage.setItem(key,needsSettlementRestart(raw)||(key==='teum.chapter1.v1'&&isPreviousSave(raw))?raw:writeSave(imported));
   }
   catch {error.hidden=false;error.textContent='이 기기에 저장할 수 없어요.';return;}
   location.reload();
@@ -5692,6 +5697,7 @@ function openEpisodeApp(id) {
     return;
   }
   selectAlleyEpisode('housing');
+  if(game.housingChapterTwo){showHousingChapterTwo();return;}
   if(game.housingRent) {
     if(game.housingRent.scene!=='done')showHousingRent();
     else setPanel({...panel,section:'gallery'});
@@ -5843,8 +5849,16 @@ function wallAction(action,value) {
 }
 
 function startSecondChapter() {
-  if(demoMode||settlementActive(game)||!game.story.chapter2)return false;
-  if((useHousingRent||game.housingRent)&&!game.chapterTwo&&!game.chapterThree) {
+  if(settlementActive(game)||!game.story.chapter2)return false;
+  if(!legacyHousingRent&&useHousingRent&&!game.chapterTwo&&!game.chapterThree) {
+    if(!game.housingChapterTwo){
+      game={...game,housingChapterTwo:chapterTwoDemoStart(game)};
+      save({quietFeedback:true});
+    }
+    showHousingChapterTwo();return true;
+  }
+  if(demoMode)return false;
+  if(legacyHousingRent&&useHousingRent&&!game.chapterTwo&&!game.chapterThree) {
     if(game.housingRent?.scene==='done')return false;
     game=startHousingRent(game);
     save({quietFeedback:true});showHousingRent();return true;
@@ -5891,15 +5905,31 @@ function housingRentAction(action,value) {
 }
 
 function chapterTwoDemoAction(action,value) {
-  const previous=panel.demo,updated=advanceChapterTwoDemo(previous,action,value,{demo:demoMode});
+  const previous=game.housingChapterTwo,updated=advanceChapterTwoDemo(previous,action,value,{demo:demoMode});
   if(previous===updated)return false;
-  const next={...panel,demo:updated};
-  setPanel(next);
+  game={...game,housingChapterTwo:updated};
+  save({quietFeedback:true});
+  showHousingChapterTwo();
+  const next=panel;
   if(updated.filling)
     setTimeout(()=>{if(panel===next)chapterTwoDemoAction('auto-next');},300);
   else if(updated.checked.exception&&!previous.checked.exception)
     setTimeout(()=>{if(panel===next)chapterTwoDemoAction('wall');},1250);
   return true;
+}
+
+function showHousingChapterTwo() {
+  selectAlleyEpisode('housing');
+  if(game.housingChapterTwo.view==='alley') {
+    const plan={...episodeAlleyArea(),target:'villa',
+      tasks:['해든빌 · '+chapterTwoRoomTask,'단서를 청년월세 조건표와 대조하기'],
+      lockReason:id=>id==='villa'?null:id==='cafe'?'이번 장은 해든빌 내 방에서 조사해요.':'이번 장에서 들를 일이 없어요.',
+      continue:()=>chapterTwoDemoAction('enter-room')};
+    showAlley({...plan,enter:site=>useAlleyDoor(site,plan)});
+    return;
+  }
+  setPanel({kind:'housing-ch2-demo',mandatory:true});
+  hud();
 }
 const settlementFlow=createSettlementFlow({
   get:()=>game,panel:()=>panel,show:setPanel,near:settlementNear,

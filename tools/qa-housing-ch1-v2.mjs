@@ -23,7 +23,8 @@ const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const app=await serveBuild(process.argv[2]??'dist');
+const remote=process.env.TEUM_CH2_NORMAL_URL;
+const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
 const out=new URL('../reviews/housing-ch1-v2/',import.meta.url);
 const unifiedReview=process.env.TEUM_NOTEBOOK_UNIFY==='1';
 const notebookReview=unifiedReview||process.env.TEUM_NOTEBOOK_REVIEW==='1';
@@ -31,6 +32,7 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
+const normalChapterTwo=process.env.TEUM_CH2_NORMAL==='1';
 const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
 const contentOut=new URL('../reviews/content-fix/',import.meta.url);
 const chapterTwoReady=process.env.TEUM_CH2_READY_MODE;
@@ -134,7 +136,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await page.screenshot({path:fileURLToPath(new URL(`${demoReview?'demo':'test'}-${frame}.png`,tutorialOut)),scale:'css'});
     }
   };
-  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')).depth.settlement);
+  const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).depth.settlement,
+    normalChapterTwo?'teum.chapter1.v1':'teum.chapter1.test.v1');
   const demoSnap=async name=>{
     const badge=page.locator('.intro-trailer[open] .demo-badge').or(page.locator('body > .demo-badge')).last();
     assert(await badge.isVisible());
@@ -157,7 +160,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     if(mode==='future')assert.equal((await overlay.locator('.future-phone-battery').textContent()).trim(),'3%');
   };
   const snap=async name=>{
-    if(demoReview||skip||clockOnly||osmAlleyReview||notebookReview)return;
+    if(demoReview||normalChapterTwo||skip||clockOnly||osmAlleyReview||notebookReview)return;
     assert(await overlay.locator('.panel').evaluate(element=>element.scrollWidth<=element.clientWidth+1));
     await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
@@ -372,10 +375,18 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await page.locator('#identity').count(),0);
       assert.equal(await page.locator('#friend-shortcut:visible,#fps-readout:visible').count(),0);
     } else {
-      if(!tutorialCheck)await markIntroSeen(page);
-      await page.goto(app.url+'?test=1'+(simple?'&alley_art=simple':''));
-      if(tutorialCheck){
+      if(!tutorialCheck&&!normalChapterTwo)await markIntroSeen(page);
+      const url=new URL(app.url);
+      if(!normalChapterTwo){
+        url.searchParams.set('test','1');
+        if(simple)url.searchParams.set('alley_art','simple');
+        if(gradPhotoReview||introV3Capture||wallPortraitReview||meReview||yuriReview||portraitSharpReview||presentationReview||
+          unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')url.searchParams.set('housing_version','legacy');
+      }
+      await page.goto(url.href);
+      if(tutorialCheck||normalChapterTwo){
         await page.locator('.intro-gate').tap();
+        if(normalChapterTwo)await page.waitForFunction(()=>document.querySelector('.intro-trailer video')?.currentTime>.15);
         await page.locator('.intro-skip').tap();
       }
       if(introV3Capture)await page.addStyleTag({content:
@@ -699,6 +710,13 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       return;
     }
     await settle('next');
+    if(normalChapterTwo) {
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,normal:true,
+        onEnding:()=>page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-normal/04-ending.png',import.meta.url)),scale:'css'})});
+      assert.deepEqual(errors,[]);
+      console.log('390px ordinary URL: fresh Chapter 1 → Haedeun room → six manual conditions → LH preview and ending.');
+      return;
+    }
     if(demoReview){
       const teaser=overlay.locator('[data-demo-teaser]');
       const stage=id=>teaser.locator(`[data-demo-scene="${id}"]:visible`);
@@ -829,6 +847,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     else if(chapterTwoMergeReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-merge/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(zoomReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/zoom/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(chapterTwoDemoReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-demo/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
+    else if(normalChapterTwo)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-normal/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(demoReview)await page.screenshot({path:fileURLToPath(new URL(width+'-diagnostic.png',demoOut)),scale:'css'}).catch(()=>{});
     else if(notebookReview)await page.screenshot({path:fileURLToPath(new URL('diagnostic.png',notebookOut)),scale:'device'}).catch(()=>{});
     else await snap('diagnostic').catch(()=>{});
@@ -862,7 +881,7 @@ try {
     if(chapterTwoMergeReview&&!chapterTwoReady)await play({chapterTwo:false});
     else if(tutorialCheck)await play({skip:true});
     else if(!charMeReview&&!yuriReview&&!walkingLookReview&&!zoomReview&&!chapterTwoDemoReview)await play({width:1080,height:1920});
-  } else if(!demoReview&&!clockOnly) {
+  } else if(!demoReview&&!clockOnly&&!normalChapterTwo) {
     await play({skip:true,origin:'기숙사'});
     await play({skip:true,origin:'본가·통학'});
   }

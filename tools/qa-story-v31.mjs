@@ -98,7 +98,7 @@ try {
   const raw=JSON.parse(writeSave(scenario));
   delete raw.depth.settlement.contractOwner;
   const prior=await open(JSON.stringify(raw));
-  await prior.getByText(/게임이 새로 바뀌었어요/).waitFor();
+  await prior.getByText('게임이 업데이트됐어요',{exact:true}).waitFor();
   await prior.locator('[data-action=save-reset-confirm]').tap();
   await prior.locator('#identity').waitFor();
   await prior.close();

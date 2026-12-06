@@ -5,6 +5,7 @@ export const chapterTwoSource={
 };
 
 export const chapterTwoRoom='/health/spring-room.webp';
+export const chapterTwoRoomTask='내 방에서 청년월세 단서 찾기';
 export const chapterTwoGoal='부모님과 따로 사는데, 청년월세 신청하면 부모님 소득도 같이 볼까?';
 export const chapterTwoJournal='다들 된다길래 나도 되는 줄 알았다. 조건은 공고에 다 써 있었는데.';
 export const chapterTwoNotice={app:'청년월세 지원',kind:'message',old:'청년월세: 확인 안 함',
