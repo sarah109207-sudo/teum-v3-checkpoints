@@ -10,7 +10,7 @@ function span(pointers) {
 }
 
 // Bind to the artwork/map itself so controls outside it keep their own clicks.
-export function bindSceneGestures(surface,{pinch,pinchStart,pan,doubleTap,wheel}) {
+export function bindSceneGestures(surface,{pinch,pinchStart,pan,doubleTap,wheel,touchTap}) {
   const listeners=new AbortController(),pointers=new Map(),blockedClicks=new Set();
   let pinching=false,previousSpan,lastTap,blockUntil=0;
   const listen=(type,handler,options)=>surface.addEventListener(type,handler,{...options,signal:listeners.signal});
@@ -21,8 +21,8 @@ export function bindSceneGestures(surface,{pinch,pinchStart,pan,doubleTap,wheel}
     if(event.button!==0||pointers.size&&event.pointerType!=='touch')return;
     if(!pointers.size)blockedClicks.clear();
     const at=point(event);
-    pointers.set(event.pointerId,{...at,start:at,type:event.pointerType,
-      tap:!event.target.closest('button,a,input,select,textarea,summary,[role="button"]'),moved:false});
+    const control=event.target.closest('button,a,input,select,textarea,summary,[role="button"]');
+    pointers.set(event.pointerId,{...at,start:at,type:event.pointerType,control,moved:false});
     if(!pinching&&pointers.size<2)return;
     if(!pinching){
       pinching=true;
@@ -70,7 +70,9 @@ export function bindSceneGestures(surface,{pinch,pinchStart,pan,doubleTap,wheel}
       return;
     }
     if(current.moved)block(event.pointerId);
-    if(event.type!=='pointerup'||current.moved||!current.tap||
+    if(event.type==='pointerup'&&!current.moved&&current.type==='touch'&&current.control?.contains(event.target))
+      touchTap?.(current.control);
+    if(event.type!=='pointerup'||current.moved||current.control||
       event.target.closest('button,a,input,select,textarea,summary,[role="button"]')){
       lastTap=null;
       return;
@@ -94,7 +96,7 @@ export function bindSceneGestures(surface,{pinch,pinchStart,pan,doubleTap,wheel}
   if(wheel)listen('wheel',event=>{
     event.preventDefault();
     const unit=event.deltaMode===1?16:event.deltaMode===2?surface.clientHeight:1;
-    wheel(Math.exp(-event.deltaY*unit*.0025));
+    wheel(Math.exp(-event.deltaY*unit*.0025),point(event));
   },{passive:false});
   return ()=>listeners.abort();
 }

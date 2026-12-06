@@ -2,16 +2,27 @@ import { clueNotebook,recordNotebook } from './clue-notebook.mjs';
 import { demoTeaserScreen } from './demo-teaser.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { housingStartCard } from './housing-beats.mjs';
-import { chapterTwoCheck,chapterTwoConditions,chapterTwoEvidence,chapterTwoJournal,chapterTwoNotice,chapterTwoRoom,
+import { chapterTwoCheck,chapterTwoConditions,chapterTwoEvidence,chapterTwoGoal,chapterTwoJournal,chapterTwoNotice,chapterTwoRoom,
   chapterTwoSource } from './housing-ch2-demo-data.mjs';
-import { chapterTwoDemoRounds,firstFiveChecked } from './housing-ch2-demo-state.mjs';
+import { chapterTwoCanAutofill,chapterTwoConditionsOpen,chapterTwoDemoRounds,firstFiveChecked } from './housing-ch2-demo-state.mjs';
 import { housingRentStory,rentDeck } from './housing-rent-state.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
 import { settlementScript } from './settlement-data.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
 
-export function housingCh2DemoScreen(game,state,{esc,head,button,footer}) {
+export function chapterTwoDemoFocus(state) {
+  if(state.view==='room'&&state.roomHint)return {step:0,spotlight:true,
+    selector:'.ch2-demo-hotspot[data-value="income"]',line:'반짝이는 곳을 눌러 단서를 찾아'};
+  if(state.view!=='conditions'||!state.conditionHint||state.filling)return null;
+  if(!state.selected)return {step:0,count:2,selector:'.ch2-demo-evidence button:first-child',line:'증거를 고르고'};
+  const match=chapterTwoConditions.find(({id,requires})=>!state.checked[id]&&
+    (id!=='exception'||state.rumorsDone)&&requires.includes(state.selected));
+  return match?{step:1,count:2,selector:`[data-action="ch2-demo-match"][data-value="${match.id}"]`,line:'맞는 칸을 눌러'}:
+    {step:0,count:2,selector:'.ch2-demo-evidence button:first-child',line:'다른 증거를 골라 봐'};
+}
+
+export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=false) {
   const {second}=housingRentStory;
   const act=(label,name,value='',primary=false)=>button(label,'ch2-demo-'+name,value,primary);
   const next=(label,name='next')=>footer(act(label,name,'',true));
@@ -24,35 +35,43 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer}) {
     <div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
   const items=chapterTwoEvidence.map(item=>({...item,title:item.name,use:'청년월세 조건 대조',
     memo:!state.movedIn&&item.deferred?item.deferred:item.memo}));
-  const notebook=(options)=>recordNotebook({scene:chapterTwoRoom,tabAction:'ch2-demo-tab',back:null,...options},esc);
+  const unlocked=chapterTwoConditionsOpen(state);
+  const disabledTabs=state.filling?['clues','diary','cards']:unlocked?[]:['conditions'];
+  const notebook=(options)=>recordNotebook({scene:chapterTwoRoom,tabAction:'ch2-demo-tab',back:null,disabledTabs,...options},esc);
+  const conditionButton=footer(`<button type="button" class="primary" data-action="ch2-demo-tab"
+    data-value="conditions"${unlocked?'':' disabled'}>조건표 보기</button>`);
   const hearts=`<span class="ch2-demo-hearts" aria-label="하트 ${state.trust}개">${'♥'.repeat(state.trust)}${'♡'.repeat(3-state.trust)}</span>`;
   const conditionHelp=`<details class="ch2-demo-policy"><summary>2026년 기준과 출처</summary>
     <p>2026년 신청 가능 출생연도는 1991~2007년생이에요. 부모님과 별도 거주하는 무주택 청년이 대상이에요.</p>
     <p>소득은 청년가구 기준 중위소득 60% 이하, 원가구 기준 중위소득 100% 이하예요. 재산은 별도로 확인해요.</p>
     <p>만 30세 미만 미혼이면 따로 사는 부모님도 원가구에 포함해요. 본인 소득이 기준 중위소득 50%(1인 월 약 128만 원) 이상이면 원가구를 따로 볼 수 있는 예외가 있어요. ${source(true)}</p>
     <p>월 최대 20만 원, 최대 24개월. 신청 3.30~5.29, 선정 발표 9월.</p>${cite}</details>`;
-  const roomOptions={scene:chapterTwoRoom,items,found:state.found,focus:state.focus,tabAction:'ch2-demo-tab'};
+  const roomOptions={scene:chapterTwoRoom,items,found:state.found,focus:state.focus,tabAction:'ch2-demo-tab',disabledTabs};
 
   switch(state.view) {
     case 'start':{
       const rent=settlementScript.monthly_rent_won.toLocaleString('ko-KR')+'원';
       const notice=phoneNotice({app:'틈새은행',kind:'bank',text:second.withdrawal+' · '+rent},esc);
       return stage(second.title,`<div class="housing-scorecard"><article>${notice}</article></div>`+
-        housingStartCard({...second,goal:'청년월세, 내가 받을 수 있는지 확인하기'},esc)+cite,next('내 방 살펴보기'));
+        housingStartCard({...second,goal:chapterTwoGoal},esc)+cite,next('내 방 살펴보기'));
     }
     case 'room':{
-      const objects=[...items,{id:'cup',name:'머그컵',object:'머그컵',x:50,y:20}];
-      const hotspots=objects.map(({id,name,object,x,y})=>`<button type="button" class="ch2-demo-hotspot"
-        style="left:${x}%;top:${y}%" aria-label="${esc(object)} 조사"
-        data-action="ch2-demo-evidence" data-value="${id}" ${state.found.includes(id)?'data-found':''}
-        title="${esc(name)}">${state.found.includes(id)?'✓':'✦'}</button>`).join('');
-      return clueNotebook({...roomOptions,back:null,page:{title:'내 방 조사',listLabel:'내 방',
-        preview:`<figure class="ch2-demo-room"><img src="${chapterTwoRoom}" alt="4월의 내 방">${hotspots}</figure>`,
-        body:`<p role="status">${esc(state.notice||'방 안 물건을 눌러 단서를 찾으세요.')}</p>`,
-        actions:footer(act('조건표 보기','tab','conditions',true))}},esc);
+      const objects=[...items,{id:'cup',object:'머그컵',x:50,y:20}];
+      const hotspots=objects.map(({id,object,x,y})=>{
+        const found=state.found.includes(id),mark=found?'clue-collected':id==='cup'?'':'clue-target';
+        return `<button type="button" class="ch2-demo-hotspot ${mark}" style="left:${x}%;top:${y}%"
+          aria-label="${esc(object)} 조사" data-action="ch2-demo-evidence" data-value="${id}" data-found="${found}" data-investigation-tap>
+          <i class="clue-mark" aria-hidden="true"></i></button>`;
+      }).join('');
+      return clueNotebook({...roomOptions,back:null,page:{title:'내 방 조사',listLabel:'내 방',tag:'',
+        preview:`<div class="ch2-demo-room" data-investigation-view data-investigation-wheel
+          data-clue-search="ch2-room:${state.found.length}"><figure class="ch2-demo-room-art" data-investigation-art>
+            <img src="${chapterTwoRoom}" alt="4월의 내 방" draggable="false">${hotspots}</figure></div>`,
+        body:`<p role="status">${esc(state.notice||(unlocked?'방 안 물건을 눌러 단서를 찾으세요.':'단서를 3개 찾으면 조건표가 열려요.'))}</p>`,
+        actions:conditionButton}},esc);
     }
     case 'evidence':return clueNotebook({...roomOptions,back:'ch2-demo-room',backLabel:'← 내 방',
-      combine:footer(act('조건표 보기','tab','conditions',true))},esc);
+      combine:conditionButton},esc);
     case 'notebook-diary':return notebook({tab:'diary',title:'일기',
       body:`<div class="notebook-journal"><p>${esc(housingRentStory.first.journal)}</p></div>`,
       actions:footer(act('조건으로 돌아가기','tab','conditions',true))});
@@ -60,22 +79,25 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer}) {
       actions:footer(act('조건으로 돌아가기','tab','conditions',true))});
     case 'conditions':{
       const buttons=items.filter(item=>state.found.includes(item.id)).map(({id,name})=>
-        `<button type="button" class="soft" data-action="ch2-demo-select" data-value="${id}"
+        `<button type="button" class="soft" data-action="ch2-demo-select" data-value="${id}"${state.filling?' disabled':''}
           aria-pressed="${state.selected===id}">${esc(name)}</button>`).join('');
       const rows=chapterTwoConditions.map(({id,name,rule,result,deferred},index)=>{
-        const mark=state.checked[id]??'?',locked=id==='exception'&&!state.rumorsDone;
+        const mark=state.checked[id]??'?',locked=mark==='?'&&id==='exception'&&!state.rumorsDone&&!state.filling;
         return `<button type="button" data-action="ch2-demo-match" data-value="${id}" data-condition-mark="${mark}"
-          ${locked||mark!=='?'?'aria-disabled="true"':''}><span class="ch2-demo-condition-title">${index+1}. ${esc(name)}</span>
+          ${state.filling?'disabled':locked||mark!=='?'?'aria-disabled="true"':''}><span class="ch2-demo-condition-title">${index+1}. ${esc(name)}</span>
           <span>${esc(mark==='?'?rule:!state.movedIn&&deferred?deferred:result)}</span><b>${locked?'🔒':mark}</b></button>`;
       }).join('');
-      const progress=`<div class="ch2-demo-progress"><b>확인한 조건 ${Object.keys(state.checked).length}/6</b>${hearts}</div>`;
-      const hint=state.checked.exception?'조건을 모두 확인했어요.':!buttons?'내 방에서 증거를 찾아요.':'증거 하나를 고른 뒤 조건 칸을 누르세요.';
+      const progress=`<div class="ch2-demo-progress"><b aria-live="polite">확인한 조건 ${Object.keys(state.checked).length}/6</b>${hearts}</div>`;
+      const hint=state.notice||(state.filling?'나머지 조건을 채우는 중…':state.checked.exception?'조건을 모두 확인했어요.':
+        state.conditionHint?'':'증거 하나를 고른 뒤 조건 칸을 누르세요.');
       const body=progress+`<div class="ch2-demo-conditions">${rows}</div>
         <p class="ch2-demo-exception-source">⑥ ${source(true)}</p>
-        <p class="ch2-demo-match-hint" role="status">${esc(state.notice||hint)}</p>
+        ${hint?`<p class="ch2-demo-match-hint" role="status">${esc(hint)}</p>`:''}
         <div class="ch2-demo-evidence">${buttons}</div>${conditionHelp}`;
-      const actions=state.checked.exception?next('현실의 벽 보기','wall'):
-        firstFiveChecked(state)&&!state.rumorsDone?next('유리에게 말 걸기','rumors'):footer(act('내 방으로','tab','clues'));
+      const primary=state.checked.exception?act('현실의 벽 보기','wall','',true):
+        firstFiveChecked(state)&&!state.rumorsDone?act('유리에게 말 걸기','rumors','',true):act('내 방으로','tab','clues');
+      const auto=demo&&chapterTwoCanAutofill(state)?act('나머지 자동으로 채우기','autofill'):'';
+      const actions=state.filling?'':footer(auto,primary);
       return notebook({tab:'conditions',title:'청년월세 조건 대조',kicker:'2장 · 4월',body,actions});
     }
     case 'rumors':{

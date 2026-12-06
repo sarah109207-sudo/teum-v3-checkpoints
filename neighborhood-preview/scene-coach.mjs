@@ -37,13 +37,13 @@ export function sceneCoach(root,seen) {
 
   function paint(scroll=false) {
     if(!active)return;
-    const [selector,line]=tutorial?[tutorial.selector,`${tutorial.step+1}/${tutorial.count} · ${tutorial.line}`]:
+    const [selector,line]=tutorial?[tutorial.selector,tutorial.count?`${tutorial.step+1}/${tutorial.count} · ${tutorial.line}`:tutorial.line]:
       active==='future-home'?phoneSteps[phoneStep]:hints[active];
     const target=root.querySelector(selector);
-    const paperCoach=!!target?.closest('.clue-notebook .paper-investigation');
-    layer.toggleAttribute('data-paper-coach',paperCoach);
+    const rail=tutorial?.rail||!!target?.closest('.clue-notebook .paper-investigation');
+    layer.toggleAttribute('data-coach-rail',rail);
     if(scroll)target?.scrollIntoView({block:'nearest',inline:'nearest'});
-    const firstClue=active==='investigate-spot'||tutorial?.once==='investigate-spot';
+    const firstClue=active==='investigate-spot'||tutorial?.once==='investigate-spot'||tutorial?.spotlight;
     lightClue(firstClue?root.querySelector(selector):null);
     const nextCard=root.querySelector('.rebut-broken-statement:not([data-keep-strike])');
     if(nextCard!==collapsingCard){
@@ -55,7 +55,8 @@ export function sceneCoach(root,seen) {
     const artwork=brightClue?.closest('[data-investigation-view]')?.getBoundingClientRect();
     const clue=brightClue?.getBoundingClientRect();
     const clipped=artwork&&(clue.left<artwork.left||clue.right>artwork.right||clue.top<artwork.top||clue.bottom>artwork.bottom);
-    if(!point||clipped){
+    const spot=point&&!clipped;
+    if(!spot&&!tutorial?.rail){
       layer.hidden=true;
       if(tutorial&&selector.includes('[style]'))layoutFrame=requestAnimationFrame(()=>paint());
       return;
@@ -63,11 +64,16 @@ export function sceneCoach(root,seen) {
     layer.hidden=false;
     layer.dataset.sceneCoach=active;
     layer.dataset.sceneStep=tutorial?tutorial.step+1:active==='future-home'?phoneStep+1:1;
+    hand.hidden=!spot;
     bubble.toggleAttribute('disabled',!!tutorial);
     bubble.textContent=line;
-    if(paperCoach) {
-      hand.style.left=(point.x+point.width+6)+'px';
-      hand.style.top=(point.y+(point.height-hand.offsetHeight)/2)+'px';
+    if(rail) {
+      if(spot) {
+        const inside=tutorial?.coach==='chapter-two'&&!tutorial.spotlight;
+        const edge=point.x+point.width+(inside?-hand.offsetWidth-8:6);
+        hand.style.left=Math.min(edge,root.clientWidth-hand.offsetWidth-6)+'px';
+        hand.style.top=(point.y+(point.height-hand.offsetHeight)/2)+'px';
+      }
       bubble.style.removeProperty('left');
       bubble.style.removeProperty('top');
     } else {
@@ -75,7 +81,8 @@ export function sceneCoach(root,seen) {
         .map(node=>node.getBoundingClientRect());
       positionCoach(root,point,bubble,hand,skip,{below:tutorial?.below,obstacles});
     }
-    paintSpotlight(svg,root,'scene-coach-mask',[point]);
+    if(spot)paintSpotlight(svg,root,'scene-coach-mask',[point]);
+    else svg.replaceChildren();
   }
 
   function close() {
@@ -90,7 +97,7 @@ export function sceneCoach(root,seen) {
     svg.replaceChildren();
     delete layer.dataset.sceneCoach;
     delete layer.dataset.sceneStep;
-    layer.removeAttribute('data-paper-coach');
+    layer.removeAttribute('data-coach-rail');
     if(layer.contains(document.activeElement))root.querySelector('#overlays .panel')?.focus({preventScroll:true});
   }
 
@@ -138,8 +145,9 @@ export function sceneCoach(root,seen) {
     sync({home=false,phase,kind,chapter,solved,rewritten,lesson}) {
       if(lesson){
         if(lesson.once&&(!root.querySelector(lesson.selector)||!seen.claim(lesson.once))){close();return;}
-        if(active!=='housing-tutorial')close();
-        active='housing-tutorial';tutorial=lesson;
+        const nextCoach=lesson.coach??'housing-tutorial';
+        if(active!==nextCoach)close();
+        active=nextCoach;tutorial=lesson;
         cancelAnimationFrame(layoutFrame);
         paint(true);
         return;

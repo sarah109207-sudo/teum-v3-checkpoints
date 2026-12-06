@@ -47,7 +47,7 @@ import { healthNotebookItems,healthScreen } from './health-ui.mjs';
 import { advanceHousingRent,housingRentChapter,housingRentStory,startHousingRent } from './housing-rent-state.mjs';
 import { housingRentSecondScreen,rentNotebookItems } from './housing-rent-ui.mjs';
 import { advanceChapterTwoDemo,chapterTwoDemoStart } from './housing-ch2-demo-state.mjs';
-import { housingCh2DemoScreen } from './housing-ch2-demo-ui.mjs';
+import { chapterTwoDemoFocus,housingCh2DemoScreen } from './housing-ch2-demo-ui.mjs';
 import './housing-ch2-demo.css';
 import { rentWallScreen } from './housing-rent-wall-ui.mjs';
 import { rentEndingScreen } from './housing-rent-ending-ui.mjs';
@@ -1943,7 +1943,7 @@ function setPanel(next) {
       <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
     panel.kind==='housing-rent-story'?
     housingRentSecondScreen(game,housingUi,panel)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
-    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,panel.demo,housingUi):
+    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,panel.demo,housingUi,demoMode):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:hotspotEdit},
       {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name,ownedCards:game.cards}):
@@ -2061,11 +2061,13 @@ function setPanel(next) {
       if(panel!==current)return;
       const rehearsal=panel?.kind==='housing-phone-lesson'&&panel.replay;
       const lesson=(rehearsal||chapterOneV2)&&housingTutorialFocus(rehearsal?panel.step:housingLessonStep,panel,testimony);
+      const chapterTwoHint=panel?.kind==='housing-ch2-demo'&&chapterTwoDemoFocus(panel.demo);
       const lessonOwnsScene=chapterOneV2&&(panel?.entryHome||panel?.kind?.startsWith('settlement-office'));
       const firstOffice=panel?.kind==='settlement-office'&&!settlement?.officeClues?.length;
       gameplayHelp.scene.sync({
-        lesson:lesson&&{...lesson,skip:()=>housingLessonAction('skip'),
-          enforce:rehearsal||panel.kind==='housing-phone-lesson'||lesson.enforce},
+        lesson:chapterTwoHint?{...chapterTwoHint,coach:'chapter-two',rail:true,skip:()=>chapterTwoDemoAction('skip-hint')}:
+          lesson&&{...lesson,skip:()=>housingLessonAction('skip'),
+            enforce:rehearsal||panel.kind==='housing-phone-lesson'||lesson.enforce},
         home:useAidStory&&!lessonOwnsScene&&panel?.entryHome&&panel.section==='home',
         phase:!useAidStory||lessonOwnsScene?undefined:settlement?.phase,
         kind:firstOffice?'settlement-office':!useAidStory||lessonOwnsScene?undefined:panel?.kind,chapter:panel?.chapter,
@@ -5890,11 +5892,13 @@ function housingRentAction(action,value) {
 }
 
 function chapterTwoDemoAction(action,value) {
-  const previous=panel.demo,updated=advanceChapterTwoDemo(previous,action,value);
+  const previous=panel.demo,updated=advanceChapterTwoDemo(previous,action,value,{demo:demoMode});
   if(previous===updated)return false;
   const next={...panel,demo:updated};
   setPanel(next);
-  if(updated.checked.exception&&!previous.checked.exception)
+  if(updated.filling)
+    setTimeout(()=>{if(panel===next)chapterTwoDemoAction('auto-next');},300);
+  else if(updated.checked.exception&&!previous.checked.exception)
     setTimeout(()=>{if(panel===next)chapterTwoDemoAction('wall');},1250);
   return true;
 }

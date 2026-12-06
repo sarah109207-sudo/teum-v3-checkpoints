@@ -79,26 +79,26 @@
 .coach-hand[data-points-up] { rotate: 0deg; }
 .coach-hand svg { display: block; width: 100%; height: 100%; fill: #fff5d4; stroke: #3e594a; stroke-width: 1.4; }
 
-#preview #scene-coach[data-scene-coach="housing-tutorial"] [data-scene-next] {
+#preview #scene-coach:is([data-scene-coach="housing-tutorial"],[data-scene-coach="chapter-two"]) [data-scene-next] {
   max-width: calc(100% - 24px);
   font-size: .83rem;
   white-space: nowrap;
   opacity: 1;
   pointer-events: none;
 }
-#preview:has(#scene-coach[data-paper-coach]) .clue-notebook:has(.paper-investigation) {
+#preview:has(#scene-coach[data-coach-rail]) :is(.clue-notebook:has(.paper-investigation),.housing-ch2-demo .clue-notebook) {
   padding-top: calc(max(9px, env(safe-area-inset-top)) + 60px);
 }
-#preview:has(#scene-coach[data-paper-coach]) .clue-notebook:has(.notebook-registry) .notebook-spread {
+#preview:has(#scene-coach[data-coach-rail]) .clue-notebook:has(.notebook-registry) .notebook-spread {
   grid-template-rows: minmax(0, 58%) minmax(0, 1fr);
 }
-#preview #scene-coach[data-paper-coach] [data-scene-next] {
+#preview #scene-coach[data-coach-rail] [data-scene-next] {
   top: max(9px, env(safe-area-inset-top));
   left: 12px;
   max-width: calc(100% - 112px);
   white-space: normal;
 }
-#scene-coach[data-paper-coach] .coach-hand { rotate: 90deg; }
+#scene-coach[data-coach-rail] .coach-hand { rotate: 90deg; }
 .play-guide-cards { display: grid; gap: 10px; margin: 0; padding: 5px 0 10px; list-style: none; }
 .play-guide-cards li {
   display: grid;

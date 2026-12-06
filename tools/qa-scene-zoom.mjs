@@ -25,7 +25,7 @@ function exposedGround(map) {
   });
 }
 
-async function spread(page,center,{leaveOneMoving=false}={}) {
+export async function spread(page,center,{leaveOneMoving=false}={}) {
   const cdp=await page.context().newCDPSession(page);
   const send=(type,touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints});
   const left={id:1,x:center.x-28,y:center.y},right={id:2,x:center.x+28,y:center.y};

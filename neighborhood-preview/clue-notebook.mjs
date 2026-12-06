@@ -16,7 +16,7 @@ export function notebookSelected(items,found,focus) {
 export function clueNotebook({
   scene,items=[],found=[],tab='clues',focus,paper='',result='',combining=false,picked=[],slots='',combine='',
   back='close',backLabel='← 돌아가기',diary=[],cards=[],note='',waiting='기록한 단서가 여기에 모여요.',listLabel='수집한 단서 목록',
-  page,includeCount=items.length>0,tabAction='clue-notebook-tab',
+  page,includeCount=items.length>0,tabAction='clue-notebook-tab',disabledTabs=[],
 },esc) {
   const selected=notebookSelected(items,found,focus);
   const required=items.filter(item=>item.required!==false);
@@ -50,7 +50,7 @@ export function clueNotebook({
     ${page?'data-notebook-record':''}${scene?` style="--notebook-scene:url('${esc(scene)}')"`:''}>
     ${page?.visibleTitle?'':`<h2 id="panel-title" class="sr-only">${esc(page?.title??'조사 수첩')}</h2>`}
     <nav class="notebook-tabs" aria-label="수첩 분류">${tabs.map(([id,label,drawing])=>
-      `<button type="button" data-action="${tabAction}" data-value="${id}" aria-pressed="${id===tab}">${icon(drawing)}<span>${label}</span></button>`).join('')}</nav>
+      `<button type="button" data-action="${tabAction}" data-value="${id}" aria-pressed="${id===tab}"${disabledTabs.includes(id)?' disabled':''}>${icon(drawing)}<span>${label}</span></button>`).join('')}</nav>
     <div class="notebook-spiral" aria-hidden="true">${'<i></i>'.repeat(13)}</div>
     <div class="notebook-spread">
       <section class="notebook-top" aria-label="고른 기록">${main}${page?.tag??ribbon}</section>
@@ -68,10 +68,10 @@ export function clueNotebook({
 }
 
 export function recordNotebook({tab,title,kicker='',preview='',body='',actions='',back='close',backLabel,scene,listLabel,
-  tabAction='notebook-record-tab'},esc) {
+  tabAction='notebook-record-tab',disabledTabs},esc) {
   const photo=preview?notebookPhoto(preview):`<article class="notebook-paper-card notebook-record-cover">
     ${icon(tabs.find(([id])=>id===tab)[2])}${kicker?`<small>${esc(kicker)}</small>`:''}<h2 id="panel-title">${esc(title)}</h2></article>`;
-  return clueNotebook({scene,tab,back,backLabel,tabAction,
+  return clueNotebook({scene,tab,back,backLabel,tabAction,disabledTabs,
     page:{title,listLabel,preview:photo,body,actions,visibleTitle:!preview}},esc);
 }
 

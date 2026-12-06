@@ -33,7 +33,9 @@ const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
 const contentOut=new URL('../reviews/content-fix/',import.meta.url);
-const chapterTwoMergeReview=finalFixReview||gradPhotoReview||contentFixReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
+const chapterTwoReady=process.env.TEUM_CH2_READY_MODE;
+const readyOut=new URL('../reviews/ch2-ready/',import.meta.url);
+const chapterTwoMergeReview=finalFixReview||gradPhotoReview||contentFixReview||!!chapterTwoReady||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
 const tutorialCheck=process.env.TEUM_TUTORIAL_CHECK==='1';
@@ -360,7 +362,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
         }
       }
       await demoSnap('01-opening');
-      if(width===390&&!skip&&!noWebGLReview)await trailer.locator('.intro-continue').tap({timeout:33000});
+      if(width===390&&!skip&&!noWebGLReview&&chapterTwoReady!=='inputs')await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
       await trailer.waitFor({state:'hidden'});
       started=performance.now();
@@ -673,8 +675,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await button('settlement-next').textContent(),'앞으로의 이야기(예고)');
     }
     if(demoReview&&chapterTwo){
-      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove&&!gradPhotoReview&&!contentFixReview,
-        movedIn:!deferredMove,mergeReview:chapterTwoMergeReview,finalFixReview,
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:(!!chapterTwoReady||!deferredMove)&&!gradPhotoReview&&!contentFixReview,
+        movedIn:!deferredMove,mergeReview:chapterTwoMergeReview,finalFixReview,ready:chapterTwoReady,
         onEnding:contentFixReview?()=>contentShot('07-graduation-chapter-two'):undefined});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
@@ -809,6 +811,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
     if(gradPhotoReview)await captureGraduation(page,'diagnostic').catch(()=>{});
     else if(finalFixReview||noWebGLReview)await captureFinal(page,'diagnostic').catch(()=>{});
+    else if(chapterTwoReady)await page.screenshot({path:fileURLToPath(new URL(chapterTwoReady+'-diagnostic.png',readyOut)),scale:'css'}).catch(()=>{});
     else if(chapterTwoMergeReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-merge/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(zoomReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/zoom/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(chapterTwoDemoReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-demo/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
@@ -824,7 +827,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
 try {
   await play();
   if(demoReview&&!noWebGLReview) {
-    if(chapterTwoMergeReview)await play({chapterTwo:false});
+    if(chapterTwoMergeReview&&!chapterTwoReady)await play({chapterTwo:false});
     else if(tutorialCheck)await play({skip:true});
     else if(!charMeReview&&!yuriReview&&!walkingLookReview&&!zoomReview&&!chapterTwoDemoReview)await play({width:1080,height:1920});
   } else if(!demoReview&&!clockOnly) {

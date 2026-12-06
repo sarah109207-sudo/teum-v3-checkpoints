@@ -64,3 +64,42 @@ test('no hearts still leads through the wall, and each choice reaches the diary 
     assert.equal(advanceChapterTwoDemo(branch,'next').view,'teaser');
   }
 });
+
+test('three different clues unlock conditions, and a completed or skipped hint stays dismissed',()=>{
+  let state=advanceChapterTwoDemo(chapterTwoDemoStart({}),'next');
+  const wrongObject=advanceChapterTwoDemo(state,'evidence','cup');
+  assert.equal(wrongObject.roomHint,false);
+  assert.equal(wrongObject.found.length,0);
+  assert.equal(advanceChapterTwoDemo(wrongObject,'tab','conditions'),wrongObject);
+  for(const id of ['student','student','resident'])state=advanceChapterTwoDemo(state,'evidence',id);
+  assert.equal(advanceChapterTwoDemo(state,'tab','conditions'),state);
+  state=advanceChapterTwoDemo(state,'evidence','income');
+  state=advanceChapterTwoDemo(state,'tab','conditions');
+  assert.equal(state.view,'conditions');
+  assert.equal(state.conditionHint,true);
+  assert.equal(match(state,'student','age').conditionHint,false);
+  state=advanceChapterTwoDemo(state,'skip-hint');
+  state=advanceChapterTwoDemo(advanceChapterTwoDemo(state,'tab','clues'),'tab','conditions');
+  assert.equal(state.conditionHint,false);
+});
+
+test('demo autofill waits for two manual matches, visits remaining cells in order, and preserves results',()=>{
+  const demo={demo:true};
+  let state=board(false);
+  state=match(state,'student','age');
+  assert.equal(advanceChapterTwoDemo(state,'autofill',null,demo),state);
+  state=match(state,'resident','no-home');
+  assert.equal(advanceChapterTwoDemo(state,'autofill'),state);
+  state=advanceChapterTwoDemo(state,'autofill',null,demo);
+  assert.equal(advanceChapterTwoDemo(state,'tab','clues',demo),state);
+  assert.equal(advanceChapterTwoDemo(state,'auto-next'),state);
+  for(const [id,mark] of [['separate','✗'],['youth','✓'],['family','✗'],['exception','✗']]){
+    assert.equal(state.checked[id],undefined);
+    state=advanceChapterTwoDemo(state,'auto-next',null,demo);
+    assert.equal(state.checked[id],mark);
+  }
+  assert.deepEqual(state.checked,{age:'✓','no-home':'✓',separate:'✗',youth:'✓',family:'✗',exception:'✗'});
+  assert.equal(state.trust,3);
+  assert.equal(state.filling,false);
+  assert.equal(advanceChapterTwoDemo(state,'wall').view,'wall');
+});
