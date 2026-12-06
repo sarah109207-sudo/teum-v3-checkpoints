@@ -25,6 +25,7 @@ import worldAssets from 'teum-world-assets';
 import { preloadHero } from './opening-texture.mjs';
 import { modestDevice, prepareWebGL } from './render-budget.mjs';
 import { demoBadge,isDemoMode } from './demo-mode.mjs';
+import { endingSurveyUrl } from './ending-survey.mjs';
 const loader=document.querySelector('#app-loading');
 const query=new URLSearchParams(location.search);
 const demoMode=isDemoMode(query);
@@ -33,7 +34,8 @@ preloadHero(heroMap,modestDevice?mobileMap:heroMap);
 try {
   const saveKey=query.get('test')==='1'?'teum.chapter1.test.v1':
     query.get('preview')==='chapter2'?'teum.chapter2.preview.v1':'teum.chapter1.v1';
-  const save=demoMode?null:JSON.parse(localStorage.getItem(saveKey));
+  const storage=demoMode?null:endingSurveyUrl(query)?sessionStorage:localStorage;
+  const save=JSON.parse(storage?.getItem(saveKey)??null);
   if(worldAssets&&save?.place==='street'&&Array.isArray(save.position)&&save.position.length===2) {
     const key=save.position.map(value=>Math.floor(value/32)).join('/');
     for(const url of [worldAssets[key],worldAssets.ground].filter(Boolean)) {

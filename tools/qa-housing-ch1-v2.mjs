@@ -140,8 +140,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await page.screenshot({path:fileURLToPath(new URL(`${demoReview?'demo':'test'}-${frame}.png`,tutorialOut)),scale:'css'});
     }
   };
-  const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)).depth.settlement,
-    normalChapterTwo?'teum.chapter1.v1':'teum.chapter1.test.v1');
+  const state=()=>page.evaluate(({key,survey})=>JSON.parse((survey?sessionStorage:localStorage).getItem(key)).depth.settlement,
+    {key:normalChapterTwo?'teum.chapter1.v1':'teum.chapter1.test.v1',survey:!!surveyReview});
   const demoSnap=async name=>{
     const badge=page.locator('.intro-trailer[open] .demo-badge').or(page.locator('body > .demo-badge')).last();
     assert(await badge.isVisible());
@@ -180,6 +180,10 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       ]);
       assert.equal(request.method(),'GET');
       assert.equal((await request.allHeaders()).referer,undefined);
+      await popup.locator('form').getByText('틈 플레이 후 1분 설문',{exact:true}).first().waitFor();
+      assert.equal(new URL(popup.url()).origin,'https://docs.google.com');
+      assert.equal(await popup.locator('form input[type="email"],form input[autocomplete="email"]').count(),0);
+      assert(await popup.getByRole('button',{name:/^(제출|Submit)$/}).isEnabled());
       await popup.close();
     }
   };
@@ -408,6 +412,13 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       if(!tutorialCheck&&!normalChapterTwo)await markIntroSeen(page);
       const url=new URL(app.url);
       if(surveyReview)url.searchParams.set('survey','1');
+      if(surveyReview&&normalChapterTwo) {
+        const normalSave=writeSave(startChapter({seed:3}));
+        await page.addInitScript(raw=>{
+          if(!localStorage.getItem('teum.chapter1.v1'))localStorage.setItem('teum.chapter1.v1',raw);
+          localStorage.setItem('teum.intro-seen.v1','1');
+        },normalSave);
+      }
       if(!normalChapterTwo){
         url.searchParams.set('test','1');
         if(simple)url.searchParams.set('alley_art','simple');

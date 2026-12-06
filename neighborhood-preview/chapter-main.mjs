@@ -225,7 +225,12 @@ try {
 let selectedAlleyEpisode='housing';
 try {if(safeStorage()?.getItem(alleyEpisodeKey)==='health')selectedAlleyEpisode='health';} catch { /* Use the selected episode for this session. */ }
 const friendTest=testMode?createFriendTest(safeStorage()):null;
-function safeStorage(){try {return demoSession??localStorage;} catch {return null;}}
+function safeStorage(){
+  try {
+    // Opening the shared survey link starts a tab-scoped playthrough with its own intro and progress.
+    return demoSession??(surveyUrl?sessionStorage:localStorage);
+  } catch { return null; }
+}
 const gameplayHelp=gameplayLearning(root,safeStorage(),testMode?'teum.gameplay-help.test.v1':'teum.gameplay-help.v1',
   ()=>reduced.matches?0:glassMs);
 const fpsKey='teum.dev.fps';

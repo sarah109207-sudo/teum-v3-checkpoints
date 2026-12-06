@@ -281,7 +281,10 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   if(normal){
     await restart.tap();
     await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
-    assert.equal(await page.evaluate(()=>localStorage.getItem('teum.chapter1.v1')),null);
+    assert.equal(await page.evaluate(()=>{
+      const survey=new URL(location.href).searchParams.get('survey')==='1';
+      return (survey?sessionStorage:localStorage).getItem('teum.chapter1.v1');
+    }),null);
   }
   if(mergeReview){
     await snap('03-ending','03-ending');
