@@ -1,9 +1,11 @@
 import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
+import { advanceHousingRent,startHousingRent } from '../neighborhood-preview/housing-rent-state.mjs';
 import { saveVersion } from '../neighborhood-preview/save-format.mjs';
 import { settlementPatch,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
 import { serveBuild } from './local-build-server.mjs';
@@ -14,16 +16,19 @@ const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'pl
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
   args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
 const formerContract=process.env.TEUM_FORMER_CONTRACT_SAVE==='1';
+const normalReview=process.env.TEUM_CH2_NORMAL==='1';
 const key=formerContract?'teum.chapter1.test.v1':'teum.chapter1.v1';
 const state=startChapter({seed:24,date:'2026-11-27',profile:{name:'구버전검증'}});
-const prior=formerContract?settlementPatch(startSettlement(activateDiary(state)),{phase:'walk-contract',choice:'go'}):state;
+const prior=formerContract?settlementPatch(startSettlement(activateDiary(state)),{phase:'walk-contract',choice:'go'}):
+  normalReview?advanceHousingRent(startHousingRent({...state,story:{...state.story,chapter2:true}}),'next'):state;
 const document=JSON.parse(writeSave(prior));
 if(formerContract)delete document.depth.settlement.contractOwner;
-else document.version=3;
+else document.version=4;
 const legacy=JSON.stringify(document);
 const accessibility=JSON.stringify({textSize:'large',motion:true});
 const sound=JSON.stringify({enabled:false,effects:61,town:23,music:11});
-const out=new URL('../reviews/production-rollout/',import.meta.url);
+const out=new URL(normalReview?'../reviews/ch2-normal/':'../reviews/production-rollout/',import.meta.url);
+await mkdir(out,{recursive:true});
 
 try {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,
@@ -44,7 +49,7 @@ try {
   const response=await page.goto(url.href);
   assert.equal(response.status(),200);
   await page.locator('#app-loading').waitFor({state:'hidden'});
-  await page.getByRole('heading',{name:'게임이 새로 바뀌었어요',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'게임이 업데이트됐어요',exact:true}).waitFor();
   await page.getByText('처음부터 시작할게요.',{exact:true}).waitFor();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),legacy);
   await page.screenshot({path:fileURLToPath(formerContract?new URL('../reviews/me-focus/07-legacy-save.png',import.meta.url):
@@ -53,6 +58,8 @@ try {
   await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
   assert.equal(await page.evaluate(key=>localStorage.getItem(key),key),null);
   await page.locator('#identity [type=submit]').tap();
+  const episode=page.locator('[data-action="episode-open"][data-value="housing"]');
+  if(await episode.isVisible())await episode.tap();
   await page.locator('#preview[data-settlement-phase="lock"]').waitFor();
   const saved=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),key);
   assert.equal(saved.version,saveVersion);
@@ -61,7 +68,7 @@ try {
   await page.reload();
   await page.locator('#app-loading').waitFor({state:'hidden'});
   await page.locator('#preview[data-settlement-phase="lock"]').waitFor();
-  assert.equal(await page.getByRole('heading',{name:'게임이 새로 바뀌었어요',exact:true}).count(),0);
+  assert.equal(await page.getByRole('heading',{name:'게임이 업데이트됐어요',exact:true}).count(),0);
   assert.deepEqual(await page.evaluate(()=>[
     localStorage.getItem('teum.accessibility.v1'),localStorage.getItem('teum.sound.v1'),
     document.documentElement.dataset.reducedMotion,document.documentElement.dataset.textSize,
@@ -83,7 +90,7 @@ try {
   assert.equal(icon.status(),200);
   assert.match(icon.headers()['content-type'],/^image\/png/);
   assert.deepEqual(errors,[]);
-  console.log(`390px Chrome: ${formerContract?'former Chapter 1 contract':'version 3'} → restart notice → new player contract → resume. Sound, motion and social metadata checked.`);
+  console.log(`390px Chrome: ${formerContract?'former Chapter 1 contract':'version 4'} → restart notice → new player contract → resume. Sound, motion and social metadata checked.`);
 } finally {
   await browser.close();host.close();
 }

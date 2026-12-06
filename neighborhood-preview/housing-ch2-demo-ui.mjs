@@ -4,7 +4,7 @@ import { rewritePaper } from './diary-paper.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
 import { housingStartScene } from './housing-beats.mjs';
 import { chapterTwoCheck,chapterTwoConditions,chapterTwoEvidence,chapterTwoGoal,chapterTwoJournal,chapterTwoNotice,chapterTwoRoom,
-  chapterTwoSource } from './housing-ch2-demo-data.mjs';
+  chapterTwoRoomTask,chapterTwoSource } from './housing-ch2-demo-data.mjs';
 import { chapterTwoCanAutofill,chapterTwoConditionsOpen,chapterTwoDemoRounds,firstFiveChecked } from './housing-ch2-demo-state.mjs';
 import { housingRentStory,rentDeck } from './housing-rent-state.mjs';
 import { investigationFrame } from './office-investigation.mjs';
@@ -68,7 +68,7 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
       }).join('');
       const progress=`${state.found.length}/${items.length}`;
       return investigationFrame({title:'내 방',scene:'ch2-room:'+state.found.length,art:chapterTwoRoom,alt:'4월의 내 방',
-        task:'내 방에서 청년월세 단서 찾기',progress,hotspots,wheel:true,notice:state.notice,
+        task:chapterTwoRoomTask,progress,hotspots,wheel:true,notice:state.notice,
         actions:act('밖으로','outside')+act('조사 수첩 열기 '+progress,'notebook','',true)},esc);
     }
     case 'evidence':return clueNotebook({...roomOptions,back:'ch2-demo-room',backLabel:'← 내 방',

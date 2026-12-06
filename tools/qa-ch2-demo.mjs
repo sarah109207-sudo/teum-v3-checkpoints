@@ -9,9 +9,9 @@ import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa
 const layoutShots={'room-default':'01-room-default','room-zoom':'02-room-zoom','room-mouse-100':'03-room-all-clues'};
 const designShots={'01-start-card':'02-ch2-start','room-first-clue':'02-ch2-room','clue-card':'03-ch2-clue-card'};
 
-export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false,onEnding,ready}={}) {
+export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false,onEnding,ready,normal=false}={}) {
   const design=ready==='design'||ready==='design-auto';
-  const output=finalFixReview?finalOut:new URL(design?'../reviews/ch2-design/':ready==='layout'?'../reviews/ch2-layout/':ready?'../reviews/ch2-ready/':
+  const output=finalFixReview?finalOut:new URL(normal?'../reviews/ch2-normal/':design?'../reviews/ch2-design/':ready==='layout'?'../reviews/ch2-layout/':ready?'../reviews/ch2-ready/':
     mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
   await mkdir(output,{recursive:true});
   const overlay=page.locator('#overlays');
@@ -42,6 +42,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
     await page.waitForTimeout(seconds*1000);
   };
   const snap=async (name,mergeName)=>{
+    if(normal&&!['01-ch2-alley','02-ch2-room','03-cafe-locked'].includes(name))return;
     const file=ready==='layout'?layoutShots[name]:ready==='design'?designShots[name]:design?null:
       ready?ready+'-'+name:mergeReview?mergeName:name;
     if(capture&&!finalFixReview&&file)await page.screenshot({
@@ -61,7 +62,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
     assert(layout.contentFits&&layout.rows.length===6&&layout.rows.every(Boolean),JSON.stringify(layout));
     assert(Number.parseFloat(layout.font)>=15);
   };
-  assert.equal(await locate('settlement-next').textContent(),'앞으로의 이야기(예고)');
+  if(!normal)assert.equal(await locate('settlement-next').textContent(),'앞으로의 이야기(예고)');
   if(mergeReview){
     for(const label of ['2장 계속','앞으로의 이야기(예고)']){
       const {x,y,width,height}=await overlay.getByRole('button',{name:label,exact:true}).boundingBox();
@@ -76,7 +77,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
     await snap('01-chapter-choice','01-chapter-choice');
   }
   const began=performance.now();
-  await locate('demo-ch2').tap();
+  await locate(normal?'settlement-start-two':'demo-ch2').tap();
   await text('청년월세, 받을 수 있을까?');
   await text('4월 · 내 방');
   await panel.locator('.housing-start-art img').evaluate(image=>image.decode());
@@ -88,13 +89,28 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   await read(panel.locator('.housing-start-card,.phone-notice-copy'));
 
   await press('next');
+  const alley=overlay.locator('.small-alley[data-chapter="2"][data-goal="villa"]');
+  const cafe=alley.locator('[data-action="alley-place"][data-value="cafe"][data-locked]');
+  const villa=alley.locator('[data-action="alley-place"][data-value="villa"][data-alley-next]');
+  await villa.waitFor();
+  await alley.getByText('해든빌 · 내 방에서 청년월세 단서 찾기',{exact:true}).waitFor();
+  if(normal)await snap('01-ch2-alley');
+  await cafe.tap();
+  await alley.locator('[data-alley-notice]').getByText('이번 장은 해든빌 내 방에서 조사해요.',{exact:true}).waitFor();
+  if(normal)await snap('03-cafe-locked');
+  await villa.tap();
+  await alley.locator('[data-action="alley-enter"]').tap();
   await panel.locator('.office-art img').evaluate(image=>image.decode());
   assert.equal(await panel.locator('.ch2-demo-hotspot').count(),6);
   await coach.locator('[data-scene-next]').waitFor();
   assert.equal(await panel.locator('[data-clue-spotlight]').count(),1);
   assert.equal(await panel.locator('.notebook-tabs,.notebook-spiral').count(),0);
+  const counter=await panel.locator('.housing-task-counter').boundingBox();
+  const skip=await coach.locator('[data-scene-skip]').boundingBox();
+  assert(skip.y>=counter.y+counter.height);
   await read(coach.locator('[data-scene-next]'));
   await snap('02-room-investigation');
+  if(normal)await snap('02-ch2-room');
   if(ready==='inputs'||ready==='layout'||ready==='design')await checkChapterTwoRoom(page,panel,press,text,snap);
   else {
     if(!timed){await press('evidence','cup');await text('이건 그냥 머그컵이야.');await text('단서 0/5');}
@@ -103,6 +119,10 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
       await press('evidence',id);
       const card=panel.locator(`[data-preview-clue="${id}"]`);
       await card.waitFor();
+      if(normal&&index===0){
+        await page.reload();
+        await card.waitFor();
+      }
       await read(card);
       assert.equal(await panel.getByRole('button',{name:'조건표 보기',exact:true}).count(),index>=2?1:0);
       await press('room');
@@ -137,7 +157,8 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   assert.equal(await address('autofill').count(),0);
   await match('resident','separate');
   assert.equal(await address('match','separate').getAttribute('data-condition-mark'),movedIn?'✓':'✗');
-  await address('autofill').waitFor();
+  if(normal)assert.equal(await address('autofill').count(),0);
+  else await address('autofill').waitFor();
   if(auto) {
     await panel.evaluate(root=>{
       const observed=[];
@@ -190,6 +211,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
     await match('income','exception');
   }
   await text('확인한 조건 6/6');
+  if(normal)assert.equal(await address('autofill').count(),0);
   await fit();
   if(finalFixReview)await captureFinal(page,'07-chapter-two-conditions');
   await snap('04-conditions-completed','02-conditions');
@@ -256,6 +278,11 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   assert.equal(await photo.locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
   assert.equal(await panel.locator('progress').getAttribute('value'),'30');
   await onEnding?.();
+  if(normal){
+    await restart.tap();
+    await page.getByRole('heading',{name:'나 확인하기',exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('teum.chapter1.v1')),null);
+  }
   if(mergeReview){
     await snap('03-ending','03-ending');
     if(finalFixReview)await captureFinal(page,'10-ending');

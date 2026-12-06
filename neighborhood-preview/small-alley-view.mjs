@@ -58,7 +58,8 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     }});
   }
   const spots=()=>usePlaceList()?alleyPlaces[active.episode]:actors.places;
-  const available=id=>!alleyLockReason(active.episode,active.chapter,id);
+  const lockReason=id=>active.lockReason?active.lockReason(id):alleyLockReason(active.episode,active.chapter,id);
+  const available=id=>!lockReason(id);
   const occupant=()=>spots().find(site=>alleyDistance(site.door,actors.position)<.36);
   const notify=text=>{
     const line=sheet.querySelector('[data-alley-notice]');
@@ -78,7 +79,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
     const site=spots().find(item=>item.id===id);
     if(!site)return;
     hideWalkHint();
-    if(!available(id)){notify(alleyLockReason(active.episode,active.chapter,id));return;}
+    if(!available(id)){notify(lockReason(id));return;}
     if(usePlaceList()){
       arrived=site;
       active.onWalk?.();
@@ -266,7 +267,7 @@ export function smallAlleyController({sheet,settings,changePanel,haltMotion,worl
       </header>
       <div class="alley-map" aria-label="골목 장소">
         ${spots().map(site=>{
-          const locked=alleyLockReason(active.episode,active.chapter,site.id);
+          const locked=lockReason(site.id);
           return `<button type="button" class="alley-place" data-action="alley-place" data-value="${site.id}"
             ${site.id===active.target?'data-alley-next':''}${locked?' data-locked':''}>
             ${locked?'<span aria-hidden="true">🔒</span> ':''}<b>${esc(site.name)}</b>

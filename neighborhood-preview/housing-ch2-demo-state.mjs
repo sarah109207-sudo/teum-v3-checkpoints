@@ -1,7 +1,7 @@
 import { chapterTwoConditions,chapterTwoEvidence } from './housing-ch2-demo-data.mjs';
-import { housingRentRounds } from './housing-rent-state.mjs';
+import { housingRentRounds,rentDeck } from './housing-rent-state.mjs';
 import { housingMovedIn } from './housing-score.mjs';
-import { startRebuttal,updateRebuttal } from './settlement-rebuttal.mjs';
+import { startRebuttal,updateRebuttal,validRebuttal } from './settlement-rebuttal.mjs';
 import { sanitizeWallNote } from './wall-state.mjs';
 
 const policyCards=['rent_public','rent_limit','rent_residence'];
@@ -20,8 +20,25 @@ export const chapterTwoCanAutofill=state=>state.view==='conditions'&&!state.fill
 const conditionMark=(id,movedIn)=>id==='exception'||id==='family'||id==='separate'&&!movedIn?'✗':'✓';
 const notebookViews=['evidence','conditions','notebook-diary','notebook-cards'];
 const notebookTab={clues:'evidence',conditions:'conditions',diary:'notebook-diary',cards:'notebook-cards'};
-const nextView={start:'room',wall:'reasons',reasons:'choice',calendar:'key',key:'diary',diary:'teaser',write:'choice',
+const nextView={start:'alley',wall:'reasons',reasons:'choice',calendar:'key',key:'diary',diary:'teaser',write:'choice',
   'rumor-review':'conditions'};
+const views=new Set([...Object.keys(nextView),...Object.values(nextView),...notebookViews,'room','rumors']);
+const evidenceIds=new Set(chapterTwoEvidence.map(({id})=>id));
+
+export function validHousingChapterTwo(state) {
+  if(!state||!views.has(state.view)||typeof state.movedIn!=='boolean'||typeof state.notice!=='string'||
+    !Array.isArray(state.found)||new Set(state.found).size!==state.found.length||!state.found.every(id=>evidenceIds.has(id))||
+    ![state.focus,state.selected].every(id=>id===null||state.found.includes(id))||
+    !Array.isArray(state.familyClues)||!state.familyClues.every(id=>state.found.includes(id))||
+    !state.checked||Array.isArray(state.checked)||typeof state.checked!=='object'||
+    !Object.entries(state.checked).every(([id,mark])=>chapterTwoConditions.some(row=>row.id===id)&&mark===conditionMark(id,state.movedIn))||
+    ![state.rumorsDone,state.roomHint,state.conditionHint,state.filling].every(value=>typeof value==='boolean')||
+    ![0,1,2,3].includes(state.trust)||![null,'work','other'].includes(state.choice)||
+    (state.note!==null&&(typeof state.note!=='string'||sanitizeWallNote(state.note)!==state.note)))return false;
+  const round=chapterTwoDemoRounds[state.round];
+  return Number.isInteger(state.round)&&!!round&&(state.rebuttal===null?state.view!=='rumors':
+    validRebuttal(state.rebuttal,round.id,round,rentDeck));
+}
 
 export function advanceChapterTwoDemo(state,action,value,{demo=false}={}) {
   const {view}=state;
@@ -34,8 +51,9 @@ export function advanceChapterTwoDemo(state,action,value,{demo=false}={}) {
     return {...state,filling:true,conditionHint:false,selected:null,notice:''};
   if(action==='skip-hint'&&view==='room'&&state.roomHint)return {...state,roomHint:false};
   if(action==='skip-hint'&&view==='conditions'&&state.conditionHint)return {...state,conditionHint:false};
+  if(view==='alley'&&action==='enter-room')return {...state,view:'room'};
   if(view==='room'&&action==='notebook')return {...state,view:'evidence',roomHint:false,notice:''};
-  if(view==='room'&&action==='outside')return {...state,view:'start',roomHint:false,notice:''};
+  if(view==='room'&&action==='outside')return {...state,view:'alley',roomHint:false,notice:''};
   if(action==='room'&&notebookViews.includes(view))return {...state,view:'room',notice:''};
   if(action==='next'&&nextView[view])return {...state,view:nextView[view]};
   if(action==='tab'&&notebookViews.includes(view)&&Object.hasOwn(notebookTab,value))

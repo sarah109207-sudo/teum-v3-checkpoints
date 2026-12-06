@@ -4,10 +4,11 @@ import { chapterTwoEvidence } from './housing-ch2-demo-data.mjs';
 import { advanceChapterTwoDemo,chapterTwoDemoStart } from './housing-ch2-demo-state.mjs';
 
 function board(movedIn) {
-  let state=advanceChapterTwoDemo({...chapterTwoDemoStart({}),movedIn},'next');
+  let state=enterRoom({...chapterTwoDemoStart({}),movedIn});
   for(const item of chapterTwoEvidence)state=advanceChapterTwoDemo(state,'evidence',item.id);
   return advanceChapterTwoDemo(state,'tab','conditions');
 }
+const enterRoom=state=>advanceChapterTwoDemo(advanceChapterTwoDemo(state,'next'),'enter-room');
 
 const match=(state,evidence,condition)=>advanceChapterTwoDemo(
   advanceChapterTwoDemo(state,'select',evidence),'match',condition);
@@ -66,7 +67,7 @@ test('no hearts still leads through the wall, and each choice reaches the diary 
 });
 
 test('three different clues unlock conditions, and a completed or skipped hint stays dismissed',()=>{
-  let state=advanceChapterTwoDemo(chapterTwoDemoStart({}),'next');
+  let state=enterRoom(chapterTwoDemoStart({}));
   const wrongObject=advanceChapterTwoDemo(state,'evidence','cup');
   assert.equal(wrongObject.roomHint,false);
   assert.equal(wrongObject.found.length,0);
@@ -84,7 +85,12 @@ test('three different clues unlock conditions, and a completed or skipped hint s
 });
 
 test('the room and the notebook stay separate and leaving the room retains gathered clues',()=>{
-  const room=advanceChapterTwoDemo(chapterTwoDemoStart({}),'next');
+  const start=chapterTwoDemoStart({});
+  assert.equal(advanceChapterTwoDemo(start,'enter-room'),start);
+  const alley=advanceChapterTwoDemo(start,'next');
+  assert.equal(alley.view,'alley');
+  assert.equal(advanceChapterTwoDemo(alley,'evidence','student'),alley);
+  const room=advanceChapterTwoDemo(alley,'enter-room');
   assert.equal(advanceChapterTwoDemo(room,'tab','clues'),room);
   let notebook=advanceChapterTwoDemo(room,'notebook');
   assert.equal(notebook.view,'evidence');
@@ -94,9 +100,11 @@ test('the room and the notebook stay separate and leaving the room retains gathe
   notebook=advanceChapterTwoDemo(advanceChapterTwoDemo(notebook,'room'),'evidence','student');
   assert.equal(notebook.view,'evidence');
   assert.equal(notebook.focus,'student');
-  const start=advanceChapterTwoDemo(advanceChapterTwoDemo(notebook,'room'),'outside');
-  assert.equal(start.view,'start');
-  assert.deepEqual(advanceChapterTwoDemo(start,'next').found,['student']);
+  const outside=advanceChapterTwoDemo(advanceChapterTwoDemo(notebook,'room'),'outside');
+  assert.equal(outside.view,'alley');
+  const returned=advanceChapterTwoDemo(outside,'enter-room');
+  assert.equal(returned.view,'room');
+  assert.deepEqual(returned.found,['student']);
 });
 
 test('demo autofill waits for two manual matches, visits remaining cells in order, and preserves results',()=>{

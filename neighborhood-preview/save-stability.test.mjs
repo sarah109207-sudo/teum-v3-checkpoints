@@ -6,6 +6,7 @@ import { backupCode,backupText,isPreviousSave,needsSettlementRestart,saveVersion
 import { startSettlement } from './settlement-state.mjs';
 import { secondPreview } from './chapter-two-v2.mjs';
 import { createFriendTest,friendReport } from './friend-test.mjs';
+import { advanceChapterTwoDemo,chapterTwoDemoStart } from './housing-ch2-demo-state.mjs';
 
 function middle() {
   const state=activateDiary(startChapter({profile:{name:'테스트하나'},seed:7,date:'2026-11-26'}));
@@ -25,11 +26,20 @@ test('a version-one save migrates once and preserves the accepted quest, diary a
   assert.deepEqual(readSave(writeSave(upgraded)),upgraded);
 });
 
-test('production can identify versions one through three before loading a new version-four save',()=>{
+test('production can identify earlier versions before loading a new version-five save',()=>{
   const current=writeSave(middle());
-  for(const version of [1,2,3])assert(isPreviousSave(JSON.stringify({...JSON.parse(current),version})));
+  for(const version of [1,2,3,4])assert(isPreviousSave(JSON.stringify({...JSON.parse(current),version})));
   for(const text of [current,null,'{bad','{"version":999}','{"version":"3"}'])assert(!isPreviousSave(text));
-  assert.equal(JSON.parse(current).version,4);
+  assert.equal(JSON.parse(current).version,5);
+});
+
+test('chapter two room and notebook progress survives a save and reload',()=>{
+  const game=middle();
+  let progress=chapterTwoDemoStart(game);
+  for(const [action,value] of [['next'],['enter-room'],['evidence','resident']])
+    progress=advanceChapterTwoDemo(progress,action,value);
+  assert.deepEqual(readSave(writeSave({...game,housingChapterTwo:progress})).housingChapterTwo,progress);
+  assert.equal(readSave(writeSave({...game,housingChapterTwo:{...progress,view:'missing'}})),null);
 });
 
 test('only a former Chapter 1 contract opens the restart notice',()=>{
