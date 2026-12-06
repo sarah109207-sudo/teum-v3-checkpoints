@@ -20,7 +20,7 @@ const pick=(id)=>act(startRebuttal(),'statement',id);
 test('세 거주 루트가 공통 계약 메시지와 같은 오프닝을 사용하고 다른 이유를 표시한다',()=>{
   const reasons=['rent','dorm','commute'].map(contractReason);
   assert.equal(new Set(reasons).size,3);
-  assert.deepEqual(reasons,['첫 자취방을 구했다. 오늘이 내 방 계약 날이다.',
+  assert.deepEqual(reasons,['첫 자취방을 구했다. 내일이 내 방 계약 날이다.',
     '2학기 생활관 선발 탈락으로 방을 구했다.','통학이 너무 멀어서 자취를 결심했다.']);
   for(const home of ['rent','dorm','commute'])assert.deepEqual(firstMessage(home),firstMessage());
   assert.equal(opening.countdown.text,'내 계약까지');

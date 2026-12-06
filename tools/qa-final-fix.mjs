@@ -15,20 +15,24 @@ export async function checkTutorialFrame(coach,step) {
   const result=await coach.evaluate(layer=>{
     const box=node=>node.getBoundingClientRect();
     const bubble=box(layer.querySelector('[data-scene-next]'));
+    const skip=box(layer.querySelector('[data-scene-skip]'));
+    const overlaps=(a,b)=>a.width>0&&a.height>0&&b.width>0&&b.height>0&&
+      a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
     const text=[...document.querySelectorAll('#overlays :is(#panel-title,.housing-lesson-content > small,'+
-      '.phone-notice-copy,.rebut-big-line,.housing-lesson-practice p,.rebut-slot-instruction)')];
-    const covered=text.filter(node=>{
-      const area=box(node);
-      return area.width>0&&area.height>0&&bubble.left<area.right&&bubble.right>area.left&&
-        bubble.top<area.bottom&&bubble.bottom>area.top;
-    }).map(node=>node.textContent.trim());
+      '.phone-notice-copy,.rebut-big-line,.housing-lesson-practice p,.rebut-slot-instruction,'+
+      '.phone-thread-scroll .phone-bubble,.paper-lines [data-paper-line],'+
+      '.notebook-task,.notebook-list-heading,.notebook-tabs)')];
+    const covered=text.filter(node=>overlaps(box(node),bubble)||overlaps(box(node),skip))
+      .map(node=>node.textContent.trim());
+    const tools=document.querySelector('.future-phone-tools');
     const open=document.querySelector('[data-action="housing-lesson-open"]');
     return {inside:bubble.left>=0&&bubble.right<=innerWidth&&bubble.top>=0&&bubble.bottom<=innerHeight,
-      covered,
+      covered,phoneControlsClear:!tools||!overlaps(skip,box(tools)),
       belowOpen:!!open&&bubble.top>=box(open).bottom};
   });
   assert(result.inside,'Tutorial '+(step+1)+' stays inside the screen');
   assert.deepEqual(result.covered,[],'Tutorial '+(step+1)+' leaves the screen text readable');
+  assert(result.phoneControlsClear,'Tutorial skip leaves the battery and close controls visible');
   if(step===0)assert(result.belowOpen,'The first tutorial is below the phone button');
 }
 

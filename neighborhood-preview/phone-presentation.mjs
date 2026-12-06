@@ -87,7 +87,7 @@ export function phoneThread({id,from,lines,portrait,date,context,sent,extra='',f
       <div class="handset-composer" aria-hidden="true"><span>메시지</span><i>↑</i></div></div></div>`;
 }
 
-export function sendPhoneReply(sheet,text,reduced,advance) {
+export function sendPhoneReply(sheet,text,reduced,advance,delay=reduced?330:570) {
   const screen=sheet.querySelector('.phone-message-view');
   if(!screen||screen.hasAttribute('data-phone-reply-sent'))return;
   screen.setAttribute('data-phone-reply-sent','');
@@ -100,13 +100,14 @@ export function sendPhoneReply(sheet,text,reduced,advance) {
   outgoing.querySelector('time').textContent=sheet.querySelector('.future-phone-status time')?.textContent??phoneTime();
   scroll.append(outgoing);
   scroll.scrollTop=scroll.scrollHeight;
+  const duration=reduced?0:240;
   setTimeout(()=>{
     if(!screen.isConnected)return;
     if(reduced){advance();return;}
     const animation=screen.closest('.panel').animate([{transform:'none'},{transform:'translateY(100%)'}],
-      {duration:240,easing:'cubic-bezier(.4,0,.8,1)',fill:'forwards'});
+      {duration,easing:'cubic-bezier(.4,0,.8,1)',fill:'forwards'});
     animation.finished.then(()=>{if(screen.isConnected)advance();},()=>{});
-  },330);
+  },delay-duration);
 }
 
 export function bindPhoneUnlockGesture(sheet) {

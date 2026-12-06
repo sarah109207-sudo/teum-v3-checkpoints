@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile,mkdir,readFile,writeFile } from 'node:fs/promises';
+import { copyFile,mkdir,readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import v3 from '../../neighborhood-preview/intro-v3.json' with {type:'json'};
@@ -16,9 +16,9 @@ const work=new URL('source/',output);
 const target=file=>path(new URL(file,output));
 const ffmpeg=process.env.TEUM_FFMPEG??path(new URL('../../../qa/teum-trailer/package/ffmpeg.exe',import.meta.url));
 const timeline={...v3,...v4c};
-const fps=24,first=69,last=222;
+const fps=24,firstCut=222,returnCut=360,titleCut=424;
 const stillsOnly=process.argv.includes('--stills');
-const middle=target('source/transition.mp4');
+const replacement=target('source/corrected-notices.mp4');
 await mkdir(work,{recursive:true});
 
 function encode(args,pipe=false){
@@ -37,6 +37,7 @@ function encode(args,pipe=false){
 
 const files={
   desk:['intro-v4/source/neutral.webp','webp'],
+  relief:['intro-v4/source/relief.webp','webp'],
   index:['intro-v4/source/index.png','png'],
   shoulder:['intro-v4b/source/over-shoulder.webp','webp'],
 };
@@ -57,11 +58,19 @@ try{
       await image.decode();
     }));
     await document.fonts.ready;
-    window.teumIntro.load(timeline,{neutral:art.desk,index:art.index});
+    window.teumIntro.load(timeline,{neutral:art.desk,relief:art.relief,index:art.index});
     window.teumV4c.setup(timeline,art);
   },{timeline,art});
   const draw=time=>page.evaluate(time=>window.teumV4c.draw(time),time);
   const reel=page.locator('.v4c-reel');
+  const notice=timeline.present.find(item=>item.app==='지원 안내').text;
+  for(const [at,selector] of [[2.25,'.present .notice p'],[16.8,'.opened p']]){
+    await draw(at);
+    const copy=page.locator(selector,{hasText:notice});
+    assert.equal(await copy.textContent(),notice);
+    assert(await copy.isVisible());
+    assert(await copy.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
+  }
   for(const at of [5.14,5.38]){
     await draw(at);
     assert.equal(await reel.getAttribute('data-year'),'2026');
@@ -99,13 +108,15 @@ try{
   if(!stillsOnly){
     const {child,done}=encode([
       '-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
-      '-an','-c:v','libx264','-preset','veryfast','-crf','12','-pix_fmt','yuv420p',middle,
+      '-an','-c:v','libx264','-preset','veryfast','-crf','12','-pix_fmt','yuv420p',replacement,
     ],true);
     try{
-      for(let frame=first;frame<last;frame++){
-        await draw(frame/fps);
-        const jpeg=await page.screenshot({type:'jpeg',quality:94,scale:'device'});
-        if(!child.stdin.write(jpeg))await Promise.race([once(child.stdin,'drain'),done]);
+      for(const [start,end] of [[0,firstCut],[returnCut,titleCut]]){
+        for(let frame=start;frame<end;frame++){
+          await draw(frame/fps);
+          const jpeg=await page.screenshot({type:'jpeg',quality:94,scale:'device'});
+          if(!child.stdin.write(jpeg))await Promise.race([once(child.stdin,'drain'),done]);
+        }
       }
       child.stdin.end();
       await done;
@@ -117,30 +128,23 @@ try{
 }finally{await browser.close();}
 
 if(!stillsOnly){
+  const graph=[
+    '[0:v]split=2[middle][title]',
+    '[1:v]split=2[opening][return]',
+    `[opening]trim=end_frame=${firstCut},setpts=PTS-STARTPTS[a]`,
+    `[middle]trim=start_frame=${firstCut}:end_frame=${returnCut},setpts=PTS-STARTPTS[b]`,
+    `[return]trim=start_frame=${firstCut},setpts=PTS-STARTPTS[c]`,
+    `[title]trim=start_frame=${titleCut},setpts=PTS-STARTPTS[d]`,
+    '[a][b][c][d]concat=n=4:v=1:a=0[v]',
+  ].join(';');
   await Promise.all(['game','presentation'].map(async kind=>{
     const input=path(new URL('intro-v4b-'+kind+'.mp4',previous));
-    const prefix=kind+'-opening.mp4',tail=kind+'-unchanged.mp4';
-    const splice=`[0:v]trim=end_frame=${first},setpts=PTS-STARTPTS[a];[1:v]setpts=PTS-STARTPTS[b];[a][b]concat=n=2:v=1:a=0[v]`;
-    const cut=String(last/fps);
-    await Promise.all([
-      encode(['-i',input,'-i',middle,'-filter_complex',splice,'-map','[v]','-an','-r',String(fps),
-        '-c:v','libx264','-preset','veryfast','-crf','19','-pix_fmt','yuv420p',
-        '-video_track_timescale','12288',target('source/'+prefix)]).done,
-      // The existing 9.25 s cut is an IDR frame, so subsequent shots can be copied exactly.
-      encode(['-ss',cut,'-i',input,'-map','0:v:0','-an','-c:v','copy',target('source/'+tail)]).done,
-    ]);
-    const list=kind+'.ffconcat';
-    await writeFile(new URL(list,work),`ffconcat version 1.0\nfile '${prefix}'\nduration ${cut}\nfile '${tail}'\n`);
     const final=target('intro-v4c-'+kind+'.mp4');
-    const master=kind==='game'?target('source/game-master.mp4'):final;
-    await encode(['-f','concat','-safe','0','-i',list,'-i',input,'-map','0:v:0','-map','1:a:0',
-      '-c','copy','-movflags','+faststart',master]).done;
-    if(kind==='game'){
-      // Limit short bitrate peaks so the mobile player can keep its buffer filled.
-      await encode(['-i',master,'-map','0:v:0','-map','0:a:0','-c:v','libx264','-preset','slow',
-        '-crf','19','-maxrate','1050k','-bufsize','650k','-g','48','-pix_fmt','yuv420p',
-        '-c:a','copy','-movflags','+faststart',final]).done;
-    }
+    // Limit mobile bitrate peaks and keep the presentation master at its original quality target.
+    const rate=kind==='game'?['-maxrate','1050k','-bufsize','650k','-g','48']:[];
+    await encode(['-i',input,'-i',replacement,'-filter_complex',graph,'-map','[v]','-map','0:a:0',
+      '-r',String(fps),'-c:v','libx264','-preset',kind==='game'?'slow':'veryfast','-crf','19',
+      ...rate,'-pix_fmt','yuv420p','-c:a','copy','-movflags','+faststart',final]).done;
   }));
   const game=target('intro-v4c-game.mp4');
   const deployed=new URL('../../neighborhood-preview/public'+timeline.video,import.meta.url);
@@ -148,5 +152,5 @@ if(!stillsOnly){
   await Promise.all(timeline.frames.map(({at,name})=>encode([
     '-ss',String(Math.round(at*fps)/fps),'-i',game,'-frames:v','1',target(name+'.png'),
   ]).done));
-  console.log('Edited frames 69–221, kept the original audio, and encoded the game export for streaming.');
+  console.log('Updated the first and reopened 2026 notices in both exports, with the original audio.');
 }

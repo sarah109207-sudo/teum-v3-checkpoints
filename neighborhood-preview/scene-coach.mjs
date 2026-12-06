@@ -18,7 +18,8 @@ const investigationIds=['investigate-spot','investigate-paper','investigate-save
 const passiveIds=['investigate-saved','diary-change'];
 const sceneText='#panel-title,.housing-lesson-content > small,.future-phone-status,.phone-lock-view > header,'+
   '.phone-notice-copy,.phone-message-view > header,.alley-top,.rebut-big-line,.rebut-speech,.rebut-statement,'+
-  '.rebut-slot-instruction,.housing-lesson-practice p,.paper-investigation > header';
+  '.rebut-slot-instruction,.housing-lesson-practice p,.paper-investigation > header,'+
+  '.phone-thread-scroll :is(.phone-bubble,.handset-thread-date,time),.paper-lines [data-paper-line]';
 
 export function sceneCoach(root,seen) {
   const layer=root.querySelector('#scene-coach');
@@ -38,7 +39,10 @@ export function sceneCoach(root,seen) {
     if(!active)return;
     const [selector,line]=tutorial?[tutorial.selector,`${tutorial.step+1}/${tutorial.count} · ${tutorial.line}`]:
       active==='future-home'?phoneSteps[phoneStep]:hints[active];
-    if(scroll)root.querySelector(selector)?.scrollIntoView({block:'nearest',inline:'nearest'});
+    const target=root.querySelector(selector);
+    const paperCoach=!!target?.closest('.clue-notebook .paper-investigation');
+    layer.toggleAttribute('data-paper-coach',paperCoach);
+    if(scroll)target?.scrollIntoView({block:'nearest',inline:'nearest'});
     const firstClue=active==='investigate-spot'||tutorial?.once==='investigate-spot';
     lightClue(firstClue?root.querySelector(selector):null);
     const nextCard=root.querySelector('.rebut-broken-statement:not([data-keep-strike])');
@@ -61,9 +65,16 @@ export function sceneCoach(root,seen) {
     layer.dataset.sceneStep=tutorial?tutorial.step+1:active==='future-home'?phoneStep+1:1;
     bubble.toggleAttribute('disabled',!!tutorial);
     bubble.textContent=line;
-    const obstacles=[...root.querySelectorAll(sceneText)].filter(node=>node.getClientRects().length)
-      .map(node=>node.getBoundingClientRect());
-    positionCoach(root,point,bubble,hand,skip,{below:tutorial?.below,obstacles});
+    if(paperCoach) {
+      hand.style.left=(point.x+point.width+6)+'px';
+      hand.style.top=(point.y+(point.height-hand.offsetHeight)/2)+'px';
+      bubble.style.removeProperty('left');
+      bubble.style.removeProperty('top');
+    } else {
+      const obstacles=[...root.querySelectorAll(sceneText)].filter(node=>node.getClientRects().length)
+        .map(node=>node.getBoundingClientRect());
+      positionCoach(root,point,bubble,hand,skip,{below:tutorial?.below,obstacles});
+    }
     paintSpotlight(svg,root,'scene-coach-mask',[point]);
   }
 
@@ -79,6 +90,7 @@ export function sceneCoach(root,seen) {
     svg.replaceChildren();
     delete layer.dataset.sceneCoach;
     delete layer.dataset.sceneStep;
+    layer.removeAttribute('data-paper-coach');
     if(layer.contains(document.activeElement))root.querySelector('#overlays .panel')?.focus({preventScroll:true});
   }
 

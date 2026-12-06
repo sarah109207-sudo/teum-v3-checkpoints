@@ -31,7 +31,9 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
-const chapterTwoMergeReview=finalFixReview||gradPhotoReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
+const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
+const contentOut=new URL('../reviews/content-fix/',import.meta.url);
+const chapterTwoMergeReview=finalFixReview||gradPhotoReview||contentFixReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
 const tutorialCheck=process.env.TEUM_TUTORIAL_CHECK==='1';
@@ -54,6 +56,7 @@ await mkdir(out,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
 if(tutorialCheck)await mkdir(tutorialOut,{recursive:true});
+if(contentFixReview)await mkdir(contentOut,{recursive:true});
 if(charMeReview)await mkdir(charMeOut,{recursive:true});
 if(yuriReview||meReview||wallPortraitReview)await mkdir(yuriOut,{recursive:true});
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
@@ -109,6 +112,10 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
   const phase=(phase)=>page.locator(`#preview[data-settlement-phase="${phase}"]`).waitFor();
   const text=(name)=>overlay.getByText(name,{exact:true}).first().waitFor();
   const coach=page.locator('#scene-coach[data-scene-coach="housing-tutorial"]');
+  const contentShot=async name=>{
+    if(contentFixReview&&chapterTwo)
+      await page.screenshot({path:fileURLToPath(new URL(name+'.png',contentOut)),scale:'css'});
+  };
   const step=async (i,frame)=>{
     const current=coach.and(page.locator(`[data-scene-step="${i+1}"]`));
     await current.waitFor();
@@ -116,7 +123,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     assert.equal(await current.locator('svg g[stroke] rect').count(),1);
     assert(await current.locator('[data-scene-skip]').isEnabled());
     assert(await current.locator('[data-scene-next]').evaluate(node=>node.scrollWidth<=node.clientWidth+1));
-    if(finalFixReview&&!noWebGLReview)await checkTutorialFrame(current,i);
+    if((finalFixReview||contentFixReview)&&!noWebGLReview)await checkTutorialFrame(current,i);
+    if(frame==='02-switch'||frame==='05-document')await contentShot('05-tutorial-'+frame);
     if(tutorialCheck&&frame&&!skip){
       await page.screenshot({path:fileURLToPath(new URL(`${demoReview?'demo':'test'}-${frame}.png`,tutorialOut)),scale:'css'});
     }
@@ -141,6 +149,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
   const phone=async mode=>{
     await page.locator(`#preview[data-phone-mode="${mode}"]`).waitFor();
     assert.equal(await button('housing-phone-switch',mode).getAttribute('aria-pressed'),'true');
+    if(mode==='future')assert.equal((await overlay.locator('.future-phone-battery').textContent()).trim(),'3%');
   };
   const snap=async name=>{
     if(demoReview||skip||clockOnly||osmAlleyReview||notebookReview)return;
@@ -344,6 +353,12 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await trailer.locator('.intro-skip').waitFor();
       await page.waitForFunction(()=>document.querySelector('.intro-trailer video')?.currentTime>.15);
       assert.equal(await trailer.locator('video').getAttribute('src'),introTimeline.video);
+      if(contentFixReview&&chapterTwo){
+        for(const [time,name] of [[2.25,'01-intro-2026'],[7.30,'01-intro-2029']]){
+          await page.waitForFunction(time=>document.querySelector('.intro-trailer video')?.currentTime>=time,time);
+          await contentShot(name);
+        }
+      }
       await demoSnap('01-opening');
       if(width===390&&!skip&&!noWebGLReview)await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
@@ -408,16 +423,40 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     if(skip)await settle('next');
     else await lesson('notice','deposit');
     await phase('diary');await text('2월 26일(목) 밤');
+    if(origin==='월세'){
+      await text('첫 자취방을 구했다. 내일이 내 방 계약 날이다.');
+      await contentShot('02-diary');
+    }
     await hit('housing-phone-switch','present');await phone('present');await snap('01-phone-present');
     await hit('housing-phone-switch','future');await phone('future');await snap('02-phone-future');
+    await contentShot('04-future-battery');
     await settle('next');await phase('message');await text('너 내일 방 계약이지? 나도 같이 갈게ㅋㅋ');
     await yuri('.handset-avatar','09-yuri-v2-message-profile');
+    assert.equal(await overlay.locator('.handset-thread-context').count(),0);
+    const yuriLines=await overlay.locator('[data-message-line] .phone-bubble p').allTextContents();
+    assert.deepEqual(yuriLines,['너 내일 방 계약이지? 나도 같이 갈게ㅋㅋ']);
+    await contentShot('03-yuri-only');
     if(demoReview){
       assert.equal(await overlay.locator('.settlement-typing:visible,[data-message-arrival][aria-busy=true]').count(),0);
       assert.equal(await overlay.locator('[data-message-line]:visible').count(),
         await overlay.locator('[data-message-line]').count());
     }
-    await settle('reply','go');await phase('reply');
+    const reply=button('settlement-reply','go');
+    const answer=await reply.textContent();
+    await reply.evaluate(node=>node.addEventListener('click',()=>{
+      const start=performance.now(),preview=document.querySelector('#preview');
+      const observer=new MutationObserver(()=>{
+        if(preview.dataset.settlementPhase!=='reply')return;
+        window.teumReplyDelay=performance.now()-start;
+        observer.disconnect();
+      });
+      observer.observe(preview,{attributes:true,attributeFilter:['data-settlement-phase']});
+    },{once:true}));
+    await reply.tap();
+    assert.equal(await overlay.locator('.phone-bubble.phone-sent').textContent(),answer);
+    await contentShot('06-reply-sent');
+    await phase('reply');
+    assert(await page.evaluate(()=>window.teumReplyDelay>=790),'The next scene waits for the sent reply');
     await phone('future');await text('내일 그 방, 그냥 계약하지 마.');
     await settle('next');await phase('yuri');
     if(skip){assert.equal(await page.locator('.small-alley:visible').count(),0);return;}
@@ -634,8 +673,9 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await button('settlement-next').textContent(),'앞으로의 이야기(예고)');
     }
     if(demoReview&&chapterTwo){
-      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove&&!gradPhotoReview,movedIn:!deferredMove,
-        mergeReview:chapterTwoMergeReview,finalFixReview});
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove&&!gradPhotoReview&&!contentFixReview,
+        movedIn:!deferredMove,mergeReview:chapterTwoMergeReview,finalFixReview,
+        onEnding:contentFixReview?()=>contentShot('07-graduation-chapter-two'):undefined});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
       if(finalFixReview)await recordConsoleErrors('chapter-two',errors);
@@ -714,6 +754,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await stage('photo').locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
       await demoSnap('07-ending');
       if(gradPhotoReview)await captureGraduation(page,'02-preview-ending');
+      if(contentFixReview)await page.screenshot({path:fileURLToPath(new URL('07-graduation-preview.png',contentOut)),scale:'css'});
       if(charMeReview&&width===390)await page.screenshot({path:fileURLToPath(new URL('01-graduation.png',charMeOut)),scale:'css'});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);

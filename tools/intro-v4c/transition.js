@@ -49,7 +49,7 @@
       let wasDark=false;
       this.draw=time=>{
         window.teumIntro.draw(time);
-        const dark=time>=impact;
+        const dark=time>=impact&&time<9.25;
         if(dark!==wasDark){
           if(dark){stage.dataset.revision='shoulder';plate.src=art.shoulder;}
           else delete stage.dataset.revision;
@@ -66,6 +66,7 @@
         // Keep one pair of cards and move it from the lower edge into the lockscreen.
         destination.style.visibility=dark?'hidden':'';
         const rise=smooth(between(time,5.49,rollEnd));
+        carry.hidden=time>=9.25;
         if(dark){
           const bottom=screen.clientHeight-carry.offsetHeight-11;
           carry.style.top=(bottom+(destination.offsetTop-bottom)*rise)+'px';

@@ -5,7 +5,7 @@ import { chapterTwoEvidence,chapterTwoJournal,chapterTwoSource } from '../neighb
 import { captureFinal,checkPassedPortrait,finalOut } from './qa-final-fix.mjs';
 import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
 
-export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false}={}) {
+export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false,onEnding}={}) {
   const output=finalFixReview?finalOut:new URL(mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
   await mkdir(output,{recursive:true});
   const overlay=page.locator('#overlays');
@@ -151,6 +151,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   await checkGraduationPortraits(photo.locator('.rent-graduation'));
   assert.equal(await photo.locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
   assert.equal(await panel.locator('progress').getAttribute('value'),'30');
+  await onEnding?.();
   if(mergeReview){
     await snap('03-ending','03-ending');
     if(finalFixReview)await captureFinal(page,'10-ending');

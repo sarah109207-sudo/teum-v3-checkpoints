@@ -30,9 +30,12 @@ test('authored phones use the scene timeline while gameplay steps leave the hand
 test('future phone exposes live status and only dismisses for a deliberate downward swipe',()=>{
   const status=futurePhoneStatus({charge:2,capacity:5});
   assert.match(status,/<time data-future-phone-time[^>]*>\d{2}:\d{2}<\/time>/);
-  assert.match(status,/--charge:40%/);
+  assert.match(status,/--charge:3%/);
+  assert.match(futurePhoneStatus({charge:5,capacity:5}),/aria-label="배터리 3%"/);
   assert.match(status,/data-action="future-phone-close">닫기<\/button>/);
-  assert.match(futurePhoneStatus({charge:3,capacity:100,mode:'present',storyClock:'3:12'}),/지금 내 폰/);
+  const present=futurePhoneStatus({charge:3,capacity:5,mode:'present',storyClock:'3:12'});
+  assert.match(present,/지금 내 폰/);
+  assert.match(present,/--charge:60%/);
   assert(isPhoneDismissSwipe(7,66));
   assert(!isPhoneDismissSwipe(0,65));
   assert(!isPhoneDismissSwipe(80,90));

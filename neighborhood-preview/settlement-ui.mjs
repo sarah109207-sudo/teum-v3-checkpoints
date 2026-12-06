@@ -372,7 +372,8 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
     case 'present':return `<div class="settlement-signal"><h2 id="panel-title">지금</h2><i aria-hidden="true"></i></div>`;
     case 'message':return thread('1/opening',opening.message.from,panel.chapterV2?[housingYuriMessage]:firstMessage(),
       footer(...opening.choice.options.map(option=>action(option.text,'reply',option.id))),undefined,
-      {date:panel.chapterV2?housingDates.present:diaryDate(state).replaceAll('-','.'),context:contractReason(state.housingStory.origin),reply:true,
+      {date:panel.chapterV2?housingDates.present:diaryDate(state).replaceAll('-','.'),reply:true,
+        context:panel.chapterV2?undefined:contractReason(state.housingStory.origin),
         subtitle:panel.chapterV2?'지금 내 폰':undefined,time:panel.chapterV2?housingPhoneClock:undefined});
     case 'reply':{
       if(panel.chapterV2)return phoneThread({id:'housing-future-text',from:'미래의 나',date:housingDates.future,time:housingPhoneClock,

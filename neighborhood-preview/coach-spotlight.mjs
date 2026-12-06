@@ -20,7 +20,8 @@ export function paintSpotlight(svg,root,id,holes) {
 
 export function positionCoach(root,anchor,bubble,hand,skip,{below:preferBelow=false,obstacles=[]}={}) {
   const frame=root.getBoundingClientRect(),{width,height}=frame;
-  const topLimit=skip.getBoundingClientRect().bottom-frame.top+8;
+  const skipBounds=skip.getBoundingClientRect();
+  const topLimit=skipBounds.top-frame.top<60?skipBounds.bottom-frame.top+8:8;
   const handSize=hand.offsetHeight,gap=9;
   const needed=bubble.offsetHeight+handSize+2*gap;
   const above=anchor.y-topLimit,below=height-anchor.y-anchor.height-10;
@@ -28,7 +29,8 @@ export function positionCoach(root,anchor,bubble,hand,skip,{below:preferBelow=fa
   const middle=anchor.x+anchor.width/2;
   const handX=clamp(middle-handSize/2,8,width-handSize-8);
   const bubbleX=clamp(middle-bubble.offsetWidth/2,12,width-bubble.offsetWidth-12);
-  const textBounds=obstacles.filter(rect=>rect.right>frame.left+bubbleX&&rect.left<frame.left+bubbleX+bubble.offsetWidth);
+  const textBounds=[skipBounds,...obstacles].filter(rect=>
+    rect.right>frame.left+bubbleX&&rect.left<frame.left+bubbleX+bubble.offsetWidth);
   const room=bubble.offsetHeight+handSize+gap;
   const rectAbove=anchor.y-needed,rectBelow=anchor.y+anchor.height+gap;
   const aboveSlots=[rectAbove,...textBounds.map(rect=>rect.top-frame.top-room-gap).filter(y=>y<rectAbove)].sort((a,b)=>b-a);

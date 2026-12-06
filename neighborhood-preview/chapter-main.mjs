@@ -41,7 +41,7 @@ import { futurePhoneProfile } from './future-phone-profile.mjs';
 import { bindFuturePhoneDismiss,futurePhoneStatus,phoneMode,phoneOrigin,refreshFuturePhoneClock,storyPhoneMode } from './future-phone-shell.mjs';
 import { housingAcknowledgePractice,housingLessonDone,housingPhoneLesson,housingTutorialFocus,nextHousingLesson } from './housing-phone-lesson.mjs';
 import { clueNotebook,clueNotebookTabs,recordNotebook } from './clue-notebook.mjs';
-import { healthEpisodeSection,healthGuidePreference,healthObjects,healthPrologueInFuture,healthRoom,healthStory,objectsInHealthRoom } from './health-data.mjs';
+import { healthEpisodeSection,healthGuidePreference,healthObjects,healthRoom,healthStory,objectsInHealthRoom } from './health-data.mjs';
 import { advanceHealthEpisode,startHealthEpisode } from './health-state.mjs';
 import { healthNotebookItems,healthScreen } from './health-ui.mjs';
 import { advanceHousingRent,housingRentChapter,housingRentStory,startHousingRent } from './housing-rent-state.mjs';
@@ -1962,13 +1962,10 @@ function setPanel(next) {
   const notice=incoming?`<aside class="phone-incoming" role="status">${phoneNoticeMarkup({app:incoming[0],text:incoming[1]},esc)}</aside>`:'';
   const entrance=fullPhone&&!wasFullPhone?' future-phone-rise':'';
   const healthPhase=panel?.kind==='health-episode'?game.health.phase:null;
-  const futureHealth=healthPrologueInFuture(healthPhase),
-    housingLock=mode==='future'&&['settlement-intro','housing-phone-lesson'].includes(panel?.kind)&&officePhase==='lock';
-  const battery=housingLock?3:healthStory.prologue.battery;
+  const housingLock=mode==='future'&&['settlement-intro','housing-phone-lesson'].includes(panel?.kind)&&officePhase==='lock';
   const phoneSource=panel?.switchFrom??panel;
   const prologueClock=housingPhones()&&['settlement-intro','housing-phone-lesson'].includes(phoneSource?.kind);
-  const status=fullPhone?futurePhoneStatus({...(housingLock||futureHealth?
-    {charge:battery,capacity:100,displayCharge:battery+'%'}:diaryOf(game)),mode,switchable:housingPhones(),
+  const status=fullPhone?futurePhoneStatus({...diaryOf(game),mode,switchable:housingPhones(),
     storyClock:prologueClock?housingPhoneClock:housingLock?'3:12':undefined}):'';
   const contact=['room','result-room','bench','outcome'].includes(healthPhase)?
     `<footer class="health-contact">${healthStory.contact.split(' / ').map(esc).map(line=>`<span>${line}</span>`).join(' / ')}</footer>`:'';
@@ -4499,13 +4496,16 @@ sheet.addEventListener('click',event=>{
   else if(panel.kind==='health-episode'&&(name.startsWith('health-')||name.startsWith('settlement-rebuttal-')))
     healthAction(name,value);
   else if(name.startsWith('settlement-')) {
-    const action=name.slice(11);
-    if(panel.chapter===3)thirdAction(action,value);
+    const settlementAction=name.slice(11);
+    if(panel.chapter===3)thirdAction(settlementAction,value);
     else if(panel.chapter===2) {
-      if(isAidChapter(game))aidAction(action,value);
-      else secondAction(action,value);
+      if(isAidChapter(game))aidAction(settlementAction,value);
+      else secondAction(settlementAction,value);
     }
-    else if(!gameplayHelp.rebuttal.handle(action,value,settlementFlow.action))settlementFlow.action(action,value);
+    else if(settlementAction==='reply'&&housingPhones()&&settlementOf(game)?.phase==='message') {
+      sendPhoneReply(sheet,action.textContent,reduced.matches,()=>settlementFlow.action(settlementAction,value),800);
+    } else if(!gameplayHelp.rebuttal.handle(settlementAction,value,settlementFlow.action))
+      settlementFlow.action(settlementAction,value);
   }
   else if(name.startsWith('wall-')&&panel.kind==='wall-story')wallAction(name.slice(5),value);
   else if(name==='wall-start'&&wallReady(game))startWall();
