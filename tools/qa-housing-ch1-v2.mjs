@@ -34,7 +34,7 @@ const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
 const contentOut=new URL('../reviews/content-fix/',import.meta.url);
 const chapterTwoReady=process.env.TEUM_CH2_READY_MODE;
-const readyOut=new URL('../reviews/ch2-ready/',import.meta.url);
+const readyOut=new URL(chapterTwoReady==='layout'?'../reviews/ch2-layout/':'../reviews/ch2-ready/',import.meta.url);
 const chapterTwoMergeReview=finalFixReview||gradPhotoReview||contentFixReview||!!chapterTwoReady||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
@@ -362,7 +362,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
         }
       }
       await demoSnap('01-opening');
-      if(width===390&&!skip&&!noWebGLReview&&chapterTwoReady!=='inputs')await trailer.locator('.intro-continue').tap({timeout:33000});
+      if(width===390&&!skip&&!noWebGLReview&&!['inputs','layout'].includes(chapterTwoReady))await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
       await trailer.waitFor({state:'hidden'});
       started=performance.now();
@@ -579,6 +579,16 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       }
       if(id==='registry')await snap('11-registry');
       await settle('office-return');
+      if(chapterTwoReady==='layout'&&id==='registry') {
+        const office=overlay.locator('.office-investigation');
+        const view=office.locator('[data-investigation-view]');
+        const {x,width}=await view.boundingBox();
+        assert(x<=1&&x+width>=390-1,'Chapter 1 investigation spans the screen');
+        assert.equal(await office.locator('.notebook-use').count(),0);
+        assert.equal(await office.locator('.office-hotspot[data-found="true"]').count(),1);
+        await mkdir(readyOut,{recursive:true});
+        await page.screenshot({path:fileURLToPath(new URL('04-chapter-one-office.png',readyOut)),scale:'css'});
+      }
       if(id==='flyer') {
         await settle('office-notebook');await hit('clue-notebook-select','registry');await notebookCount(3,'02-three-clues');
         const document=overlay.locator('[data-preview-clue=registry]');

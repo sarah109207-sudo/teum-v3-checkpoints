@@ -41,6 +41,27 @@ async function aim(page,input,view,spot) {
   throw new Error('Panning did not expose the hotspot');
 }
 
+async function checkRoomLayout(room) {
+  const layout=await room.evaluate(view=>{
+    const frame=view.getBoundingClientRect();
+    const tag=view.nextElementSibling;
+    const label=tag.getBoundingClientRect();
+    const style=getComputedStyle(tag);
+    const art=view.querySelector('[data-investigation-art]');
+    return {
+      spansScreen:frame.left<=1&&frame.right>=innerWidth-1,
+      labelBelow:label.top>=frame.bottom&&label.left>=frame.left&&label.right<=frame.right,
+      oneLine:label.height<=parseFloat(style.lineHeight)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+3,
+      copy:tag.textContent.trim(),
+      zoom:art.getBoundingClientRect().width/art.offsetWidth,
+      expected:Number(view.dataset.zoom)/100,
+    };
+  });
+  assert(layout.spansScreen&&layout.labelBelow&&layout.oneLine,JSON.stringify(layout));
+  assert.equal(layout.copy,'쓰이는 곳 · 청년월세 조건 대조');
+  assert(Math.abs(layout.zoom-layout.expected)<.02);
+}
+
 export async function checkChapterTwoRoom(page,panel,press,text,opt) {
   const room=panel.locator('.ch2-demo-room');
   const coach=page.locator('#scene-coach[data-scene-coach="chapter-two"]');
@@ -52,6 +73,9 @@ export async function checkChapterTwoRoom(page,panel,press,text,opt) {
   assert(await panel.locator('.notebook-tabs [data-value=conditions]').isDisabled());
   await coach.locator('[data-scene-skip]').tap();
   const started=performance.now();
+  await room.and(page.locator('[data-zoom="100"]')).waitFor();
+  await checkRoomLayout(room);
+  await opt('room-default');
   assert(await marker.evaluateAll(nodes=>nodes.every(node=>getComputedStyle(node).opacity==='0')));
   await room.and(page.locator('[data-clue-hints]')).waitFor({timeout:12500});
   assert(performance.now()-started>=9700);
@@ -72,6 +96,8 @@ export async function checkChapterTwoRoom(page,panel,press,text,opt) {
     }
     const atScale=room.and(page.locator(`[data-zoom="${zoom}"]`));
     await atScale.waitFor();
+    await checkRoomLayout(room);
+    if(zoom===200&&input==='mouse')await opt('room-zoom');
     let found=0;
     for(const id of ['cup',...chapterTwoEvidence.map(item=>item.id)]){
       const spot=room.locator(`[data-value="${id}"]`);
@@ -93,6 +119,7 @@ export async function checkChapterTwoRoom(page,panel,press,text,opt) {
       assert.equal(await room.locator('[data-clue-spotlight]').count(),0);
     }
     await text('단서 5/5');
+    await checkRoomLayout(room);
     await opt(`room-${input}-${zoom}`);
     console.log(`Chapter 2 room: ${input}, ${zoom}%, all five clues plus mug.`);
   }

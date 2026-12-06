@@ -6,8 +6,10 @@ import { checkChapterTwoRoom } from './qa-ch2-room.mjs';
 import { captureFinal,checkPassedPortrait,finalOut } from './qa-final-fix.mjs';
 import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
 
+const layoutShots={'room-default':'01-room-default','room-zoom':'02-room-zoom','room-mouse-100':'03-room-all-clues'};
+
 export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false,onEnding,ready}={}) {
-  const output=finalFixReview?finalOut:new URL(ready?'../reviews/ch2-ready/':
+  const output=finalFixReview?finalOut:new URL(ready==='layout'?'../reviews/ch2-layout/':ready?'../reviews/ch2-ready/':
     mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
   await mkdir(output,{recursive:true});
   const overlay=page.locator('#overlays');
@@ -28,8 +30,9 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
     await page.waitForTimeout(seconds*1000);
   };
   const snap=async (name,mergeName)=>{
-    if(capture&&!finalFixReview&&(ready||!mergeReview||mergeName))await page.screenshot({
-      path:fileURLToPath(new URL((ready?ready+'-'+name:mergeReview?mergeName:name)+'.png',output)),scale:'css',
+    const file=ready==='layout'?layoutShots[name]:ready?ready+'-'+name:mergeReview?mergeName:name;
+    if(capture&&!finalFixReview&&file)await page.screenshot({
+      path:fileURLToPath(new URL(file+'.png',output)),scale:'css',
       animations:name==='09-diary'?'disabled':'allow'});
   };
   const fit=async()=>{
@@ -76,7 +79,7 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   assert(await panel.getByRole('button',{name:'조건표 보기',exact:true}).isDisabled());
   await read(coach.locator('[data-scene-next]'));
   await snap('02-room-investigation');
-  if(ready==='inputs')await checkChapterTwoRoom(page,panel,press,text,snap);
+  if(ready==='inputs'||ready==='layout')await checkChapterTwoRoom(page,panel,press,text,snap);
   else {
     if(!timed){await press('evidence','cup');await text('이건 그냥 머그컵이야.');await text('단서 0/5');}
     const clues=auto?chapterTwoEvidence.slice(0,3):chapterTwoEvidence;

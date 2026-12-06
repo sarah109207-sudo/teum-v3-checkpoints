@@ -33,7 +33,8 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
   const stage=(title,content,actions)=>storyScreenFrame(heading(title),content,actions);
   const say=(actor,name,line,slot)=>`<article class="wall-dialogue">${portraitSlot(actor,slot)}
     <div class="phone-bubble"><b>${esc(name)}</b><p>${esc(line)}</p></div></article>`;
-  const items=chapterTwoEvidence.map(item=>({...item,title:item.name,use:'청년월세 조건 대조',
+  const evidenceUse='청년월세 조건 대조';
+  const items=chapterTwoEvidence.map(item=>({...item,title:item.name,use:evidenceUse,
     memo:!state.movedIn&&item.deferred?item.deferred:item.memo}));
   const unlocked=chapterTwoConditionsOpen(state);
   const disabledTabs=state.filling?['clues','diary','cards']:unlocked?[]:['conditions'];
@@ -63,7 +64,8 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
           aria-label="${esc(object)} 조사" data-action="ch2-demo-evidence" data-value="${id}" data-found="${found}" data-investigation-tap>
           <i class="clue-mark" aria-hidden="true"></i></button>`;
       }).join('');
-      return clueNotebook({...roomOptions,back:null,page:{title:'내 방 조사',listLabel:'내 방',tag:'',
+      return clueNotebook({...roomOptions,back:null,page:{title:'내 방 조사',listLabel:'내 방',
+        tag:`<aside class="notebook-use">쓰이는 곳 · <b>${evidenceUse}</b></aside>`,
         preview:`<div class="ch2-demo-room" data-investigation-view data-investigation-wheel
           data-clue-search="ch2-room:${state.found.length}"><figure class="ch2-demo-room-art" data-investigation-art>
             <img src="${chapterTwoRoom}" alt="4월의 내 방" draggable="false">${hotspots}</figure></div>`,

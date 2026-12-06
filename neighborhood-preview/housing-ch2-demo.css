@@ -9,26 +9,24 @@
 
 .housing-ch2-demo :is(.future-phone-tools button,.housing-phone-switch) { display: none; }
 .housing-ch2-demo .housing-scorecard { margin-block: 4px 12px; }
+.housing-ch2-demo .clue-notebook:has(.ch2-demo-room) { padding-inline: 0; }
 .housing-ch2-demo .notebook-spread:has(.ch2-demo-room) {
   grid-template-rows: minmax(0, 1fr) auto;
+  border-inline: 0;
+  padding-inline: 0;
 }
 .housing-ch2-demo .notebook-top:has(.ch2-demo-room) {
-  display: flex;
-  justify-content: center;
-  min-height: 0;
-  padding: 10px 7px 5px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 10px 0 5px;
 }
 .ch2-demo-room {
   container-type: size;
-  position: relative;
-  align-self: center;
-  inline-size: auto;
-  block-size: 100%;
-  max-inline-size: 100%;
-  aspect-ratio: 9 / 16;
-  margin: 0;
-  overflow: hidden;
-  border-radius: 8px;
+  min-height: 0;
+}
+.ch2-demo-room + .notebook-use {
+  justify-self: start;
+  margin-inline: 12px;
+  white-space: nowrap;
 }
 .ch2-demo-room-art {
   position: relative;
