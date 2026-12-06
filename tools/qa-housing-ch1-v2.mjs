@@ -413,7 +413,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       const url=new URL(app.url);
       if(surveyReview)url.searchParams.set('survey','1');
       if(surveyReview&&normalChapterTwo) {
-        const normalSave=writeSave(startChapter({seed:3}));
+        const normalSave=writeSave(startChapter({seed:3,date:'2026-12-02'}));
         await page.addInitScript(raw=>{
           if(!localStorage.getItem('teum.chapter1.v1'))localStorage.setItem('teum.chapter1.v1',raw);
           localStorage.setItem('teum.intro-seen.v1','1');
@@ -891,7 +891,11 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     if(osmAlleyReview)await assertNoLegacyMap(page);
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
-    console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
+    const [phase,panel]=await Promise.all([
+      root.getAttribute('data-settlement-phase',{timeout:1500}).catch(()=>null),
+      overlay.getAttribute('data-kind',{timeout:1500}).catch(()=>null),
+    ]);
+    console.error({phase,panel,errors});
     if(gradPhotoReview)await captureGraduation(page,'diagnostic').catch(()=>{});
     else if(finalFixReview||noWebGLReview)await captureFinal(page,'diagnostic').catch(()=>{});
     else if(chapterTwoReady)await page.screenshot({path:fileURLToPath(new URL(chapterTwoReady+'-diagnostic.png',readyOut)),scale:'css'}).catch(()=>{});
