@@ -3,7 +3,7 @@ import { housingGraduation } from './housing-rent-ending-ui.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
 import { demoLhSource,demoLhStart,demoRentSource,demoTeaserFrame,demoTeaserMs,demoTeaserStory } from './demo-teaser-script.mjs';
 
-export function demoTeaserScreen(state,esc,{startAt='conditions'}={}) {
+export function demoTeaserScreen(state,esc,{startAt='conditions',surveyUrl=''}={}) {
   const {checks,notices}=demoTeaserStory(state);
   const room='/health/spring-room.webp';
   return `<div class="demo-teaser" data-demo-teaser data-start-at="${startAt}">
@@ -64,7 +64,10 @@ export function demoTeaserScreen(state,esc,{startAt='conditions'}={}) {
         </article>
       </section>
     </div>
-    <footer class="demo-teaser-actions" hidden><button class="primary" type="button" data-action="demo-restart">처음부터 다시</button></footer>
+    <footer class="demo-teaser-actions" hidden>
+      ${surveyUrl?`<a class="ending-survey-link" href="${esc(surveyUrl)}" target="_blank" rel="noopener noreferrer">설문 참여하기 (1분)</a>`:''}
+      <button class="primary" type="button" data-action="demo-restart">처음부터 다시</button>
+    </footer>
   </div>`;
 }
 

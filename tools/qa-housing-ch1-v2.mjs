@@ -18,6 +18,7 @@ import { captureAlleyZoom,verifyAlleyPinch,verifyOfficeZoom,zoomReview } from '.
 import { verifyChapterTwoDemo } from './qa-ch2-demo.mjs';
 import { captureFinal,checkPassedPortrait,checkTutorialFrame,finalFixReview,noWebGLReview,recordConsoleErrors } from './qa-final-fix.mjs';
 import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
+import { endingSurveyUrl } from '../neighborhood-preview/ending-survey.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -33,6 +34,8 @@ const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const normalChapterTwo=process.env.TEUM_CH2_NORMAL==='1';
+const surveyReview=process.env.TEUM_ENDING_SURVEY;
+const surveyOut=new URL('../reviews/survey/',import.meta.url);
 const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
 const contentOut=new URL('../reviews/content-fix/',import.meta.url);
 const chapterTwoReady=process.env.TEUM_CH2_READY_MODE;
@@ -69,6 +72,7 @@ if(yuriReview||meReview||wallPortraitReview)await mkdir(yuriOut,{recursive:true}
 if(rebuttalReview)await mkdir(rebuttalOut,{recursive:true});
 if(introV3Capture)await mkdir(introV3Out,{recursive:true});
 if(walkingLookReview)await mkdir(walkingLookOut,{recursive:true});
+if(surveyReview)await mkdir(surveyOut,{recursive:true});
 
 async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=chapterTwoDemoReview}={}) {
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:notebookReview||introV3Capture||portraitSharpReview||walkingLookReview&&!demoReview?3:1,isMobile:true,hasTouch:true,
@@ -154,6 +158,31 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       await page.screenshot({path:fileURLToPath(new URL(`${width}-${name}.png`,demoOut)),scale:'css'});
   };
   const demoStored=()=>page.evaluate(()=>({local:{...localStorage},session:{...sessionStorage}}));
+  const surveyEnding=async(name,shown)=>{
+    const footer=overlay.locator('.demo-teaser-actions');
+    await footer.waitFor({timeout:34000});
+    const link=footer.getByRole('link',{name:'설문 참여하기 (1분)',exact:true});
+    assert.equal(await link.count(),shown?1:0);
+    if(shown){
+      const expected=endingSurveyUrl(new URL(page.url()).searchParams);
+      assert.equal(await link.getAttribute('href'),expected);
+      assert.equal(await link.getAttribute('target'),'_blank');
+      const box=await link.boundingBox();
+      assert(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height&&box.height>=44);
+    }
+    await page.screenshot({path:fileURLToPath(new URL(name+'.png',surveyOut)),scale:'css'});
+    if(shown){
+      const expected=await link.getAttribute('href');
+      const [popup,request]=await Promise.all([
+        page.waitForEvent('popup'),
+        page.context().waitForEvent('request',{predicate:request=>request.url()===expected}),
+        link.tap(),
+      ]);
+      assert.equal(request.method(),'GET');
+      assert.equal((await request.allHeaders()).referer,undefined);
+      await popup.close();
+    }
+  };
   const phone=async mode=>{
     await page.locator(`#preview[data-phone-mode="${mode}"]`).waitFor();
     assert.equal(await button('housing-phone-switch',mode).getAttribute('aria-pressed'),'true');
@@ -353,7 +382,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
           };
         }
       },previous);
-      const query=chapterTwoMergeReview||noWebGLReview?'?demo=1':'?demo=1&test=1&chapter=3&preview=chapter2&hotspot_edit=1';
+      const query=surveyReview?'?demo=1&survey=1':
+        chapterTwoMergeReview||noWebGLReview?'?demo=1':'?demo=1&test=1&chapter=3&preview=chapter2&hotspot_edit=1';
       await page.goto(app.url+query);
       previousStorage=await demoStored();
       const trailer=page.locator('.intro-trailer[open]');
@@ -377,6 +407,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     } else {
       if(!tutorialCheck&&!normalChapterTwo)await markIntroSeen(page);
       const url=new URL(app.url);
+      if(surveyReview)url.searchParams.set('survey','1');
       if(!normalChapterTwo){
         url.searchParams.set('test','1');
         if(simple)url.searchParams.set('alley_art','simple');
@@ -700,19 +731,28 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await button('settlement-next').textContent(),'앞으로의 이야기(예고)');
     }
     if(demoReview&&chapterTwo){
-      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:(!!chapterTwoReady||!deferredMove)&&!gradPhotoReview&&!contentFixReview,
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!surveyReview&&(!!chapterTwoReady||!deferredMove)&&!gradPhotoReview&&!contentFixReview,
         movedIn:!deferredMove,mergeReview:chapterTwoMergeReview,finalFixReview,ready:chapterTwoReady,
-        onEnding:contentFixReview?()=>contentShot('07-graduation-chapter-two'):undefined});
+        onEnding:surveyReview?()=>surveyEnding('03-demo-ending',false):
+          contentFixReview?()=>contentShot('07-graduation-chapter-two'):undefined});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
       if(finalFixReview)await recordConsoleErrors('chapter-two',errors);
       else assert.deepEqual(errors,[]);
       return;
     }
-    await settle('next');
+    if(surveyReview==='preview'&&normalChapterTwo){
+      await settle('next');
+      await surveyEnding('02-survey-preview',true);
+      assert.deepEqual(errors,[]);
+      console.log('The survey link opens in a new tab from the Chapter 1 preview ending.');
+      return;
+    }
+    if(surveyReview!=='chapter-two')await settle('next');
     if(normalChapterTwo) {
-      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,normal:true,
-        onEnding:()=>page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-normal/04-ending.png',import.meta.url)),scale:'css'})});
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,normal:true,capture:!surveyReview,
+        onEnding:surveyReview?()=>surveyEnding('01-survey-chapter-two',true):
+          ()=>page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-normal/04-ending.png',import.meta.url)),scale:'css'})});
       assert.deepEqual(errors,[]);
       console.log('390px ordinary URL: fresh Chapter 1 → Haedeun room → six manual conditions → LH preview and ending.');
       return;

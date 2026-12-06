@@ -155,6 +155,18 @@ p.demo-teaser-intro { margin: 0 0 10px; }
 .demo-teaser-memory p { font-size: clamp(16px, 4vw, 22px); font-weight: 750; }
 .demo-teaser-actions { padding: 10px 16px 14px; border-top: 1px solid #ded4bf; }
 .demo-teaser-actions button { width: 100%; }
+.ending-survey-link {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin-bottom: 8px;
+  border: 1px solid #2f5d62;
+  border-radius: 10px;
+  background: #f6eee0;
+  color: #254b4b;
+  font-weight: 750;
+  text-decoration: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .demo-teaser-photo [data-graduate="me"] { opacity: 1; filter: none; transition: none; }
 }

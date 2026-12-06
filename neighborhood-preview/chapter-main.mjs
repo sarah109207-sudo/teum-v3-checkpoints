@@ -127,11 +127,14 @@ import { iconLabels } from './icon-labels.mjs';
 import { gameplayLearning } from './gameplay-learning.mjs';
 import { demoStorage,isDemoMode } from './demo-mode.mjs';
 import { runDemoTeaser } from './demo-teaser.mjs';
+import { endingSurveyUrl } from './ending-survey.mjs';
 
 const $ = selector => document.querySelector(selector);
 const root = $('#preview'), surface = $('#world'), markerLayer = $('#markers'), sheet = $('#overlays');
 const params=new URLSearchParams(location.search);
 const demoMode=isDemoMode(params);
+const surveyUrl=endingSurveyUrl(params);
+const chapterOneTeaser=demoMode||!!surveyUrl;
 const demoSession=demoMode?demoStorage():null;
 const portraitAudit=!demoMode&&__TEUM_PORTRAIT_AUDIT__;
 const hotspotEdit=!demoMode&&params.get('hotspot_edit')==='1';
@@ -1803,13 +1806,13 @@ function putDownPaper() {
   paperReopen.focus({preventScroll:true});
 }
 
-function atDemoStop() {
-  const record=demoMode?settlementOf(game):null;
+function atChapterOneTeaser() {
+  const record=chapterOneTeaser&&housingPhones()?settlementOf(game):null;
   return record?.phase==='ending'&&record.shot>=2;
 }
 
 function authoredPhoneMode(candidate) {
-  if(atDemoStop()&&candidate.kind==='settlement-scene')return null;
+  if(atChapterOneTeaser()&&candidate.kind==='settlement-scene')return null;
   const settlement=settlementOf(game);
   return storyPhoneMode(candidate,{
     healthPhase:game?.health?.phase,settlementPhase:settlement?.phase,
@@ -1947,7 +1950,7 @@ function setPanel(next) {
       <header><h2 id="panel-title">${esc(panel.site.name)}</h2><button type="button" class="alley-exit" data-action="alley-exit">나가기</button></header></div>`:
     panel.kind==='housing-rent-story'?
     housingRentSecondScreen(game,housingUi,panel)||rentWallScreen(game,housingUi)||rentEndingScreen(game,housingUi):
-    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,game.housingChapterTwo,housingUi,demoMode):
+    panel.kind==='housing-ch2-demo'?housingCh2DemoScreen(game,game.housingChapterTwo,housingUi,{demo:demoMode,surveyUrl}):
     panel.kind==='health-episode'?
     healthScreen(game.health,{...panel,guide:healthGuide.value,edit:hotspotEdit},
       {esc,button:settlementButton,footer:settlementFooter,playerName:futurePhoneProfile(game).name,ownedCards:game.cards}):
@@ -1957,7 +1960,7 @@ function setPanel(next) {
     aidScreen(game,{esc,head:settlementHead,button:settlementButton,footer:settlementFooter},panel.compareOpen):
     panel.kind.startsWith('settlement-')?
     settlementOverlay(game,{...panel,useAidStory,housingStory:isHousingStory(game),chapterV2:housingPhones()&&!panel.chapter,
-      edit:hotspotEdit,demoMode},
+      edit:hotspotEdit,demoMode,chapterOneTeaser,surveyUrl},
       {esc,head:settlementHead,button:settlementButton,footer:settlementFooter}):
     overlayContent(game,{...panel,useAidStory,fpsEnabled,textSize:reduced.textSize,reduceMotion:reduced.matches,test:friendTest?.data,
       sound:audio.settings(),showMovementHud,alwaysSkipRides,showDeveloperTools,healthGuide:healthGuide.value,
@@ -1977,7 +1980,7 @@ function setPanel(next) {
     healthPhase?`<div class="health-content">${content}</div>${contact}`:content;
   sheet.innerHTML=panel?`<section class="panel ${panel.kind}${entrance}" role="dialog" aria-modal="true"
     aria-labelledby="${fullPhone?'future-phone-title':'panel-title'}" tabindex="-1">${body}</section>`:'';
-  if(atDemoStop()||panel?.kind==='housing-ch2-demo') {
+  if(atChapterOneTeaser()||panel?.kind==='housing-ch2-demo') {
     const teaser=sheet.querySelector('[data-demo-teaser]');
     if(teaser)runDemoTeaser(teaser);
   }
@@ -2002,7 +2005,7 @@ function setPanel(next) {
     heading?.insertAdjacentHTML('beforeend','<button type="button" class="alley-exit" data-action="alley-exit">나가기</button>');
   }
   const chapterOneV2=housingPhones()&&!game?.housingRent&&!panel?.chapter;
-  const task=!atDemoStop()&&panel?.kind!=='housing-ch2-demo'&&isHousingStory(game)?housingTask(game,panel?.switchFrom??panel,chapterOneV2):'';
+  const task=!atChapterOneTeaser()&&panel?.kind!=='housing-ch2-demo'&&isHousingStory(game)?housingTask(game,panel?.switchFrom??panel,chapterOneV2):'';
   housingWorldTask.hidden=!task||!!panel;
   housingWorldTask.textContent=task?'지금 할 일 · '+task:'';
   const rebuttal=sheet.querySelector('.rebuttal');
@@ -4337,7 +4340,7 @@ function housingLessonAction(action,value) {
 const panelScroller=()=>sheet.querySelector('.future-phone-content')??sheet.firstElementChild;
 
 function closePanel() {
-  if(atDemoStop())return;
+  if(atChapterOneTeaser())return;
   if(panel.kind==='housing-ch2-demo')return;
   if(panel.kind==='episode-alley')return;
   if(panel.kind==='episode-alley-room'){returnToAlley();return;}
@@ -4450,8 +4453,8 @@ sheet.addEventListener('click',event=>{
     else if(name.startsWith('settlement-rebuttal-'))chapterTwoDemoAction(name.slice(20),value);
     return;
   }
-  if(atDemoStop()) {
-    if(name==='demo-restart')location.reload();
+  if(atChapterOneTeaser()) {
+    if(name==='demo-restart')resetSave();
     return;
   }
   if(miniLessons[panel.kind]&&!['close','depth-mini'].includes(name)) {

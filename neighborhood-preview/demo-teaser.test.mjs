@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoTeaserFrame,demoTeaserMs,demoTeaserStory } from './demo-teaser-script.mjs';
+import { endingSurveyUrl } from './ending-survey.mjs';
+
+test('the published form only opens with survey=1 outside demo mode',()=>{
+  for(const query of ['', '?survey=0','?demo=1&survey=1'])
+    assert.equal(endingSurveyUrl(new URLSearchParams(query)),'');
+  const url=new URL(endingSurveyUrl(new URLSearchParams('survey=1')));
+  assert.equal(url.origin,'https://docs.google.com');
+  assert.match(url.pathname,/^\/forms\/d\/e\/[^/]+\/viewform$/);
+  assert.equal(url.search+url.hash,'');
+});
 
 test('the thirty-second preview reveals six conditions, changes all three alerts, then holds the clear photo',()=>{
   assert.equal(demoTeaserMs,30_000);
