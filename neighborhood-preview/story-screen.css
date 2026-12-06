@@ -8,7 +8,7 @@
   pointer-events: none;
 }
 
-#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook))) #overlays[data-kind] {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook,.office-investigation))) #overlays[data-kind] {
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
   justify-items: center;
@@ -16,7 +16,7 @@
   background: #0d19196e;
 }
 
-#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook))) #overlays[data-kind] > .panel {
+#preview[data-story-screen]:not([data-phone-mode],:has(#overlays :is(.paper-investigation,.rebuttal,.clue-notebook,.office-investigation))) #overlays[data-kind] > .panel {
   width: min(100%, 460px);
   height: auto;
   max-height: 100%;
@@ -67,12 +67,12 @@
 }
 
 .story-screen-actions :is(.panel-buttons,.health-actions) { margin: 0; }
-.villa-meeting { position:relative; isolation:isolate; height:clamp(185px,34svh,305px); overflow:hidden; border-radius:14px; background:#b8a894; }
-.villa-meeting > img { width:100%; height:100%; display:block; object-fit:cover; object-position:center 56%; }
-.villa-meeting > .settlement-face { position:absolute; inset:auto auto 0 0; width:49%; height:86%; aspect-ratio:auto; border:0; background:none; }
-.villa-meeting .dialogue-portrait { width:100%; height:100%; }
-.villa-meeting .dialogue-portrait[data-source="reference-portrait"] { background:transparent; }
-.villa-meeting .dialogue-portrait[data-source="reference-portrait"] canvas { object-fit:contain; object-position:center bottom; }
+.housing-start-art { position:relative; isolation:isolate; height:clamp(185px,34svh,305px); overflow:hidden; border-radius:14px; background:#b8a894; }
+.housing-start-art > img { width:100%; height:100%; display:block; object-fit:cover; object-position:center 56%; }
+.housing-start-art > .settlement-face { position:absolute; inset:auto auto 0 0; width:49%; height:86%; aspect-ratio:auto; border:0; background:none; }
+.housing-start-art .dialogue-portrait { width:100%; height:100%; }
+.housing-start-art .dialogue-portrait[data-source="reference-portrait"] { background:transparent; }
+.housing-start-art .dialogue-portrait[data-source="reference-portrait"] canvas { object-fit:contain; object-position:center bottom; }
 .villa-talk .portrait-bubble { margin:7px 0; padding:3px 8px 3px 4px; border-radius:9px; background:#f0e8d6; }
 .villa-talk p { margin:0; }
 .villa-talk b { font-size:.8rem; color:#29564a; margin-right:5px; }
@@ -130,6 +130,8 @@
 .housing-start-card small { font-weight: 700; }
 .housing-start-card p { margin: 0; font-size: 1rem; }
 .housing-start-message { padding: 10px 12px; border-radius: 10px; background: var(--phone-raised,#eadfcd); }
+.housing-start-bank { border-top: 1px solid #ded4bd; padding-top: 6px; color: #486056; font-size: .8rem; }
+.housing-start-bank b { margin-inline-end: 5px; }
 .housing-opening-diary summary { padding-block: 10px; cursor: pointer; }
 .housing-preview-line { margin: 14px 0 2px; font-weight: 700; }
 .housing-conditions { display: grid; gap: 8px; margin: 0; }

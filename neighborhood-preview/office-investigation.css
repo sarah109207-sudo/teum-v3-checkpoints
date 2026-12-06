@@ -1,5 +1,5 @@
-#preview #overlays[data-kind="settlement-office"] { padding:0; background:#202e28; }
-#overlays .panel.settlement-office {
+#preview #overlays:has(> .panel > .office-investigation) { padding:0; background:#202e28; }
+#overlays .panel:has(> .office-investigation) {
   width:min(100%,560px); height:100%; max-height:none; padding:0; border:0; border-radius:0;
   background:#142b3b; color:#fff4dd; overflow:hidden;
 }
@@ -10,7 +10,7 @@
   background:#292f28 var(--office-art) center / contain no-repeat;
 }
 .office-investigation { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; }
-#overlays .panel:is(.settlement-office,.settlement-office-notebook):has(> .housing-task) {
+#overlays .panel:is(.settlement-office-notebook,:has(> .office-investigation)):has(> .housing-task) {
   display:grid; grid-template-rows:auto minmax(0,1fr);
 }
 .office-investigation { min-height:0; }
@@ -47,6 +47,10 @@
 .office-hotspot:focus-visible > span,[data-hotspot-edit] .office-hotspot > span { visibility:visible; }
 .office-hotspot[data-found=true] > span { background:#434e48ed }
 .office-coordinates { position:absolute; top:8px; right:8px; padding:6px 9px; border-radius:8px; background:#263e33; color:#fff4dd; pointer-events:none; }
+.office-inspection-note {
+  position:absolute; inset:auto 12px 12px; justify-self:center; margin:0;
+  border-radius:8px; padding:6px 10px; background:#263e33; color:#fff4dd; pointer-events:none;
+}
 
 .clue-notebook fieldset { display:grid; gap:7px; margin:6px 0; padding:9px; min-width:0; border:1px solid var(--line); border-radius:7px; }
 .clue-notebook legend { padding-inline:4px; font-weight:750; }

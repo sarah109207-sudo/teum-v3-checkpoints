@@ -33,7 +33,7 @@ import { wallGraduation } from './wall-ending-ui.mjs';
 import { housingAlerts,housingContractResult,housingPrologueAlerts } from './housing-score.mjs';
 import { housingRentStory } from './housing-rent-state.mjs';
 import { housingScorecard } from './housing-rent-ending-ui.mjs';
-import { housingStartCard } from './housing-beats.mjs';
+import { housingStartCard,housingStartScene } from './housing-beats.mjs';
 import { storyScreenFrame } from './story-screen.mjs';
 import { demoTeaserScreen } from './demo-teaser.mjs';
 import { housingChapterStart,housingDates,housingKeyLine,housingLaw,housingOfficeDocs,housingPhoneClock,housingYuriMessage,yuriAtVilla } from './housing-ch1.mjs';
@@ -340,10 +340,11 @@ export function settlementOverlay(state,panel,{esc,head,footer,button}) {
 
   switch(phase) {
     case 'yuri':
-      if(panel.chapterV2)return storyScreenFrame(title(housingDates.contract+' · 해든빌 앞','유리와 함께'),
-        housingStartCard(housingChapterStart,esc)+`<div class="villa-meeting"><img src="/scenes/haedeun-yuri.webp" alt="해든빌 벽돌 외벽과 현관">
-          ${portrait('유리')}</div><div class="villa-talk">${yuriAtVilla.map(([who,line,face])=>
-            `<div class="portrait-bubble">${portraitSlot(who,who==='나'?mePortraitExpression(face):undefined)}<p><b>${esc(who)}</b> ${esc(line)}</p></div>`).join('')}</div>`,more('부동산으로 가기'));
+      if(panel.chapterV2)return housingStartScene({heading:title(housingDates.contract+' · 해든빌 앞','유리와 함께'),
+        chapter:housingChapterStart,art:'/scenes/haedeun-yuri.webp',alt:'해든빌 벽돌 외벽과 현관',portrait:portrait('유리'),
+        after:`<div class="villa-talk">${yuriAtVilla.map(([who,line,face])=>
+          `<div class="portrait-bubble">${portraitSlot(who,who==='나'?mePortraitExpression(face):undefined)}<p><b>${esc(who)}</b> ${esc(line)}</p></div>`).join('')}</div>`,
+        actions:more('부동산으로 가기')},esc);
       // The archived meeting still uses the original dialogue pager.
       break;
     case 'black':return `<div class="settlement-signal"><h2 id="panel-title" class="sr-only">3년 뒤 내 폰</h2><b>틈</b><i aria-hidden="true"></i></div>`;

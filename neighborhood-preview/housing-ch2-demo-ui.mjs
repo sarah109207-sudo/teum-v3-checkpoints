@@ -1,11 +1,13 @@
 import { clueNotebook,recordNotebook } from './clue-notebook.mjs';
 import { demoTeaserScreen } from './demo-teaser.mjs';
+import { rewritePaper } from './diary-paper.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
-import { housingStartCard } from './housing-beats.mjs';
+import { housingStartScene } from './housing-beats.mjs';
 import { chapterTwoCheck,chapterTwoConditions,chapterTwoEvidence,chapterTwoGoal,chapterTwoJournal,chapterTwoNotice,chapterTwoRoom,
   chapterTwoSource } from './housing-ch2-demo-data.mjs';
 import { chapterTwoCanAutofill,chapterTwoConditionsOpen,chapterTwoDemoRounds,firstFiveChecked } from './housing-ch2-demo-state.mjs';
 import { housingRentStory,rentDeck } from './housing-rent-state.mjs';
+import { investigationFrame } from './office-investigation.mjs';
 import { phoneNotice } from './phone-presentation.mjs';
 import { settlementScript } from './settlement-data.mjs';
 import { rebuttalOverlay } from './settlement-rebuttal-ui.mjs';
@@ -39,8 +41,7 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
   const unlocked=chapterTwoConditionsOpen(state);
   const disabledTabs=state.filling?['clues','diary','cards']:unlocked?[]:['conditions'];
   const notebook=(options)=>recordNotebook({scene:chapterTwoRoom,tabAction:'ch2-demo-tab',back:null,disabledTabs,...options},esc);
-  const conditionButton=footer(`<button type="button" class="primary" data-action="ch2-demo-tab"
-    data-value="conditions"${unlocked?'':' disabled'}>조건표 보기</button>`);
+  const conditionButton=unlocked?footer(act('조건표 보기','tab','conditions',true)):'';
   const hearts=`<span class="ch2-demo-hearts" aria-label="하트 ${state.trust}개">${'♥'.repeat(state.trust)}${'♡'.repeat(3-state.trust)}</span>`;
   const conditionHelp=`<details class="ch2-demo-policy"><summary>2026년 기준과 출처</summary>
     <p>2026년 신청 가능 출생연도는 1991~2007년생이에요. 부모님과 별도 거주하는 무주택 청년이 대상이에요.</p>
@@ -52,33 +53,31 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
   switch(state.view) {
     case 'start':{
       const rent=settlementScript.monthly_rent_won.toLocaleString('ko-KR')+'원';
-      const notice=phoneNotice({app:'틈새은행',kind:'bank',text:second.withdrawal+' · '+rent},esc);
-      return stage(second.title,`<div class="housing-scorecard"><article>${notice}</article></div>`+
-        housingStartCard({...second,goal:chapterTwoGoal},esc)+cite,next('내 방 살펴보기'));
+      const notice=`<div class="housing-start-bank"><b>틈새은행</b><span>${esc(second.withdrawal+' · '+rent)}</span></div>`;
+      return housingStartScene({heading:head(second.month+' · 내 방',second.title,false),
+        chapter:{...second,goal:chapterTwoGoal},art:chapterTwoRoom,alt:'4월의 내 방',notice,after:cite,
+        actions:next('내 방 살펴보기')},esc);
     }
     case 'room':{
       const objects=[...items,{id:'cup',object:'머그컵',x:50,y:20}];
       const hotspots=objects.map(({id,object,x,y})=>{
         const found=state.found.includes(id),mark=found?'clue-collected':id==='cup'?'':'clue-target';
-        return `<button type="button" class="ch2-demo-hotspot ${mark}" style="left:${x}%;top:${y}%"
+        return `<button type="button" class="office-hotspot ch2-demo-hotspot ${mark}" style="--spot-x:${x}%;--spot-y:${y}%"
           aria-label="${esc(object)} 조사" data-action="ch2-demo-evidence" data-value="${id}" data-found="${found}" data-investigation-tap>
           <i class="clue-mark" aria-hidden="true"></i></button>`;
       }).join('');
-      return clueNotebook({...roomOptions,back:null,page:{title:'내 방 조사',listLabel:'내 방',
-        tag:`<aside class="notebook-use">쓰이는 곳 · <b>${evidenceUse}</b></aside>`,
-        preview:`<div class="ch2-demo-room" data-investigation-view data-investigation-wheel
-          data-clue-search="ch2-room:${state.found.length}"><figure class="ch2-demo-room-art" data-investigation-art>
-            <img src="${chapterTwoRoom}" alt="4월의 내 방" draggable="false">${hotspots}</figure></div>`,
-        body:`<p role="status">${esc(state.notice||(unlocked?'방 안 물건을 눌러 단서를 찾으세요.':'단서를 3개 찾으면 조건표가 열려요.'))}</p>`,
-        actions:conditionButton}},esc);
+      const progress=`${state.found.length}/${items.length}`;
+      return investigationFrame({title:'내 방',scene:'ch2-room:'+state.found.length,art:chapterTwoRoom,alt:'4월의 내 방',
+        task:'내 방에서 청년월세 단서 찾기',progress,hotspots,wheel:true,notice:state.notice,
+        actions:act('밖으로','outside')+act('조사 수첩 열기 '+progress,'notebook','',true)},esc);
     }
     case 'evidence':return clueNotebook({...roomOptions,back:'ch2-demo-room',backLabel:'← 내 방',
-      combine:conditionButton},esc);
-    case 'notebook-diary':return notebook({tab:'diary',title:'일기',
+      note:unlocked?'':'단서를 3개 찾으면 조건표가 열려요.',combine:conditionButton},esc);
+    case 'notebook-diary':return notebook({tab:'diary',title:'일기',back:'ch2-demo-room',backLabel:'← 내 방',
       body:`<div class="notebook-journal"><p>${esc(housingRentStory.first.journal)}</p></div>`,
-      actions:footer(act('조건으로 돌아가기','tab','conditions',true))});
+      actions:conditionButton});
     case 'notebook-cards':return notebook({tab:'cards',title:'청년월세 안내',body:conditionHelp,
-      actions:footer(act('조건으로 돌아가기','tab','conditions',true))});
+      back:'ch2-demo-room',backLabel:'← 내 방',actions:conditionButton});
     case 'conditions':{
       const buttons=items.filter(item=>state.found.includes(item.id)).map(({id,name})=>
         `<button type="button" class="soft" data-action="ch2-demo-select" data-value="${id}"${state.filling?' disabled':''}
@@ -97,7 +96,7 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
         ${hint?`<p class="ch2-demo-match-hint" role="status">${esc(hint)}</p>`:''}
         <div class="ch2-demo-evidence">${buttons}</div>${conditionHelp}`;
       const primary=state.checked.exception?act('현실의 벽 보기','wall','',true):
-        firstFiveChecked(state)&&!state.rumorsDone?act('유리에게 말 걸기','rumors','',true):act('내 방으로','tab','clues');
+        firstFiveChecked(state)&&!state.rumorsDone?act('유리에게 말 걸기','rumors','',true):act('내 방으로','room');
       const auto=demo&&chapterTwoCanAutofill(state)?act('나머지 자동으로 채우기','autofill'):'';
       const actions=state.filling?'':footer(auto,primary);
       return notebook({tab:'conditions',title:'청년월세 조건 대조',kicker:'2장 · 4월',body,actions});
@@ -131,8 +130,9 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
     case 'key':return stage('핵심 한 줄',`<article class="housing-key"><strong>청년월세 조건 = <mark>신청해야 확인된다</mark></strong>
       <details class="housing-law"><summary>더보기</summary><p>${esc(chapterTwoCheck)}</p>${cite}</details></article>`,next('바뀐 미래 보기'));
     case 'diary':return notebook({tab:'diary',title:'4월의 미래 기록',kicker:'3년 뒤 내 폰',
-      preview:`<div class="housing-scorecard"><article>${phoneNotice(chapterTwoNotice,esc)}</article></div>`,
-      body:`<div class="notebook-journal"><p>${esc(chapterTwoJournal)}</p></div>`,actions:next('3장 예고 보기')});
+      body:`<div class="housing-scorecard"><article>${phoneNotice(chapterTwoNotice,esc)}</article></div>`+
+        rewritePaper({date:second.month,oldLines:[],text:chapterTwoJournal,signature:'나'},esc),
+      actions:next('3장 예고 보기')});
     case 'teaser':return demoTeaserScreen(game,esc,{startAt:'lh'});
     default:return '';
   }

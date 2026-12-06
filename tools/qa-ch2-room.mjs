@@ -44,42 +44,48 @@ async function aim(page,input,view,spot) {
 async function checkRoomLayout(room) {
   const layout=await room.evaluate(view=>{
     const frame=view.getBoundingClientRect();
-    const tag=view.nextElementSibling;
-    const label=tag.getBoundingClientRect();
-    const style=getComputedStyle(tag);
+    const scene=view.closest('.office-investigation');
+    const header=scene.querySelector('header').getBoundingClientRect();
+    const footer=scene.querySelector('footer').getBoundingClientRect();
     const art=view.querySelector('[data-investigation-art]');
     return {
       spansScreen:frame.left<=1&&frame.right>=innerWidth-1,
-      labelBelow:label.top>=frame.bottom&&label.left>=frame.left&&label.right<=frame.right,
-      oneLine:label.height<=parseFloat(style.lineHeight)+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+3,
-      copy:tag.textContent.trim(),
+      sceneBetweenBars:Math.abs(header.bottom-frame.top)<1&&Math.abs(footer.top-frame.bottom)<1,
+      title:scene.querySelector('h2').textContent,
+      hasTabs:!!scene.parentElement.querySelector('.notebook-tabs,.notebook-spiral'),
       zoom:art.getBoundingClientRect().width/art.offsetWidth,
       expected:Number(view.dataset.zoom)/100,
     };
   });
-  assert(layout.spansScreen&&layout.labelBelow&&layout.oneLine,JSON.stringify(layout));
-  assert.equal(layout.copy,'쓰이는 곳 · 청년월세 조건 대조');
+  assert(layout.spansScreen&&layout.sceneBetweenBars&&!layout.hasTabs,JSON.stringify(layout));
+  assert.equal(layout.title,'내 방');
   assert(Math.abs(layout.zoom-layout.expected)<.02);
 }
 
 export async function checkChapterTwoRoom(page,panel,press,text,opt) {
-  const room=panel.locator('.ch2-demo-room');
+  const room=panel.locator('.office-investigation [data-investigation-view]');
+  const scene=panel.locator('.office-investigation');
   const coach=page.locator('#scene-coach[data-scene-coach="chapter-two"]');
   const marker=room.locator('.clue-target .clue-mark');
   const unlocked=panel.getByRole('button',{name:'조건표 보기',exact:true});
   await coach.locator('[data-scene-next]').waitFor();
   assert.equal(await room.locator('[data-clue-spotlight]').count(),1);
-  assert(await unlocked.isDisabled());
-  assert(await panel.locator('.notebook-tabs [data-value=conditions]').isDisabled());
+  assert.equal(await unlocked.count(),0);
+  assert(await panel.getByRole('button',{name:'조사 수첩 열기 0/5',exact:true}).isEnabled());
   await coach.locator('[data-scene-skip]').tap();
   const started=performance.now();
   await room.and(page.locator('[data-zoom="100"]')).waitFor();
   await checkRoomLayout(room);
   await opt('room-default');
   assert(await marker.evaluateAll(nodes=>nodes.every(node=>getComputedStyle(node).opacity==='0')));
-  await room.and(page.locator('[data-clue-hints]')).waitFor({timeout:12500});
+  await scene.and(page.locator('[data-clue-hints]')).waitFor({timeout:12500});
   assert(performance.now()-started>=9700);
   assert(await room.locator('[data-value=cup] .clue-mark').evaluate(node=>getComputedStyle(node).opacity==='0'));
+  await press('notebook');
+  assert.equal(await unlocked.count(),0);
+  assert(await panel.locator('.notebook-tabs [data-value=conditions]').isDisabled());
+  await text('발견한 단서가 없어요');
+  await press('room');
 
   for(const [input,zoom] of [['mouse',100],['touch',100],['mouse',200],['touch',200]]){
     const at=center(await room.boundingBox());
@@ -112,8 +118,23 @@ export async function checkChapterTwoRoom(page,panel,press,text,opt) {
       else {
         found++;
         await panel.locator(`[data-preview-clue="${id}"]`).waitFor();
-        if(input==='mouse'&&zoom===100)assert.equal(await unlocked.isEnabled(),found>=3);
+        if(input==='mouse'&&zoom===100)assert.equal(await unlocked.count(),found>=3?1:0);
+        if(input==='mouse'&&zoom===100&&found===1){
+          const ribbon=panel.locator('.notebook-use');
+          assert.match(await ribbon.textContent(),/쓰이는 곳\s+청년월세 조건 대조/);
+          const card=await panel.locator('[data-preview-clue]').boundingBox(),label=await ribbon.boundingBox();
+          assert(label.y>=card.y+card.height,'The usage tag sits below the clue card');
+          await opt('clue-card');
+        }
         await press('room');
+        if(input==='mouse'&&zoom===100&&found===1){
+          await text('단서 1/5');
+          await opt('room-first-clue');
+          await press('outside');
+          await text('청년월세, 받을 수 있을까?');
+          await press('next');
+          await text('단서 1/5');
+        }
       }
       await atScale.waitFor();
       assert.equal(await room.locator('[data-clue-spotlight]').count(),0);

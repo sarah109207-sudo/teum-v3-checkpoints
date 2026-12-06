@@ -2065,7 +2065,7 @@ function setPanel(next) {
       const lessonOwnsScene=chapterOneV2&&(panel?.entryHome||panel?.kind?.startsWith('settlement-office'));
       const firstOffice=panel?.kind==='settlement-office'&&!settlement?.officeClues?.length;
       gameplayHelp.scene.sync({
-        lesson:chapterTwoHint?{...chapterTwoHint,coach:'chapter-two',rail:true,skip:()=>chapterTwoDemoAction('skip-hint')}:
+        lesson:chapterTwoHint?{...chapterTwoHint,coach:'chapter-two',rail:!chapterTwoHint.spotlight,skip:()=>chapterTwoDemoAction('skip-hint')}:
           lesson&&{...lesson,skip:()=>housingLessonAction('skip'),
             enforce:rehearsal||panel.kind==='housing-phone-lesson'||lesson.enforce},
         home:useAidStory&&!lessonOwnsScene&&panel?.entryHome&&panel.section==='home',
@@ -4441,7 +4441,6 @@ sheet.addEventListener('click',event=>{
   }
   if(panel.kind==='housing-ch2-demo') {
     if(name==='demo-restart')location.reload();
-    else if(name==='ch2-demo-room')chapterTwoDemoAction('tab','clues');
     else if(name==='clue-notebook-select')chapterTwoDemoAction('evidence',value);
     else if(name.startsWith('ch2-demo-'))chapterTwoDemoAction(name.slice(9),value);
     else if(name.startsWith('settlement-rebuttal-'))chapterTwoDemoAction(name.slice(20),value);

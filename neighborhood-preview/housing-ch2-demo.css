@@ -8,46 +8,10 @@
 }
 
 .housing-ch2-demo :is(.future-phone-tools button,.housing-phone-switch) { display: none; }
+.housing-ch2-demo .story-screen-frame > .panel-head h2 { font-size: 1.3rem; }
 .housing-ch2-demo .housing-scorecard { margin-block: 4px 12px; }
-.housing-ch2-demo .clue-notebook:has(.ch2-demo-room) { padding-inline: 0; }
-.housing-ch2-demo .notebook-spread:has(.ch2-demo-room) {
-  grid-template-rows: minmax(0, 1fr) auto;
-  border-inline: 0;
-  padding-inline: 0;
-}
-.housing-ch2-demo .notebook-top:has(.ch2-demo-room) {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 10px 0 5px;
-}
-.ch2-demo-room {
-  container-type: size;
-  min-height: 0;
-}
-.ch2-demo-room + .notebook-use {
-  justify-self: start;
-  margin-inline: 12px;
-  white-space: nowrap;
-}
-.ch2-demo-room-art {
-  position: relative;
-  aspect-ratio: 9 / 16;
-  margin: 0;
-}
-.ch2-demo-room img { display: block; width: 100%; height: 100%; }
-.ch2-demo-hotspot {
-  position: absolute;
-  translate: -50% -50%;
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 0;
-  background: none;
-  padding: 0;
-}
-.ch2-demo-hotspot .clue-mark { --clue-mark-size: 6px; }
+.ch2-demo-hotspot .clue-mark { --clue-mark-size: 6px; --clue-mark-height: 6px; }
 .housing-ch2-demo .notebook-tabs button:disabled { opacity: .56; cursor: default; }
-.housing-ch2-demo .notebook-spread:has(.ch2-demo-room) .notebook-list-scroll p { margin-block: 6px; }
 
 .housing-ch2-demo .notebook-spread:has(.ch2-demo-conditions) { grid-template-rows: auto minmax(0, 1fr); }
 .housing-ch2-demo .notebook-spread:has(.ch2-demo-conditions) .notebook-top { padding: 6px 12px 4px; }
@@ -82,9 +46,9 @@
   min-height: 78px;
   padding: 6px 10px 8px;
   text-align: left;
-  background: #f8f2e4;
-  color: #263b36;
-  border: 1px solid #cdc0a9;
+  background: var(--page);
+  color: var(--ink);
+  border: 1px solid var(--line);
   border-radius: 8px;
   font: inherit;
   word-break: keep-all;

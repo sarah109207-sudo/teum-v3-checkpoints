@@ -18,8 +18,8 @@ export const chapterTwoConditionsOpen=state=>state.found.length>=3;
 export const chapterTwoCanAutofill=state=>state.view==='conditions'&&!state.filling&&
   !state.checked.exception&&Object.keys(state.checked).length>=2;
 const conditionMark=(id,movedIn)=>id==='exception'||id==='family'||id==='separate'&&!movedIn?'✗':'✓';
-const notebookViews=['room','evidence','conditions','notebook-diary','notebook-cards'];
-const notebookTab={clues:'room',conditions:'conditions',diary:'notebook-diary',cards:'notebook-cards'};
+const notebookViews=['evidence','conditions','notebook-diary','notebook-cards'];
+const notebookTab={clues:'evidence',conditions:'conditions',diary:'notebook-diary',cards:'notebook-cards'};
 const nextView={start:'room',wall:'reasons',reasons:'choice',calendar:'key',key:'diary',diary:'teaser',write:'choice',
   'rumor-review':'conditions'};
 
@@ -34,11 +34,14 @@ export function advanceChapterTwoDemo(state,action,value,{demo=false}={}) {
     return {...state,filling:true,conditionHint:false,selected:null,notice:''};
   if(action==='skip-hint'&&view==='room'&&state.roomHint)return {...state,roomHint:false};
   if(action==='skip-hint'&&view==='conditions'&&state.conditionHint)return {...state,conditionHint:false};
+  if(view==='room'&&action==='notebook')return {...state,view:'evidence',roomHint:false,notice:''};
+  if(view==='room'&&action==='outside')return {...state,view:'start',roomHint:false,notice:''};
+  if(action==='room'&&notebookViews.includes(view))return {...state,view:'room',notice:''};
   if(action==='next'&&nextView[view])return {...state,view:nextView[view]};
   if(action==='tab'&&notebookViews.includes(view)&&Object.hasOwn(notebookTab,value))
     return value==='conditions'&&!chapterTwoConditionsOpen(state)?state:
-      {...state,view:notebookTab[value],roomHint:view==='room'?false:state.roomHint,notice:''};
-  if(action==='evidence'&&notebookViews.includes(view)) {
+      {...state,view:notebookTab[value],notice:''};
+  if(action==='evidence'&&(view==='room'||view==='evidence')) {
     if(value==='cup'&&view==='room')return {...state,roomHint:false,notice:'이건 그냥 머그컵이야.'};
     if(chapterTwoEvidence.some(item=>item.id===value))
       return {...state,view:'evidence',roomHint:false,found:[...new Set([...state.found,value])],focus:value,notice:''};

@@ -83,6 +83,22 @@ test('three different clues unlock conditions, and a completed or skipped hint s
   assert.equal(state.conditionHint,false);
 });
 
+test('the room and the notebook stay separate and leaving the room retains gathered clues',()=>{
+  const room=advanceChapterTwoDemo(chapterTwoDemoStart({}),'next');
+  assert.equal(advanceChapterTwoDemo(room,'tab','clues'),room);
+  let notebook=advanceChapterTwoDemo(room,'notebook');
+  assert.equal(notebook.view,'evidence');
+  assert.equal(notebook.found.length,0);
+  assert.equal(advanceChapterTwoDemo(notebook,'tab','conditions'),notebook);
+  assert.equal(advanceChapterTwoDemo(notebook,'tab','clues').view,'evidence');
+  notebook=advanceChapterTwoDemo(advanceChapterTwoDemo(notebook,'room'),'evidence','student');
+  assert.equal(notebook.view,'evidence');
+  assert.equal(notebook.focus,'student');
+  const start=advanceChapterTwoDemo(advanceChapterTwoDemo(notebook,'room'),'outside');
+  assert.equal(start.view,'start');
+  assert.deepEqual(advanceChapterTwoDemo(start,'next').found,['student']);
+});
+
 test('demo autofill waits for two manual matches, visits remaining cells in order, and preserves results',()=>{
   const demo={demo:true};
   let state=board(false);

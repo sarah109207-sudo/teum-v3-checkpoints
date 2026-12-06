@@ -1,5 +1,6 @@
 import story from './teum-housing-rent-story.json' with {type:'json'};
 import { housingOfficeEvidence } from './housing-ch1.mjs';
+import { storyScreenFrame } from './story-screen.mjs';
 
 const chapterTasks=[
   [/^(rebut|clause)/,'증거로 계약 자리의 말을 확인하기'],
@@ -41,8 +42,13 @@ export function housingCounter(record) {
   return `단서 ${record?.officeClues?.length??0}/${housingOfficeEvidence.length}`;
 }
 
-export function housingStartCard(chapter,esc,message=chapter.message) {
+export function housingStartCard(chapter,esc,message=chapter.message,notice='') {
   return `<article class="housing-start-card" data-housing-start>
     <small>미래의 나</small><p class="housing-start-message">${esc(message)}</p>
-    <small>이번 장 목표</small><p>${esc(chapter.goal)}</p></article>`;
+    <small>이번 장 목표</small><p>${esc(chapter.goal)}</p>${notice}</article>`;
+}
+
+export function housingStartScene({heading,chapter,art,alt,portrait='',notice='',after='',actions},esc) {
+  return storyScreenFrame(heading,housingStartCard(chapter,esc,chapter.message,notice)+
+    `<div class="housing-start-art"><img src="${esc(art)}" alt="${esc(alt)}">${portrait}</div>${after}`,actions);
 }

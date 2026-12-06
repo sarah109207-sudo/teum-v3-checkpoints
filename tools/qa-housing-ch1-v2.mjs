@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir,readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import introTimeline from '../neighborhood-preview/intro-v4c.mjs';
@@ -34,7 +34,9 @@ const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
 const contentFixReview=process.env.TEUM_CONTENT_FIX==='1';
 const contentOut=new URL('../reviews/content-fix/',import.meta.url);
 const chapterTwoReady=process.env.TEUM_CH2_READY_MODE;
-const readyOut=new URL(chapterTwoReady==='layout'?'../reviews/ch2-layout/':'../reviews/ch2-ready/',import.meta.url);
+const designReview=chapterTwoReady==='design';
+const readyOut=new URL(chapterTwoReady?.startsWith('design')?'../reviews/ch2-design/':
+  chapterTwoReady==='layout'?'../reviews/ch2-layout/':'../reviews/ch2-ready/',import.meta.url);
 const chapterTwoMergeReview=finalFixReview||gradPhotoReview||contentFixReview||!!chapterTwoReady||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
@@ -55,6 +57,7 @@ const introV3Out=new URL('../reviews/intro-v3/source/',import.meta.url);
 const rebuttalReview=process.env.TEUM_REBUTTAL_FINAL==='1';
 const rebuttalOut=new URL('../reviews/rebuttal-final/',import.meta.url);
 await mkdir(out,{recursive:true});
+if(chapterTwoReady)await mkdir(readyOut,{recursive:true});
 if(notebookReview)await mkdir(notebookOut,{recursive:true});
 if(demoReview)await mkdir(demoOut,{recursive:true});
 if(tutorialCheck)await mkdir(tutorialOut,{recursive:true});
@@ -362,7 +365,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
         }
       }
       await demoSnap('01-opening');
-      if(width===390&&!skip&&!noWebGLReview&&!['inputs','layout'].includes(chapterTwoReady))await trailer.locator('.intro-continue').tap({timeout:33000});
+      if(width===390&&!skip&&!noWebGLReview&&!['inputs','layout','design','design-auto'].includes(chapterTwoReady))await trailer.locator('.intro-continue').tap({timeout:33000});
       else await trailer.locator('.intro-skip').tap();
       await trailer.waitFor({state:'hidden'});
       started=performance.now();
@@ -463,8 +466,9 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     await settle('next');await phase('yuri');
     if(skip){assert.equal(await page.locator('.small-alley:visible').count(),0);return;}
     await phase('yuri');await overlay.locator('.villa-talk p').filter({hasText:'헐 채광 미쳤다, 그냥 하자~'}).first().waitFor();
-    assert.equal(await overlay.locator('.villa-meeting img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
-    await yuri('.villa-meeting','08-yuri-v2-dialogue');
+    assert.equal(await overlay.locator('.housing-start-art img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}),true);
+    await yuri('.housing-start-art','08-yuri-v2-dialogue');
+    if(designReview)await page.screenshot({path:fileURLToPath(new URL('01-ch1-start.png',readyOut)),scale:'css'});
     if(meReview){
       const portraits=overlay.locator('.villa-talk .dialogue-portrait');
       assert.deepEqual(await portraits.evaluateAll(items=>items.map(node=>[node.clientWidth,node.clientHeight])),
@@ -579,7 +583,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       }
       if(id==='registry')await snap('11-registry');
       await settle('office-return');
-      if(chapterTwoReady==='layout'&&id==='registry') {
+      if((chapterTwoReady==='layout'||designReview)&&id==='registry') {
         const office=overlay.locator('.office-investigation');
         const view=office.locator('[data-investigation-view]');
         const {x,width}=await view.boundingBox();
@@ -587,7 +591,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
         assert.equal(await office.locator('.notebook-use').count(),0);
         assert.equal(await office.locator('.office-hotspot[data-found="true"]').count(),1);
         await mkdir(readyOut,{recursive:true});
-        await page.screenshot({path:fileURLToPath(new URL('04-chapter-one-office.png',readyOut)),scale:'css'});
+        await page.screenshot({path:fileURLToPath(new URL(designReview?'01-ch1-office.png':'04-chapter-one-office.png',readyOut)),scale:'css'});
       }
       if(id==='flyer') {
         await settle('office-notebook');await hit('clue-notebook-select','registry');await notebookCount(3,'02-three-clues');
@@ -836,6 +840,24 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
 
 try {
   await play();
+  if(designReview){
+    const comparison=await browser.newPage({viewport:{width:790,height:876},deviceScaleFactor:1});
+    try{
+      for(const [name,first,second] of [
+        ['01-investigation-comparison','01-ch1-office','02-ch2-room'],
+        ['02-start-comparison','01-ch1-start','02-ch2-start'],
+      ]){
+        const [a,b]=await Promise.all([first,second].map(file=>readFile(new URL(file+'.png',readyOut),'base64')));
+        await comparison.setContent(`<style>body { margin:0; display:grid; grid-template-columns:390px 390px; gap:10px; background:#f8f3e8; }
+          h2 { margin:0; font:700 15px/32px system-ui,sans-serif; text-align:center; color:#27443b; }
+          img { display:block; width:390px; height:844px; }</style>
+          <section><h2>1장</h2><img alt="1장" src="data:image/png;base64,${a}"></section>
+          <section><h2>2장</h2><img alt="2장" src="data:image/png;base64,${b}"></section>`);
+        await comparison.locator('img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
+        await comparison.screenshot({path:fileURLToPath(new URL(name+'.png',readyOut)),scale:'css'});
+      }
+    }finally{await comparison.close();}
+  }
   if(demoReview&&!noWebGLReview) {
     if(chapterTwoMergeReview&&!chapterTwoReady)await play({chapterTwo:false});
     else if(tutorialCheck)await play({skip:true});

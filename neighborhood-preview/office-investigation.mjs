@@ -30,6 +30,19 @@ export function availableOfficeArtwork() {
   return artwork;
 }
 
+export function investigationFrame({title,scene,art,alt,hotspots,progress,task='',notice='',actions,edit=false,wheel=false},esc) {
+  const coordinates=edit?'<output class="office-coordinates" data-hotspot-coordinates aria-live="polite">그림을 탭하면 좌표가 나와요</output>':'';
+  const taskBar=task?`<div class="housing-task"><span>지금 할 일 · ${esc(task)}</span><b class="housing-task-counter">단서 ${esc(progress)}</b></div>`:'';
+  return `${taskBar}<div class="office-investigation" data-clue-search="${esc(scene)}" style="--office-art:url('${esc(art)}')"${edit?' data-hotspot-edit':''}>
+    <header><h2 id="panel-title">${esc(title)}</h2>${task?'':`<small>단서 ${esc(progress)}</small>`}</header>
+    <div class="office-illustration" data-investigation-view${wheel?' data-investigation-wheel':''}>
+      <div class="office-art" data-investigation-art><img src="${esc(art)}" alt="${esc(alt)}" draggable="false">${hotspots}${coordinates}</div>
+      ${notice?`<p class="office-inspection-note" role="status">${esc(notice)}</p>`:''}
+    </div>
+    <footer>${actions}</footer>
+  </div>`;
+}
+
 export function officeInvestigation(art,clues,edit,esc,docs) {
   const count=clues.length,total=docs?housingOfficeEvidence.length:officeEvidence.length;
   const progress=docs?`${count}/${total}`:`${count} / ${total}`;
@@ -40,17 +53,10 @@ export function officeInvestigation(art,clues,edit,esc,docs) {
       aria-label="${esc(label+(found?' · 조사 완료':''))}" data-found="${found}" style="--spot-x:${x}%;--spot-y:${y}%">
       <i class="clue-mark" aria-hidden="true"></i>${docs?`<span aria-hidden="true">${esc(label)}</span>`:''}</button>`;
   }).join('');
-  return `<div class="office-investigation" data-clue-search="office:${count}"${edit?' data-hotspot-edit':''}>
-    <header><h2 id="panel-title">부동산 실내 조사</h2><small>단서 ${progress}</small></header>
-    <div class="office-illustration" data-investigation-view><div class="office-art" data-investigation-art>
-      <img src="${esc(art)}" alt="저녁 햇빛이 스미는 부동산 실내. 책상에 서류가 놓여 있고 벽 게시판에 전단지가 붙어 있어요." draggable="false">${spots}
-      ${edit?'<output class="office-coordinates" data-hotspot-coordinates aria-live="polite">그림을 탭하면 좌표가 나와요</output>':''}
-    </div></div>
-    <footer>
-      <button type="button" class="soft" data-action="settlement-office-exit">밖으로</button>
-      <button type="button" class="primary" data-action="settlement-office-notebook"${docs||count?'':' disabled'}>조사 수첩 열기 ${progress}</button>
-    </footer>
-  </div>`;
+  return investigationFrame({title:'부동산 실내 조사',scene:'office:'+count,art,progress,edit,hotspots:spots,
+    alt:'저녁 햇빛이 스미는 부동산 실내. 책상에 서류가 놓여 있고 벽 게시판에 전단지가 붙어 있어요.',
+    actions:`<button type="button" class="soft" data-action="settlement-office-exit">밖으로</button>
+      <button type="button" class="primary" data-action="settlement-office-notebook"${docs||count?'':' disabled'}>조사 수첩 열기 ${progress}</button>`},esc);
 }
 
 export function housingLawDetails(esc,entries=housingLaw) {

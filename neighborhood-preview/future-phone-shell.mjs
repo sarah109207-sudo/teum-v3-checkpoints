@@ -2,8 +2,7 @@ const clockFormat=new Intl.DateTimeFormat('ko-KR',{hour:'2-digit',minute:'2-digi
 export const phoneTime=()=>clockFormat.format(new Date());
 
 export function storyPhoneMode(panel,{healthPhase,settlementPhase,endingPage,aidScene,wallScene,rentScene,rentPaper,secondScene,thirdScene,chapterV2}={}) {
-  if(panel.kind==='housing-ch2-demo')return panel.demo.view==='start'?'present':
-    ['calendar','diary'].includes(panel.demo.view)?'future':null;
+  if(panel.kind==='housing-ch2-demo')return ['calendar','diary'].includes(panel.demo.view)?'future':null;
   if(panel.kind==='health-episode') {
     if(['lock','message','journal','photo','handoff'].includes(healthPhase))return 'future';
     if(['notice','interruption'].includes(healthPhase))return 'present';
