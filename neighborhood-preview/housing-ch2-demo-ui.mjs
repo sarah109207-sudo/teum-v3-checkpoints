@@ -24,7 +24,7 @@ export function chapterTwoDemoFocus(state) {
     {step:0,count:2,selector:'.ch2-demo-evidence button:first-child',line:'다른 증거를 골라 봐'};
 }
 
-export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=false) {
+export function housingCh2DemoScreen(game,state,{esc,head,button,footer},{demo=false,surveyUrl=''}={}) {
   const {second}=housingRentStory;
   const act=(label,name,value='',primary=false)=>button(label,'ch2-demo-'+name,value,primary);
   const next=(label,name='next')=>footer(act(label,name,'',true));
@@ -133,7 +133,7 @@ export function housingCh2DemoScreen(game,state,{esc,head,button,footer},demo=fa
       body:`<div class="housing-scorecard"><article>${phoneNotice(chapterTwoNotice,esc)}</article></div>`+
         rewritePaper({date:second.month,oldLines:[],text:chapterTwoJournal,signature:'나'},esc),
       actions:next('3장 예고 보기')});
-    case 'teaser':return demoTeaserScreen(game,esc,{startAt:'lh'});
+    case 'teaser':return demoTeaserScreen(game,esc,{startAt:'lh',surveyUrl});
     default:return '';
   }
 }
