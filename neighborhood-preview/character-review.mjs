@@ -14,7 +14,7 @@ async function drawReview() {
     compare.hidden=true;dialogs.hidden=false;
     document.querySelector('#title').textContent='대화창 상반신 초상화';
     document.querySelector('#subtitle').textContent='캐릭터 시트 프리셋';
-    const portrait=portraitStage(), profile={playerOutfit:'cardigan'};
+    const portrait=portraitStage({playerIllustration:false}), profile={playerOutfit:'cardigan'};
     for(const [preset,label,line] of [
       ['', '기본','유리야, 오늘 수업 끝났어?'],
       ['f1','여성 1','좋아, 오늘은 같이 가자.'],

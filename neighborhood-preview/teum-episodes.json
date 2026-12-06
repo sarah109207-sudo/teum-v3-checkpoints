@@ -1,0 +1,99 @@
+{
+  "categories": [
+    {"id":"housing","label":"주거","icon":"house","episode":"first-room"},
+    {"id":"welfare","label":"건강","icon":"heart","episode":"health","intro":"검진 결과지에서 놓친 한 줄을 찾아요."},
+    {"id":"education","label":"교육·직업","icon":"education","preview":"장학금편","intro":"장학금 신청을 앞두고 공고와 내 조건을 확인해요."},
+    {"id":"work","label":"일자리","icon":"briefcase","preview":"첫 알바편","intro":"첫 알바의 계약서와 근무 시간을 살펴봐요."},
+    {"id":"finance","label":"금융","icon":"bank","preview":"첫 대출편","intro":"학자금 대출과 비상금 대출 안내를 비교해요."},
+    {"id":"culture","label":"문화","icon":"ticket","screen":"collection"},
+    {"id":"participation","label":"참여","icon":"hanmadi","screen":"notes"}
+  ],
+  "episodes": {
+    "health":{
+      "id":"health",
+      "category":"welfare",
+      "title":"건강편",
+      "chapters":[
+        {
+          "id":"checkup","kind":"fact","title":"건강검진","available":true,
+          "scenes":[{"id":"lock"},{"id":"message"},{"id":"journal"},{"id":"photo"},{"id":"notice"},{"id":"mascot"},{"id":"room"},{"id":"bench"},{"id":"checkup"},{"id":"result-room"},{"id":"decide"},{"id":"farewell"},{"id":"outcome"},{"id":"handoff"}],
+          "clues":[{"id":"clue_health_target","scene":"room","via":"view","required":true},{"id":"clue_health_status","scene":"room","via":"paper","required":true},{"id":"clue_health_birth","scene":"room","via":"paper"},{"id":"clue_health_leaflet","scene":"room","via":"view"},{"id":"clue_health_report","scene":"result-room","via":"paper","required":true}],
+          "rebuttals":[{"id":"health-eligibility","stage":1},{"id":"health-cost","stage":2},{"id":"health-interval","stage":2},{"id":"health-report","stage":3}],
+          "choices":[{"id":"checkup-booking","source":"2-3.7"}],
+          "defer":{
+            "prompt":"추가 검사 예약할까요?",
+            "now":"지금 예약하기","later":"나중에",
+            "effect":{"lockedCards":[],"extraBusTrips":0,"notice":"","healthChapterThree":{"followUpDeferred":true,"discovery":"later","hospitalStay":"longer","estimatedBill":"higher"}}
+          }
+        },
+        {"id":"insurance","kind":"condition","title":"건강보험","available":false},
+        {"id":"care-cost","kind":"wall","title":"국가의 금전적 지원","available":false}
+      ]
+    },
+    "first-room": {
+      "id":"first-room",
+      "category":"housing",
+      "title":"첫 자취방편",
+      "chapters":[
+        {
+          "id":"contract","kind":"fact",
+          "scenes":[
+            {"id":"opening","source":"s0_opening","enter":"black"},
+            {"id":"mentor","source":"s2_kkultip","enter":"walk-mentor"},
+            {"id":"yuri","source":"s1_yuri","enter":"walk-yuri"},
+            {"id":"office","source":"s3_contract","enter":"walk-contract"},
+            {"id":"center","source":"s4_center","enter":"walk-office"},
+            {"id":"ending","source":"s5_ending","enter":"ending"}
+          ],
+          "clues":[
+            {"id":"registry","scene":"office","via":"paper","source":"registry"},
+            {"id":"clause","scene":"office","via":"paper","source":"special_clause"},
+            {"id":"flyer","scene":"office","via":"paper","source":"office-hotspots"},
+            {"id":"clue_landlord_loan","scene":"office","via":"press","source":"boss_landlord.phases.0.press"}
+          ],
+          "rebuttals":[
+            {"id":"rebut-landlord","source":"boss_landlord","phase":0,"actor":"landlord","title":"전입신고 이야기","alsoAnswers":["s1"]},
+            {"id":"rebut-agent","source":"boss_agent","phase":0,"actor":"broker","title":"확정일자 이야기"},
+            {"id":"rebut-pressure","source":"boss_agent","phase":1,"actor":"broker","title":"서명을 재촉하는 말"}
+          ],
+          "choices":[
+            {"id":"reply","source":"s0_opening.shots.choice.options"},
+            {"id":"clause","source":"s3_contract.steps.special_clause.options"}
+          ],
+          "defer":{
+            "prompt":"다음 장에 쓸 서류를 지금 챙겨 둘까?",
+            "now":"바로 다음 장","later":"나중에 하지",
+            "effect":{"lockedCards":["lease_report"],"extraBusTrips":1,"notice":"서류를 챙기러 다시 나왔다. 전월세 신고 카드는 이번 장이 끝나면 열려요."}
+          },
+          "journal":1
+        },
+        {
+          "id":"conditions","kind":"condition",
+          "scenes":[{"id":"campus"},{"id":"notice"},{"id":"message"},{"id":"round"},{"id":"original"},{"id":"choice"},{"id":"future"},{"id":"ending"}],
+          "clues":[{"id":"aid-notice","scene":"notice","source":"survey.rows"},{"id":"interest","scene":"message","source":"evidence.interest"}],
+          "rebuttals":[{"id":"aid-claims","source":"questions","includesTrueStatements":true}],
+          "choices":[{"id":"aid","source":"choices"}],
+          "defer":{
+            "prompt":"결과를 들으러 가기 전에 학자금 대출 안내도 챙겨 둘까?",
+            "now":"3장 시작하기","later":"나중에 하지",
+            "effect":{"lockedCards":["v31_student_loan"],"extraBusTrips":1,"notice":"챙겨 두지 않은 안내를 찾으러 다시 나왔다. 학자금 대출 카드는 이번 장이 끝나면 열려요."}
+          },
+          "journal":2
+        },
+        {
+          "id":"wall","kind":"wall",
+          "scenes":[{"id":"job"},{"id":"job-wall"},{"id":"rent-message"},{"id":"rent-brief"},{"id":"rent-wall"},{"id":"reasons"},{"id":"actions"},{"id":"portal"},{"id":"write"},{"id":"receipt"}],
+          "clues":[{"id":"wall-job","scene":"job","source":"job"},{"id":"wall-rent","scene":"rent-brief","source":"rent"}],
+          "rebuttals":[],
+          "choices":[{"id":"appeal","source":"actions"},{"id":"one-line","source":"wall.sides"}],
+          "defer":{
+            "now":"벽에 한 줄 남기기","later":"어쩔 수 없지, 창을 닫는다",
+            "effect":{"lockedCards":["youth-rent"],"extraBusTrips":1,"notice":"지난 학기에 넘긴 알림이 다시 왔다. 미뤄 둔 확인부터 해야겠다."}
+          },
+          "journal":3
+        }
+      ]
+    }
+  },
+  "results":{"kept":"지켰다","partial":"반만","missed":"놓쳤다"}
+}

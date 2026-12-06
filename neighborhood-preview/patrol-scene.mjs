@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { createAvatar } from './avatar.mjs';
+import { createWorldClay } from './world-clay-cast.mjs';
 import { block, clay } from './model.mjs';
 import { vehicle } from './osm-street-decor.mjs';
 
@@ -10,7 +10,7 @@ const beaconColors=['#4ab6ff','#ff6656'].map(color=>new T.MeshBasicMaterial({col
 export function patrolModels(scene,patrols) {
   return new Map(patrols.map(({spec})=>{
     if(spec.kind==='foot'){
-      const actor=createAvatar(scene,patrolAppearance);
+      const actor=createWorldClay(scene,'patrol');
       actor.root.scale.setScalar(.91);
       return [spec.id,actor];
     }

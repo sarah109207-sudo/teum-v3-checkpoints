@@ -2,11 +2,11 @@ const introductions='teum.icon-labels.v1';
 const duration=2000;
 const holdDelay=500;
 
-export function iconLabels(root,ready) {
+export function iconLabels(root,ready,storage) {
   const labels={look:'둘러보기',phone:'폰','follow-route':'길 따라 가기','sound-toggle':'스피커'};
   const seen=new Set();
   try {
-    for(const id of JSON.parse(localStorage.getItem(introductions)??'[]'))if(Object.hasOwn(labels,id))seen.add(id);
+    for(const id of JSON.parse(storage?.getItem(introductions)??'[]'))if(Object.hasOwn(labels,id))seen.add(id);
   } catch { /* The current tab can still remember which labels it has shown. */ }
   const controls=Object.entries(labels).map(([id,label])=>{
     const button=root.querySelector('#'+id);
@@ -47,6 +47,6 @@ export function iconLabels(root,ready) {
       &&button.getClientRects().length&&getComputedStyle(button).visibility==='visible');
     if(!visible.length)return;
     for(const {id,show} of visible){seen.add(id);show();}
-    try {localStorage.setItem(introductions,JSON.stringify([...seen]));}catch { /* The labels still work by touch. */ }
+    try {storage?.setItem(introductions,JSON.stringify([...seen]));}catch { /* The labels still work by touch. */ }
   };
 }

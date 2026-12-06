@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {fileURLToPath} from 'node:url';
+import {Group} from 'three';
+import {createAvatar} from '../neighborhood-preview/avatar.mjs';
+import {activateDiary} from '../neighborhood-preview/diary-state.mjs';
+import {startChapter,writeSave} from '../neighborhood-preview/chapter.mjs';
+import {clayWardrobe,presetGroups} from '../neighborhood-preview/player-presets.mjs';
+import {settlementPatch,startSettlement} from '../neighborhood-preview/settlement-state.mjs';
+import {serveBuild} from './local-build-server.mjs';
+
+const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
+const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
+  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const app=await serveBuild(process.argv[2]??'dist');
+const out=new URL(`../reviews/${process.env.TEUM_CLAY_REVIEW??'clay-character'}/`,import.meta.url);
+const key='teum.chapter1.test.v1';
+const base=startSettlement(activateDiary(startChapter({
+  seed:42,date:'2026-12-01',profile:{face:'모름',playerOutfit:'모름',preset:'f3'},
+})));
+const state=settlementPatch({...base,housingStory:{...base.housingStory,intro:'done'},
+  story:{...base.story,openingSeen:true,charged:true}},{phase:'walk-contract',choice:'go'});
+const issues=[];
+try {
+  const wardrobes=presetGroups.flatMap(({items})=>items.map(({id})=>JSON.stringify(clayWardrobe(id,'모름'))));
+  assert.equal(new Set(wardrobes).size,12);
+  const rig=createAvatar(new Group(),{...clayWardrobe('f3'),playerPose:true});
+  const neck=rig.root.getObjectByName('ClayNeckPivot');
+  for(const moving of [false,true]) {
+    for(let tick=0;tick<60;tick++)rig.animate(1/60,tick/60,moving,false,null,{lift:.78,look:.52});
+    assert(Math.abs(neck.rotation.x)<=.091);
+    assert.equal(neck.rotation.z,0);
+    assert.equal(neck.rotation.order,'YXZ');
+  }
+  rig.dispose();
+  await mkdir(out,{recursive:true});
+  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  page.on('pageerror',error=>issues.push(error.message));
+  await page.addInitScript(({key,raw})=>{
+    if(!localStorage.getItem(key)){
+      localStorage.setItem(key,raw);
+      localStorage.setItem(key+'.episode','housing');
+      localStorage.setItem('teum.intro-seen.v1','1');
+      localStorage.setItem('teum.alley-walk-hint.v1','1');
+    }
+  },{key,raw:writeSave(state)});
+  const actor=page.locator('#preview');
+  const action=(name)=>page.locator('#overlays [data-action="'+name+'"]');
+  await page.goto(app.url+'?test=1');
+  await page.locator('#app-loading').waitFor({state:'hidden'});
+  await page.locator('#preview[data-player-model=unified-clay][data-player-art="ClayCast:me-teal-hoodie"]').waitFor();
+  await action('alley-settings').tap();
+  assert.equal(await action('edit-preset').count(),0);
+  await action('close').tap();
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#preview').dataset.playerArt==='ClayCast:me-teal-hoodie');
+  assert.equal(await actor.getAttribute('data-player-preset'),'f3');
+  const office=action('alley-place').and(page.locator('[data-value=office][style]'));
+  await office.tap();
+  await page.locator('.small-alley[data-alley-state=walking]').waitFor();
+  await page.screenshot({path:fileURLToPath(new URL('03-clay-street-390px.png',out)),scale:'css'});
+  assert.deepEqual(issues,[]);
+  console.log('390px: legacy pose assets, earlier projection save migration, unified selection, reload, and walking passed.');
+} finally {await browser.close();app.close();}

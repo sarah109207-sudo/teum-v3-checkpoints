@@ -81,6 +81,8 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
     if(tab==='messages')body=diaryOf(state).messages.slice().reverse().map(row=>quote([row.from,row.text])).join('')||note('메시지를 기다리는 중이에요.');
     if(tab==='lens')body=seoulLens.map((row,index)=>a(row.place,'lens',index)).join('');
     if(tab==='cards')body=state.cards.filter(id=>cardsFor(state)[id]).map(card).join('');
+    if(['diary','cards'].includes(tab))return recordNotebook({tab,title:'서울에서 열린 기록',
+      body:nav+note(panel.message)+body,actions:footer(a('방에서 하루 마치기','rest'),a('동네로','world'),button('설정','player-settings')),back:null},esc);
     return `${title('3년 뒤 내 폰 · 3장','서울에서 열린 기록')}<span class="spine-battery">열람 ${diaryOf(state).charge} / ${diaryOf(state).capacity}</span>
       ${nav}${note(panel.message)}<div class="seoul-phone-body">${body}</div>${footer(a('방에서 하루 마치기','rest'),a('동네로','world'),button('설정','player-settings'))}`;
   }
@@ -102,9 +104,9 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
       controls+=when>0?main('D-day까지 지내기','rest'):main('결정할 장소로','visit','final');
     }
     const shown=row.id===finalId&&page.result?'마지막 페이지를 펼쳤다.':page.open?diaryText(state,row):row.locked_preview;
-    return `${title((row.main?'메인':'자율')+' · '+date(row),data?.title??'마지막 일기')}
-      <article class="seoul-paper ${page.open?'':'seoul-noise'}"><p>${esc(shown)}</p></article>${note(panel.message)}
-      <div class="seoul-entry-actions">${controls}</div>${footer(a('일기 목록','phone','diary'))}`;
+    return recordNotebook({tab:'diary',title:data?.title??'마지막 일기',kicker:(row.main?'메인':'자율')+' · '+date(row),
+      body:`<article class="${page.open?'':'seoul-noise'}"><p>${esc(shown)}</p></article>${note(panel.message)}
+      <div class="seoul-entry-actions">${controls}</div>`,actions:footer(a('일기 목록','phone','diary')),back:null},esc);
   }
   if(panel.kind==='c3-clue') {
     const source=scenes[panel.id][panel.clue];
@@ -117,19 +119,19 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
     day<14?a('다음 D-day 아침까지','sleep-ahead'):'',back())}`;
   if(panel.kind==='c3-lease') {
     const doc=scenes.lease[panel.index??0],chosen=c.documents[doc.id]??panel.picked??[];
-    return `${title('모의 매물 서류 · 민지의 전세','계약 전에 서류 세 장')}
-      <nav class="seoul-doc-tabs">${scenes.lease.map((item,index)=>a(item.label,'document',index,item===doc)).join('')}</nav>
-      <div class="seoul-paper"><b>${esc(doc.label)}</b><p>다시 물어볼 줄을 골라요.</p>
-        ${doc.rows.map(([id,text])=>`<button type="button" class="seoul-line" data-action="c3-document-line" data-value="${id}" aria-pressed="${chosen.includes(id)}">${esc(text)}</button>`).join('')}</div>
-      ${note(panel.message)}${footer(main('이 서류 확인','document-check'),scenes.lease.every(item=>Object.hasOwn(c.documents,item.id))?main('보증 가능 여부 확인','weapon',leaseId):'',back())}`;
+    return recordNotebook({tab:'clues',title:'계약 전에 서류 세 장',
+      preview:`<h3>${esc(doc.label)}</h3><p>다시 물어볼 줄을 골라요.</p>
+        ${doc.rows.map(([id,text])=>`<button type="button" class="seoul-line" data-action="c3-document-line" data-value="${id}" aria-pressed="${chosen.includes(id)}">${esc(text)}</button>`).join('')}`,
+      body:`<nav class="seoul-doc-tabs">${scenes.lease.map((item,index)=>a(item.label,'document',index,item===doc)).join('')}</nav>`+note(panel.message),
+      actions:footer(main('이 서류 확인','document-check'),scenes.lease.every(item=>Object.hasOwn(c.documents,item.id))?main('보증 가능 여부 확인','weapon',leaseId):'',back()),back:null},esc);
   }
-  if(panel.kind==='c3-intern')return `${title('모의 근로계약서 · 여의도','계약서의 이상한 줄')}
-    <div class="seoul-paper"><b>파란이음 스튜디오</b><p>인사팀에 다시 물어볼 줄을 골라요.</p>
-      ${scenes.intern.map(([id,line])=>`<button type="button" class="seoul-line" data-action="c3-intern-line" data-value="${id}" aria-pressed="${c.intern.includes(id)}">${esc(line)}</button>`).join('')}</div>
-    ${note(panel.message)}${footer(main('카드 내밀기','weapon',internId),a('그대로 서명','resolve','sign'),back())}`;
+  if(panel.kind==='c3-intern')return recordNotebook({tab:'clues',title:'계약서의 이상한 줄',
+    preview:`<h3>파란이음 스튜디오</h3><p>인사팀에 다시 물어볼 줄을 골라요.</p>
+      ${scenes.intern.map(([id,line])=>`<button type="button" class="seoul-line" data-action="c3-intern-line" data-value="${id}" aria-pressed="${c.intern.includes(id)}">${esc(line)}</button>`).join('')}`,
+    body:note(panel.message),actions:footer(main('이 카드로 바로잡기','weapon',internId),a('그대로 서명','resolve','sign'),back()),back:null},esc);
   if(panel.kind==='c3-weapon') {
     const ids=panel.id===leaseId?['jeonse_check','jeonip','hug_guarantee']:['min_wage','labor_contract','intern_wage'];
-    return `${title('D-day · 카드 내밀기',panel.id===leaseId?'계약 뒤 갖춰야 할 권리는?':'근로조건을 서면으로 받으려면?')}
+    return `${title('D-day · 이 카드로 바로잡기',panel.id===leaseId?'계약 뒤 갖춰야 할 권리는?':'근로조건을 서면으로 받으려면?')}
       <div class="seoul-card-hand">${ids.map(id=>a(cardsFor(state)[id].t,'present',id)).join('')}</div>${note(panel.message)}${footer(back())}`;
   }
   if(panel.kind==='c3-verdict') {
@@ -139,7 +141,7 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
       ${footer(main('계약하지 않기','resolve','walk'),a('서류 다시 보기','document',0),a('그래도 계약하기','resolve','sign'))}`;
     return `${title('인사팀 · 근로계약서','서명 전에 질문하기')}
       ${note('수습 70%와 일괄 연장수당 제외를 확인했어요.')}
-      ${footer(main('수정된 계약서 받기','resolve','ask'),a('줄 다시 고르기','intern'),a('그대로 서명','resolve','sign'))}`;
+      ${footer(main('수정된 계약서 받기','resolve','ask'),a('다른 말 고르기','intern'),a('그대로 서명','resolve','sign'))}`;
   }
   if(panel.kind==='c3-budget') {
     const balance=state.brain.money.balance,{items,residual,choices}=seoulBudget(state);
@@ -155,20 +157,22 @@ export function chapterThreeOverlay(state,panel,{esc,head,button,footer}) {
     ${card('youth_future_savings')}${footer(main('할 수 있는 만큼 저축','resolve','save'),a('이번엔 보류','resolve','later'),back())}`;
   if(panel.kind==='c3-rewrite') {
     const row=seoulRow(panel.id),changed=diaryPage(state,panel.id).result!=='missed';
-    return `${title('3년 뒤 내 폰',changed?'일기가 다시 쓰인다':'그날의 기록이 남았다')}
-      <article class="seoul-paper">${changed?`<p class="spine-rewrite-old">${esc(row.before)}</p>`:''}
+    return recordNotebook({tab:'diary',title:changed?'일기가 다시 쓰인다':'그날의 기록이 남았다',kicker:'3년 뒤 내 폰',
+      body:`<article>${changed?`<p class="spine-rewrite-old">${esc(row.before)}</p>`:''}
       <p class="${changed?'spine-rewrite-new':''}">${esc(diaryText(state,row))}</p></article>
-      ${note(diaryOf(state).messages.findLast(item=>item.id===row.id)?.text)}${footer(main('바뀐 기록 보기','phone','messages'),a('동네로','world'))}`;
+      ${note(diaryOf(state).messages.findLast(item=>item.id===row.id)?.text)}`,
+      actions:footer(main('바뀐 기록 보기','phone','messages'),a('동네로','world')),back:null},esc);
   }
   if(panel.kind==='c3-lens')return `${title('미래 렌즈 · 3년 뒤',seoulLens[panel.index].place)}
     <p class="lens-ghost">${esc(seoulLens[panel.index].future_view)}</p>${footer(a('폰으로','phone','lens'))}`;
-  if(panel.kind==='c3-final')return `${title('3년 뒤 내 폰 · 마지막 일기','이 폰을 받는 너에게')}
-    <article class="seoul-paper spine-rewrite-new"><p>${esc(seoulRow(finalId).after)}</p></article>
+  if(panel.kind==='c3-final')return recordNotebook({tab:'diary',title:'이 폰을 받는 너에게',kicker:'3년 뒤 내 폰 · 마지막 일기',
+    body:`<article class="spine-rewrite-new"><p>${esc(seoulRow(finalId).after)}</p></article>
     ${allDiariesRead(state)?note(seoulRow(finalId).hidden_all_diaries):''}
-    <p>다음 사람에게 남길 한 줄을 골라요.</p><div class="seoul-entry-actions">${scenes.last_lines.map((line,index)=>a(line,'finale',index)).join('')}</div>`;
+    <p>다음 사람에게 남길 한 줄을 골라요.</p><div class="seoul-entry-actions">${scenes.last_lines.map((line,index)=>a(line,'finale',index)).join('')}</div>`,back:null},esc);
   if(panel.kind==='c3-ending')return `${title('서울행 · 마지막 기록','3년 뒤의 나')}
     <p class="ending-name">${seoulEndingName(state)}</p><div class="clear-future">${lockFace(state)}${metersPanel(seoulMeters(state),c.baseline)}</div>
     <article class="seoul-paper"><b>${esc(c.line)}</b><p>${esc(scenes.resume[state.depth.route]??scenes.resume.undecided)}</p></article>
     ${footer(button('이 폰을 친구에게 넘기기','share-ending','',true),a('일기 다시 보기','final-page'))}`;
   return '';
 }
+import { recordNotebook } from './clue-notebook.mjs';

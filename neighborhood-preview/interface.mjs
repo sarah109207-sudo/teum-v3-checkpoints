@@ -1,18 +1,19 @@
-import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, lockedSeoulCards, nextRentQuestion, npcName, order, playerOutfits, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
+import { recordNotebook } from './clue-notebook.mjs';
+import { ageVerdict, alternateRoute, cards, cardsFor, cardVerdict, defaultProfile, futureOf, level, lockedSeoulCards, nextRentQuestion, npcName, order, quests, rentCheckContent, rentRetryFields, roomOf } from './chapter.mjs';
 import { byPlace, places, campusBuildings, campusLocations, hongikLocations, departments } from './town.mjs';
 import { mapHeight, mapPoint, mapWidth, svgBase } from './osm-map.mjs';
 import { drawRoom } from 'teum-existing-room';
-import assets from 'teum-character-assets';
 import { licenseOptions, rentalLabels, settlementCost } from './mobility.mjs';
 import { futurePhoneName, futureStory, scholarshipOpen, story } from './story-state.mjs';
 import { chargerView, glitchView, lockFace, metersPanel, openingCut, wardView } from './story-ui.mjs';
 import { soundChannels, soundDefaults } from './game-audio.mjs';
 import { portraitSlot } from './dialogue-portrait.mjs';
+import { phoneThread } from './phone-presentation.mjs';
+import { housingDates,housingYuriMessage } from './housing-ch1.mjs';
 import { isSecondV2 } from './chapter-two-v2.mjs';
 import { secondStory } from './chapter-two-script.mjs';
 import { endingHeading, storyEnding } from './ending-view.mjs';
 import { friendSurvey } from './friend-test.mjs';
-import { presetGroups } from './player-presets.mjs';
 import { chapterTwoCards,minimumWageAt } from './chapter-two.mjs';
 import { chapterTwoOverlay, voteStatus } from './chapter-two-ui.mjs';
 import { policyDate,seoulDay } from './policy-clock.mjs';
@@ -32,8 +33,14 @@ import { housingOverlay } from './housing-ui.mjs';
 import { chapterOneLocked } from './chapter-one.mjs';
 import { settlementOf } from './settlement-state.mjs';
 import { settlementFlyerCatalog,settlementFutureCard,settlementRoadInbox } from './settlement-ui.mjs';
+import { isAidChapter } from './aid-data.mjs';
 import { canOpenRealBenefits,realOpenField,realOpenLink,realOpenScreen } from './real-open.mjs';
 import { wageCalculator } from './wage-calculator.mjs';
+import { fieldsCollected,policyFields } from './story-v31.mjs';
+import { episodeCardLocked } from './episode-state.mjs';
+import { playGuide } from './play-guide.mjs';
+import { aidCards } from './aid-data.mjs';
+import { defaultHealthGuide,healthCardId,healthGuideLabels } from './health-data.mjs';
 
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, item => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[item]);
 const button = (text, action, value='', primary=false) => `<button type="button" class="${primary ? 'primary' : 'soft'}" data-action="${action}" data-value="${esc(value)}">${esc(text)}</button>`;
@@ -99,31 +106,6 @@ function licenseField(license,disabled=false) {
   return `<label class="license-field">운전면허<select name="license" ${disabled?'disabled':''}>${licenseOptions.map(value=>`<option ${license===value?'selected':''}>${value}</option>`).join('')}</select></label>`;
 }
 
-function outfitField(current,optional=false) {
-  return `<label>옷차림<select name="playerOutfit">${(optional?[['모름','모름'],...Object.entries(playerOutfits)]:Object.entries(playerOutfits)).map(([key,label])=>
-    `<option value="${key}" ${key===current?'selected':''}>${label}</option>`).join('')}</select></label>`;
-}
-
-export function usePresetTexture(root) {
-  if(assets.cast?.map)root.style.setProperty('--preset-atlas',`url("${assets.cast.map}")`);
-}
-
-function presetPicker(current='',onboarding=false) {
-  if(!assets.cast)return '';
-  const [width,height]=assets.cast.atlas;
-  const tile=({id,cast,label})=>{
-    const spec=assets.cast.figures[cast];
-    if(!spec)return '';
-    const size=spec.height*.36,x=spec.origin[0]+spec.axis-size/2,y=Math.max(0,spec.origin[1]-5);
-    const frame=`background-size:${100*width/size}% ${100*height/size}%;background-position:${100*x/(width-size)}% ${100*y/(height-size)}%`;
-    return `<label class="preset-tile"><input type="radio" name="preset" value="${id}" ${id===current?'checked':''}>
-      <span class="preset-thumb" style="${frame}" aria-hidden="true"></span><b>${esc(label)}</b></label>`;
-  };
-  return `<fieldset class="preset-picker"><legend>${onboarding?'캐릭터 고르기':'외모 꾸미기'}</legend>
-    ${onboarding?'':`<label class="preset-default"><input type="radio" name="preset" value="" ${current?'':'checked'}>기본 캐릭터</label>`}
-    ${presetGroups.map(group=>`<div role="group" aria-label="${group.label}"><p>${group.label}</p><div class="preset-row">${group.items.map(tile).join('')}</div></div>`).join('')}</fieldset>`;
-}
-
 const housingOptions=[['월세','원룸'],['기숙사','기숙사'],['본가·통학','본가 통학']];
 const profileSelect=(profile,name,label,values)=>`<label>${label}<select name="${name}">${values.map(([value,text])=>
   `<option value="${esc(value)}" ${profile[name]===value?'selected':''}>${esc(text)}</option>`).join('')}</select></label>`;
@@ -139,7 +121,6 @@ function additionalProfileFields(profile,ride=false) {
     ${select('department','단과대',departments)}${select('schoolYear','학년',[['모름','모름'],...[1,2,3,4].map(n=>[String(n),n+'학년'])])}
     <label>나이<input name="age" type="number" inputmode="numeric" min="1" max="120" placeholder="모름" value="${profile.ageProvided?esc(profile.age):''}"></label>
     <label>이름<input name="name" maxlength="12" placeholder="모름" value="${profile.name==='모름'?'':esc(profile.name)}"></label>
-    ${select('face','얼굴',[['모름','모름'],['basic','기본'],['glasses','안경'],['freckles','주근깨']])}${outfitField(profile.playerOutfit,true)}
     ${licenseField(profile.license,ride)}</div>${finances(profile)}`;
 }
 
@@ -149,7 +130,8 @@ function identity(test=false) {
     <form class="identity identity-start" id="identity" autocomplete="off">
     <p class="identity-school"><span>학교</span><strong>${esc(schoolChoice.kus)}</strong></p>
     ${profileSelect(sample,'housing','사는 곳',housingOptions)}
-    ${presetPicker('f3',true)}
+    <figure class="identity-look"><figcaption>내 모습</figcaption>
+      <img src="/characters/me-selection.webp" width="320" height="637" alt="청록색 후드와 크림색 헤드폰 차림의 나"></figure>
     <details class="identity-more"><summary>더 입력하기</summary>${additionalProfileFields(sample)}
     <p id="fallback" hidden>세종 체험 구역에서 시작해요.</p>
     ${test?button('테스트 설정','friend-settings'):''}</details>
@@ -167,10 +149,19 @@ function questPanel(q) {
 function cardPanel(state, panel) {
   const card = cardsFor(state)[panel.id];
   if(!card)return '';
-  if(card.report)return head(`[${card.lb}] 현실 카드`,card.t)+`<article class="paper">
-    <p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
+  const tags=policyCardTags(card,state.failurePolicyCards?.includes(panel.id));
+  const wrap=(body,actions='')=>recordNotebook({tab:'cards',title:card.t,kicker:`[${card.lb}] 현실 카드`,
+    scene:panel.notebookScene,body:`<article class="notebook-card-detail">${body}</article>`,actions,
+    back:panel.found?'finish-card':'close',backLabel:panel.found?(panel.stamped?'계속':'도감에 저장'):undefined},esc);
+  if(panel.id===healthCardId||Object.hasOwn(aidCards,panel.id))return wrap(`
+    ${tags}<p>${esc(card.p)}</p><time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)} 확인</time>${sources(card)}`);
+  if(panel.id==='youth-rent'&&panel.back?.kind==='settlement-scene'&&settlementOf(state)?.phase==='ending')
+    return wrap(`${tags}<p>${esc(card.p)}</p>
+      <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card)}`);
+  if(card.report)return wrap(`
+    ${tags}<p>${esc(card.p)}</p><dl class="wage-amounts">${card.report.map(([name,number])=>
       `<div><dt>${esc(name)}</dt><dd><a href="tel:${esc(number)}">${esc(number)}</a></dd></div>`).join('')}</dl>
-    <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}</article>`;
+    <time datetime="${esc(card.asof)}">기준일 ${esc(card.asof)}</time>${sources(card,'더보기 · 공식 출처')}`);
   const personal = ageVerdict(state,panel.id);
   const at=policyDate(state),verdict=cardVerdict(state,panel.id,at);
   const rent=panel.id==='youth-rent';
@@ -189,7 +180,8 @@ function cardPanel(state, panel) {
   const copy=scholarship&&!current ? card.p.replace('지금 신청할 수 있어요. ','') : card.p;
   const todayLink=(current||school&&freshness.active&&!freshness.stale)&&verdict.outcome!=='지금은 아님'?card.src.find(([,url])=>url)?.[1]:null;
   const support=Array.from(copy).length>75 ? `<details class="details"><summary>${pm?'이용 규칙 읽기':leaseReport?'신고 기준 읽기':'지원 내용 읽기'}</summary><p>${esc(copy)}</p></details>` : `<p>${esc(copy)}</p>`;
-  return `${head(`[${card.lb}] 현실 카드`,card.t)}<article class="paper">
+  return wrap(`
+    ${tags}
     ${freshness.stale&&card.status!=='debate'?'<p class="card-timing">최신 상황 확인 필요</p>':''}
     ${school&&freshness.active?'<p class="now-badge">지금 신청할 수 있어요</p>':''}
     ${freshness.ended&&panel.id!=='ieung_pass'?'<p class="card-timing">올해 끝남</p>':''}
@@ -210,8 +202,8 @@ function cardPanel(state, panel) {
     ${panel.id==='pm_law_vote'&&diaryEnabled(state)&&panel.back?.id==='d9_opinion'?
       `<div class="transit-vote">${button('찬성','diary-pm-vote','yes',state.chapterTwo.vote==='yes')}${button('반대','diary-pm-vote','no',state.chapterTwo.vote==='no')}</div>`:''}
     ${next ? `<p class="next"><strong>현실에서 다음 할 일</strong>${esc(next)}</p>` : ''}${card.asof&&card.status!=='debate' ? `<small>기준일 ${esc(card.asof)}</small>` : ''}
-    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}</article>
-    ${footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : []),button(panel.found ? panel.stamped?'계속':'도감에 저장' : '돌아가기',panel.found?'finish-card':'close',panel.id,true))}`;
+    ${sources(panel.id==='min_wage'?{...card,src:[...card.src,['고용노동부 · 단시간 근로자 고용보험 기준','https://moel.go.kr/faq/faqView.do?seqRepeat=77']]}:card,second||rent||scholarship?'더보기 · 공식 출처':'더보기 · 출처',todayLink)}`,
+    footer(...(retry ? [button('다시 답하기','rent-retry')] : []),...(scholarship ? [button('재학 여부 확인','scholarship-check')] : [])));
 }
 
 function rentNotice(panel) {
@@ -280,28 +272,53 @@ function mapPlaces(map) {
     <details class="map-more" ${map.guide&&!keyPlaces.includes(map.guide)&&map.guide!=='objective'?'open':''}><summary>동네의 다른 장소</summary><div class="map-options">${places.filter(place=>!keyPlaces.includes(place.id)).map(place=>placeButton(place.id)).join('')}</div></details>`;
 }
 
-const tabs = [['messages','메시지'],['dex','도감'],['guild','길드'],['future','3년 뒤']];
+const tabs = [['messages','메시지'],['dex','내 카드'],['guild','길드'],['future','3년 뒤']];
+
+function policyCardTags(card,learned) {
+  return `<div class="policy-card-tags">${card.field?`<span>${esc(card.field)}</span>`:''}
+    ${learned?'<span class="policy-card-learning">실패에서 배움</span>':''}</div>`;
+}
+
+export function myCards(state) {
+  const available=cardsFor(state);
+  const fields=fieldsCollected(state,available);
+  const owned=Object.entries(available).filter(([id])=>state.cards.includes(id));
+  const locked=isAidChapter(state)?[]:Object.entries(lockedSeoulCards).filter(([id])=>!available[id]);
+  return `<div class="phone-list">
+    <section class="policy-fields"><b>7개 분야 중 ${fields.size}개</b><ul>${policyFields.map(field=>
+      `<li data-collected="${fields.has(field)}">${esc(field)}<span class="sr-only">${fields.has(field)?' · 보유':' · 미발견'}</span></li>`).join('')}</ul></section>
+    ${owned.length?owned.map(([id,card])=>
+      `<button type="button" class="soft policy-card-row" data-action="view-card" data-value="${esc(id)}" ${episodeCardLocked(state,id)?'disabled':''}>
+        <b>${esc(card.t)}</b>${episodeCardLocked(state,id)?'<small>이번 장이 끝나면 열려요.</small>':
+          policyCardTags(card,state.failurePolicyCards?.includes(id))}</button>`).join(''):
+      '<article class="fog">게임에서 챙긴 현실 카드를 여기서 볼 수 있어요.</article>'}
+    ${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}
+    ${locked.length?`<details class="policy-locked"><summary>3장에서 열리는 카드</summary>${locked.map(([,card])=>
+      `<article class="fog"><div><b>${esc(card.t)}</b><p>3장에서 열림</p></div></article>`).join('')}</details>`:''}</div>`;
+}
 
 function phone(state, panel) {
   const tab = panel.tab;
   if(panel.wageOpen)return wageCalculator(panel,{esc,head,button,footer});
+  if(tab==='dex')return recordNotebook({tab:'cards',title:'내 카드',scene:panel.notebookScene,body:myCards(state)},esc);
+  if(tab==='future'&&['diary','memo','housing-record'].includes(panel.section))return diaryPhone(state,panel,{esc,button});
+  if(tab==='future'&&(!panel.section||panel.section==='home'||panel.section.startsWith('category-')))return diaryPhone(state,panel,{esc,button});
   if(tab==='future'&&panel.section==='hanmadi')return head('내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
+  if(panel.housingPhones&&tab==='future')return head('3년 뒤 내 폰',futurePhoneName)+diaryPhone(state,panel,{esc,button});
+  if(panel.housingPhones&&tab==='messages')return phoneThread({id:'housing-present-inbox',from:'유리',portrait:portraitSlot('yuri'),
+    subtitle:'지금 내 폰',date:housingDates.present,time:'23:42',lines:[`<p>${esc(housingYuriMessage)}</p>`],
+    footer:footer(button('설정','player-settings'))},esc);
   let content;
   if (tab === 'messages') content = `<div class="phone-list">${state.chapterTwo?.contract==='signed'?button('사진첩 · 근로계약서','c2-contract-photo'):''}${button('내 소득·자산','edit-finances')}${button('설정','player-settings')}${state.mobility.hours?`<article>게임 시간 · ${Number(state.mobility.hours.toFixed(2))}시간 경과</article>`:''}${state.messages.toReversed().map(([who,line])=>`<article>${portraitSlot(({ '조치원 영상팟':'taeo' })[who]??who)}<div><b>${esc(who)}</b><p>${esc(line)}</p></div></article>`).join('')}${panel.showDeveloperTools?button('개발자 메뉴','depth-developer'):''}</div>`;
   if(tab==='messages')content=content.replace('<div class="phone-list">',`<div class="phone-list">${available(state,'side')?button('퀘스트 목록','depth-log'):''}
     ${settlementOf(state)?settlementRoadInbox(state,button):''}
     ${available(state,'internet')?button('평행우주 인터넷','depth-internet'):''}${available(state,'day')?button('하루 4칸','depth-day'):''}
     ${button('도움말','depth-help')}${chapterOneLocked(state)?'<small>전체 지도·동네 교통·체력은 1장 끝나면 열림</small>':''}`);
-  else if (tab === 'dex') content = `<div class="phone-list">${settlementFlyerCatalog(state,esc)}${state.chapterTwo?.street.cat?'<article>동네 고양이 · 첫 발자국</article>':''}${Object.entries(cardsFor(state)).map(([id,card])=>{
-    if (!state.cards.includes(id)) return '<article class="fog">아직 찾지 못한 현실 카드</article>';
-    const label=id==='youth-rent'&&nextRentQuestion(state) ? '조건 확인하기' : cardVerdict(state,id).outcome;
-    return button(`${card.t} · ${label}`,'view-card',id);
-  }).join('')}${Object.values(lockedSeoulCards).map(card=>`<article class="fog"><div><b>${esc(card.t)}</b><p>3장에서 열림</p></div></article>`).join('')}</div>`;
   else if (tab === 'guild') content = `<div class="phone-list">${state.party.length ? `<article><b>조치원 영상팟</b><p>${esc(state.personal.name)} (영상) · ${state.party.map(id=>esc(npcName(id))).join(' · ')}</p></article>` : '<article>파티가 생기면 동기가 여기에 보여요.</article>'}<article class="fog">친구 초대 자리</article></div>`;
   else {
     content=diaryPhone(state,panel,{esc,button});
   }
-  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id==='messages'||id==='future'||(id==='dex'?available(state,'side'):available(state,'friends'))).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
+  return `${head('내 폰',tab==='future'?futurePhoneName:tabs.find(item=>item[0]===tab)[1])}<nav class="phone-tabs">${tabs.filter(([id])=>id!=='guild'||available(state,'friends')).map(([id,label])=>button(label,'phone-tab',id,id===tab)).join('')}</nav>${content}`;
 }
 
 function mobilityPanel(state,panel) {
@@ -428,8 +445,8 @@ export function overlayContent(state, panel, map) {
     ${footer(button('1차 신청했어요','depth-national','applied'),button('신청 놓쳤어요','depth-national','missed'))}`;
   if (kind==='department') return `${head('행정관 앞','내 단과대가 어디였지?')}<div class="map-options">
     ${departments.map(([id,label])=>button(id==='모름'?'모름 · 행정관에서 묻기':label,'department',id)).join('')}</div>`;
-  if (kind==='deposit') return `${head('유리 · 방 계약','보증금 미니 퀘스트')}<p>“이사할 방 봤어. 나 이제 뭐 챙겨야 하지?”</p>
-    <div class="transport-picks">${button('전입신고와 확정일자는 했어?','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
+  if (kind==='deposit') return `${head('내 방 계약','보증금 미니 퀘스트')}<p>이사할 방을 봤다. 계약 전에 뭘 챙겨야 하지?</p>
+    <div class="transport-picks">${button('전입신고와 확정일자 확인하기','deposit-finish','',true)}${button('나중에 확인할게','close')}</div>`;
   if (kind === 'identity') return identity(!!panel.test);
   if (kind === 'app-info') return panel.render({head});
   if (kind === 'save-upgrade') return `${head('기기 저장','게임이 새로 바뀌었어요',false)}<p>처음부터 시작할게요.</p>
@@ -452,25 +469,30 @@ export function overlayContent(state, panel, map) {
       ${Object.entries(soundChannels).map(([id,label])=>`<label class="sound-level" for="sound-${id}"><span>${label}</span><output for="sound-${id}">${sound[id]}%</output><input type="range" id="sound-${id}" data-sound-volume="${id}" min="0" max="100" value="${sound[id]}" aria-label="${label}" aria-valuetext="${sound[id]}%"></label>`).join('')}
       </div>`;
   }
+  if (kind === 'play-guide') return playGuide({head,replay:panel.housingPhones?footer(button('튜토리얼 다시 하기','housing-lesson-replay','',true)):''});
   if (kind === 'player-settings') return `${head('내 폰','설정')}<div class="transport-picks">
     ${canOpenRealBenefits(state)?button(realOpenLink,'real-open'):''}
     ${button('내 정보 수정','edit-profile')}
     ${button('소리 설정','sound-settings')}
+    ${button('시작 영상 다시 보기','intro-replay')}
+    ${button('플레이 방법','play-guide')}
+    <fieldset class="reader-options"><legend>건강편 안내자</legend><div class="panel-buttons">
+    ${Object.entries(healthGuideLabels).map(([id,label])=>`<button class="soft" type="button" data-action="health-guide" data-value="${id}"
+      aria-pressed="${(panel.healthGuide??defaultHealthGuide)===id}">${esc(label)}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="ride-skip-setting" aria-pressed="${!!panel.alwaysSkipRides}">탈것은 항상 건너뛰기 <span>${panel.alwaysSkipRides?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="movement-hud" aria-pressed="${!!panel.showMovementHud}">이동 HUD 표시 <span>${panel.showMovementHud?'켜짐':'꺼짐'}</span></button>
+    ${panel.smallMapEnabled?`<button class="soft motion-option" type="button" data-action="alley-stick-setting"
+      aria-pressed="${!!panel.alleyStick}">직접 이동 <span>${panel.alleyStick?'끄기':'켜기'}</span></button>`:''}
+    <button class="soft motion-option" type="button" data-action="clue-hints-setting" aria-pressed="${!!panel.alwaysClueHints}">단서 표시 항상 보기 <span>${panel.alwaysClueHints?'켜짐':'꺼짐'}</span></button>
     <fieldset class="reader-options"><legend>글자 크기</legend><div class="panel-buttons">
     ${[['normal','보통'],['large','크게']].map(([id,label])=>`<button class="soft" type="button" data-action="text-size" data-value="${id}" aria-pressed="${(panel.textSize??'normal')===id}">${label}</button>`).join('')}</div></fieldset>
     <button class="soft motion-option" type="button" data-action="reduced-motion" aria-pressed="${!!panel.reduceMotion}">움직임 줄이기 <span>${panel.reduceMotion?'켜짐':'꺼짐'}</span></button>
     <button class="soft motion-option" type="button" data-action="long-trip-prompt" aria-pressed="${!transitOf(state).skipLongTripPrompt}">장거리 이동 방법 묻기 <span>${transitOf(state).skipLongTripPrompt?'꺼짐':'켜짐'}</span></button>
-    ${[['projection','원본 투영 · 고정 옷차림'],['existing','기존 3D']].map(([id,label])=>`<button type="button" class="${panel.playerLook===id?'primary':'soft'}" data-action="player-look" data-value="${id}" aria-pressed="${panel.playerLook===id}">${label}</button>`).join('')}
-    ${button('외모 꾸미기','edit-preset')}${panel.playerLook==='existing'?button('내 옷차림','edit-outfit'):''}
     ${button('저장 백업 코드 복사','save-copy')}${button('붙여 넣어 불러오기','save-import')}${button('처음부터 다시','save-reset')}
     ${button('정보','app-info')}
     ${panel.test?button('테스트 끝내기','friend-end'):''}</div>
     <small>백업 코드에는 프로필과 진행 기록이 들어 있어요.</small>${panel.message?`<p role="alert">${esc(panel.message)}</p>`:''}<p class="friend-copy-status" role="status" hidden></p>
     <textarea class="friend-copy-text" aria-label="저장 백업 코드" readonly hidden></textarea>`;
-  if (kind === 'preset') return `${head('내 폰','외모 꾸미기')}<form class="identity" id="edit-preset">${presetPicker(state.personal.preset)}<button type="submit" class="primary">적용</button></form>`;
-  if (kind === 'outfit') return `${head('내 폰','내 옷차림')}<form class="identity" id="edit-outfit">${outfitField(state.personal.playerOutfit)}<button type="submit" class="primary">입기</button></form>`;
   if (kind === 'map') return mapPanel(map);
   if(kind==='map-places')return mapPlaces(map);
   if(kind==='near-actions')return `${head('','주변에서 할 일')}<div class="phone-list">${panel.actions.map((item,i)=>button(item.label,'near-action',i)).join('')}</div>`;
@@ -518,6 +540,7 @@ export function readProfile(form,profile) {
   const data = Object.fromEntries(new FormData(form));
   const name=data.name.trim();
   return { ...profile,...data,school:profile?.school??schoolChoice.kus,name:name||'모름',nameProvided:!!name&&name!=='모름',
+    face:profile?.face??'모름',playerOutfit:profile?.playerOutfit??'모름',
     age:data.age?Number(data.age):null,ageProvided:!!data.age,...readFinances(form,profile) };
 }
 

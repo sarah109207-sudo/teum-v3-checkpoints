@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -111,6 +112,7 @@ try {
     };
     document.addEventListener('DOMContentLoaded',initialize,{once:true});
   });
+  await markIntroSeen(page);
   await page.goto(new URL('?test=1',host.url).href);
   await page.locator('#app-loading').waitFor({state:'hidden'});
   await page.evaluate(()=>window.portraitAudit.guideRate(3));

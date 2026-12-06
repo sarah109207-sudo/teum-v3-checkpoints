@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { block, clay, group, object, oval, tube } from './model.mjs';
 import { scooterRacks } from './mobility.mjs';
 import { bicycleStations } from './transit-map.mjs';
@@ -80,7 +81,7 @@ export function createMobilityProps(street) {
       const ctx=panel.getContext('2d');
       ctx.fillStyle='#f0c667';ctx.fillRect(0,0,150,88);
       ctx.font='800 27px sans-serif';ctx.textAlign='center';ctx.fillStyle='#473723';ctx.fillText('어울링',75,54);
-      const map=new T.CanvasTexture(panel);map.colorSpace=T.SRGBColorSpace;
+      const map=filteredCanvasTexture(panel);
       bikeSign=new T.MeshBasicMaterial({map});
     }
     object(stand,new T.PlaneGeometry(.38,.24),bikeSign,.40,1.12,.03).castShadow=false;
@@ -108,6 +109,11 @@ export function createMobilityProps(street) {
 
   return {
     get bus() { return bus??=makeBus(); },
+    hide() {
+      const shown=[bus,...stands.map(stand=>stand.model),...Object.values(rentals)].filter(model=>model?.visible);
+      for(const model of shown)model.visible=false;
+      return ()=>{for(const model of shown)model.visible=true;};
+    },
     showBus(visible) {
       if(visible)bus??=makeBus();
       if(bus)bus.visible=visible;

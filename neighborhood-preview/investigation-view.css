@@ -1,0 +1,16 @@
+[data-investigation-view] {
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+[data-investigation-view]:active { cursor: grabbing; }
+[data-investigation-view] > [data-investigation-art] {
+  width: max(100cqw, calc(100cqh * var(--office-ratio,.5625)));
+  transform: translate(var(--scene-pan-x,0px),var(--scene-pan-y,0px)) scale(var(--scene-zoom,1));
+}
+[data-investigation-art] .clue-mark { scale: calc(1 / var(--scene-zoom,1)); }

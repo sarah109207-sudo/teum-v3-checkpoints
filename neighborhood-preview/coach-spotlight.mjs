@@ -18,11 +18,41 @@ export function paintSpotlight(svg,root,id,holes) {
     <g fill="none" stroke="#fffdf2" stroke-width="2" stroke-dasharray="3 4">${shapes}</g>`;
 }
 
+export function positionCoach(root,anchor,bubble,hand,skip,{below:preferBelow=false,obstacles=[]}={}) {
+  const frame=root.getBoundingClientRect(),{width,height}=frame;
+  const skipBounds=skip.getBoundingClientRect();
+  const topLimit=skipBounds.top-frame.top<60?skipBounds.bottom-frame.top+8:8;
+  const handSize=hand.offsetHeight,gap=9;
+  const needed=bubble.offsetHeight+handSize+2*gap;
+  const above=anchor.y-topLimit,below=height-anchor.y-anchor.height-10;
+  const clamp=(value,min,max)=>Math.min(Math.max(min,max),Math.max(min,value));
+  const middle=anchor.x+anchor.width/2;
+  const handX=clamp(middle-handSize/2,8,width-handSize-8);
+  const bubbleX=clamp(middle-bubble.offsetWidth/2,12,width-bubble.offsetWidth-12);
+  const textBounds=[skipBounds,...obstacles].filter(rect=>
+    rect.right>frame.left+bubbleX&&rect.left<frame.left+bubbleX+bubble.offsetWidth);
+  const room=bubble.offsetHeight+handSize+gap;
+  const rectAbove=anchor.y-needed,rectBelow=anchor.y+anchor.height+gap;
+  const aboveSlots=[rectAbove,...textBounds.map(rect=>rect.top-frame.top-room-gap).filter(y=>y<rectAbove)].sort((a,b)=>b-a);
+  const belowSlots=[rectBelow,...textBounds.map(rect=>rect.bottom-frame.top+gap).filter(y=>y>rectBelow)].sort((a,b)=>a-b);
+  const fits=y=>y>=topLimit&&y+room<=height-9&&textBounds.every(rect=>
+    y+room<=rect.top-frame.top||y>=rect.bottom-frame.top);
+  const top=aboveSlots.find(fits),bottom=belowSlots.find(fits);
+  const putAbove=top!==undefined&&(bottom===undefined||!preferBelow&&rectAbove-top<=bottom-rectBelow)||
+    top===undefined&&bottom===undefined&&(above>=needed||above>below);
+  const groupY=clamp(putAbove?top??rectAbove:bottom??rectBelow,topLimit,height-room-9);
+  hand.style.left=handX+'px';
+  hand.style.top=(putAbove?groupY+bubble.offsetHeight+gap:groupY)+'px';
+  hand.toggleAttribute('data-points-up',!putAbove);
+  bubble.style.left=bubbleX+'px';
+  bubble.style.top=(putAbove?groupY:groupY+handSize+gap)+'px';
+}
+
 const rebuttalSteps=[
   ['.rebut-testimony','어? 이 말 이상하지 않아? 수상한 말을 눌러 봐.'],
   ['.rebut-deck [data-value="move_in_report"]','이 말을 깰 증거를 슬롯에 넣어.'],
-  ['[data-action="settlement-rebuttal-submit"]','이제 내밀어!'],
-  ['.rebut-hearts','틀리면 하트가 줄어. 이번 첫 판은 안 줄었어.'],
+  ['[data-action="settlement-rebuttal-submit"]','이 카드로 바로잡기'],
+  ['.rebut-hearts','틀리면 내 하트가 줄어. 첫 연습에선 그대로야.'],
 ];
 
 export function rebuttalCoach(root,seen,impactMs) {
@@ -100,29 +130,12 @@ export function rebuttalCoach(root,seen,impactMs) {
   };
 }
 
-const townTargets=[
-  ['stick','#joystick','끌어서 걷기'],
-  ['direct','#go-direct','눌러서 바로 이동'],
-  ['phone','#phone','단서·카드 보관함'],
-  ['stability','#status-rail [data-stat="stability"]','바뀐 미래 점수'],
-];
 export function townCoach(root,seen) {
   const layer=root.querySelector('#town-coach');
-  const labels=layer.querySelector('.town-coach-labels');
   const svg=layer.querySelector('svg');
-  const anchors=()=>townTargets.map(([,selector])=>coachAnchor(root,selector));
+  const anchor=()=>coachAnchor(root,'#go-direct');
   let focus;
-  function position(points) {
-    const frame=root.getBoundingClientRect();
-    paintSpotlight(svg,root,'town-coach-mask',points.map(point=>({...point,ellipse:true})));
-    const y=Math.min(...points.slice(0,3).map(point=>point.y))-20;
-    for(const [i,label] of [...labels.children].entries()) {
-      const point=points[i];
-      const x=i===3?Math.min(frame.width-66,Math.max(66,point.x+point.width/2)):(i+.5)*frame.width/3;
-      label.style.left=x+'px';
-      label.style.top=(i===3?point.y+point.height+23:y)+'px';
-    }
-  }
+  const position=point=>paintSpotlight(svg,root,'town-coach-mask',[point]);
   function close() {
     if(layer.hidden)return;
     layer.hidden=true;
@@ -134,8 +147,8 @@ export function townCoach(root,seen) {
   });
   new ResizeObserver(()=>{
     if(layer.hidden)return;
-    const points=anchors();
-    if(points.every(Boolean))position(points);
+    const point=anchor();
+    if(point)position(point);
   }).observe(root);
   return {
     arm:()=>seen.claim('town-coach-ready'),
@@ -143,12 +156,13 @@ export function townCoach(root,seen) {
     sync(outside) {
       if(!outside){close();return;}
       if(!layer.hidden||!seen.seen('town-coach-ready')||seen.seen('town-coach'))return;
-      const points=anchors();
-      if(!points.every(Boolean)||!seen.claim('town-coach'))return;
-      labels.innerHTML=townTargets.map(([id,,line])=>`<span data-coach-anchor="${id}">${line}</span>`).join('');
+      const point=anchor();
+      if(!point||!seen.claim('town-coach'))return;
       focus=document.activeElement;
+      if(root.hasAttribute('data-housing-focus'))
+        layer.querySelector('.town-coach-labels').lastChild.textContent='폰에서 달라진 미래 알림을 볼 수 있어.';
       layer.hidden=false;
-      position(points);
+      position(point);
       layer.focus({preventScroll:true});
     },
   };

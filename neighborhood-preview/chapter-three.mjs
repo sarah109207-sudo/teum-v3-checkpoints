@@ -6,6 +6,7 @@ import { activateDiary,daysUntil,diaryOf,diaryPage,diaryStage,diaryEntries,markD
   restoreDiaryPage,rewriteDiary } from './diary-state.mjs';
 import { sleepThroughDiaryDay } from './diary-progression.mjs';
 import { rentResidence } from './housing-story.mjs';
+import { isAidChapter } from './aid-data.mjs';
 
 export { scenes,travel };
 export const seoulDiaries=diarySource.diary;
@@ -13,8 +14,8 @@ export const seoulLens=diarySource.future_lens;
 export const leaseId='d9_minji_jeonse',internId='d10_intern_contract',budgetId='d11_seoul_money',
   savingsId='d12_first_savings',finalId='d_final';
 export const seoulRow=id=>seoulDiaries.find(row=>row.id===id);
-export const seoulUnlocked=state=>state?.chapterTwo?.phase==='complete'||
-  !!state?.chapterTwo&&diaryOf(state).fragments.includes(2);
+export const seoulUnlocked=state=>!isAidChapter(state)&&(state?.chapterTwo?.phase==='complete'||
+  !!state?.chapterTwo&&diaryOf(state).fragments.includes(2));
 export const seoulDayNumber=state=>depthOf(state).day-diaryOf(state).chapterDays[3]+1;
 
 const itx=travel.options.train_itx.fare_adult_general;

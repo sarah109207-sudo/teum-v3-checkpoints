@@ -7,13 +7,14 @@ const arrow=new T.Shape();
 arrow.moveTo(-.075,-.18);arrow.lineTo(.075,-.18);arrow.lineTo(.075,.025);
 arrow.lineTo(.16,.025);arrow.lineTo(0,.22);arrow.lineTo(-.16,.025);arrow.lineTo(-.075,.025);arrow.closePath();
 
-export function groundGuide(scene) {
+export function groundGuide(scene,{scale=1}={}) {
   const group=new T.Group(),geometry=new T.ShapeGeometry(arrow);
   const core=new T.MeshBasicMaterial({color:'#fff3b3',side:T.DoubleSide,fog:false});
   const edge=new T.MeshBasicMaterial({color:'#5eb9a4',side:T.DoubleSide,fog:false});
   scene.add(group);
   const arrows=Array.from({length:6},()=>{
     const mark=new T.Group();
+    mark.scale.setScalar(scale);
     const rim=new T.Mesh(geometry,edge),tip=new T.Mesh(geometry,core);
     rim.scale.setScalar(1.34);rim.rotation.x=tip.rotation.x=Math.PI/2;
     rim.renderOrder=5;tip.renderOrder=6;tip.position.y=.012;

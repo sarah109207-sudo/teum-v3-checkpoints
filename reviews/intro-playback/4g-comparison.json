@@ -1,0 +1,91 @@
+{
+  "before": {
+    "stalls": [
+      {
+        "at": 2.619376,
+        "ms": 1384
+      },
+      {
+        "at": 3.245654,
+        "ms": 1009
+      },
+      {
+        "at": 4.871031,
+        "ms": 4321
+      }
+    ],
+    "events": [
+      {
+        "type": "waiting",
+        "at": 0,
+        "ms": 7722
+      },
+      {
+        "type": "playing",
+        "at": 0,
+        "ms": 9245
+      },
+      {
+        "type": "waiting",
+        "at": 2.619376,
+        "ms": 11900
+      },
+      {
+        "type": "playing",
+        "at": 2.670295,
+        "ms": 13284
+      },
+      {
+        "type": "waiting",
+        "at": 3.245654,
+        "ms": 13919
+      },
+      {
+        "type": "playing",
+        "at": 3.297234,
+        "ms": 14928
+      },
+      {
+        "type": "waiting",
+        "at": 4.871031,
+        "ms": 16559
+      },
+      {
+        "type": "playing",
+        "at": 4.92263,
+        "ms": 20880
+      },
+      {
+        "type": "ended",
+        "at": 20,
+        "ms": 36042
+      }
+    ],
+    "asset": "/intro/intro-v4c.mp4",
+    "frames": 480,
+    "dropped": 3
+  },
+  "after": {
+    "stalls": [],
+    "events": [
+      {
+        "type": "waiting",
+        "at": 0,
+        "ms": 7650
+      },
+      {
+        "type": "playing",
+        "at": 0,
+        "ms": 8797
+      },
+      {
+        "type": "ended",
+        "at": 20,
+        "ms": 28870
+      }
+    ],
+    "asset": "/intro/intro-v4c-stream.mp4",
+    "frames": 480,
+    "dropped": 0
+  }
+}

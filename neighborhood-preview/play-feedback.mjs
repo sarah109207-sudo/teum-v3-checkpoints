@@ -1,5 +1,5 @@
 import { settlementOf,settlementStability,settlementStabilityFeedback } from './settlement-state.mjs';
-import { rebuttalToastMs } from './settlement-effects.mjs';
+import { isAidChapter } from './aid-data.mjs';
 
 const numberFormat=new Intl.NumberFormat('ko-KR');
 export const gameWon=value=>numberFormat.format(value)+'원';
@@ -18,20 +18,13 @@ const noticeVisual={
 export function createFeedback(root,reduced,{unlockSound}={}) {
   const rail=root.querySelector('#status-rail'),notice=root.querySelector('#street-notice');
   const modal=root.querySelector('#settlement-modal-stats'),stabilityNotice=root.querySelector('#stability-announcement');
-  const rebuttalToast=root.querySelector('#rebuttal-success-toast');
   const numbers={
     money:{node:rail.querySelector('[data-stat=money] output'),mirror:modal.querySelector('[data-modal-money]'),format:gameWon},
     stability:{node:rail.querySelector('[data-stat=stability] output'),mirror:modal.querySelector('[data-modal-stability]'),format:value=>value+'%'},
     energy:{node:rail.querySelector('[data-stat=energy] output'),format:value=>String(value)},
   };
   let clock,noticeKey='',expires=0,priority=0;
-  let previousStabilityState,meterClock,rebuttalClock;
-  function rebuttalSuccess(delta) {
-    rebuttalToast.textContent=`미래 안정도 +${Math.round(delta)}%`;
-    rebuttalToast.hidden=false;
-    clearTimeout(rebuttalClock);
-    rebuttalClock=setTimeout(()=>{rebuttalToast.hidden=true;},rebuttalToastMs);
-  }
+  let previousStabilityState,meterClock;
   function paint(stat,value) {
     const next=stat.format(value);
     if(stat.node.textContent!==next)stat.node.textContent=next;
@@ -75,6 +68,10 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
     if(type&&notice.dataset.type!==type)return;
     clearTimeout(clock);notice.hidden=true;expires=0;priority=0;noticeKey='';
   }
+  function clearNotices() {
+    dismiss();
+    stabilityNotice.hidden=true;clearTimeout(meterClock);
+  }
   function animate(t) {
     for(const stat of Object.values(numbers)) {
       const tween=stat.tween;
@@ -88,9 +85,7 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
   }
   function update(state,{quiet=false}={}) {
     if(!state) {
-      rail.hidden=true;dismiss();
-      modal.hidden=true;stabilityNotice.hidden=true;clearTimeout(meterClock);
-      rebuttalToast.hidden=true;clearTimeout(rebuttalClock);
+      rail.hidden=true;modal.hidden=true;clearNotices();
       previousStabilityState=null;
       for(const stat of Object.values(numbers)) {
         stat.target=undefined;stat.tween=null;delete stat.node.parentElement.dataset.delta;
@@ -98,7 +93,7 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
       return;
     }
     rail.hidden=false;
-    const showStability=!!settlementOf(state)&&(!state.chapterTwo||state.chapterTwo.version===2);
+    const showStability=!!settlementOf(state)&&(!state.chapterTwo||state.chapterTwo.version===2||isAidChapter(state));
     const stability=showStability?settlementStability(state):null;
     numbers.stability.node.parentElement.hidden=!showStability;
     modal.hidden=!showStability;
@@ -125,5 +120,5 @@ export function createFeedback(root,reduced,{unlockSound}={}) {
     else if(energyDelta)announce(energyDelta>0?'체력이 회복됐어요.':'체력이 줄었어요.','energy',
       {hint:energyDelta>0?'쉬고 나면 다시 움직이기 쉬워요.':undefined});
   }
-  return {announce,dismiss,animate,update,rebuttalSuccess};
+  return {announce,dismiss,clearNotices,animate,update};
 }

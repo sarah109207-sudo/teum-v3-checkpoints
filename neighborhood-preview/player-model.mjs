@@ -1,11 +1,13 @@
 import * as T from 'three';
 import assets from 'teum-character-assets';
 import { avatarBounds, createClayPlayer, playerHeight } from './clay-player.mjs';
+import { createAvatar } from './avatar.mjs';
 import { group } from './model.mjs';
 import { playerGait } from './player-gait.mjs';
 import { createProjectedPlayer } from './projected-player.mjs';
 import { createProjectedCast } from './projected-cast.mjs';
-import { playerPreset } from './player-presets.mjs';
+import { clayWardrobe, playerPreset } from './player-presets.mjs';
+import { createStoryPlayer } from './world-clay-cast.mjs';
 
 const clipNames={
   idle:['idle','breath','breathing','stand','standing','대기'],
@@ -173,7 +175,16 @@ export async function loadPlayerModel(spec) {
   }};
 }
 
+export function createOriginalClayPlayer(parent,profile) {
+  const actor=createAvatar(parent,{...clayWardrobe(profile?.preset,profile?.playerOutfit),face:profile?.face,
+    rideReady:true,playerPose:true});
+  actor.root.name='OriginalClayPlayer';
+  actor.root.scale.setScalar(playerHeight/1.98);
+  return actor;
+}
+
 export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
+  if(mode==='clay')return createStoryPlayer(parent);
   const root=group(parent);
   const preset=mode!=='existing'?playerPreset(profile?.preset):null;
   if(preset&&assets.cast?.figures[preset.cast]) {
@@ -185,7 +196,7 @@ export function createPlayerVisual(parent,profile,{mode='existing'}={}) {
   root.userData.modelMode='existing';
   const projected=mode==='projection'&&assets.projection;
   const load=projected?createProjectedPlayer(new T.Group(),assets.projection,{volume:1.6}):assets.model?loadPlayerModel(assets.model):null;
-  if(!load)actor=createClayPlayer(root,profile);
+  if(!load)actor=mode==='existing'?createOriginalClayPlayer(root,profile):createClayPlayer(root,profile);
   const ready=load ? load.then(imported=>{
       if(disposed){imported.dispose();return;}
       actor=imported;root.add(actor.root);

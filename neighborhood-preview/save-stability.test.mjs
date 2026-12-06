@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readSave,startChapter,writeSave } from './chapter.mjs';
 import { activateDiary,diaryOf,restoreDiaryPage } from './diary-state.mjs';
-import { backupCode,backupText,isPreviousSave,saveVersion } from './save-format.mjs';
+import { backupCode,backupText,isPreviousSave,needsSettlementRestart,saveVersion } from './save-format.mjs';
+import { startSettlement } from './settlement-state.mjs';
+import { secondPreview } from './chapter-two-v2.mjs';
 import { createFriendTest,friendReport } from './friend-test.mjs';
 
 function middle() {
@@ -28,6 +30,23 @@ test('production can identify versions one through three before loading a new ve
   for(const version of [1,2,3])assert(isPreviousSave(JSON.stringify({...JSON.parse(current),version})));
   for(const text of [current,null,'{bad','{"version":999}','{"version":"3"}'])assert(!isPreviousSave(text));
   assert.equal(JSON.parse(current).version,4);
+});
+
+test('only a former Chapter 1 contract opens the restart notice',()=>{
+  const current=startSettlement(middle());
+  const former=state=>{
+    const raw=JSON.parse(writeSave(state));
+    delete raw.depth.settlement.contractOwner;
+    return JSON.stringify(raw);
+  };
+  assert.equal(needsSettlementRestart(writeSave(current)),false);
+  assert.equal(readSave(writeSave(current)).depth.settlement.contractOwner,'player');
+  assert.equal(needsSettlementRestart(former(current)),true);
+  const second=secondPreview({...current,story:{...current.story,chapter2:true}},true);
+  assert.equal(readSave(former(second)).chapterTwo.version,2);
+  assert.equal(needsSettlementRestart(former(second)),false);
+  assert.equal(needsSettlementRestart(writeSave(middle())),false);
+  assert.equal(needsSettlementRestart('{"depth":{"settlement":{}}}'),false);
 });
 
 test('damaged saves and future formats return a recoverable result without throwing',()=>{

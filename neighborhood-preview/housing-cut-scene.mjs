@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { block,clay,group,oval } from './model.mjs';
-import { createProjectedCast } from './projected-cast.mjs';
+import { createWorldClay } from './world-clay-cast.mjs';
 import { travelWindow } from './travel-window.mjs';
 
 function vestibule() {
@@ -28,7 +28,7 @@ function vestibule() {
     oval(scene,shoes,[.094,.059,.168],[x,.12,z]);
     block(scene,trim,[.174,.035,.28],[x,.077,z],.016);
   }
-  const mom=createProjectedCast(scene,'landlord');
+  const mom=createWorldClay(scene,'mom');
   mom.root.position.set(-.35,0,-1.03);
   mom.root.rotation.y=.09;
   const bag=group(scene,-.40,.05,-.65);

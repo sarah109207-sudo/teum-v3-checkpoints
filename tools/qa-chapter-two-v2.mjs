@@ -46,7 +46,7 @@ try {
         await pick(id);await act('press');
         for(let i=0;i<count;i++)await act('press-next');
       };
-      const url=new URL('?test=1'+(mode==='first'?'':'&chapter=2'+(mode==='none'?'&no_flyer=1':'')),app.url).href;
+      const url=new URL('?test=1&chapter2_version=2'+(mode==='first'?'':'&chapter=2'+(mode==='none'?'&no_flyer=1':'')),app.url).href;
       if(mode==='first') {
         const seed=settlementPatch(startSettlement(activateDiary(startChapter({
           seed:35,date:'2026-11-29',profile:{name:'김하나',housing:'월세'}
@@ -105,7 +105,7 @@ try {
       await card('min_wage');await card('clue_short_contract');
       if(mode==='flyer')await snap('04-owner-combo');
       await act('submit');
-      await sheet.getByText('반박 성공',{exact:true}).waitFor();
+      await sheet.locator('.rebut-result .rebut-big-line').waitFor();
       await sheet.locator('[data-speaker=boss][data-portrait-slot=sweat][data-source="rebuttal-image"][data-resolved-slot="default"]').waitFor();
       assert.equal(await sheet.locator('.rebut-source time').textContent(),'2026-11-29');
       assert.match(await sheet.locator('.rebut-source a').getAttribute('href'),/law\.go\.kr/);
@@ -117,7 +117,7 @@ try {
       await card(mode==='flyer'?'spot_store_flyer':'labor_contract');
       if(mode==='flyer')await snap('05-flyer-rebuttal');
       if(mode==='none') {
-        await page.reload();await heading('카드 덱');
+        await page.reload();await heading('내 카드');
         assert.equal((await state()).chapterTwo.rebuttal.hand[0],'labor_contract');
         await snap('06-no-flyer');
       }

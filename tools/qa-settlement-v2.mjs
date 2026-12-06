@@ -1,10 +1,16 @@
+import {markIntroSeen} from './intro-fixture.mjs';
+import {enterHousingFromFirstHome,playV31Finale,playTrailerFromStart,verifyPanelFit,verifySceneCoach} from './qa-integration-steps.mjs';
 import assert from 'node:assert/strict';
 import {playSecondV2,playThirdV2} from './qa-v2-story-steps.mjs';
+import {playHousingRent} from './qa-housing-rent-steps.mjs';
+import {housingCapture,housingStoryReview,playHousingStory} from './qa-housing-story.mjs';
+import {alleyCapture,assertNoLegacyMap,checkSmallMap,enterAlleyPlace,observeAlleyRenderer,smallMapFrames,smallMapOut,smallMapReview,tightAlleyReview} from './qa-small-alley.mjs';
+import {storyScreenReview,storyScreenReviewEnabled} from './qa-story-screen-layout.mjs';
 import { mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { serveBuild } from './local-build-server.mjs';
-import { ending,firstMessage,leaseReportCardId,legalURL,settlementMentorName,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
+import { contractReason,ending,firstMessage,leaseReportCardId,legalURL,settlementMentorName,settlementScript,settlementSpots } from '../neighborhood-preview/settlement-data.mjs';
 import { startChapter,writeSave } from '../neighborhood-preview/chapter.mjs';
 import { activateDiary } from '../neighborhood-preview/diary-state.mjs';
 import { settlementPatch,settlementStability,startSettlement } from '../neighborhood-preview/settlement-state.mjs';
@@ -12,7 +18,7 @@ import { settlementDialoguePage,settlementEndingText,settlementLines } from '../
 import { rebuttalRounds,rebuttalScript,startRebuttal } from '../neighborhood-preview/settlement-rebuttal.mjs';
 import { doorApproach } from '../neighborhood-preview/guidance-controls.mjs';
 import { byPlace } from '../neighborhood-preview/town.mjs';
-import { presetGroups } from '../neighborhood-preview/player-presets.mjs';
+import { clayLooks } from '../neighborhood-preview/world-clay-style.mjs';
 import { mentorMeet,settlementStarts } from '../neighborhood-preview/settlement-route.mjs';
 
 const {chromium}=createRequire(import.meta.url)(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -20,14 +26,35 @@ const remote=process.env.TEUM_SETTLEMENT_URL;
 const app=remote?{url:remote,close(){}}:await serveBuild(process.argv[2]??'dist');
 const productionReview=process.env.TEUM_PRODUCTION_REVIEW==='1';
 const playUrl=new URL(remote??(productionReview?'/':'?test=1'),app.url);
+const housingRentReview=process.env.TEUM_HOUSING_RENT_REVIEW;
+const housingBaseline=process.env.TEUM_HOUSING_BASELINE==='1';
+const housingRevised=!!housingRentReview&&!housingBaseline;
+const integrationReview=process.env.TEUM_INTEGRATION_E2E==='1'||!!housingRentReview;
+const tutorialReview=integrationReview&&process.env.TEUM_TUTORIAL_REVIEW==='1';
+if(playUrl.searchParams.get('test')==='1'&&!integrationReview)playUrl.searchParams.set('chapter2_version','2');
+if(playUrl.searchParams.get('test')==='1')playUrl.searchParams.set('housing_ch1','legacy');
+if(integrationReview)playUrl.searchParams.set('detail','1');
+if(housingRentReview&&!smallMapReview)playUrl.searchParams.set('small_map','0');
+if(smallMapReview)playUrl.searchParams.set('alley_art','simple');
+if(integrationReview&&!housingRentReview)playUrl.searchParams.set('housing_version','semester');
 const browser=await chromium.launch({executablePath:process.env.TEUM_CHROME,
-  args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
-const out=new URL('../reviews/settlement-v2/',import.meta.url);
-const routeOut=new URL('shorter-route/',out);
+  args:process.env.TEUM_HARDWARE_RENDER==='1'?['--enable-webgl','--ignore-gpu-blocklist']:
+    ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-webgl']});
+const out=smallMapReview?new URL('run/',smallMapOut):housingBaseline?new URL('../reviews/housing-story/before/',import.meta.url):
+  housingRevised?new URL('run/',housingStoryReview):
+  storyScreenReviewEnabled?new URL('housing-run/',storyScreenReview):
+  new URL(housingRentReview?'../reviews/housing-ch23/chapter-one/':'../reviews/settlement-v2/',import.meta.url);
 const meterOut=new URL('future-stability/',out);
 const roadOut=new URL('real-open/',out);
 const voiceOut=new URL('story-voice/',out);
 const productionOut=new URL('../reviews/production-rollout/',import.meta.url);
+const teamReview=process.env.TEUM_TEAM_FEEDBACK_REVIEW==='1';
+const teamOut=new URL('../reviews/team-feedback/',import.meta.url);
+const v31Review=integrationReview||process.env.TEUM_STORY_V31_REVIEW==='1';
+const meReview=process.env.TEUM_ME_FOCUS_REVIEW==='1'||v31Review;
+const meOut=housingBaseline||housingRevised||storyScreenReviewEnabled?out:new URL(housingRentReview?'../reviews/housing-ch23/':integrationReview?`../reviews/${process.env.TEUM_INTEGRATION_REVIEW_DIR??'integration'}/`:
+  v31Review?'../reviews/story-v31/':'../reviews/me-focus/',import.meta.url);
+const routeOut=v31Review?meOut:new URL('shorter-route/',out);
 const meterReviewEnabled=process.env.TEUM_SETTLEMENT_METER_REVIEW==='1';
 const roadReviewEnabled=process.env.TEUM_SETTLEMENT_ROAD_REVIEW==='1';
 const realFramesEnabled=process.env.TEUM_SETTLEMENT_REAL_FRAMES==='1';
@@ -40,6 +67,8 @@ await mkdir(routeOut,{recursive:true});
 if(meterReviewEnabled)await mkdir(meterOut,{recursive:true});
 if(roadReviewEnabled||realFramesEnabled)await mkdir(roadOut,{recursive:true});
 if(voiceReviewEnabled)await mkdir(voiceOut,{recursive:true});
+if(teamReview)await mkdir(teamOut,{recursive:true});
+if(meReview)await mkdir(meOut,{recursive:true});
 
 async function reviewRealOpenFrames() {
   for(const route of ['rent','dorm']) {
@@ -103,7 +132,7 @@ async function reviewRevisedFrames() {
   const frames=[
     {phase:'mentor',site:'cornerShop',place:'street',file:'04-mentor',heading:settlementMentorName},
     {phase:'registry-result',site:'home',place:'home',file:'05-registry-loan',heading:'등기사항전부증명서'},
-    {phase:'rebut1-key',site:'home',place:'home',file:'06-rebuttal',heading:'반박 성공'},
+    {phase:'rebut1-key',site:'home',place:'home',file:'06-rebuttal',heading:'집주인 설득 성공'},
     {phase:'done',site:'office',place:'street',file:'10-free-board',heading:'자유 퀘스트 게시판'},
   ];
   for(const frame of frames) {
@@ -156,7 +185,7 @@ async function reviewSettlementFinish() {
       await page.goto(new URL('?test=1',app.url).href);
       await seed('rebut2-key','home');
       await press('next');
-      await page.getByRole('heading',{name:'특약을 넣을까?'}).waitFor();
+      await page.getByRole('heading',{name:'계약서에 약속을 덧붙일까?(특약)'}).waitFor();
       if(value==='yes') {
         await page.locator('.dialogue-portrait[data-speaker=yuri][data-source="character-sheet"]').waitFor();
         await snap('11-special-clause');
@@ -175,7 +204,7 @@ async function reviewSettlementFinish() {
       await portrait.waitFor();
       const clerkArt=await portrait.getAttribute('data-model');
       assert.equal(clerkArt,'StoryCast:clerk');
-      await page.waitForFunction(expected=>window.portraitAudit.sceneCast('clerk')===expected,clerkArt);
+      await page.waitForFunction(()=>window.portraitAudit.sceneCast('clerk')==='ClayCast:clerk');
       await snap('14-clerk');
       const clerk={phase:'office',line:0};
       let screens=0;
@@ -205,7 +234,7 @@ async function reviewSettlementFinish() {
       await page.getByRole('heading',{name:receipt.title}).waitFor();
       assert.equal((await saved()).cards.filter(id=>id===leaseReportCardId).length,1);
       await press('next');
-      await page.getByText(settlementEndingText((await saved()).depth.settlement),{exact:true}).waitFor();
+      await page.locator('#overlays').getByText(settlementEndingText((await saved()).depth.settlement),{exact:true}).waitFor();
     } catch(error) {
       console.error(await page.locator('#overlays').textContent(),await page.locator('#preview').getAttribute('data-settlement-phase'),errors);
       throw error;
@@ -219,6 +248,7 @@ async function reviewSettlementFinish() {
 
 async function play(route) {
   const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,serviceWorkers:'block'});
+  if(tightAlleyReview)await observeAlleyRenderer(page);
   const issues=[],walks=[],late=process.env.TEUM_SETTLEMENT_LATE==='1',capture=route==='rent'&&!late;
   const meterReview=meterReviewEnabled&&capture;
   const roadReview=roadReviewEnabled&&!late;
@@ -237,15 +267,18 @@ async function play(route) {
     if(raw){localStorage.setItem(key,raw);sessionStorage.removeItem(key+'-late');}
   },saveKey);
   const snap=async(name,force=false)=>{
-    if(!meterReview&&!roadReview&&!voiceReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
+    if(!meReview&&!meterReview&&!roadReview&&!voiceReview&&process.env.TEUM_SETTLEMENT_ROUTE!=='1'&&(capture||force))
       await page.screenshot({path:fileURLToPath(new URL(name+'.png',out)),scale:'css'});
   };
   const meterSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',meterOut)),scale:'css'});
   const roadSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',roadOut)),scale:'css'});
   const voiceSnap=name=>page.screenshot({path:fileURLToPath(new URL(name+'.png',voiceOut)),scale:'css'});
   const productionSnap=name=>productionReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',productionOut)),scale:'css'});
+  const teamSnap=name=>teamReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',teamOut)),scale:'css',animations:'disabled'});
+  const meSnap=name=>meReview&&page.screenshot({path:fileURLToPath(new URL(name+'.png',meOut)),scale:'css',animations:'disabled'});
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
-  const stage=(phase,timeout)=>page.waitForFunction(phase=>document.querySelector('#preview').dataset.settlementPhase===phase,phase,{timeout});
+  const stage=(phase,timeout)=>page.waitForFunction(phases=>phases.includes(document.querySelector('#preview').dataset.settlementPhase),
+    [phase].flat(),{timeout});
   const current=()=>page.locator('#preview').getAttribute('data-settlement-phase');
   const heading=text=>page.getByRole('heading',{name:text,exact:true});
   const now=()=>page.evaluate(()=>performance.now());
@@ -272,14 +305,24 @@ async function play(route) {
       assert(await quiz.isVisible());
       assert.deepEqual((await state()).position,at);
     }
-    await quiz.locator(`[data-action=road-choose][data-value="${choice}"]`).tap();
+    const choices=quiz.locator(`[data-action=road-choose][data-value="${choice}"]`);
+    assert(await choices.isHidden());
+    await quiz.locator('[data-paper-line="location"]').tap();
+    assert(await choices.isHidden());
+    await quiz.locator('[data-paper-clue]').tap();
+    assert.match(await quiz.locator('.paper-inspect-note').textContent(),/단서 획득!/);
+    assert(!(await state()).depth.settlement.roadSpots.includes(id));
+    await choices.tap();
     await answer.getByText(settlementSpots[id].after,{exact:true}).waitFor();
     if(roadReview&&route==='rent'&&id==='spot_alley_tip')await roadSnap('02-tip-answer');
+    if(id!=='spot_alley_tip') {
+      try {await answer.getByRole('button').tap({timeout:1000});}
+      catch(error) {if(error.name!=='TimeoutError')throw error;}
+    }
+    await answer.waitFor({state:'hidden',timeout:2400});
     const awarded=choice===settlementSpots[id].answer;
     await collected(id);
     assert.equal(settlementStability(await state()),settlementStability(before)+(awarded?2:0));
-    if(id==='spot_alley_tip')await answer.waitFor({state:'hidden',timeout:2400});
-    else await answer.getByRole('button').tap();
     return (await now())-start;
   }
   async function dialogue(next) {
@@ -298,6 +341,7 @@ async function play(route) {
     const time=await now();
     let paused=0;
     const leave=page.locator('#actions [data-chapter="settlement-leave"]');
+    if(route==='dorm'&&phase==='walk-mentor')await leave.waitFor();
     if(await leave.isVisible())await leave.tap();
     if(phase==='walk-mentor') {
       const opened=await now();
@@ -305,11 +349,19 @@ async function play(route) {
       await coach.waitFor();
       await productionSnap('02-town-coach');
       await coach.tap();
+      if(capture)await meSnap('03-contract-clock');
       paused+=await now()-opened;
-      if(await current()===phase)await page.locator('#follow-route').tap();
+      if(await current()===phase)await page.locator(housingRentReview?'#go-direct':'#follow-route').tap();
+      if(housingRentReview&&await current()===phase&&await arrive.isVisible())await arrive.tap();
       await Promise.race([stage(next,45000),runtimeError]);
     } else if(!await arrive.isVisible()) {
-      await page.locator('#follow-route').tap();
+      const guideButton=page.locator(housingRentReview?'#go-direct':'#follow-route');
+      const recovery=page.locator('[data-action="guidance-help"][data-value="go"]');
+      try { await guideButton.tap({timeout:3000}); }
+      catch(error) {
+        if(error.name!=='TimeoutError')throw error;
+        await recovery.tap();
+      }
       if(phase==='walk-office') {
         const notice=roadOffer('spot_center_flyer');
         await notice.waitFor({timeout:75000});await notice.tap();
@@ -325,7 +377,13 @@ async function play(route) {
       await Promise.race([arrive.waitFor({timeout:115000}),runtimeError]);
     }
     walks.push([phase,Number((((await now())-time-paused)/1000).toFixed(2))]);
-    if(phase!=='walk-mentor'){await arrive.tap();await stage(next);}
+    if(phase!=='walk-mentor'){
+      if(integrationReview&&phase==='walk-contract'){
+        assert.equal(new URL(page.url()).searchParams.get('detail'),'1');
+        await meSnap('06-haedeun-approach-detail-1');
+      }
+      await arrive.tap();await stage(next);
+    }
     if(phase==='walk-mentor') {
       if(voiceReview) {
         await heading(settlementMentorName).waitFor();
@@ -341,7 +399,12 @@ async function play(route) {
     }
   }
   try {
+    if(!integrationReview||housingRentReview&&!housingBaseline)await markIntroSeen(page);
     const response=await page.goto(playUrl.href);
+    if(integrationReview) {
+      assert.equal(await state(),null,'fresh browser has no game save');
+      if(!housingRentReview||housingBaseline)await playTrailerFromStart(page,meSnap);
+    }
     if(productionReview){assert.equal(response.status(),200);assert.equal(new URL(page.url()).origin,playUrl.origin);}
     await page.locator('#app-loading').waitFor({state:'hidden'});
     if(productionReview) {
@@ -355,23 +418,108 @@ async function play(route) {
     await page.locator('#identity select[name=housing]').selectOption(homeOptions[route]);
     const started=await now();
     await page.locator('#identity button[type=submit]').tap();
+    if(integrationReview) {
+      await enterHousingFromFirstHome(page,tutorialReview?meSnap:undefined);
+      await stage('portal');
+      await page.getByText('국가장학금 2차 신청 안내',{exact:true}).waitFor();
+      await press('next');
+    }
     await stage('lock');await snap('01-lock');
-    assert.equal(await page.getByText('출금 완료 · 잔액 4,210원',{exact:true}).count(),1);
+    await teamSnap('01-lockscreen');
+    const notices=page.locator('.settlement-notices article');
+    assert.deepEqual(await notices.locator('b').allTextContents(),housingRevised?['캘린더','청년월세 지원','학사지원']:['틈새은행','캘린더','집주인']);
+    assert.deepEqual(await notices.locator('.phone-notice-text').allTextContents(),
+      housingRevised?['보증금 반환 소송 상담 예약','청년월세: 신청 안 함','휴학 신청 완료']:
+        ['대출 잔액이 남아 있어요','휴학 신청 마감 · 오늘','보증금은 경매 끝나야 줄 수 있어요']);
+    if(housingRevised&&housingRentReview==='now') {
+      await housingCapture(page,'01-lock-notices');
+      await page.locator('#overlays [data-action="future-tab"][data-value="home"]').tap();
+      const focusedPhone=page.locator('.housing-phone-home');
+      await focusedPhone.waitFor();
+      assert.equal(await page.locator('#overlays button:visible').count(),3);
+      assert.equal(await page.locator('#overlays [data-value="lens"],#overlays [data-action="road-catalog"]').count(),0);
+      await focusedPhone.getByRole('button',{name:'이야기 이어가기'}).tap();
+      await stage('lock');
+    }
+    if(capture)await meSnap('01-lock');
+    if(integrationReview)await verifyPanelFit(page.locator('.panel.settlement-intro'));
     await press('next');await stage('diary');await snap('02-diary-timer');
-    assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
+    if(housingRevised) {
+      const card=page.locator('[data-housing-start]');
+      await card.getByText('내일 그 방, 그냥 계약하지 마.',{exact:true}).waitFor();
+      await card.getByText('계약 전에 확인할 것 찾기.',{exact:true}).waitFor();
+      if(housingRentReview==='now')await housingCapture(page,'02-start-one');
+      await page.locator('.housing-opening-diary summary').tap();
+    } else assert.equal(await page.locator('.settlement-deadline [data-settlement-clock]').textContent(),'2:00:00');
+    await page.getByText('내가 보증금을 잃은 날. 500만 원을 한 푼도 못 받았다.',{exact:true}).waitFor();
     await press('next');await stage('message');
+    if(teamReview) {
+      const thread=page.locator('.phone-message-view');
+      const messages=thread.locator('[data-message-line]');
+      assert.equal(await messages.count(),firstMessage(route).length);
+      await thread.locator('header').tap();
+      assert(await messages.first().isVisible());
+    }
     for(const line of firstMessage(route))await page.getByText(line,{exact:true}).waitFor();
+    const reason=page.locator('.handset-thread-context');
+    assert.equal(await reason.textContent(),contractReason(route));
+    assert(await reason.isVisible());
+    assert(await reason.evaluate(node=>{
+      const style=getComputedStyle(node);
+      const textHeight=node.getBoundingClientRect().height-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom);
+      return textHeight<parseFloat(style.lineHeight)*1.1;
+    }),'390px contract reason fits on one line');
+    await meSnap('02-reason-'+route);
+    await teamSnap('02-message');
     await snap('03-yuri-reply');
+    const commuteCuts=[];
+    if(smallMapReview&&route==='commute') {
+      await page.exposeFunction('recordCommuteCut',title=>commuteCuts.push(title));
+      await page.evaluate(()=>{
+        const overlays=document.querySelector('#overlays');
+        new MutationObserver(()=>{
+          const title=overlays.querySelector('.settlement-travel-title');
+          if(title)window.recordCommuteCut(title.textContent);
+        }).observe(overlays,{childList:true,subtree:true});
+      });
+    }
     await press('reply',route==='dorm'?'stop':'go');
     const choiceTime=((await now())-started)/1000;
-    if(route==='commute') {
+    if(route==='commute'&&smallMapReview) {
+      await dialogue('commute-train');
+      await stage('walk-yuri');
+      assert.deepEqual([...new Set(commuteCuts)],['통학길 · 기차','서창리 정류장 · 하차']);
+    } else if(route==='commute') {
       await dialogue('commute-train');
       await page.locator('#overlays[data-housing-renderer="three"]').waitFor();
       await stage('commute-bus');
       assert(await heading('서창리 정류장 · 하차').isVisible());
       await stage('walk-mentor');
-    } else await dialogue('walk-mentor');
+    } else await dialogue(smallMapReview?'walk-yuri':'walk-mentor');
+    if(smallMapReview) {
+      assert.equal((await state()).housingStory.origin,route);
+      await checkSmallMap(page,route);
+      await enterAlleyPlace(page,'villa');
+      await stage('yuri');
+      await dialogue('walk-contract');
+      await enterAlleyPlace(page,'office',{prefix:capture&&smallMapFrames?'03-office':undefined});
+      await stage('inspect-office');
+      if(capture&&smallMapFrames) {
+        await page.getByRole('button',{name:'건너뛰기',exact:true}).tap();
+        const exit=page.locator('[data-action="settlement-office-exit"]');
+        assert(await exit.evaluate(node=>node.getBoundingClientRect().bottom<=innerHeight),'Office exit fits inside the mobile viewport');
+        await alleyCapture(page,'06-office-inside');
+        await press('office-exit');
+        const map=page.locator('.small-alley');
+        await map.locator('[data-action="alley-enter"]').waitFor();
+        assert.equal(await map.getAttribute('data-position'),'2.15,0.50');
+        await map.locator('[data-action="alley-enter"]').tap();
+        await stage('inspect-office');
+      }
+    } else {
     if(route==='dorm')assert.equal(await page.locator('#preview').getAttribute('data-room'),'true');
+    const timer=page.locator('#settlement-clock');
+    assert.equal(await timer.locator('span').textContent(),'내 계약까지');
     const checkpoint=await state();
     assert.equal(checkpoint.housingStory.origin,route);
     assert.equal(checkpoint.place,route==='dorm'?'kusDorm':'street');
@@ -414,8 +562,12 @@ async function play(route) {
       await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
       if(process.env.TEUM_SETTLEMENT_FAST==='1')await page.evaluate(()=>window.portraitAudit.guideRate(3));
     }
-    await walk('walk-contract',late?'late':'registry-intro');
+    await walk('walk-contract',late?'original-future':['inspect-office','registry-intro']);
+    }
     if(late){
+      await heading('원래 미래').waitFor();
+      await page.getByRole('button',{name:'지금으로 돌아가기',exact:true}).tap();
+      await stage('late');
       await dialogue('rebut1-pick');
       await press('pick','jeonip');await dialogue('rebut1-key');await press('next');
       await press('office-travel','walk');await walk('walk-office','office');
@@ -429,16 +581,75 @@ async function play(route) {
       };
       const verifyRule=async id=>{
         const round=rebuttalRounds[id];
-        await page.getByText(round.big_line,{exact:true}).waitFor();
+        const summary=page.locator('.rebut-big-line');
+        await summary.waitFor();
+        assert.equal(await summary.textContent()+'. '+await page.locator('.rebut-full-explanation').textContent(),round.big_line);
         const source=page.locator('.rebut-source');
         assert.equal(await source.locator('a').first().getAttribute('href'),legalURL);
         assert.equal(await source.locator('a').first().textContent(),round.source);
         assert.equal(await source.locator('time').textContent(),rebuttalScript.asof);
       };
+      const propertyOffice=await current()==='inspect-office';
+      if(integrationReview)assert(propertyOffice,'bundled office artwork opens the 2D inspection');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-spot');
+        await meSnap('02-find-1-spot');
+      }
+      if(propertyOffice)await press('office-inspect','registry');
       await dialogue('registry');
-      if(capture){await press('registry','owner');await stage('registry');}
-      await press('registry','loan');await stage('registry-result');await snap('05-registry-loan');await press('next');
+      const registry=page.locator('.paper-investigation');
+      const registryNote=registry.locator('.paper-inspect-note');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-paper');
+        await meSnap('02-find-2-paper');
+      }
+      await teamSnap('04-registry-before');
+      if(capture){
+        const prior=(await state()).depth.settlement;
+        await press('registry','owner');await stage('registry');
+        assert.equal(await registryNote.textContent(),'평범한 문장이야');
+        await press('registry','owner');
+        assert.equal(await registryNote.textContent(),'소유권 아래의 을구를 더 살펴봐요.');
+        assert.equal(await registry.locator('.settlement-mark').count(),0);
+        assert.deepEqual((await state()).depth.settlement.rebuttal,prior.rebuttal);
+        await registry.getByRole('button',{name:'내려놓기'}).tap();
+        await registry.waitFor({state:'hidden'});
+        if(propertyOffice){await press('office-inspect','registry');await dialogue('registry');}
+        else await page.locator('#paper-reopen').tap();
+        await registry.waitFor();
+        if(tutorialReview)assert(await page.locator('#scene-coach').isHidden());
+      }
+      await press('registry','loan');await stage('registry-result');
+      if(tutorialReview) {
+        await verifySceneCoach(page,'investigate-saved');
+        await meSnap('02-find-3-saved');
+        await page.locator('#scene-coach [data-scene-next]').tap();
+      }
+      await teamSnap('05-registry-after');
+      await snap('05-registry-loan');
+      const savedClue=(await state()).depth.settlement;
+      for(let tap=0;tap<2;tap++)await registry.locator('[data-paper-clue]').tap();
+      assert.equal(await registryNote.textContent(),'단서 획득!');
+      assert.equal(await registry.locator('.settlement-mark').count(),1);
+      assert.deepEqual((await state()).depth.settlement,savedClue);
+      await press('next');
+      if(propertyOffice) {
+        await stage('inspect-office');
+        for(const id of ['clause','flyer']){
+          await press('office-inspect',id);
+          if(v31Review&&id==='flyer')await page.getByText('가계약금 먼저 입금하면 우선 계약 ※ 선착순 마감 ※',{exact:true}).waitFor();
+          await press('office-mark',id);
+          await page.getByRole('button',{name:'내려놓기',exact:true}).tap();
+        }
+        assert.equal(await page.locator('.office-hotspot[data-found=true]').count(),3);
+        if(integrationReview)await meSnap('09-office-clues');
+        await press('office-notebook');
+        await press('office-answer','mortgage-first');
+        await press('office-continue');
+      }
       await stage('rebut-landlord');
+      if(v31Review)assert.equal(await page.getByRole('button',{name:'인정',exact:true}).count(),0);
+      assert((await state()).depth.settlement.rebuttal.evidence.includes('registry_mortgage_line'));
       if(meterReview){
         await page.locator('[data-rebut-coach-skip]').tap();
         await press('rebuttal-statement','s2');await press('rebuttal-press');
@@ -446,6 +657,10 @@ async function play(route) {
         await present('s3','move_in_report');
       } else {
         await page.locator('#rebuttal-coach[data-coach-step="1"]').waitFor();
+        if(integrationReview) {
+          assert(await page.locator('.rebut-gauge').isHidden());
+          await meSnap('10-guided-rebuttal');
+        }
         if(productionReview) {
           await page.locator('.rebut-base .dialogue-portrait[data-resolved-slot]').waitFor();
           await productionSnap('03-guided-rebuttal');
@@ -456,6 +671,8 @@ async function play(route) {
         await page.locator('#rebuttal-coach[data-coach-step="4"] [data-rebut-coach-dismiss]').tap();
       }
       await verifyRule('rebut-landlord');
+      assert.equal(await page.locator('.rebut-hearts').getAttribute('aria-label'),'내 판단 3점');
+      if(capture)await meSnap('04-rebuttal');
       if(voiceReview) {
         await page.getByText(rebuttalRounds['rebut-landlord'].npc_react.text,{exact:true}).waitFor();
         await page.locator('.rebut-reaction [data-speaker="landlord"]').waitFor();
@@ -479,9 +696,21 @@ async function play(route) {
         assert.equal((await state()).depth.settlement.rebuttal.finisher,true);
       }
       await press('rebuttal-next');
-      await stage('clause');await press('clause',capture?'yes':'no');
-      await dialogue('office-travel-choice');
-      if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
+      await stage('clause');await press('clause',capture||smallMapReview?'yes':'no');
+      if(teamReview&&capture) {
+        await dialogue('clause-key');
+        const clausePaper=page.locator('.paper-investigation');
+        const beforeClause=settlementStability(await state());
+        await clausePaper.locator('[data-paper-clue]').tap();
+        assert.equal(await clausePaper.locator('.paper-inspect-note').textContent(),'단서 획득!');
+        assert.equal(await clausePaper.locator('.rebut-source a').count(),2);
+        assert.equal(settlementStability(await state()),beforeClause);
+      }
+      await dialogue(smallMapReview?'walk-office':'office-travel-choice');
+      if(smallMapReview) {
+        await enterAlleyPlace(page,'center');
+        await stage('office');
+      } else if(process.env.TEUM_SETTLEMENT_WALK_OFFICE===route) {
         await press('office-travel','walk');await walk('walk-office','office');
       } else {
         await press('office-travel','short');
@@ -503,7 +732,35 @@ async function play(route) {
       }
       await dialogue('receipt');
     }
-    await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 유리 보증금 지킴').waitFor();
+    if(housingRevised) {
+      await heading('전입신고, 언제 할까?').waitFor();
+      await press('move-in',housingRentReview);
+      await heading('다시 쓰이는 일기').waitFor();
+      const kept=housingRentReview==='now';
+      assert.equal((await state()).depth.settlement.moveIn,housingRentReview);
+      assert.equal(await page.locator('.housing-scorecard').getAttribute('data-housing-score'),kept?'1':'0');
+      await page.getByText(kept?'틀린 말은 증거로 깰 수 있었다.':'그때 나는 증거를 안 찾았다.',{exact:true}).waitFor();
+      await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+      if(kept) {
+        await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).waitFor();
+        await page.getByRole('button',{name:'청년월세 카드 보기'}).tap();
+        await heading('청년월세 지원 (국토교통부)').waitFor();
+        assert.equal(await page.locator('#overlays .verdict').count(),0);
+        await page.locator('#overlays [data-action=close]').tap();
+      }
+      const firstSeconds=Number((((await now())-started)/1000).toFixed(2));
+      if(smallMapReview&&process.env.TEUM_SMALL_MAP_ONLY_ONE==='1') {
+        if(tightAlleyReview)await assertNoLegacyMap(page);
+        assert.deepEqual(issues,[]);
+        return {route,moveIn:housingRentReview,firstSeconds};
+      }
+      await press('start-two');
+      await playHousingStory(page,{read:state,choice:housingRentReview});
+      if(tightAlleyReview)await assertNoLegacyMap(page);
+      assert.deepEqual(issues,[]);
+      return {route,moveIn:housingRentReview,result:(await state()).housingRent.result,firstSeconds};
+    }
+    await heading(late?'[부분 성공] 필요한 서류를 챙김':'[방어 성공] 내 보증금 지킴').waitFor();
     assert(await page.getByText(settlementScript.s4_center.receipt.body,{exact:true}).isVisible());
     if(meterReview){
       await page.getByText('미래 렌즈가 열렸어요',{exact:true}).waitFor();
@@ -520,7 +777,44 @@ async function play(route) {
     await snap('07-defence');
     await press('next');await stage('ending');
     await heading('다시 쓰이는 일기').waitFor();
-    await page.getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
+    await page.locator('#overlays').getByText(settlementEndingText((await state()).depth.settlement),{exact:true}).waitFor();
+    await page.getByText('자취하면 청년월세도 있대!',{exact:true}).waitFor();
+    if(tutorialReview) {
+      const guide=await verifySceneCoach(page,'diary-change');
+      await page.waitForFunction(()=>getComputedStyle(document.querySelector('.diary-paper-lesson')).opacity==='1');
+      await page.locator('#future-phone-notice').waitFor({state:'hidden'});
+      await meSnap('03-future-rewrite');
+      await guide.locator('[data-scene-next]').tap();
+    }
+    if(v31Review) {
+      assert.equal((await state()).cards.filter(id=>id==='youth-rent').length,1);
+      await page.getByText('틀린 말은 증거로 깰 수 있었다. 그때 나는 증거를 안 찾았다.',{exact:true}).waitFor();
+      if(capture) {
+        await page.waitForFunction(()=>getComputedStyle(document.querySelector('.diary-paper-lesson')).opacity==='1');
+        await page.locator('#future-phone-notice').waitFor({state:'hidden'});
+        await meSnap('07-youth-rent');
+        await page.getByRole('button',{name:'청년월세 카드 보기'}).tap();
+        await heading('청년월세 지원 (국토교통부)').waitFor();
+        assert.equal(await page.locator('#overlays .verdict').count(),0);
+        await page.locator('#overlays [data-action=close]').tap();
+        await heading('다시 쓰이는 일기').waitFor();
+        if(tutorialReview)assert(await page.locator('#scene-coach').isHidden());
+      }
+    }
+    if(capture)await meSnap('05-ending-diary');
+    if(teamReview) {
+      const notice=page.locator('#future-phone-notice[data-rewrite]:not([hidden])');
+      await notice.waitFor();
+      assert(await notice.locator('del').isVisible());
+      assert.equal(await notice.locator('.phone-notice-text').textContent(),settlementEndingText((await state()).depth.settlement));
+      assert(await notice.evaluate(el=>{
+        const box=el.getBoundingClientRect();
+        const hud=[...document.querySelectorAll('.heading,.mini,#settlement-clock,#stability-announcement')];
+        return box.width<=390&&hud.every(part=>part.hidden||getComputedStyle(part).visibility==='hidden'||
+          part.getBoundingClientRect().bottom<=box.top);
+      }));
+      await teamSnap('03-strike-banner');
+    }
     if(capture)await page.waitForTimeout(1300);
     await snap('08-rewrite');
     for(const name of ['새 메시지','남겨진 기록','동네가 열렸어요']) {
@@ -528,6 +822,9 @@ async function play(route) {
       await heading(name).waitFor();
       if(name==='새 메시지'){
         await page.getByText('미래가 바뀌었네. 근데 넌 왜 졸업사진에 없어?',{exact:true}).waitFor();
+        await page.getByText('유리(계약 같이 가 줌)',{exact:true}).waitFor();
+        if(!late)await page.locator('.settlement-photo').getByText('내 자리',{exact:true}).waitFor();
+        if(capture)await meSnap('06-ending-photo');
         await snap('09-graduation-unknown');
       }
       if(name==='남겨진 기록'&&voiceReview) {
@@ -538,11 +835,20 @@ async function play(route) {
         await voiceSnap('03-mentor-message');
       }
     }
+    if(tutorialReview){
+      const guide=await verifySceneCoach(page,'defer');
+      assert.equal(await guide.locator('[data-scene-next]').textContent(),'미루면 다음 장이 더 어려워져.');
+      await guide.locator('[data-scene-next]').tap();
+    }
     await page.locator('[data-action=share-ending]').tap();
     const share=page.locator('.panel.ending-share');
     const grade=meterReview?'S':late?'B':'A';
     const gradeLabel=share.locator(`[data-grade="${grade}"]`);
     await gradeLabel.waitFor();
+    if(integrationReview) {
+      await verifyPanelFit(share);
+      await meSnap('11-chapter-one-ending');
+    }
     const totals=await share.locator('[data-future-score]').evaluateAll(tiles=>tiles.map(tile=>Number(tile.dataset.futureScore)));
     const score=settlementStability(await state());
     assert.equal(totals.length,4);
@@ -595,7 +901,7 @@ async function play(route) {
     const duration=((await now())-started)/1000;
     assert.equal(finished.depth.diary.rows.d1_yuri_deposit.result,late?'partial':'after');
     assert.equal(finished.depth.settlement.late,late);
-    assert(['jeonip','fixed_date',leaseReportCardId].every(id=>finished.cards.includes(id)));
+    assert(['jeonip','fixed_date',leaseReportCardId,'youth-rent'].every(id=>finished.cards.includes(id)));
     assert.equal(finished.depth.settlement.roadSpots.filter(id=>id==='spot_center_flyer').length,1);
     if(roadReview&&route==='rent') {
       assert.deepEqual(finished.depth.settlement.roadSpots,['spot_store_flyer','spot_alley_tip','spot_center_flyer']);
@@ -649,25 +955,38 @@ async function play(route) {
       await page.locator('#overlays .close').tap();
     }
     assert.equal(finished.depth.diary.rows.d2_loan,undefined);
-    await page.locator('#quest-log').tap();
-    await heading('자유 퀘스트 게시판').waitFor();
-    assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),4);
-    if(capture)await page.locator('#street-notice').waitFor({state:'hidden'});
-    await snap('10-free-board');
-    if(capture) {
-      await press('accept-free','d2_loan');
-      assert.equal((await state()).depth.settlement.free,'d2_loan');
-      await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
-      await page.locator('#quest-log').tap();await heading('자유 퀘스트 게시판').waitFor();
-      assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
-      assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
-      await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
-      if(process.env.TEUM_FINAL_E2E==='1') {
-        const started=await state(),withFlyer=started.chapterTwo.hasFlyer;
-        const second=await playSecondV2(page,{key:saveKey,withFlyer});
-        await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedPhone=data;}}));
-        const third=await playThirdV2(page,{key:saveKey,withFlyer:started.depth.settlement.roadSpots.includes('spot_center_flyer')});
-        console.log(JSON.stringify({completeChapters:[1,2,3],firstSeconds:duration,second,third}));
+    if(integrationReview) {
+      await page.locator('#phone').tap();
+      await page.locator('#overlays [data-action="phone-tab"][data-value="future"]').tap();
+      const futureHome=page.locator('#overlays .handset-home');
+      await futureHome.waitFor();
+      await futureHome.evaluate(node=>Promise.all(node.closest('.panel').getAnimations().map(animation=>animation.finished)));
+      await verifyPanelFit(page.locator('#overlays .panel'));
+      await meSnap('11b-future-phone-home');
+      await page.locator('#overlays [data-action="next-chapter"]').tap();
+      if(housingRentReview)await playHousingRent(page,{read:state,snapshot:meSnap,choice:housingRentReview});
+      else await playV31Finale(page,{read:state,snapshot:meSnap});
+    } else {
+      await page.locator('#quest-log').tap();
+      await heading('자유 퀘스트 게시판').waitFor();
+      assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),4);
+      if(capture)await page.locator('#street-notice').waitFor({state:'hidden'});
+      await snap('10-free-board');
+      if(capture) {
+        await press('accept-free','d2_loan');
+        assert.equal((await state()).depth.settlement.free,'d2_loan');
+        await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
+        await page.locator('#quest-log').tap();await heading('자유 퀘스트 게시판').waitFor();
+        assert.equal(await page.locator('[data-action=settlement-accept-free]').count(),0);
+        assert.equal(await page.locator('[data-action=settlement-resume-free]').count(),1);
+        await press('start-two');await page.getByRole('heading',{name:'태오의 첫 월급',exact:true}).waitFor();
+        if(process.env.TEUM_FINAL_E2E==='1') {
+          const started=await state(),withFlyer=started.chapterTwo.hasFlyer;
+          const second=await playSecondV2(page,{key:saveKey,withFlyer});
+          await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.sharedPhone=data;}}));
+          const third=await playThirdV2(page,{key:saveKey,withFlyer:started.depth.settlement.roadSpots.includes('spot_center_flyer')});
+          console.log(JSON.stringify({completeChapters:[1,2,3],firstSeconds:duration,second,third}));
+        }
       }
     }
     assert.deepEqual(issues,[]);
@@ -676,7 +995,7 @@ async function play(route) {
     assert(timing.startToHaedeun<=40,JSON.stringify(timing));
     timing.mentorToHaedeun=Number(walks.filter(([key])=>['walk-yuri','walk-contract'].includes(key))
       .reduce((total,[,seconds])=>total+seconds,0).toFixed(2));
-    assert(timing.mentorToHaedeun>=10&&timing.mentorToHaedeun<=15,JSON.stringify(timing));
+    if(!housingRentReview)assert(timing.mentorToHaedeun>=10&&timing.mentorToHaedeun<=15,JSON.stringify(timing));
     return {route,ending:late?'partial':'after',firstChoice:Number(choiceTime.toFixed(2)),total:Number(duration.toFixed(2)),walks,...timing};
   } catch(error) {
     console.error({route,mark,phase:await current(),position:(await state())?.position,walks,issues});
@@ -707,8 +1026,8 @@ async function reviewSettlementCast() {
     }
   },saveKey);
   const models={};
-  const presetModels=new Set(presetGroups.flatMap(group=>group.items.map(item=>'ProjectedCast:'+item.cast)));
-  assert.equal(presetModels.size,12);
+  const presetModels=new Set(clayLooks.map(({id})=>'ClayCast:me-'+id));
+  assert.equal(presetModels.size,3);
   try {
     await page.goto(new URL('?test=1',app.url).href);
     for(const [name,actor,phase,place,site] of cast) {
@@ -728,7 +1047,8 @@ async function reviewSettlementCast() {
       assert(!Object.entries(models).some(([id,model])=>id!==actor&&model===models[actor]),
         name+' shares a cast model');
       if(actor==='taeo')await page.evaluate(raw=>window.portraitAudit.stage(raw,'cafe'),raw);
-      await page.waitForFunction(([speaker,model])=>window.portraitAudit.sceneCast(speaker)===model,[actor,models[actor]]);
+      await page.waitForFunction(speaker=>window.portraitAudit.sceneCast(speaker)==='ClayCast:'+speaker,actor);
+      assert(!presetModels.has(await page.evaluate(speaker=>window.portraitAudit.sceneCast(speaker),actor)));
       if(actor==='clerk') {
         assert.equal(await portrait.getAttribute('data-staff-badge'),'true');
         assert(await page.evaluate(()=>window.portraitAudit.clerkBadge()));
@@ -748,10 +1068,12 @@ async function reviewOnboarding() {
   const step=action=>page.locator(`#overlays [data-action="settlement-${action}"]`).first().tap();
   const state=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),saveKey);
   try {
+    await markIntroSeen(page);
     await page.goto(new URL('?test=1',app.url).href);
     await page.locator('#app-loading').waitFor({state:'hidden'});
     const identity=page.locator('#identity'),more=identity.locator('details');
-    assert.equal(await identity.locator('input[name=preset]').count(),12);
+    assert.equal(await identity.locator('input[name=preset]').count(),0);
+    assert.equal(await identity.locator('.identity-look img').getAttribute('src'),'/characters/me-selection.webp');
     assert(!await identity.locator('[name=region]').isVisible());
     await snap('16-first-profile');
     await more.locator('summary').tap();
@@ -780,9 +1102,9 @@ async function reviewOnboarding() {
     await snap('18-icon-labels');
     await page.locator('[data-label-visible]').first().waitFor({state:'hidden'});
     const personal=(await state()).personal;
-    assert.equal(personal.preset,'f3');
+    assert.equal(personal.preset,'');
     assert.equal(personal.school,'고려대 세종캠퍼스');
-    for(const key of ['region','status','department','schoolYear','name','face','playerOutfit','license'])assert.equal(personal[key],'모름',key);
+    for(const key of ['region','status','department','schoolYear','name','license'])assert.equal(personal[key],'모름',key);
     for(const key of ['age','monthlyIncome','assets'])assert.equal(personal[key],null,key);
     await page.reload();await page.locator('#app-loading').waitFor({state:'hidden'});
     await page.locator('#phone').waitFor({state:'visible'});

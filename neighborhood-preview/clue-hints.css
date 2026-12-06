@@ -1,0 +1,31 @@
+.clue-mark {
+  display: block;
+  width: var(--clue-mark-size, 5px);
+  height: var(--clue-mark-height, var(--clue-mark-size, 5px));
+  opacity: 0;
+  pointer-events: none;
+}
+.clue-target .clue-mark {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: #fff1b4;
+}
+[data-clue-hints] .clue-target .clue-mark {
+  opacity: .86;
+  animation: clue-glint 2.4s ease-in-out infinite;
+}
+[data-clue-search]:has([data-clue-spotlight]) .clue-target:not([data-clue-spotlight]) .clue-mark {
+  opacity: 0;
+  animation: none;
+}
+[data-clue-spotlight] .clue-mark { opacity: 1; animation: none; }
+.clue-collected .clue-mark {
+  border-radius: 50%;
+  background: #bac1b7;
+  outline: 1px solid #374c42;
+  opacity: .78;
+}
+@keyframes clue-glint { 50% { opacity: .48; } }
+[data-reduced-motion=true] [data-clue-hints] .clue-mark { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  [data-clue-hints] .clue-mark { animation: none; }
+}

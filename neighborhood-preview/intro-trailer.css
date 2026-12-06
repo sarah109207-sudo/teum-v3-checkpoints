@@ -1,0 +1,76 @@
+.intro-trailer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  background: #121417;
+  color: #f8f3e8;
+  font-family: system-ui, sans-serif;
+}
+.intro-trailer::backdrop { background: #121417; }
+.intro-trailer [hidden] { display: none !important; }
+.intro-screen {
+  position: relative;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(100%, 56.25dvh);
+  aspect-ratio: 9 / 16;
+  max-height: 100%;
+  margin-inline: auto;
+  isolation: isolate;
+  background: #121417;
+}
+.intro-screen video,.intro-fallback,.intro-fallback img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.intro-trailer button {
+  min-height: 44px;
+  border: 1px solid #d6ccb8;
+  border-radius: 22px;
+  padding: 8px 12px;
+  color: #f8f3e8;
+  background: #1e2733;
+  font: 650 .875rem/1.35 system-ui, sans-serif;
+  cursor: pointer;
+  word-break: keep-all;
+}
+.intro-trailer button:focus-visible { outline: 2px solid #f2d96b; outline-offset: 3px; }
+.intro-trailer .intro-gate {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  font-size: clamp(16px, 4.25vw, 20px);
+  background: #121417;
+}
+.intro-gate:focus-visible { outline-offset: -6px; }
+.intro-fallback .intro-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); }
+.intro-controls {
+  position: absolute;
+  inset: max(12px, env(safe-area-inset-top)) 12px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  z-index: 1;
+}
+.intro-trailer[data-stage="end"] .intro-controls { display: none; }
+.intro-trailer .intro-continue {
+  /* The matching label is included in the game export. This button makes it interactive. */
+  position: absolute;
+  inset: 85.94% 13.33% auto;
+  min-height: max(44px, 7.5%);
+  color: transparent;
+  border: 0;
+  background: transparent;
+}

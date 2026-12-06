@@ -1,0 +1,90 @@
+@font-face {
+  font-family: "Gaegu Diary";
+  src: url("/fonts/gaegu-diary.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.settlement-ending-page.diary-rewrite-page { gap: 12px; }
+.diary-rewrite-paper {
+  position: relative;
+  padding: 15px 15px 14px;
+  border: 1px solid #ddc8a4;
+  border-radius: 11px 13px 15px 10px;
+  color: #2c2a23;
+  background:
+    radial-gradient(ellipse at 21% 28%, #bf9d6721 .45px, transparent .85px) 1px 2px / 4px 5px,
+    radial-gradient(circle, #fffdfa88 .36px, transparent .9px) 0 0 / 3px 4px,
+    linear-gradient(145deg, #fffaf0 11%, #fff5df 88%);
+  box-shadow: 0 5px 11px #57482b22, inset 0 0 12px #e8ca9b26;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.diary-paper-date,
+.diary-paper-before del,
+.diary-paper-signature {
+  font: 400 max(21px, 1.3rem)/1.22 "Gaegu Diary", cursive, system-ui, sans-serif;
+}
+
+.diary-paper-date {
+  display: inline;
+  padding: 0 6px 1px;
+  color: #4a3426;
+  background: linear-gradient(178deg, transparent 22%, #f3dc858f 24% 78%, transparent 81%);
+}
+
+.diary-paper-before { margin: 9px 0 8px; }
+.diary-paper-before p { margin: 0; line-height: 1.4; }
+.diary-paper-before p + p { margin-top: 3px; }
+.diary-paper-before del {
+  color: #75463a;
+  text-decoration: line-through #a34039 .09em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+@supports (background-image: linear-gradient(179deg, transparent, red)) {
+  .diary-paper-before del {
+    text-decoration: none;
+    background-image:
+      linear-gradient(179deg, transparent 35%, #aa423c 43% 57%, transparent 63%),
+      linear-gradient(1.2deg, transparent 47%, #87362e9e 51% 60%, transparent 66%);
+    background-position: left 56%, left 53%;
+    background-size: 100% .34em, 99% .32em;
+    background-repeat: no-repeat;
+  }
+}
+
+.diary-paper-now {
+  margin: 0;
+  font-size: max(16px, 1rem);
+  line-height: 1.52;
+}
+
+.diary-rewrite-paper .diary-paper-signature { margin: 9px 0 0; color: #355e4c; }
+.diary-paper-lesson { margin: 8px 0 0; font-size: max(16px, 1rem); line-height: 1.45; }
+.diary-yuri-note { display: grid; justify-items: start; gap: 3px; margin-inline: 3px; }
+.diary-yuri-note small { color: #58646b; font-size: .74rem; font-weight: 720; padding-inline-start: 3px; }
+.diary-yuri-note .phone-bubble { max-width: 92%; background: #e9eef6; color: #374956; padding: 7px 10px; }
+.diary-yuri-note .phone-bubble p { font-size: .875rem; line-height: 1.4; word-break: keep-all; }
+
+.diary-rewrite-paper[data-rewrite-play] .diary-paper-before del {
+  animation: diary-pen-stroke .32s var(--pen-delay) ease-out both;
+}
+.diary-rewrite-paper[data-rewrite-play] :is(.diary-paper-signature, .diary-paper-lesson) {
+  animation: diary-sign .19s var(--signature-delay) ease-out both;
+}
+
+@keyframes diary-pen-stroke {
+  from { background-size: 0 .34em, 0 .32em; }
+  to { background-size: 100% .34em, 99% .32em; }
+}
+@keyframes diary-sign { from { opacity: 0; } }
+
+[data-reduced-motion="true"] .diary-rewrite-paper :is(del, .diary-paper-signature, .diary-paper-now, .diary-paper-lesson) {
+  animation: none !important;
+  clip-path: none !important;
+  opacity: 1 !important;
+}

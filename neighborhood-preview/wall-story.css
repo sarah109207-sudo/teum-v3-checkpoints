@@ -1,0 +1,52 @@
+.panel.wall-story { color:#263c34; background:#faf3e3; overflow-y:auto; overflow-x:hidden; }
+.wall-story button,.wall-story a { min-height:44px; }
+.wall-story :is(p,h2,h3,button,a,small) { overflow-wrap:break-word; word-break:keep-all; }
+.wall-story h3 { margin:0; }
+.wall-dialogue { display:grid; grid-template-columns:70px minmax(0,1fr); gap:10px; align-items:end; margin:12px 0; }
+.wall-dialogue .dialogue-portrait { width:70px; height:82px; border-radius:18px; overflow:hidden; }
+.wall-dialogue .dialogue-portrait :is(canvas,img) { display:block; width:100%; height:100%; object-fit:cover; }
+.wall-reasons article.wall-dialogue { display:grid; grid-template-columns:54px minmax(0,1fr); align-items:center; }
+.wall-reasons .wall-dialogue > .dialogue-portrait { width:54px; height:68px; align-self:center; border-radius:12px; }
+.wall-reasons .dialogue-portrait canvas { object-fit:contain; object-position:center; }
+.wall-story .phone-bubble { color:#23423b; background:#e2eae0; padding:12px; }
+.wall-dialogue p,.wall-paper p { font-size:16px; line-height:1.55; margin:5px 0 0; }
+.wall-paper,.wall-card-list { background:#fffaf0; border:1px solid #ddd0b5; border-radius:16px; padding:14px; margin:12px 0; }
+.wall-card-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.wall-card-list button { white-space:normal; }
+.wall-source { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0 10px; color:#4f6257; font-size:13px!important; }
+.wall-source a { display:inline-flex; align-items:center; color:#28594b; text-underline-offset:3px; }
+.wall-rejection { min-height:72px; display:grid; align-items:center; }
+.wall-bouncing-card { justify-self:center; max-width:90%; padding:10px 16px; border:1px dashed #cb896d; border-radius:10px; background:#f7e6cb; animation:wall-bounce .42s ease-out both; }
+@keyframes wall-bounce { 0% { transform:translate(65px,30px) rotate(8deg); } 34% { transform:translate(-12px,-7px) rotate(-9deg); } 65% { transform:translate(7px,4px) rotate(4deg); } 100% { transform:none; } }
+@media (prefers-reduced-motion:reduce) { .wall-bouncing-card { animation:none; } }
+.wall-numbers { margin:8px 0; }
+.wall-numbers div { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:7px 0; border-bottom:1px solid #e3d8bd; }
+.wall-numbers dd { margin:0; font-weight:700; text-align:right; }
+.wall-link { display:flex; align-items:center; color:#28594b; font-weight:650; text-underline-offset:3px; }
+.wall-paper button { margin-top:8px; }
+[data-reduced-motion="true"] .wall-bouncing-card { animation:none; }
+[data-wall-dismiss] { touch-action:none; }
+.wall-note details { margin:9px 0; padding:5px 9px; border:1px solid #d9ceb4; border-radius:12px; }
+.wall-note summary { min-height:44px; align-content:center; font-weight:650; }
+.wall-note details button { width:100%; margin-bottom:6px; text-align:left; white-space:normal; line-height:1.4; }
+.wall-note form { display:grid; gap:7px; padding:12px; background:#eee7d7; border-radius:12px; }
+.wall-note textarea { min-height:66px; padding:8px; border:1px solid #9aab9e; border-radius:6px; background:#fffdf7; color:inherit; font:inherit; }
+.wall-note small { line-height:1.4; }
+.wall-photo { margin:12px 0; }
+.wall-photo .settlement-photo-scene { gap:2px; }
+.wall-photo[data-position="가장자리"] [data-graduate="me"] { position:absolute; right:-21px; opacity:.48; }
+.wall-ending-future blockquote { margin:10px 0 0; border-left:3px solid #bd9254; padding-left:10px; font-weight:650; line-height:1.5; }
+.wall-lessons { padding-left:22px; line-height:1.55; }
+.wall-story .policy-card-row { white-space:normal; }
+.wall-replay { margin:16px 0; border-top:1px solid #d8ceb6; }
+.wall-replay summary { min-height:44px; align-content:center; font-weight:650; cursor:pointer; }
+.wall-replay div { display:flex; flex-wrap:wrap; gap:7px; }
+.wall-replay button { white-space:normal; }
+.rent-investigation article > button { text-align: left; }
+.rent-graduation .graduation-front { display: flex; justify-content: center; align-items: end; width: 100%; gap: 24px; }
+.rent-graduation .graduation-front [data-partial] { opacity: .72; }
+.rent-graduation .graduation-front > :is(.graduation-yuri,.graduation-space) { min-width: 0; }
+.rent-graduation .graduation-yuri small { position: absolute; bottom: 4px; inset-inline: 0; text-align: center; color: #fff; }
+.housing-rent-story .wall-dialogue .phone-bubble { color: #23423b; background: #e2eae0; padding: 12px; }
+.housing-rent-story .wall-note input { width: 100%; min-height: 44px; margin-block: 6px; }
+.housing-rent-story .wall-reasons { grid-template-columns: 1fr; }

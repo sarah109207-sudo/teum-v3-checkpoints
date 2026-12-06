@@ -1,4 +1,5 @@
 import { housingKind } from './housing-story.mjs';
+import { mePortraitURL } from './me-portrait.mjs';
 
 const homes={
   rent:{home:'자취',status:'서창리 원룸 · 월세 날짜 확인'},
@@ -15,5 +16,5 @@ export function futurePhoneProfile(state) {
 
 export function futurePhoneIdentity(state,esc) {
   const {name,home}=futurePhoneProfile(state);
-  return `<div class="future-identity"><b>${esc(name)}</b><span aria-hidden="true">·</span><span>${esc(home)}</span></div>`;
+  return `<div class="future-identity"><img class="future-clay-profile" src="${mePortraitURL()}" alt="" width="35" height="35"><b>${esc(name)}</b><span aria-hidden="true">·</span><span>${esc(home)}</span></div>`;
 }

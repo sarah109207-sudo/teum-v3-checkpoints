@@ -1,6 +1,5 @@
 export const flashMs=100;
 export const glassMs=540;
-export const rebuttalToastMs=2000;
 const typingMs=500;
 
 const stages={
@@ -9,32 +8,46 @@ const stages={
   'house/deposit_rebuttal':1,'house/priority_rebuttal':2,
 };
 export function rebuttalStageLabel(phase) {
-  return stages[phase]?`반박 ${stages[phase]}/2단계`:'반박';
+  return stages[phase]?`허점 찾기 ${stages[phase]}/2단계`:'허점 찾기';
 }
 
-export function incomingMessage(id,from,content,esc) {
-  if(!['유리','태오','민지','꿀팁 선배'].includes(from))return content;
-  return `<div data-message-arrival="${esc(id)}"><button type="button" class="settlement-typing" hidden aria-label="${esc(from)} 메시지 지금 보기">
-    <span>입력 중…</span></button><div data-message-body>${content}</div></div>`;
+export function incomingMessage(id,from,content,esc,time) {
+  const lines=Array.isArray(content)?content:[content];
+  if(!from)return lines.join('');
+  return `<div data-message-arrival="${esc(id)}"><div data-message-body>${lines.map(line=>
+    time?`<div data-message-line><div class="phone-bubble">${line}</div><time>${esc(time)}</time></div>`:
+      `<div class="phone-bubble" data-message-line>${line}</div>`).join('')}</div><button type="button" class="settlement-typing" hidden aria-label="${esc(from)} 메시지 지금 보기">
+    <span class="sr-only">입력 중…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></button></div>`;
 }
 
-export function messageArrivals(sheet) {
-  const shown=new Set();
-  let waiting=[],timer;
+export function messageArrivals(sheet,{instant=false}={}) {
+  const shown=new Map();
+  let waiting,timer;
+  const lines=row=>[...row.querySelectorAll('[data-message-line]')];
+  function next() {
+    waiting=[...sheet.querySelectorAll('[data-message-arrival][aria-busy="true"]')][0];
+    if(waiting)timer=setTimeout(reveal,typingMs);
+  }
   function reveal() {
     clearTimeout(timer);
-    const active=sheet.ownerDocument.activeElement;
-    if(waiting.some(row=>row.querySelector('.settlement-typing')===active))sheet.querySelector('.panel')?.focus({preventScroll:true});
-    for(const row of waiting) {
-      row.querySelector('.settlement-typing').hidden=true;
-      row.querySelector('[data-message-body]').hidden=false;
+    if(!waiting?.isConnected)return;
+    const row=waiting,id=row.dataset.messageArrival,all=lines(row),index=shown.get(id)??0;
+    all[index].hidden=false;
+    row.querySelector('[data-message-body]').hidden=false;
+    shown.set(id,index+1);
+    if(index+1>=all.length) {
+      const typing=row.querySelector('.settlement-typing');
+      if(sheet.ownerDocument.activeElement===typing)sheet.querySelector('.panel')?.focus({preventScroll:true});
+      typing.hidden=true;
       row.removeAttribute('aria-busy');
     }
-    waiting=[];
+    const scroll=row.closest('.phone-thread-scroll');
+    if(scroll)scroll.scrollTop=scroll.scrollHeight;
+    next();
   }
 
   sheet.addEventListener('click',event=>{
-    if(!waiting.length)return;
+    if(!waiting||event.target.closest('[data-action="future-phone-close"],[data-action="housing-phone-switch"],[data-action="housing-lesson-skip"]'))return;
     reveal();
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -42,18 +55,17 @@ export function messageArrivals(sheet) {
 
   return {
     render() {
-      reveal();
-      waiting=Array.from(sheet.querySelectorAll('[data-message-arrival]')).filter(row=>{
-        const id=row.dataset.messageArrival;
-        if(shown.has(id))return false;
-        shown.add(id);
-        row.querySelector('[data-message-body]').hidden=true;
-        row.setAttribute('aria-busy','true');
-        row.querySelector('.settlement-typing').hidden=false;
-        return true;
-      });
-      if(waiting.length)timer=setTimeout(reveal,typingMs);
+      clearTimeout(timer);
+      if(instant)return;
+      for(const row of sheet.querySelectorAll('[data-message-arrival]')) {
+        const all=lines(row),count=shown.get(row.dataset.messageArrival)??0,pending=count<all.length;
+        all.forEach((line,i)=>{line.hidden=i>=count;});
+        row.querySelector('[data-message-body]').hidden=count===0;
+        if(pending)row.setAttribute('aria-busy','true');
+        row.querySelector('.settlement-typing').hidden=!pending;
+      }
+      next();
     },
-    reset() {reveal();shown.clear();},
+    reset() {clearTimeout(timer);waiting=null;shown.clear();},
   };
 }

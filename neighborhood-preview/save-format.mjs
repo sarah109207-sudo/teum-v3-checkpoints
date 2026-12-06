@@ -2,6 +2,12 @@ import { housingIntroSteps,housingKinds,housingTasks } from './housing-story.mjs
 import { validThirdV2 } from './chapter-three-v2.mjs';
 import { validSecondV2 } from './chapter-two-v2.mjs';
 import { settlementSaveShape } from './settlement-state.mjs';
+import { isAidChapter } from './aid-data.mjs';
+import { validAidChapter } from './aid-state.mjs';
+import { isWallChapter,validWallChapter,validWallEndings } from './wall-state.mjs';
+import { validEpisodeState } from './episode-state.mjs';
+import { validHealthState } from './health-state.mjs';
+import { validHousingRent } from './housing-rent-state.mjs';
 
 export const saveVersion=4;
 const backupPrefix='TEUM:';
@@ -22,8 +28,10 @@ function validShape(state) {
   if(!record(state.personal)||!record(state.status)||!point(state.position)||!strings(state.party))return false;
   if(!validOptional(state.personal,{status:value=>typeof value==='string',school:value=>typeof value==='string',
     region:value=>typeof value==='string',housing:value=>typeof value==='string'}))return false;
-  if(!validOptional(state,{cards:strings,titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
+  if(!validOptional(state,{cards:strings,failurePolicyCards:ids=>strings(ids)&&new Set(ids).size===ids.length&&
+      ids.every(id=>state.cards?.includes(id)),titles:strings,acceptedQuests:strings,choices:record,exp:nonnegative,meters:nonnegative,
     messages:value=>Array.isArray(value)&&value.every(row=>strings(row)&&row.length===2),
+    wallEndings:validWallEndings,episodes:validEpisodeState,health:validHealthState,housingRent:validHousingRent,
     story:record,mobility:record,depth:record,rentCheck:record,chapterTwo:record,chapterThree:record,housingStory:record}))return false;
   const housing=state.housingStory;
   if(housing&&(!housingKinds.includes(housing.origin)||!housingIntroSteps.includes(housing.intro)||
@@ -44,7 +52,8 @@ function validShape(state) {
       (diary?.capacity!=null&&(diary.capacity<3||diary.capacity>5||diary.charge>diary.capacity)))return false;
   if(diary?.rows&&Object.values(diary.rows).some(row=>!record(row)||!validOptional(row,{clues:strings})))return false;
   const third=state.chapterThree;
-  if(third&&(!state.chapterTwo||!seoulPhases.has(third.phase)||!['sillim','yeouido'].includes(third.area)||
+  if(isWallChapter(state)&&(!validWallChapter(third,state)||!positiveDay(diary?.chapterDays?.[3])))return false;
+  if(third&&!isWallChapter(state)&&(!state.chapterTwo||!seoulPhases.has(third.phase)||!['sillim','yeouido'].includes(third.area)||
     !record(third.positions)||!Object.values(third.positions).every(point)||!record(third.documents)||
     !Object.values(third.documents).every(strings)||!strings(third.intern)||!record(third.baseline)||
     !positiveDay(diary?.chapterDays?.[3])||
@@ -52,6 +61,7 @@ function validShape(state) {
     (third.phase==='subway'&&!['sillim','yeouido'].includes(third.nextArea))))return false;
   if(third?.version===2&&!validThirdV2(third))return false;
   const second=state.chapterTwo;
+  if(isAidChapter(state))return validAidChapter(second);
   if(second?.version===2)return validSecondV2(second);
   return !second||chapterTwoPhases.has(second.phase)&&record(second.street)&&record(second.baseline)&&strings(second.found)&&strings(second.evidence)&&
     smallInteger(second.beat,20)&&smallInteger(second.ending,20)&&validOptional(second,{paid:value=>value===null||nonnegative(value),
@@ -69,6 +79,12 @@ function saveRecord(text) {
 
 const previousVersion=version=>Number.isInteger(version)&&version>=1&&version<saveVersion;
 export const isPreviousSave=text=>previousVersion(saveRecord(text)?.version);
+
+export function needsSettlementRestart(text) {
+  const state=saveRecord(text);
+  return !!state?.depth?.settlement&&!state.depth.settlement.contractOwner&&
+    !state.chapterTwo&&!state.chapterThree&&!!parseSaveDocument(text);
+}
 
 export function parseSaveDocument(text) {
   try {

@@ -27,7 +27,7 @@
 
 대화 초상화는 `cast/atlas.webp`의 캐릭터 시트를 별도 Three.js 장면에서 렌더한다. 플레이어는 선택한 시트 프리셋을 쓴다. `portraits/player/neutral.png`는 보존한 A포즈 원본 크롭이다.
 
-`portraits/rebuttal/{boss,landlord,broker,yuri}/`에 `default.png`, `flustered.png`, `sweat.png`를 넣으면 반박과 대화 초상화에서 사용한다. 사장님은 `boss`, 집주인은 `landlord`, 중개인은 `broker`에 해당한다. 투명 배경의 정면 상반신 PNG를 위 중앙에 맞춰 표시한다. 표정이 비어 있으면 같은 인물의 `default.png`를, 기본 PNG도 비어 있으면 기존 렌더를 사용한다. 3D 캐릭터 에셋은 별도 폴더에서 읽는다. 웹 배포에 반영할 때는 다시 빌드한다.
+유리(`yuri`), 집주인(`landlord`), 중개인(`broker`)의 초상화는 `public/characters/portraits/`의 투명 WebP를 사용한다. 각 인물의 파일 이름은 `<id>-default.webp`, `<id>-flustered.webp`, `<id>-accepted.webp` 순이다. 사장님(`boss`) 초상화는 `portraits/rebuttal/boss/`의 PNG를 사용한다. 해당 표정의 이미지가 비어 있으면 같은 인물의 기본 초상화로 표시한다. 3D 캐릭터 에셋은 별도 폴더에서 읽는다.
 
 ## 캐릭터 모델
 

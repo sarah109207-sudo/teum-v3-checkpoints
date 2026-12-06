@@ -1,0 +1,609 @@
+[
+  {
+    "role": "me",
+    "before": {
+      "triangles": 38152,
+      "calls": 81,
+      "model": "OriginalClayPlayer"
+    },
+    "after": {
+      "triangles": 4800,
+      "calls": 1,
+      "model": "ClayCast:me-oat"
+    }
+  },
+  {
+    "role": "yuri",
+    "before": {
+      "triangles": 6560,
+      "calls": 5,
+      "model": "StoryCast:yuri"
+    },
+    "after": {
+      "triangles": 5840,
+      "calls": 1,
+      "model": "ClayCast:yuri"
+    },
+    "portrait": {
+      "hair": "#6a3e24",
+      "coat": "#392355",
+      "source": "StoryCast:yuri"
+    },
+    "palette": {
+      "hair": "bob",
+      "ink": "#644232",
+      "coat": "#5b4977",
+      "shirt": "#eee4cd",
+      "pants": "#868092",
+      "detail": "varsity",
+      "extra": "headphones"
+    }
+  },
+  {
+    "role": "taeo",
+    "before": {
+      "triangles": 5840,
+      "calls": 3,
+      "model": "StoryCast:taeo"
+    },
+    "after": {
+      "triangles": 4784,
+      "calls": 1,
+      "model": "ClayCast:taeo"
+    },
+    "portrait": {
+      "hair": "#60331b",
+      "coat": "#719f94",
+      "source": "StoryCast:taeo"
+    },
+    "palette": {
+      "hair": "sweep",
+      "ink": "#65442f",
+      "coat": "#719f94",
+      "shirt": "#c4c5bc",
+      "pants": "#7b818c",
+      "detail": "hood",
+      "extra": "backpack"
+    }
+  },
+  {
+    "role": "minji",
+    "before": {
+      "triangles": 5960,
+      "calls": 3,
+      "model": "ProjectedCast:minji"
+    },
+    "after": {
+      "triangles": 4952,
+      "calls": 1,
+      "model": "ClayCast:minji"
+    },
+    "portrait": {
+      "hair": "#371e14",
+      "coat": "#e8ccb8",
+      "source": "ProjectedCast:minji"
+    },
+    "palette": {
+      "hair": "bun",
+      "ink": "#473028",
+      "coat": "#dec3b4",
+      "shirt": "#dfd4bf",
+      "pants": "#80775c",
+      "detail": "hood",
+      "extra": "backpack"
+    }
+  },
+  {
+    "role": "landlord",
+    "before": {
+      "triangles": 6000,
+      "calls": 3,
+      "model": "ProjectedCast:landlord"
+    },
+    "after": {
+      "triangles": 5280,
+      "calls": 1,
+      "model": "ClayCast:landlord"
+    },
+    "portrait": {
+      "hair": "#663a22",
+      "coat": "#e9d0bd",
+      "source": "ProjectedCast:landlord"
+    },
+    "palette": {
+      "hair": "bob",
+      "ink": "#684632",
+      "coat": "#d6bba3",
+      "shirt": "#eee0c7",
+      "pants": "#665049",
+      "detail": "cardigan",
+      "extra": "earrings"
+    }
+  },
+  {
+    "role": "broker",
+    "before": {
+      "triangles": 6560,
+      "calls": 5,
+      "model": "StoryCast:broker"
+    },
+    "after": {
+      "triangles": 4616,
+      "calls": 1,
+      "model": "ClayCast:broker"
+    },
+    "portrait": {
+      "hair": "#412b1e",
+      "coat": "#21101a",
+      "source": "StoryCast:broker"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#44352e",
+      "coat": "#494151",
+      "shirt": "#e2d9ce",
+      "pants": "#43434b",
+      "detail": "tie",
+      "extra": "briefcase"
+    }
+  },
+  {
+    "role": "mentor",
+    "before": {
+      "triangles": 11232,
+      "calls": 17,
+      "model": "settlement-mentor-clay"
+    },
+    "after": {
+      "triangles": 4776,
+      "calls": 1,
+      "model": "ClayCast:mentor"
+    },
+    "portrait": {
+      "hair": "#3b2919",
+      "coat": "#21382d",
+      "source": "settlement-mentor-clay"
+    },
+    "palette": {
+      "hair": "sweep",
+      "ink": "#4d3830",
+      "coat": "#344845",
+      "shirt": "#e8dbc0",
+      "pants": "#5c5248",
+      "detail": "varsity",
+      "extra": "hipbag"
+    }
+  },
+  {
+    "role": "clerk",
+    "before": {
+      "triangles": 9688,
+      "calls": 13,
+      "model": "StoryCast:clerk"
+    },
+    "after": {
+      "triangles": 4812,
+      "calls": 1,
+      "model": "ClayCast:clerk"
+    },
+    "portrait": {
+      "hair": "#4c2f1a",
+      "coat": "#6f8184",
+      "source": "StoryCast:clerk"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#43362b",
+      "coat": "#758b8d",
+      "shirt": "#e5decb",
+      "pants": "#4f565e",
+      "detail": "badge",
+      "extra": "glasses"
+    }
+  },
+  {
+    "role": "prof",
+    "before": {
+      "triangles": 6320,
+      "calls": 3,
+      "model": "ProjectedCast:prof"
+    },
+    "after": {
+      "triangles": 4800,
+      "calls": 1,
+      "model": "ClayCast:prof"
+    },
+    "portrait": {
+      "hair": "#583e2f",
+      "coat": "#3c2518",
+      "source": "ProjectedCast:prof"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#756455",
+      "coat": "#69513e",
+      "shirt": "#dfd4bc",
+      "pants": "#a48f77",
+      "detail": "cardigan",
+      "extra": "glasses"
+    }
+  },
+  {
+    "role": "boss",
+    "before": {
+      "triangles": 33904,
+      "calls": 71,
+      "model": "StoryCast:boss"
+    },
+    "after": {
+      "triangles": 4788,
+      "calls": 1,
+      "model": "ClayCast:boss"
+    },
+    "portrait": {
+      "hair": "#533e35",
+      "coat": "#3a4936",
+      "source": "boss"
+    },
+    "palette": {
+      "hair": "crop",
+      "ink": "#797774",
+      "coat": "#a2b7c0",
+      "shirt": "#e6dbcb",
+      "pants": "#575858",
+      "detail": "apron",
+      "accent": "#405c4b"
+    }
+  },
+  {
+    "role": "career",
+    "before": {
+      "triangles": 36112,
+      "calls": 74,
+      "model": ""
+    },
+    "after": {
+      "triangles": 5132,
+      "calls": 1,
+      "model": "ClayCast:career"
+    },
+    "portrait": {
+      "hair": "#473124",
+      "coat": "#1c1427",
+      "source": "ProjectedCast:sheet-f5"
+    },
+    "palette": {
+      "hair": "long",
+      "ink": "#45342e",
+      "coat": "#50596e",
+      "shirt": "#ded4c0",
+      "pants": "#625d68",
+      "detail": "badge"
+    }
+  },
+  {
+    "role": "proxy",
+    "before": {
+      "triangles": 5800,
+      "calls": 3,
+      "model": "ProjectedCast:sheet-m5"
+    },
+    "after": {
+      "triangles": 5360,
+      "calls": 1,
+      "model": "ClayCast:proxy"
+    },
+    "portrait": {
+      "hair": "#422711",
+      "coat": "#452c1a",
+      "source": "ProjectedCast:sheet-m5"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#493a33",
+      "coat": "#8d7564",
+      "shirt": "#d7c5ad",
+      "pants": "#6a625b",
+      "detail": "check",
+      "extra": "glasses"
+    }
+  },
+  {
+    "role": "hr",
+    "before": {
+      "triangles": 5760,
+      "calls": 3,
+      "model": "ProjectedCast:sheet-f5"
+    },
+    "after": {
+      "triangles": 5132,
+      "calls": 1,
+      "model": "ClayCast:hr"
+    },
+    "portrait": {
+      "hair": "#473124",
+      "coat": "#1c1427",
+      "source": "ProjectedCast:sheet-f5"
+    },
+    "palette": {
+      "hair": "long",
+      "ink": "#423534",
+      "coat": "#525a70",
+      "shirt": "#e2d7c7",
+      "pants": "#545362",
+      "detail": "badge"
+    }
+  },
+  {
+    "role": "neighbor",
+    "before": {
+      "triangles": 6280,
+      "calls": 3,
+      "model": "ProjectedCast:youngMan"
+    },
+    "after": {
+      "triangles": 4376,
+      "calls": 1,
+      "model": "ClayCast:neighbor"
+    },
+    "portrait": {
+      "hair": "#4b2e1a",
+      "coat": "#b0b1be",
+      "source": "ProjectedCast:youngMan"
+    },
+    "palette": {
+      "hair": "crop",
+      "ink": "#604530",
+      "coat": "#9c9ea9",
+      "shirt": "#e0c5a3",
+      "pants": "#63666e",
+      "detail": "jacket",
+      "extra": "bag"
+    }
+  },
+  {
+    "role": "grandma",
+    "before": {
+      "triangles": 4320,
+      "calls": 3,
+      "model": "ProjectedCast:grandma"
+    },
+    "after": {
+      "triangles": 4864,
+      "calls": 1,
+      "model": "ClayCast:grandma"
+    },
+    "portrait": {
+      "hair": "#ab8e83",
+      "coat": "#c39b9b",
+      "source": "ProjectedCast:grandma"
+    },
+    "palette": {
+      "hair": "bun",
+      "ink": "#a39d95",
+      "coat": "#bb9495",
+      "shirt": "#e9d9b2",
+      "pants": "#6c534e",
+      "detail": "cardigan",
+      "extra": "bag",
+      "scale": 0.94
+    }
+  },
+  {
+    "role": "elder",
+    "before": {
+      "triangles": 6320,
+      "calls": 3,
+      "model": "ProjectedCast:elder"
+    },
+    "after": {
+      "triangles": 4784,
+      "calls": 1,
+      "model": "ClayCast:elder"
+    },
+    "portrait": {
+      "hair": "#987461",
+      "coat": "#7b4c2e",
+      "source": "ProjectedCast:elder"
+    },
+    "palette": {
+      "hair": "crop",
+      "ink": "#a59a87",
+      "coat": "#947159",
+      "shirt": "#d9c7ac",
+      "pants": "#a59278",
+      "detail": "cardigan",
+      "extra": "cap",
+      "scale": 0.94
+    }
+  },
+  {
+    "role": "youngWoman",
+    "before": {
+      "triangles": 6080,
+      "calls": 3,
+      "model": "ProjectedCast:youngWoman"
+    },
+    "after": {
+      "triangles": 5048,
+      "calls": 1,
+      "model": "ClayCast:youngWoman"
+    },
+    "portrait": {
+      "hair": "#5d3a22",
+      "coat": "#eaccb4",
+      "source": "ProjectedCast:youngWoman"
+    },
+    "palette": {
+      "hair": "long",
+      "ink": "#694832",
+      "coat": "#dfc1a7",
+      "shirt": "#ead7b3",
+      "pants": "#768b9a",
+      "detail": "jacket",
+      "extra": "bag"
+    }
+  },
+  {
+    "role": "youngMan",
+    "before": {
+      "triangles": 6280,
+      "calls": 3,
+      "model": "ProjectedCast:youngMan"
+    },
+    "after": {
+      "triangles": 4616,
+      "calls": 1,
+      "model": "ClayCast:youngMan"
+    },
+    "portrait": {
+      "hair": "#4b2e1a",
+      "coat": "#b0b1be",
+      "source": "ProjectedCast:youngMan"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#533e31",
+      "coat": "#a1a6b1",
+      "shirt": "#e5d8bd",
+      "pants": "#5e6371",
+      "detail": "jacket",
+      "extra": "backpack"
+    }
+  },
+  {
+    "role": "girl",
+    "before": {
+      "triangles": 4520,
+      "calls": 3,
+      "model": "ProjectedCast:girl"
+    },
+    "after": {
+      "triangles": 4696,
+      "calls": 1,
+      "model": "ClayCast:girl"
+    },
+    "portrait": {
+      "hair": "#6e4326",
+      "coat": "#edd4bf",
+      "source": "ProjectedCast:girl"
+    },
+    "palette": {
+      "hair": "bun",
+      "ink": "#6f4d35",
+      "coat": "#cb9187",
+      "shirt": "#ebd7c1",
+      "pants": "#8a7b75",
+      "detail": "varsity",
+      "scale": 0.72
+    }
+  },
+  {
+    "role": "boy",
+    "before": {
+      "triangles": 5120,
+      "calls": 3,
+      "model": "ProjectedCast:boy"
+    },
+    "after": {
+      "triangles": 4792,
+      "calls": 1,
+      "model": "ClayCast:boy"
+    },
+    "portrait": {
+      "hair": null,
+      "coat": "#eed4ba",
+      "source": "ProjectedCast:boy"
+    },
+    "palette": {
+      "hair": "sweep",
+      "ink": "#654536",
+      "coat": "#d6bd98",
+      "shirt": "#eee0c4",
+      "pants": "#6c6259",
+      "detail": "hood",
+      "extra": "yellowCap",
+      "scale": 0.72
+    }
+  },
+  {
+    "role": "classmate",
+    "before": {
+      "triangles": 5800,
+      "calls": 3,
+      "model": "ProjectedCast:classmate"
+    },
+    "after": {
+      "triangles": 4288,
+      "calls": 1,
+      "model": "ClayCast:classmate"
+    },
+    "portrait": {
+      "hair": "#6c4023",
+      "coat": "#734128",
+      "source": "ProjectedCast:classmate"
+    },
+    "palette": {
+      "hair": "part",
+      "ink": "#654939",
+      "coat": "#92705d",
+      "shirt": "#e2cdb0",
+      "pants": "#71695c",
+      "detail": "jacket"
+    }
+  },
+  {
+    "role": "patrol",
+    "before": {
+      "triangles": 35076,
+      "calls": 68,
+      "model": ""
+    },
+    "after": {
+      "triangles": 4796,
+      "calls": 1,
+      "model": "ClayCast:patrol"
+    },
+    "portrait": {
+      "hair": "#815438",
+      "coat": "#281a1d",
+      "source": "ProjectedCast:sheet-m6"
+    },
+    "palette": {
+      "hair": "crop",
+      "ink": "#4c4241",
+      "coat": "#607e99",
+      "shirt": "#d8e2df",
+      "pants": "#39495c",
+      "detail": "badge",
+      "extra": "cap"
+    }
+  },
+  {
+    "role": "mom",
+    "before": {
+      "triangles": 6000,
+      "calls": 3,
+      "model": "ProjectedCast:landlord"
+    },
+    "after": {
+      "triangles": 5168,
+      "calls": 1,
+      "model": "ClayCast:mom"
+    },
+    "portrait": {
+      "hair": "#663a22",
+      "coat": "#e9d0bd",
+      "source": "ProjectedCast:landlord"
+    },
+    "palette": {
+      "hair": "curl",
+      "ink": "#654331",
+      "coat": "#c6a68f",
+      "shirt": "#e5d0ae",
+      "pants": "#725e55",
+      "detail": "cardigan",
+      "extra": "earrings"
+    }
+  }
+]

@@ -177,7 +177,7 @@ export function createSeoulFlow(api) {
         if(!seoulRow(clue?.unlock_with)||!diaryPage(state,clue.unlock_with).rumor)break;
         if(!diary.searchViewed?.includes(index)&&diary.charge<diarySearchCost(index)){showPhone('search','내일 아침 충전돼요.');break;}
         change(readDiarySearch(state,index));
-        entry(clue.unlock_with,'검색 단서를 기록했어요.');break;
+        entry(clue.unlock_with,'단서를 기록했어요.');break;
       }
       case 'collect':{
         if(diaryStage(state,id)!=='cards')break;

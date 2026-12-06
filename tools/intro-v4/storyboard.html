@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>틈 인트로 v4</title>
+<style>
+:root {
+  --paper:#ede6d8; --card:#f8f3e8; --line:#d6ccb8; --ink:#1e2733;
+  --muted:#6b6558; --teal:#2f5d62; --red:#b8443a; --day:#fafaf7; --night:#121417;
+  font:500 14px/1.4 "Malgun Gothic",system-ui,sans-serif;
+}
+* {box-sizing:border-box}
+html,body {width:100%;height:100%;margin:0;overflow:hidden}
+[hidden] {display:none!important}
+.stage {position:relative;width:360px;height:640px;overflow:hidden;background:var(--paper);color:var(--ink)}
+.plate,.grade {position:absolute;inset:0;width:100%;height:100%}
+.plate {object-fit:cover;transform-origin:50% 33%;filter:saturate(.79) sepia(.11)}
+.grade {background:linear-gradient(180deg,transparent 34%,#1e27332b 100%)}
+.stage[data-desk] .plate {transform-origin:50% 96%;filter:saturate(.68) sepia(.14) brightness(.60)}
+.stage[data-desk] .grade {background:linear-gradient(145deg,#12141740,#1e273356)}
+.phone {
+  position:absolute;z-index:1;left:55px;top:261px;width:250px;height:354px;
+  padding:6px;border-radius:24px;background:var(--paper);border:1px solid var(--line);
+  box-shadow:0 2px 8px #1e273353;transform-origin:50% 78%;
+}
+.stage[data-desk] .phone {
+  left:33px;top:33px;width:294px;height:530px;padding:8px;
+  border-radius:31px;background:var(--ink);border-color:#6b6558;
+}
+.screen {height:100%;overflow:hidden;position:relative;padding:10px 10px 7px;border-radius:18px;background:var(--day)}
+.stage[data-desk] .screen {background:var(--night);color:var(--day);border-radius:23px;padding:12px}
+.status {display:flex;align-items:center;justify-content:space-between;font-size:9px;font-weight:700}
+.status i {width:14px;height:7px;border:1px solid currentColor;border-radius:2px;position:relative;margin-inline-end:2px}
+.status i::before {content:'';position:absolute;inset:1px 3px 1px 1px;background:currentColor;border-radius:1px}
+.status i::after {content:'';position:absolute;left:100%;top:1px;width:2px;height:3px;background:currentColor}
+.date {overflow:hidden;text-align:center}
+.year {position:relative;height:47px;font:760 39px/47px system-ui,sans-serif;letter-spacing:-.06em}
+.year b {position:absolute;inset:0}
+.date small {display:block;color:var(--muted);font-size:9.5px;margin-block-end:5px}
+.stage[data-desk] .year {height:69px;font-size:54px;line-height:69px;margin-top:33px}
+.stage[data-desk] .date small {color:var(--line);font-size:13px;margin-block-end:27px}
+.list {list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.notice {
+  display:grid;grid-template-columns:23px minmax(0,1fr);align-items:center;gap:6px;
+  padding:4px 6px;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--card)
+}
+.notice > i {
+  display:grid;place-items:center;width:23px;height:23px;border-radius:6px;
+  background:var(--teal);color:var(--day);font:750 12px/1 system-ui,sans-serif
+}
+.notice b {display:block;color:var(--muted);font-size:8px;line-height:1.15}
+.notice p {margin:2px 0 0;font-size:11px;font-weight:700;line-height:1.36;word-break:keep-all}
+.notice[data-focus] {border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.notice[data-dismiss] {opacity:0;transition:none}
+.future {gap:8px}
+.future .notice {padding:10px 8px;min-height:60px;border-color:#6b6558;background:#1e2733}
+.future .notice i {background:#121417;color:var(--day)}
+.future .notice p {font-size:15px;color:var(--day)}
+.future .notice b {display:none}
+.future .notice p[data-cross] {
+  text-decoration:2px line-through var(--red);
+  text-decoration-skip-ink:none;
+}
+.opened {margin-top:17px;padding:16px 12px;border:1px solid var(--line);background:var(--card);border-radius:10px}
+.opened b {font-size:9px;color:var(--teal)}
+.opened p {margin:5px 0 0;font-size:17px;font-weight:750;word-break:keep-all}
+.index {
+  position:absolute;z-index:2;top:0;left:0;width:236px;height:auto;pointer-events:none;
+  transform-origin:0 0;filter:saturate(.82)
+}
+.game {position:absolute;inset:38px 10px 12px;display:grid;align-content:start;gap:15px}
+.game-top {display:flex;align-items:center;justify-content:space-between;padding:0 5px;font-weight:800}
+.game-top > span {font-size:26px}
+.game-top strong {font-size:12px;font-weight:680;color:var(--line)}
+.game-window {overflow:hidden;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+.game-window img {display:block;width:100%;object-fit:cover}
+.game-window[data-cut="clue"] img {aspect-ratio:1/1;object-position:50% 49%}
+.game-window[data-cut="crack"] img {aspect-ratio:1/1;object-position:50% 50%}
+.screen[data-glitch]::after {
+  content:'';position:absolute;z-index:4;inset:0;pointer-events:none;
+  background:linear-gradient(transparent 36%,#5cc8e080 36% 39%,transparent 39% 64%,#fafaf760 64% 65%,transparent 65%);
+}
+.caption {
+  position:absolute;z-index:3;left:12px;right:12px;bottom:21px;padding:7px 5px;
+  border-radius:6px;text-align:center;background:#121417d6;color:var(--day);font-size:20px;font-weight:800;
+  line-height:1.35;white-space:nowrap;text-shadow:0 2px 8px #1e27331f
+}
+.title {position:absolute;z-index:3;inset:0;text-align:center;color:var(--ink)}
+.title h1 {margin:65px auto 4px;font-size:86px;line-height:1;letter-spacing:-.075em;font-weight:900}
+.title p {max-width:340px;margin:12px auto 0;font-size:20px;line-height:1.4;font-weight:800;word-break:keep-all}
+.cta {
+  position:absolute;z-index:5;left:48px;right:48px;top:550px;height:48px;margin:0;
+  border:1px solid var(--line);border-radius:16px;background:var(--teal);color:var(--day);
+  display:grid;place-items:center;font-size:17px;font-weight:750;
+}
+body[data-cta] .stage {background:transparent}
+body[data-cta] .stage > :not(.cta) {visibility:hidden}
+body[data-cta] .cta {display:grid!important}
+</style>
+<main class="stage">
+  <img class="plate" alt="">
+  <div class="grade"></div>
+  <div class="phone">
+    <div class="screen">
+      <div class="status"><span>23:42</span><i></i></div>
+      <div class="date"><div class="year"><b class="year-now">2026</b><b class="year-future">2029</b></div><small>2월 26일</small></div>
+      <ul class="list present"></ul>
+      <ul class="list future" hidden></ul>
+      <div class="opened" hidden><b>지원 안내</b><p></p></div>
+      <section class="game" hidden>
+        <div class="game-top"><span>틈</span><strong class="counter"></strong></div>
+        <div class="game-window"><img alt=""></div>
+        <ul class="list future rewritten" hidden></ul>
+      </section>
+    </div>
+  </div>
+  <img class="index" alt="" hidden>
+  <p class="caption" hidden></p>
+  <section class="title" hidden><h1></h1><p></p></section>
+  <p class="cta" hidden></p>
+</main>
+<script>
+const $=selector=>document.querySelector(selector);
+const stage=$('.stage'),plate=$('.plate'),grade=$('.grade'),phone=$('.phone'),screen=$('.screen');
+const hand=$('.index'),caption=$('.caption'),game=$('.game'),gameWindow=$('.game-window');
+const presentList=$('.present'),futureList=screen.querySelector(':scope > .future'),rewriteList=$('.rewritten');
+const clamp=value=>Math.max(0,Math.min(1,value));
+const progress=(time,start,length)=>clamp((time-start)/length);
+let timeline,images,previousPlate,previousCut,presentRows,futureRows,rewriteRows;
+
+function notices(items,list){
+  return items.map(item=>{
+    const row=document.createElement('li');
+    row.className='notice';
+    const icon=document.createElement('i'),copy=document.createElement('div');
+    const app=document.createElement('b'),text=document.createElement('p');
+    icon.textContent=item.icon;app.textContent=item.app??'';text.textContent=item.text;
+    copy.append(app,text);row.append(icon,copy);list.append(row);
+    return row;
+  });
+}
+
+function presentNotices(time,returned){
+  for(const [i,item] of timeline.present.entries()){
+    const row=presentRows[i];
+    const at=returned?15:item.at;
+    const dismissed=!returned&&item.swipe!==undefined&&time>=item.swipe+.21;
+    const removing=!returned&&item.swipe!==undefined&&time>=item.swipe&&!dismissed;
+    row.hidden=time<at||dismissed;
+    row.toggleAttribute('data-focus',item===timeline.present[1]&&returned&&time>=16.03);
+    row.style.opacity=removing?1-progress(time,item.swipe,.21):progress(time,at,.15);
+    row.style.transform=removing?'scale('+(1-.08*progress(time,item.swipe,.21))+')':'';
+  }
+}
+
+function indexAt(time){
+  const gesture=[
+    {start:2.56,at:2.87,y:398},
+    {start:3.84,at:4.12,y:445},
+    {start:15.49,at:16.20,y:398},
+  ].find(({start,at})=>time>=start&&time<at+.38);
+  hand.hidden=!gesture;
+  if(!gesture)return;
+  const approach=progress(time,gesture.start,gesture.at-gesture.start);
+  const leave=progress(time,gesture.at+.04,.34);
+  const offset=(1-approach)**2*185+leave**2*165;
+  hand.style.opacity=1-progress(time,gesture.at+.27,.11);
+  hand.style.transform='translate('+(137+offset)+'px,'+(gesture.y-28+offset*.21)+'px)';
+}
+
+function draw(time,withCta=false){
+  const hero=time>=17.65;
+  const desk=time>=5&&time<15;
+  const returned=time>=15;
+  const simulation=time>=9.25&&desk;
+  const frame=hero?'hero':returned?'relief':desk?'desk':'neutral';
+  const elapsed=time-(hero?17.65:returned?15:desk?5:0);
+  if(frame!==previousPlate){
+    plate.src=images[desk?'neutral':frame];
+    previousPlate=frame;
+  }
+  stage.toggleAttribute('data-desk',desk);
+  plate.style.transform='scale('+(desk?2.66+.021*elapsed:1+.009*elapsed)+')';
+  grade.hidden=hero;
+  phone.hidden=hero;
+  const impact=desk?Math.max(0,1-elapsed/.19):0;
+  const screenGlitch=time>=9.08&&time<9.25;
+  phone.style.transform='perspective(740px) translateY('+(-impact*23)+'px) rotateX('+
+    (impact*12)+'deg) rotate('+(-.45+impact*3.8)+'deg)';
+  screen.toggleAttribute('data-glitch',screenGlitch);
+
+  const years=progress(time,timeline.yearStart,timeline.yearEnd-timeline.yearStart);
+  $('.year-now').hidden=desk&&years>=1;
+  $('.year-now').style.transform='translateY('+(-68*(desk?years:0))+'px)';
+  $('.year-future').hidden=!desk;
+  $('.year-future').style.transform='translateY('+(68*(1-years))+'px)';
+  $('.date').hidden=simulation;
+  presentList.hidden=desk||time>=16.31;
+  futureList.hidden=!desk||simulation;
+  $('.opened').hidden=!returned||time<16.31;
+  presentNotices(time,returned);
+  for(const [i,row] of futureRows.entries())row.hidden=time<timeline.future[i].at;
+  indexAt(time);
+
+  game.hidden=!simulation;
+  if(simulation){
+    const shot=timeline.cuts.find(cut=>time>=cut.start&&time<cut.end);
+    const active=shot?.key??'notices';
+    const rewritten=active==='notices';
+    gameWindow.hidden=rewritten;rewriteList.hidden=!rewritten;
+    if(!rewritten&&previousCut!==active){
+      gameWindow.dataset.cut=active;
+      gameWindow.querySelector('img').src=images[active];
+    }
+    if(!rewritten)gameWindow.querySelector('img').style.transform='scale('+(1+.035*(time-shot.start))+')';
+    for(const [i,row] of rewriteRows.entries()){
+      row.querySelector('p').toggleAttribute('data-cross',time>=11.40+i*.21);
+    }
+    $('.counter').textContent=time>=11.63?'놓친 것 2 → 0':'놓친 것 2';
+    previousCut=active;
+  }else{
+    previousCut=null;
+  }
+  const cue=timeline.captions.find(({start,end})=>time>=start&&time<end);
+  caption.hidden=!cue;caption.textContent=cue?.text??'';
+  $('.title').hidden=!hero;
+  $('.cta').hidden=!withCta||time<timeline.pressAt;
+}
+
+window.teumIntro={
+  load(settings,assets){
+    timeline=settings;images=assets;
+    presentRows=notices(timeline.present,presentList);
+    futureRows=notices(timeline.future,futureList);
+    rewriteRows=notices(timeline.future,rewriteList);
+    hand.src=images.index;
+    $('.opened p').textContent=timeline.present[1].text;
+    $('.title h1').textContent=timeline.title;
+    $('.title p').textContent=timeline.subtitle;
+    $('.cta').textContent=timeline.gate;
+    draw(0);
+  },
+  draw,
+  cta(){document.body.dataset.cta='';$('.cta').hidden=false;},
+};
+</script>
+</html>

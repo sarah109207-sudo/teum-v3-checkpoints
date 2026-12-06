@@ -1,0 +1,32 @@
+{
+  "mentor": "꿀팁 선배",
+  "wrong": "어느 조항에 있는지 한번 더 볼래?",
+  "hint": "공고문과 공식 학자금대출 안내에서 근거를 골라 봐요.",
+  "ackHint": "공고와 같은 말이라면 [인정]을 눌러 봐요.",
+  "questions": [
+    {
+      "evidence": "grades",
+      "truth": false,
+      "text": "장학금? 성적 좋은 애들만 받는 거야.",
+      "reaction": "첫 학기는 기준을 안 보는구나. 그건 몰랐네."
+    },
+    {
+      "evidence": "window",
+      "truth": false,
+      "text": "첫 접수 놓쳐도 다음 접수 때 하면 똑같아.",
+      "reaction": "아, 재학생은 지금 확인해야겠네."
+    },
+    {
+      "evidence": "interest",
+      "truth": false,
+      "text": "학생 대출은 어차피 다 이자 세. 내가 아는 데 써.",
+      "reaction": "공식 금리부터 찾아보는 게 낫겠다."
+    },
+    {
+      "evidence": "consent",
+      "truth": true,
+      "text": "신청하려면 부모님 정보 제공 동의 받아야 돼.",
+      "reaction": "응. 그건 오늘 부탁해 두면 좋겠다."
+    }
+  ]
+}

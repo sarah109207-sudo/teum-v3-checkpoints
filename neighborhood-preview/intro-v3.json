@@ -1,0 +1,34 @@
+{
+  "duration": 20,
+  "skipAfter": 1,
+  "pressAt": 18.25,
+  "gate": "화면을 눌러 시작",
+  "title": "틈",
+  "subtitle": "놓칠 뻔한 3년 뒤, 미리 살아 보기",
+  "yearStart": 5.18,
+  "yearEnd": 6.38,
+  "present": [
+    {"at": 0.28, "icon": "···", "app": "메신저", "text": "오늘 자료 단톡에 올렸어."},
+    {"at": 0.85, "icon": "✓", "app": "지원 안내", "text": "청년월세 신청 마감 D-1", "swipe": 2.87},
+    {"at": 1.22, "icon": "▤", "app": "과제", "text": "과제 마감 · 오늘 23:59"},
+    {"at": 1.72, "icon": "···", "app": "중개인", "text": "내일 계약 때 신분증만 챙겨 오세요~", "swipe": 4.12},
+    {"at": 2.06, "icon": "₩", "app": "카드", "text": "카드 결제 알림"}
+  ],
+  "future": [
+    {"at": 6.54, "icon": "₩", "text": "월세 출금 실패 · 잔액 부족"},
+    {"at": 7.64, "icon": "···", "text": "집주인: 보증금은 다음 세입자 오면…"}
+  ],
+  "cuts": [
+    {"start": 9.25, "end": 10.25, "key": "clue"},
+    {"start": 10.25, "end": 11.25, "key": "crack"},
+    {"start": 11.25, "end": 12.25, "key": "notices"}
+  ],
+  "frames": [
+    {"at": 2.25, "name": "01-2026-notices"},
+    {"at": 8.45, "name": "02-2029-notices"},
+    {"at": 9.70, "name": "03-clue"},
+    {"at": 10.71, "name": "04-rebuttal-crack"},
+    {"at": 11.82, "name": "05-rewritten-notices"},
+    {"at": 19, "name": "06-title"}
+  ]
+}

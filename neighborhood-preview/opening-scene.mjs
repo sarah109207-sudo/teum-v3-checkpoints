@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { filteredCanvasTexture } from './scene-texture.mjs';
 import { block, clay, group, object, oval } from './model.mjs';
 import { story, threeYearsLater } from './story-state.mjs';
 
@@ -55,8 +56,7 @@ function hand(parent,side,skin,sleeve) {
 function textureCanvas() {
   const canvas=document.createElement('canvas');
   canvas.width=screenW;canvas.height=screenH;
-  const texture=new T.CanvasTexture(canvas);
-  texture.colorSpace=T.SRGBColorSpace;
+  const texture=filteredCanvasTexture(canvas);
   return {ctx:canvas.getContext('2d'),texture};
 }
 

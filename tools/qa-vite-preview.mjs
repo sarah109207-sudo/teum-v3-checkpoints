@@ -1,3 +1,4 @@
+import {markIntroSeen} from './intro-fixture.mjs';
 import assert from 'node:assert/strict';
 import { mkdir,readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -32,6 +33,7 @@ game.story={...game.story,charged:true,openingSeen:true};
 
 try {
   const first=await phone();
+  await markIntroSeen(first);
   const request=await first.goto(route);
   assert.equal(request.status(),200);
   await first.getByRole('heading',{name:'나 확인하기'}).waitFor();
@@ -73,7 +75,7 @@ try {
   await preview.addInitScript(({key,raw})=>localStorage.setItem(key,raw),
     {key:saveKey,raw:writeSave({...game,place:'street',position:[21.7,-93.48]})});
   assert.equal((await preview.goto(route)).status(),200);
-  await preview.locator('#preview[data-camera-pitch="45.00"][data-player-model="projection"]').waitFor();
+  await preview.locator('#preview[data-camera-pitch="45.00"][data-player-model="unified-clay"]').waitFor();
   await preview.locator('#map-intro').waitFor({state:'hidden'});
   await mkdir(output,{recursive:true});
   await preview.screenshot({path:fileURLToPath(new URL('01-vite-preview-390.png',output)),scale:'css',animations:'disabled'});

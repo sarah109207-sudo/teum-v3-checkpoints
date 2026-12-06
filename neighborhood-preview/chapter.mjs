@@ -20,16 +20,22 @@ import { policyDate } from './policy-clock.mjs';
 import { parseSaveDocument,saveVersion } from './save-format.mjs';
 import { housingKind,newHousingStory } from './housing-story.mjs';
 import { approval,fixedDateCard,householdUnknown,leaseReportCard,leaseReportCardId,realOpenInputs,savedStoryMessage } from './settlement-data.mjs';
+import { clayLooks } from './world-clay-style.mjs';
+import { withPolicyFields } from './story-v31.mjs';
+import { aidCards,isAidChapter } from './aid-data.mjs';
+import { healthCardId,healthCards } from './health-data.mjs';
 
 export const order = ['q1', 'q4', 'q2', 'q3', 'q5'];
 export const cards = { ...source.CARDS, fixed_date:fixedDateCard,
   ...(approval.leaseReport?{[leaseReportCardId]:leaseReportCard}:{}),
   'youth-rent':rentCardSource.rent, pm:pmCard, national_scholarship:scholarshipCard, ...transportCards };
 const allCards={...cards,...chapterTwoCards};
-export const lockedSeoulCards=seoulCards;
-export const cardsFor=state=>({...(state.chapterTwo?allCards:cards),
+export const lockedSeoulCards=withPolicyFields(seoulCards);
+export const cardsFor=state=>withPolicyFields({...(state.chapterTwo?allCards:cards),
+  ...(isAidChapter(state)?aidCards:{}),
+  ...(state.cards.includes(healthCardId)?healthCards:{}),
   ...(state.chapterTwo?.version===2?secondCards:{}),
-  ...(state.chapterThree?seoulCards:{}),
+  ...(state.chapterThree&&!isAidChapter(state)?seoulCards:{}),
   ...(state.chapterThree?.version===2?thirdCards:{}),
   ...Object.fromEntries(Object.entries(temptationCards).filter(([id])=>state.cards.includes(id))),
   ...Object.fromEntries(schoolCardIds(state.personal).map(id=>[id,schoolCards[id]]))});
@@ -68,7 +74,7 @@ export function normalizeProfile(input) {
     name: name || base.name,
     face: values.face==='모름'||Object.hasOwn(faces,values.face)?values.face:'basic', coat: Object.hasOwn(coats, values.coat) ? values.coat : 'sage',
     playerOutfit:values.playerOutfit==='모름'||Object.hasOwn(playerOutfits,values.playerOutfit)?values.playerOutfit:base.playerOutfit,
-    preset:playerPreset(values.preset)?.id??'',
+    preset:clayLooks.find(look=>look.id===values.preset)?.id??playerPreset(values.preset)?.id??'',
     monthlyIncome:wonOrUnknown(values.monthlyIncome), assets:wonOrUnknown(values.assets),license:normalizeLicense(values.license),
     householdBand:realOpenInputs.income.options.includes(values.householdBand)?values.householdBand:householdUnknown };
 }

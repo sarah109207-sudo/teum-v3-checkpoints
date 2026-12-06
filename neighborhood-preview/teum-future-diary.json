@@ -3,14 +3,14 @@
   "diary": [
     {
       "id": "d1_yuri_deposit", "chapter": 1, "main": true, "dday_game": 3,
-      "locked_preview": "20■■.■■.■■ 유■가 울면서 전화■ ■■",
-      "before": "유리가 방 빼면서 보증금 반도 못 받았대. 집주인이 '전입신고 안 했잖아~' 하고 웃었다고. 그때 계약하는 날 내가 옆에 있었는데. 전입신고, 확정일자, 그 두 단어만 알았어도.",
+      "locked_preview": "20■■.■■.■■ 내■■ 보증■을 ■은 날",
+      "before": "내가 보증금을 잃은 날. 방을 뺐는데 보증금은 한 푼도 못 받았다. 서명하기 전에 전입신고와 확정일자부터 확인할걸.",
       "before_by_home": {
-        "dorm": "호연학사에서 나랑 방을 쓰던 유리, 방학에 구한 집에서 보증금을 반도 못 받았대.",
-        "commute": "조치원역 막차를 기다리는데 유리한테 전화가 왔다. 방 빼면서 보증금을 반도 못 받았대."
+        "dorm": "2학기 생활관 선발에서 떨어져 구한 방이었다. 방을 뺐는데 보증금은 한 푼도 못 받았다.",
+        "commute": "통학이 멀어 구한 내 방이었다. 방을 뺐는데 보증금은 한 푼도 못 받았다."
       },
-      "after": "유리가 보증금 다 받고 이사했다. 계약하던 날 내가 '확정일자 받았어?' 물어본 걸 아직도 얘기한다. 별것 아닌 한마디였는데.",
-      "quest": "유리 계약일에 같이 가기", "cards": ["jeonip"], "meter": "people"
+      "after": "내가 이사 나가는 날. 보증금을 그대로 받았다. 그날 치킨은 유리가 샀다.",
+      "quest": "내 방 계약 확인하기", "cards": ["jeonip"], "meter": "people"
     },
     {
       "id": "d2_loan", "chapter": 1, "main": true, "dday_game": 5,
@@ -78,7 +78,7 @@
     {"text": "시급 13000 신분증 사진 알바", "hint_card": "scam_job", "unlock_with": "d8_vacation"}
   ],
   "future_lens": [
-    {"place": "서창리 골목 원룸(유리 집)", "future_view": "창문에 '임대 문의' 현수막, 우편함에 법원 등기", "clue_for": "d1_yuri_deposit"},
+    {"place": "서창리 골목 원룸", "future_view": "창문에 '임대 문의' 현수막, 우편함에 법원 등기", "clue_for": "d1_yuri_deposit"},
     {"place": "학교 앞 편의점", "future_view": "셔터에 '임금체불 사업장' 대자보 흔적", "clue_for": "d6_taeo_wage"},
     {"place": "큰길 횡단보도", "future_view": "부서진 공유 킥보드와 사고 목격자 찾는 현수막", "clue_for": "d7_accident"},
     {"place": "학생회관 게시판", "future_view": "3년 뒤 게시판: '국가장학금 신청 마감' 종이가 찢겨 있음", "clue_for": "d2_loan"},

@@ -29,7 +29,7 @@ async function open({place='home',point=home}={}) {
   await page.addInitScript(({key,raw})=>localStorage.setItem(key,raw),{key:saveKey,raw:writeSave(game)});
   await page.goto(url);
   await page.locator('#preview[data-renderer=three-webgl]').waitFor();
-  await page.locator('#preview[data-player-model=projection]').waitFor();
+  await page.locator('#preview[data-player-model=unified-clay]').waitFor();
   return page;
 }
 

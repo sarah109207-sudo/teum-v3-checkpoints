@@ -6,7 +6,7 @@ const faces=[
   'eyes-open','eyes-closed','eyes-smile','eyes-surprise','brows-soft','brows-smile','brows-raised',
   'mouth-neutral','mouth-smile','mouth-surprise','mouth-speak','blush',
 ];
-const rebuttalActors=['landlord','broker','yuri','boss'];
+const rebuttalActors=['boss'];
 const rebuttalSlots=['default','flustered','sweat'];
 const rebuttalPath=(actor,slot)=>`portraits/rebuttal/${actor}/${slot}.png`;
 

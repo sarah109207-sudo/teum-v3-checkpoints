@@ -1,0 +1,95 @@
+{
+  "acknowledgeFromChapter": 2,
+  "journalLines": {
+    "1": "틀린 말은 증거로 깰 수 있었다. 그때 나는 증거를 안 찾았다.",
+    "2": "어떤 건 정답이 아니라 선택이었다. 내 조건을 확인했어야 했다.",
+    "3": "어떤 벽은 누가 틀려서 생긴 게 아니었다. 무엇을 먼저 지킬지 정한 결과였다. 그런 벽은 말해서 바꾼다."
+  },
+  "originalFuture": {
+    "title": "원래 미래",
+    "note": "그때 몰랐던 카드를 챙겼어요. 지금 할 수 있는 일부터 해 봐요.",
+    "signedWithoutEvidence": "근거를 제대로 짚지 못한 채 먼저 서명했다.",
+    "chapterOne": {
+      "late": [
+        "jeonip",
+        "fixed_date"
+      ],
+      "rebut-landlord": [
+        "jeonip"
+      ],
+      "rebut-agent": [
+        "fixed_date"
+      ],
+      "rebut-pressure": [
+        "fixed_date"
+      ]
+    }
+  },
+  "depositNotice": {
+    "app": "캘린더",
+    "kind": "calendar",
+    "old": "보증금 반환 소송 상담 예약",
+    "text": "보증금 반환 소송 상담이 일정에서 빠졌어요"
+  },
+  "policyFields": {
+    "일자리": [
+      "min_wage",
+      "labor_contract",
+      "work_experience",
+      "work_experience_2026",
+      "intern_wage",
+      "commute_injury",
+      "kus_work"
+    ],
+    "교육·직업": [
+      "scholar",
+      "national_scholarship",
+      "v31_scholarship",
+      "kus_dream",
+      "kus_mirae",
+      "kus_special",
+      "kus_grade",
+      "kus_volunteer",
+      "kus_teaching",
+      "kus_fieldwork",
+      "hongik_grade"
+    ],
+    "주거": [
+      "jeonip",
+      "move_in_report",
+      "fixed_date",
+      "lease_report",
+      "youth-rent",
+      "jeonse_check",
+      "hug_guarantee",
+      "buttimok_youth",
+      "seoul_rent_support",
+      "seoul_moving_support",
+      "registry_owner_check"
+    ],
+    "금융": [
+      "youth_future_savings",
+      "v31_student_loan",
+      "tempt_lend_account",
+      "tempt_no_doc_loan"
+    ],
+    "복지": [
+      "kpass",
+      "ieung_pass",
+      "eoulling",
+      "climate_pass",
+      "pm",
+      "sejong_citizen_insurance",
+      "pedestrian",
+      "gov_guarantee"
+    ],
+    "문화": [
+      "culture"
+    ],
+    "참여": [
+      "supporters",
+      "ieung_debate",
+      "pm_law_vote"
+    ]
+  }
+}

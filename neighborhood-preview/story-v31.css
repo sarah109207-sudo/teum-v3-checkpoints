@@ -1,0 +1,57 @@
+.policy-fields {
+  padding: 12px 11px;
+  border: 1px solid #c6d2c4;
+  border-radius: 12px;
+  background: #edf1e8;
+  color: #223d36;
+}
+.policy-fields ul,
+.original-future-lessons ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.policy-fields ul,
+.policy-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.policy-fields li,
+.policy-card-tags span,
+.policy-card-learning {
+  padding: 4px 7px;
+  border-radius: 6px;
+  font-size: .8125rem;
+  line-height: 1.25;
+}
+.policy-fields li { color: #52615b; background: #fffdf4; }
+.policy-fields li[data-collected="true"],
+.policy-card-tags span { color: #21473a; background: #dce9dc; }
+.policy-card-tags .policy-card-learning,
+.policy-card-learning { color: #5b422e; background: #f4e2c2; }
+.phone-list button.policy-card-row {
+  min-height: 52px;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  text-align: start;
+  white-space: normal;
+}
+.phone-tabs button { white-space: nowrap; word-break: keep-all; }
+.policy-card-row b { overflow-wrap: anywhere; }
+.paper > .policy-card-tags { margin-bottom: 10px; }
+.policy-locked summary { min-height: 44px; padding: 10px 0; }
+.original-future-lessons {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f0e8;
+  color: #223d36;
+  text-align: start;
+  font-size: .875rem;
+}
+.original-future-lessons p { margin: 0; }
+.original-future-lessons li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.original-future-lessons li + li { margin-top: 6px; }
+#overlays .settlement-scene:has(.original-future-lessons) { padding: 0; }
+.settlement-scene .phone-lock-view:has(.original-future-lessons) { min-height: min(580px, 80dvh); }

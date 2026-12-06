@@ -7,6 +7,17 @@ export const clampZoom=value=>Number.isFinite(value)?Math.max(.5,Math.min(2,valu
 export const nextZoom=value=>zoomSteps.find(step=>step>value+.001)??zoomSteps[0];
 export const normalizeAngle=value=>Math.atan2(Math.sin(value),Math.cos(value));
 
+export function easeCameraFollow(point,target,velocity,delta,reduced) {
+  const seconds=Math.min(delta,.08);
+  const rate=reduced?6:11,decay=Math.exp(-rate*seconds);
+  for(const axis of ['x','y','z']) {
+    const distance=point[axis]-target[axis];
+    const step=(velocity[axis]+distance*rate)*seconds;
+    point[axis]=target[axis]+(distance+step)*decay;
+    velocity[axis]=(velocity[axis]-step*rate)*decay;
+  }
+}
+
 export function cameraPitch(value) {
   const zoom=clampZoom(value);
   return (zoom<1?45+(1-zoom)*20:45-(zoom-1)*10)*Math.PI/180;

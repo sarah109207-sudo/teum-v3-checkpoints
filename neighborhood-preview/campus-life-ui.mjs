@@ -13,7 +13,7 @@ export function campusOverlay(state,panel,{head,esc,button,footer}) {
         ${buttonFor('직원에게 학교 이야기 듣기','chatter')}
         ${school==='other'?'<p>우리 학교에도 비슷한 제도가 있는지 학생지원팀에 물어봐요.</p>':''}
         ${late?buttonFor('학과 학회 모임','society')+buttonFor('유리의 과팅 초대','dating'):''}
-        ${state.chapterTwo?.chapter3?buttonFor('축제 부스','festival'):''}${buttonFor('생활 단서 보기','clues')}</div>`;
+        ${state.chapterTwo?.chapter3?buttonFor('축제 부스','festival'):''}${buttonFor('단서 보기','clues')}</div>`;
     case 'campus-fair':
       return `${head(school==='hongik'?'G동 학생회관':'학생회관','동아리 박람회')}<div class="campus-fair-band"><b>${state.chapterTwo?'우리 학교, 다른 공강':'추가 모집 게시판'}</b><span>동아리연합회 · 게임 속 동아리</span></div>
         <div class="campus-clubs">${Object.entries(clubs).map(([id,item])=>`<article><small>${esc(item.label)}</small><b>${esc(item.name)}</b><p>${esc(item.line)}</p>

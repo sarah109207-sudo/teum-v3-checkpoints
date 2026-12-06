@@ -3,6 +3,7 @@ import { points } from './town.mjs';
 import { createProjectedCast } from './projected-cast.mjs';
 import { chapterInterior } from './scenes.mjs';
 import { block,clay,group,oval,tube } from './model.mjs';
+import { createWorldClay } from './world-clay-cast.mjs';
 
 export const settlementBrokerCast='sheet-m3';
 
@@ -33,12 +34,16 @@ function clerkAccessories(model) {
 }
 
 export function createNeighborhoodCast(parent,role,options) {
+  return createWorldClay(parent,role,options);
+}
+
+export function createPortraitCast(parent,role,options) {
   if(role==='boss'){
     const model=createAvatar(parent,points.boss);
     model.root.name='StoryCast:boss';
     return model;
   }
-  if(role==='mentor')return createSettlementMentor(parent);
+  if(role==='mentor')return portraitMentor(parent,options);
   const key={clerk:'youngMan',broker:settlementBrokerCast,neighbor:'youngMan',proxy:'sheet-m5',hr:'sheet-f5'}[role]??role;
   const tint=outfitTints[role];
   const model=createProjectedCast(parent,key,tint&&!options?.originalFabric?{...options,outfitTint:tint}:options);
@@ -54,7 +59,11 @@ export function createNeighborhoodCast(parent,role,options) {
 }
 
 export function createSettlementMentor(parent) {
-  const model=createProjectedCast(parent,'sheet-m1',{shadow:false});
+  return createWorldClay(parent,'mentor',{shadow:false});
+}
+
+function portraitMentor(parent,options) {
+  const model=createProjectedCast(parent,'sheet-m1',{...options,shadow:false});
   const {root}=model,deep=clay('#344845'),cream=clay('#e8dbc0'),canvas=clay('#a95e43');
   oval(root,deep,[.260,.24,.11],[0,1.017,.112]);
   for(const side of [-1,1]) {

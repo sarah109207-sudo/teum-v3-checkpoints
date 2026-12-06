@@ -1,8 +1,8 @@
 // These scene links reuse chapter one actors and chapter two's existing puzzles.
 export const diaryScenes={
-  d1_yuri_deposit:{name:'유리의 보증금',rumor:['landlord','전입신고는 하지 말고 그냥 살아~'],
+  d1_yuri_deposit:{name:'내 보증금',rumor:['landlord','학생, 전입신고는 다음 달쯤 해 줘요.'],
     person:['yuri','계약서에 도장만 찍으면 다 되는 줄 알았어.'],board:'주소를 옮기는 절차가 계약서와 따로 적혀 있다.',
-    boardSite:'office',finalSite:'landlord',choice:'집주인에게 카드 내밀기',original:'q1'},
+    boardSite:'office',finalSite:'landlord',choice:'이 카드로 바로잡기',original:'q1'},
   d2_loan:{name:'학자금',rumor:['yuri','성적 애매하면 장학금도 소용없대. 틈새에서 봤어.'],
     person:['career','접수랑 심사는 별개예요. 공지에서 먼저 확인해요.'],board:'신청과 서류 제출이 서로 다른 날짜에 적혀 있다.',
     boardSite:'hall',finalSite:'hall',choice:'신청 서류 골라 내기'},

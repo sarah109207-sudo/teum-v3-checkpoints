@@ -3,12 +3,18 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const boxCache = new Map();
 const ball = new T.SphereGeometry(1, 24, 16);
+const sharedGeometry = new WeakSet([ball]);
+export const isSharedGeometry = geometry => sharedGeometry.has(geometry);
 
 export const clay = (color, options = {}) => new T.MeshStandardMaterial({ color, roughness: .88, ...options });
 
 export function rounded(w, h, d, radius = .04) {
   const key = [w, h, d, radius].join('/');
-  if (!boxCache.has(key)) boxCache.set(key, new RoundedBoxGeometry(w, h, d, 2, radius));
+  if (!boxCache.has(key)) {
+    const geometry=new RoundedBoxGeometry(w, h, d, 2, radius);
+    sharedGeometry.add(geometry);
+    boxCache.set(key,geometry);
+  }
   return boxCache.get(key);
 }
 

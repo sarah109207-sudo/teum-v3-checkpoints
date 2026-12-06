@@ -1,3 +1,4 @@
+import { clueNotebook,notebookPhoto,recordNotebook } from './clue-notebook.mjs';
 import { careerRoutes, depthOf, dayParts, hiddenQuests, investigationKeys, investigationLabels, investigations,
   namedFriends, roomFurniture, roomLabel } from './depth-state.mjs';
 import { chapterTwo, chapterTwoCards } from './chapter-two.mjs';
@@ -104,7 +105,7 @@ export function depthOverlay(state,panel,ui) {
     const lesson=currentLesson(state)?.id==='card', hand=cardHand(panel.npc,state.brain.seed,lesson);
     const context={landlord:'“전입신고 없이 그냥 지내면 되지.”',
       boss:'“일단 일부터 시작하자. 계약은 나중에.”',wage:'“첫 월급, 어디서 차이가 난 거야?”'};
-    return `${head('대화 · 현실 열쇠','카드 내밀기')}
+    return `${head('대화 · 현실 열쇠','이 카드로 바로잡기')}
       <div class="depth-paper-note">${esc(context[panel.npc])}</div>
       <p class="hand-hint">지금 대화에 맞는 카드 한 장을 골라요.</p>
       <div class="depth-quest-list card-hand">${hand.ids.map((id,index)=>`
@@ -115,20 +116,24 @@ export function depthOverlay(state,panel,ui) {
   if(panel.kind==='depth-papers')return `${head('민원 창구 · 게임 서류','가져온 것을 골라요')}
     <div class="depth-quest-list">${[['id','신분증'],['ticket','공연 입장권'],['lease','임대차계약서'],['catalog','동아리 홍보지']].map(([id,name])=>
       action(name,'paper',id,panel.picked?.includes(id))).join('')}</div>
-    ${footer(action('창구에 내밀기','submit-papers','',true))}`;
+    ${footer(action('이 카드로 바로잡기','submit-papers','',true))}`;
   if(panel.kind==='depth-investigate') {
     const id=panel.investigation, task=investigations[id], clues=depths.clues[id]??[], verdict=depths.decisions[id];
-    return `${head('단서 수첩',task.title)}<p>${esc(task.claim)}</p><div class="depth-quest-list">${investigationKeys.map(key=>
-      `<article class="depth-quest-row"><b>${investigationLabels[key]}</b><p>${clues.includes(key)?'단서 기록됨':'직접 찾아서 확인해요.'}</p></article>`).join('')}</div>
-      ${verdict?`<p>${verdict==='rumor'?'확인했어요. 소문이었어요.':'현실 카드에서 조건을 다시 확인했어요.'}</p>${footer(action('찾은 현실 카드','school-card',id==='rent'?'youth-rent':'culture'))}`:
-       clues.length===3?footer(action('진짜','decide-rumor','true'),action('소문','decide-rumor','rumor',true)):'<p>유리, 학생회관, 틈새를 차례로 찾아봐요.</p>'}`;
+    const items=investigationKeys.map(id=>({id,name:investigationLabels[id],title:investigationLabels[id],summary:'단서 기록됨'}));
+    const note=verdict?(verdict==='rumor'?'확인했어요. 소문이었어요.':'현실 카드에서 조건을 다시 확인했어요.'):
+      clues.length<3?'유리, 학생회관, 틈새를 차례로 찾아봐요.':'';
+    const actions=verdict?action('찾은 현실 카드','school-card',id==='rent'?'youth-rent':'culture'):
+      clues.length===3?footer(action('진짜','decide-rumor','true'),action('소문','decide-rumor','rumor',true)):'';
+    return clueNotebook({items,found:clues,note,tabAction:'notebook-record-tab',
+      page:{title:task.title,preview:notebookPhoto(`<h3>${esc(task.title)}</h3><p>${esc(task.claim)}</p>`),actions}},esc);
   }
   if(panel.kind==='depth-semester')return `${head('2장 · 메인','학기 마무리와 방학 계획')}
     <p>${esc((careerRoutes[depths.route]??careerRoutes.undecided).talk)}</p>
     ${footer(action('태오 알바 이야기 보기','seek-main',''),action('등교길부터 이어가기','school-commute','',true))}`;
-  if(panel.kind==='depth-note')return `${head(panel.label??'생활 기록',panel.title)}<p>${esc(panel.line)}</p>`;
+  if(panel.kind==='depth-note')return recordNotebook({tab:'diary',title:panel.title,kicker:panel.label??'생활 기록',
+    body:`<p class="notebook-memo">${esc(panel.line)}</p>`},esc);
   if(panel.kind==='depth-board'||panel.kind==='depth-talk') {
-    return `${head(panel.kind==='depth-talk'?'대화 · 유리':'학생회관','생활 단서')}${Object.entries(investigations).map(([id,task])=>
+    return `${head(panel.kind==='depth-talk'?'대화 · 유리':'학생회관','단서')}${Object.entries(investigations).map(([id,task])=>
       action(task.title,'clue',`${id}:${panel.kind==='depth-talk'?'talk':'board'}`)).join('')}`;
   }
   if(panel.kind==='depth-college')return `${head('2장 · 방학 일','학교 안 근로와 편의점')}

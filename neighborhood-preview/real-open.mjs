@@ -49,7 +49,7 @@ export function realOpenScreen(state,panel,{esc,head,button,footer}) {
   const tips=collectedRoadSpots(state).filter(spot=>spot.answer==='real'&&answeredTipCorrectly(state,spot.id));
   const items=realOpenItems(values);
   const asOf=realOpenAsOf.replaceAll('-','.');
-  return head(label,'현실의 너에게 지금 열린 것')+
+  return head(label,'현실의 너에게 지금 열린 것',!panel.wall)+
     `<form id="real-open-options" class="identity real-open-options" autocomplete="off">${['home','age','income'].map(id=>
       realOpenField(id,id,values[id],esc)).join('')}<small>선택한 답은 이 기기에만 저장돼요.</small></form>
     <section class="real-open-results" aria-label="공식 안내 목록">${items.map(item=>`<article data-benefit="${item.id}">

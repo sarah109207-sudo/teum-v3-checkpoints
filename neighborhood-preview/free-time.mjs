@@ -13,7 +13,7 @@ const record=state=>state?.depth?.settlement;
 const patch=(state,fields)=>({...state,depth:{...state.depth,settlement:{...record(state),...fields}}});
 
 export function freeChapter(state) {
-  if(record(state)?.phase!=='done'||state.chapterThree)return null;
+  if(record(state)?.phase!=='done'||state.chapterThree||state.housingRent)return null;
   if(!state.chapterTwo)return 1;
   return state.chapterTwo.version===2&&state.chapterTwo.phase==='complete'?2:null;
 }
