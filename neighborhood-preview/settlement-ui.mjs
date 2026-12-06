@@ -103,8 +103,8 @@ export function finalGraduation(esc) {
   return `<figure class="settlement-photo final-graduation"><div class="settlement-photo-scene">
     <div class="graduation-back" aria-label="뒷줄의 누군가가 같은 폰을 들고 있어요">
       ${portraitSlot('sheet-m6')}<i class="graduation-phone" aria-hidden="true"></i>
-    </div><div class="graduation-front">${[['yuri','유리'],['me','나'],['taeo','태오'],['minji','민지']].map(([id,name])=>
-      `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id,id==='yuri'?'accepted':undefined)}
+    </div><div class="graduation-front">${[['yuri','유리','accepted'],['me','나','relieved'],['taeo','태오'],['minji','민지']].map(([id,name,expression])=>
+      `<div class="graduation-yuri" data-graduate="${id}">${portraitSlot(id,expression)}
         <i class="graduation-gown" aria-hidden="true"></i><i class="graduation-cap" aria-hidden="true"></i><small>${esc(name)}</small></div>`
     ).join('')}</div></div><figcaption>2029 졸업식 · 유리, 나, 태오, 민지</figcaption></figure>`;
 }

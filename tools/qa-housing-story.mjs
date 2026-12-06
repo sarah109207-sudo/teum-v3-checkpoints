@@ -6,11 +6,12 @@ import { verifyPanelFit } from './qa-integration-steps.mjs';
 import { assertYuriPortrait } from './qa-yuri-portrait.mjs';
 import { captureSharpPortrait,portraitSharpReview } from './qa-portrait-sharp.mjs';
 import { assertNoLegacyMap,chapterAlley,enterAlleyPlace,smallMapReview,tightAlleyReview } from './qa-small-alley.mjs';
+import { checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
 
 export const housingStoryReview=new URL('../reviews/housing-story/',import.meta.url);
 
 export async function housingCapture(page,name) {
-  if(smallMapReview)return;
+  if(smallMapReview||gradPhotoReview)return;
   await mkdir(housingStoryReview,{recursive:true});
   await page.screenshot({path:fileURLToPath(new URL(name+'.png',housingStoryReview)),scale:'css',animations:'disabled'});
 }
@@ -187,7 +188,7 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await sheet.locator('.housing-scorecard').getAttribute('data-housing-score'),score);
   assert.equal(await sheet.locator('[data-result-cut]').getAttribute('data-episode-photo'),score);
   assert.equal(await sheet.locator('[data-alert][data-resolved]').count(),Number(score));
-  await sheet.locator('[data-graduate=me] [data-source=char-me][data-resolved-slot=default]').waitFor();
+  await checkGraduationPortraits(sheet.locator('.rent-graduation'));
   const yuriPhoto=sheet.locator('.rent-graduation [data-graduate=yuri] [data-source=reference-portrait][data-resolved-slot=accepted]');
   await yuriPhoto.waitFor();
   if(process.env.TEUM_YURI_REVIEW==='1'){
@@ -203,6 +204,15 @@ export async function playHousingStory(page,{read,choice}) {
   assert.equal(await sheet.locator('a[target="_blank"]').count(),3);
   await go('next');
   await sheet.locator('.handset-home').waitFor();
+  if(gradPhotoReview){
+    await press('future-tab','gallery');
+    const album=sheet.locator('.rent-graduation');
+    await checkGraduationPortraits(album);
+    assert.equal(await album.getAttribute('data-episode-photo'),score);
+    assert.equal(await album.locator('.settlement-photo-scene').evaluate(node=>getComputedStyle(node).filter),
+      kept?'blur(0.3px)':'blur(1.6px)');
+    await press('future-tab','home');
+  }
   await press('episode-open','participation');
   await sheet.getByText('실제 받는 도움도 봐 주세요.',{exact:true}).waitFor();
   if(tightAlleyReview){

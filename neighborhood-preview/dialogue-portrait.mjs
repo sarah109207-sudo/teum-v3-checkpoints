@@ -150,11 +150,7 @@ export function portraitStage({playerIllustration=true,canRender=()=>true}={}) {
         const meSlot=slot??(expression==='surprised'?'worried':expression==='smile'?'relieved':'default');
         let prepared;
         if(speaker==='me'){
-          if(playerIllustration&&mount.closest('.settlement-photo')){
-            const graduation=await image('/characters/me-default.webp');
-            if(graduation)prepared={canvas:graduation,id:'char-me',source:'char-me',slot:'default'};
-          }
-          if(playerIllustration&&!prepared)prepared=await portraitImage(speaker,meSlot);
+          if(playerIllustration)prepared=await portraitImage(speaker,meSlot);
         } else {
           prepared=await portraitImage(speaker,slot??(expression==='surprised'?'flustered':
             expression==='smile'&&referencePortraits.has(speaker)?'accepted':'default'));

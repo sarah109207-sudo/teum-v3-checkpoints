@@ -3,6 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chapterTwoEvidence,chapterTwoJournal,chapterTwoSource } from '../neighborhood-preview/housing-ch2-demo-data.mjs';
 import { captureFinal,checkPassedPortrait,finalOut } from './qa-final-fix.mjs';
+import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
 
 export async function verifyChapterTwoDemo(page,{choice='work',capture=true,movedIn=true,mergeReview=false,finalFixReview=false}={}) {
   const output=finalFixReview?finalOut:new URL(mergeReview?'../reviews/ch2-merge/':'../reviews/ch2-demo/',import.meta.url);
@@ -147,11 +148,13 @@ export async function verifyChapterTwoDemo(page,{choice='work',capture=true,move
   await restart.waitFor({timeout:22000});
   const photo=panel.locator('[data-demo-scene=photo]:visible');
   await photo.getByRole('heading',{name:'졸업사진 속 내 자리'}).waitFor();
+  await checkGraduationPortraits(photo.locator('.rent-graduation'));
   assert.equal(await photo.locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
   assert.equal(await panel.locator('progress').getAttribute('value'),'30');
   if(mergeReview){
     await snap('03-ending','03-ending');
     if(finalFixReview)await captureFinal(page,'10-ending');
+    if(gradPhotoReview)await captureGraduation(page,'01-chapter-two-ending');
     await restart.tap();
     await page.locator('.intro-trailer[open] .intro-gate').waitFor();
   }

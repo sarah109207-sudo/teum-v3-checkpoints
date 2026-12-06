@@ -17,6 +17,7 @@ import { captureSharpPortrait,inspectSharpPortrait,portraitSharpReview } from '.
 import { captureAlleyZoom,verifyAlleyPinch,verifyOfficeZoom,zoomReview } from './qa-scene-zoom.mjs';
 import { verifyChapterTwoDemo } from './qa-ch2-demo.mjs';
 import { captureFinal,checkPassedPortrait,checkTutorialFrame,finalFixReview,noWebGLReview,recordConsoleErrors } from './qa-final-fix.mjs';
+import { captureGraduation,checkGraduationPortraits,gradPhotoReview } from './qa-grad-photo.mjs';
 
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.TEUM_PLAYWRIGHT??'playwright');
@@ -30,7 +31,7 @@ const notebookOut=new URL(`../reviews/${unifiedReview?'notebook-unify':'clue-not
 const clockOnly=process.env.TEUM_ALLEY_CLOCK==='1';
 const simple=process.env.TEUM_ALLEY_SIMPLE==='1';
 const demoReview=process.env.TEUM_DEMO_REVIEW==='1';
-const chapterTwoMergeReview=finalFixReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
+const chapterTwoMergeReview=finalFixReview||gradPhotoReview||process.env.TEUM_CH2_MERGE_REVIEW==='1';
 const chapterTwoDemoReview=chapterTwoMergeReview||process.env.TEUM_CH2_DEMO_REVIEW==='1';
 const chapterTwoDemoChoice=process.env.TEUM_CH2_DEMO_CHOICE??'work';
 const tutorialCheck=process.env.TEUM_TUTORIAL_CHECK==='1';
@@ -633,7 +634,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await button('settlement-next').textContent(),'앞으로의 이야기(예고)');
     }
     if(demoReview&&chapterTwo){
-      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove,movedIn:!deferredMove,
+      await verifyChapterTwoDemo(page,{choice:chapterTwoDemoChoice,capture:!deferredMove&&!gradPhotoReview,movedIn:!deferredMove,
         mergeReview:chapterTwoMergeReview,finalFixReview});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
@@ -697,7 +698,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await changed.nth(0).locator('.phone-app-icon').getAttribute('data-icon'),'calendar');
       await demoSnap('06-alerts');
       await stage('photo').waitFor();
-      await teaser.locator('[data-demo-scene=photo] [data-graduate=me] [data-source="char-me"][data-resolved-slot="default"]').waitFor();
+      await checkGraduationPortraits(stage('photo').locator('.rent-graduation'));
       await yuri('[data-demo-scene=photo] [data-graduate=yuri]','12-yuri-v2-demo-photo','accepted');
       await text(housingKeyLine);
       await restart.waitFor({timeout:15000});
@@ -712,6 +713,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       assert.equal(await teaser.locator('button:visible').count(),1);
       assert.equal(await stage('photo').locator('[data-graduate=me]').evaluate(node=>getComputedStyle(node).filter),'none');
       await demoSnap('07-ending');
+      if(gradPhotoReview)await captureGraduation(page,'02-preview-ending');
       if(charMeReview&&width===390)await page.screenshot({path:fileURLToPath(new URL('01-graduation.png',charMeOut)),scale:'css'});
       assert.deepEqual(await demoStored(),previousStorage);
       assert.deepEqual(await page.evaluate(()=>window.storageAccess),[]);
@@ -733,7 +735,7 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
       console.log('Chapter one portrait audit:',audit.checked.sort().join(' / '));
     }
     console.log(`Chapter one (${simple?'simple':'OSM'}) completed in ${((performance.now()-started)/1000).toFixed(1)} s`);
-    if(!skip&&(introV3Capture||wallPortraitReview||meReview||yuriReview||portraitSharpReview||presentationReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
+    if(!skip&&(gradPhotoReview||introV3Capture||wallPortraitReview||meReview||yuriReview||portraitSharpReview||presentationReview||unifiedReview&&process.env.TEUM_NOTEBOOK_FULL_HOUSING==='1')){
       await settle('start-two');
       await playHousingStory(page,{choice:'now',read:()=>page.evaluate(()=>JSON.parse(localStorage.getItem('teum.chapter1.test.v1')))});
       assert.deepEqual(errors,[]);
@@ -764,7 +766,8 @@ async function play({skip=false,origin='월세',width=390,height=844,chapterTwo=
     console.log('390px housing chapter one, phone tutorial, all six clues and three unchanged rebuttal solutions passed.');
   } catch(error) {
     console.error({phase:await root.getAttribute('data-settlement-phase'),panel:await overlay.getAttribute('data-kind'),errors});
-    if(finalFixReview||noWebGLReview)await captureFinal(page,'diagnostic').catch(()=>{});
+    if(gradPhotoReview)await captureGraduation(page,'diagnostic').catch(()=>{});
+    else if(finalFixReview||noWebGLReview)await captureFinal(page,'diagnostic').catch(()=>{});
     else if(chapterTwoMergeReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-merge/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(zoomReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/zoom/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});
     else if(chapterTwoDemoReview)await page.screenshot({path:fileURLToPath(new URL('../reviews/ch2-demo/diagnostic.png',import.meta.url)),scale:'css'}).catch(()=>{});

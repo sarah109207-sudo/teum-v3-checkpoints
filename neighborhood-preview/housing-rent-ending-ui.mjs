@@ -17,7 +17,7 @@ export function housingScorecard(state,esc) {
 export function housingGraduation(score) {
   const result=housingResult(score);
   const mySeat=result==='missed'?'<div class="graduation-space" aria-label="빈 자리"><small>내 자리</small></div>':
-    `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me')}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
+    `<div class="graduation-yuri" data-graduate="me" ${result==='partial'?'data-partial':''}>${portraitSlot('me','relieved')}<i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>나</small></div>`;
   return `<figure class="settlement-photo rent-graduation" data-episode-photo="${score}" data-result-cut="${result}">
     <div class="settlement-photo-scene"><div class="graduation-front"><div class="graduation-yuri" data-graduate="yuri">${portraitSlot('yuri','accepted')}
       <i class="graduation-cap" aria-hidden="true"></i><i class="graduation-gown" aria-hidden="true"></i><small>유리</small></div>${mySeat}</div></div><figcaption>2029 졸업식</figcaption></figure>`;
